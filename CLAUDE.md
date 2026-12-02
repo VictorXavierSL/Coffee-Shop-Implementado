@@ -28,6 +28,7 @@ Instruções para o Claude Code neste repositório. Valem em qualquer máquina.
 - Histórico e decisões: rode **`/linha-do-tempo`**. Para registrar um passo novo, rode
   `/linha-do-tempo adicionar: <o que aconteceu>`.
 - Prévia visual do app planejado (não implementada): **`/visual-nao-implementado-01`**.
+- O que instalar (ou remover) para rodar o sistema numa máquina: **`/ambiente-dev`** (`listar`, `verificar`, `instalar`, `remover`).
 
 ## Spec-kit
 
