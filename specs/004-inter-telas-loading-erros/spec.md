@@ -154,7 +154,8 @@ expirada.
 
 - **FR-003**: O loading MUST NOT aparecer em esperas de menos de 300 ms e, quando aparecer, MUST
   ficar visível por no mínimo 600 ms.
-- **FR-004**: Esperas acima do tempo limite (15 s) MUST ser tratadas como falha de conexão
+- **FR-004**: Esperas acima do tempo limite (~~15 s~~ → **10 s**, 2026-12-02, para cumprir o aviso em até
+  10 s da 002, SC-005) MUST ser tratadas como falha de conexão
   (aviso de fora do ar).
 - **FR-005**: O app MUST seguir este catálogo de erros previstos. Os códigos vêm do contrato
   (spec 001), e os nomes finais são confirmados no plano dele:
@@ -291,7 +292,7 @@ expirada.
 - Depende da 001 (códigos de erro), da 002 (detecção de fora do ar) e da 003 (componentes e
   animações). Todas as features seguintes usam este catálogo; as linhas de cada spec entram na
   onda dela (ver `specs/ONDAS.md`, regra 3).
-- Os limites de 300 ms (não mostrar), 600 ms (mínimo) e 15 s (tempo limite) seguem padrões de
+- Os limites de 300 ms (não mostrar), 600 ms (mínimo) e 10 s (tempo limite; ~~15 s~~, 2026-12-02) seguem padrões de
   mercado e as specs 002/003, e podem ser ajustados no plano.
 - Os códigos novos (bloqueio, e-mail em uso, fora da área etc.) são nomeados no plano da 001; o
   catálogo usa as situações e é atualizado com os nomes finais.

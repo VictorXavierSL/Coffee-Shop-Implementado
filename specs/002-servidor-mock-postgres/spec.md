@@ -213,7 +213,8 @@ usando o simulador em memória que segue o mesmo contrato.
 ## Assumptions
 
 - Conforme a constitution (princípio V), o servidor é escrito em Dart (shelf) com Postgres, e o
-  banco roda via Docker Compose. Os detalhes ficam para o `/speckit-plan`.
+  banco roda localmente (instalado ou portátil); ~~via Docker Compose~~ → Docker Compose fica só
+  como sugestão no README (constitution 1.7.1). Os detalhes ficam para o `/speckit-plan`.
 - O simulador em memória (`MockApiClient`) continua em `packages/core`, só para testes.
 - Não há requisito de hospedagem em nuvem; tudo roda localmente.
 - O endereço do Figma ("Jl. Kpg Sutoyo") é substituído por endereços simulados em Palmas-TO, e o

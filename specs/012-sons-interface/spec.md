@@ -192,13 +192,13 @@ um som seguindo `docs/ASSETS.md`.
 
   | Local (`<local>`) | Telas | Família de timbre (café real) |
   |---|---|---|
-  | `conta` | Launch, onboarding, login, criar conta, aceite dos termos (021) | Madeira do balcão, batida suave |
+  | `conta` | Launch, onboarding, login, criar conta, aceite dos termos (021), telas de perfil em análise e bloqueado (030) | Madeira do balcão, batida suave |
   | `catalogo` | Home, detalhes com a personalização (023), favoritos, popup do dia, notificações (020), Promoções (022) | Porcelana da xícara |
   | `carrinho` | Carrinho lateral e completo, pagamento, cupom (022), tela do Pix (015) | Gota de café |
-  | `entrega` | Mapa, escolha de endereço, cadastro de endereço (014), acompanhamento, detalhamento do pedido (016), cancelar (017), comprovante e nota (018), avaliação (019) | Grãos de café no saco |
+  | `entrega` | Mapa, escolha de endereço, cadastro de endereço (014), acompanhamento, detalhamento do pedido (016), cancelar (017), comprovante e nota (018), avaliação (019), chat do cliente (029) | Grãos de café no saco |
   | `perfil` | Tela de usuário, Meus cartões, Meus cupons (022), Sons do app, Termos, privacidade e créditos, baixar dados e excluir conta (021) | Caneca de cerâmica fosca, abafada |
-  | `adm` | Painel de ADM e todas as telas de ADM (024–027) | Colher no pires, discreta e sóbria |
-  | `entregador` | Painel do entregador (028) | Grãos de café no saco, mais fortes e curtos (para ouvir na rua) |
+  | `adm` | Painel de ADM e todas as telas de ADM (024–027), Chats (029) e análise de conta (030) | Colher no pires, discreta e sóbria |
+  | `entregador` | Painel do entregador (028) e chat do entregador (029) | Grãos de café no saco, mais fortes e curtos (para ouvir na rua) |
 
   | Tipo (`<tipo>`) | Exemplos | Variação |
   |---|---|---|
@@ -234,7 +234,7 @@ um som seguindo `docs/ASSETS.md`.
   | `payment_failure` | 0 a fumaça sobe (chiado) · 1750 1º traço do X (tom grave) · 1950 2º traço do X (tom grave mais leve) |
   | Saída do resultado | 0 o líquido/fumaça começa a passar · 800 a tela de destino aparece (o som termina) |
   | `no_internet` (perda) | 0 a tela aparece (chiado) · 1000, 1600 e 2200 cada arco termina de sumir (o chiado baixa um degrau; some no último) |
-  | `no_internet` (volta) | 0, 200 e 400 cada arco começa a voltar (um "plin" cada) · 900 Wi-Fi completo ("plin" maior) · 1250 o líquido começa a passar · 3150 a tela de destino aparece |
+  | `no_internet_return` (volta da rede; antes "`no_internet` (volta)") | 0, 200 e 400 cada arco começa a voltar (um "plin" cada) · 900 Wi-Fi completo ("plin" maior) · 1250 o líquido começa a passar · 3150 a tela de destino aparece |
   | `coffee_steaming` | 0 a tela aparece (café servido, uma vez) |
   | `cup_empty` | Imagem estática: o som (colher, 0 e 260) toca quando a tela aparece |
   | Transições (013) | 0 começa · 300 termina (o som dura o mesmo que a transição) |

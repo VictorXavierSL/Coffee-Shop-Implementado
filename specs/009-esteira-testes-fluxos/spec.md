@@ -64,7 +64,10 @@ ou reprovado.
   Também os fluxos principais das specs 014–023: cadastro de endereço, Pix (pago e expirado),
   detalhamento com confirmação dupla, cancelar e solicitar reembolso, baixar comprovante e nota,
   avaliar pedido e café, notificações, aceite dos termos, baixar dados e excluir conta, aplicar
-  cupom e personalizar a bebida.
+  cupom e personalizar a bebida. (Onda 7) E os fluxos principais das specs 024–030: login do ADM só
+  por senha, suspender e reativar conta, colocar e encerrar análise, fila de revisão, dashboard,
+  entrega pelo entregador (Cliente recebeu, Cliente ausente com nova tentativa, Recusado), chat da
+  entrega e as telas de perfil em análise e bloqueado.
 - **FR-002**: A esteira MUST incluir as análises e os testes já existentes (análise estática,
   ViewModels, contrato).
 - **FR-003**: A esteira MUST restaurar os dados de demonstração antes de rodar.

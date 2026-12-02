@@ -1,6 +1,10 @@
 <!--
 Sync Impact Report
-- Version change: 1.6.0 → 1.7.0 (MINOR, 2026-12-02: Painel do entregador. Exceção no princípio X
+- Version change: 1.7.0 → 1.7.1 (PATCH, 2026-12-02: o Postgres roda localmente (instalado ou
+  portátil, sem administrador) e o Docker Compose passa a ser só sugestão no README; exceção no
+  princípio X para o pacote oficial `http` do Dart no app (HttpApiClient em Android, iOS e web).
+  Aprovado pelo dono do repositório no `/speckit-plan` da 001; specs afetadas: 001 e 002.)
+- Anterior: 1.6.0 → 1.7.0 (MINOR, 2026-12-02: Painel do entregador. Exceção no princípio X
   para os pacotes de localização (GPS, só para o entregador, durante as entregas) e de abrir o app
   de navegação; papel "entregador" no princípio VIII. Aprovado pelo dono do repositório; specs
   afetadas: 028, 008, 016, 024, 026 e 021.)
@@ -211,6 +215,8 @@ reais de mapa e de CEP):
   **Exceção (emenda 1.7.0):** o app MAY usar um pacote gratuito e de licença livre de
   **localização** (GPS do celular, só no Painel do entregador, spec 028, com permissão e só durante
   as entregas) e um para **abrir o app de navegação** do celular, justificados no plano.
+  **Exceção (emenda 1.7.1):** o app MAY usar o pacote oficial **`http`** do Dart (licença BSD)
+  no `HttpApiClient`, para falar com o servidor em Android, iOS e web.
   No servidor, apenas o necessário para HTTP (shelf), Postgres, hash de senha, a consulta aos
   serviços gratuitos de mapa e de CEP e a geração dos arquivos de comprovante e nota (PDF e
   XML, emenda 1.4.0), com justificativa no plano.
@@ -223,7 +229,8 @@ reais de mapa e de CEP):
 ## Restrições Técnicas e de Dados
 
 - **Stack:** Flutter ≥ 3.27, Dart ≥ 3.6, `flutter_lints`; servidor Dart (shelf) + Postgres
-  executado via Docker Compose.
+  executado localmente (instalado ou em versão portátil, sem administrador); ~~via Docker
+  Compose~~ → Docker Compose é **opcional**, só sugerido no README (emenda 1.7.1).
 - **Idioma:** documentação e textos de interface em português; identificadores de código em
   inglês.
 - **Dados de demonstração:** endereços, loja e entregadores simulados em **Palmas-TO**, com a
@@ -275,4 +282,4 @@ reais de mapa e de CEP):
 - **Revisão de conformidade:** todo plano (`/speckit-plan`) e toda análise (`/speckit-analyze`)
   MUST verificar esta constitution.
 
-**Version**: 1.7.0 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-12-02
+**Version**: 1.7.1 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-12-02

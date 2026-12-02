@@ -472,6 +472,79 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 - O código atual (modelo do Figma) ainda tem o texto fixo "Dinheiro/Carteira" (cena `order`,
   `MockApiClient`, um teste do core e `docs/API.md`); será trocado na implementação da 001/007.
 
+### 2026-12-02 — 42. Specs 018 a 030 e constitution 1.4.0 → 1.7.0
+- Novas specs (commit `4b8b1a3`):
+  - **018** comprovante do pedido e NFC-e simulada; **019** avaliação do pedido e dos cafés;
+    **020** notificações (sino na Home); **021** termos, privacidade (LGPD) e créditos;
+    **022** promoções e cupons; **023** personalizar a bebida (açúcar, leite, adicionais,
+    observação).
+  - Painel de ADM: **024** base (acesso, início, auditoria), **025** operação (cardápio,
+    promoções e cupons, taxas, revisões), **026** pessoas (usuários e avaliações), **027**
+    monitoramento (status e dashboard).
+  - **028** painel do entregador (só no celular, GPS real, até 3 entregas, "Cliente recebeu",
+    "Cliente ausente" com nova tentativa e "Recusado"); **029** chat da entrega (abre em "Saiu
+    para entrega", 250 caracteres, guardado 6 meses, ADM só lê); **030** inter telas de perfil
+    em análise (café neutro com uma chave mexendo) e bloqueado (café triste atrás das grades,
+    com o motivo; nota interna de 0 a 500 caracteres).
+- Constitution: **1.4.0** NFC-e simulada e exceção para PDF/XML e salvar arquivos; **1.5.0**
+  segurança de texto vira regra global (portão em todo plano com texto de fora); **1.6.0** papéis
+  e acesso administrativo; **1.7.0** papel "entregador" e exceção para GPS e abrir o app de
+  navegação.
+
+### 2026-12-02 — 43. Ondas de implementação e skill `/ondas-specs`
+- A numeração das specs passou a ser só a ordem em que foram escritas. A ordem de implementação
+  mora em **`specs/ONDAS.md`**: 8 ondas (1 Base, 2 Conta, 3 Catálogo, 4 Compra, 5 Pedido e
+  entrega, 6 Perfil, 7 ADM e entregador, 8 Acabamento), contrato em fatias, notas cruzadas
+  implementadas na onda mais tardia das duas specs, e partes A/B/C (ex.: 014-A/B/C, 021-A/B).
+- Criada a skill **`/ondas-specs`** (analisar, encaixar spec nova, `onda <N>`, `onde <NNN>`).
+  Rodada na revisão: 4 achados, todos corrigidos (fluxos da onda 7 na 009, locais de som do chat
+  e da 030 na 012, limite da nota interna da 030, intervalo 001–030 no `ONDAS.md`).
+
+### 2026-12-02 — 44. Implement só com aprovação
+- Pedido do usuário: a skill `/ondas-specs` (e o fluxo do spec-kit) **para antes do
+  `/speckit-implement`** e pede aprovação, mostrando o que será instalado e rodado. Motivo: a
+  máquina não tem administrador, e uma implementação poderia gastar tokens só contornando
+  bloqueios. Se algo for bloqueado por permissão, parar e avisar, sem contornar.
+- Registrado na skill (seção "Parar antes do implement") e na memória do Claude.
+
+### 2026-12-02 — 45. Revisão do back end atual
+- O "servidor" atual é o simulador em memória do `packages/core` (Dart). Bugs achados:
+  `GET /orders/{id}` avança o pedido antes de conferir o dono; corpo com tipo errado gera exceção
+  mascarada como `network_error`; produto indisponível pode ser pedido.
+- Decisão do usuário: adequar o back end às specs com o **servidor separado do app**, para
+  simular de verdade o MVVM. Planejar pelo spec-kit; **Docker só como sugestão**; ferramentas
+  portáteis na pasta do usuário são permitidas.
+- **Constitution 1.7.1**: Postgres local (instalado ou portátil, sem administrador), Docker
+  Compose opcional; exceção ao princípio X para o pacote oficial `http` no app.
+
+### 2026-12-02 — 46. Planos e tarefas da onda 1
+- `/speckit-plan` e `/speckit-tasks` para a onda 1, com as decisões do usuário:
+  - **001 base** (33 tarefas): contrato **1.0.0** em OpenAPI 3.0.3 no pacote novo
+    `packages/api_contract`, prefixo `/v1`, dinheiro como número em reais com 2 casas, datas em
+    UTC, envelope de erro com `details`, cabeçalho `X-Contract-Version`, 13 rotas, token aleatório
+    guardado como SHA-256 e válido por 24 h, corpo até 64 KB; a mesma bateria de testes roda
+    contra o simulador e contra o servidor real.
+  - **002 base** (42 tarefas): servidor em `server/` (Dart + shelf + Postgres 3 + bcrypt +
+    crypto), migrações SQL, `bin/server|migrate|reset`, `tool/pg_local.ps1`/`.sh` para o
+    Postgres portátil, `.env.example`; no app, `HttpApiClient` com `API_BASE_URL`/`USE_MOCK_API`.
+  - **003** (28 tarefas): as 14 animações em Flutter puro (CustomPainter), seguindo o que foi
+    feito na prévia 04, com linhas do tempo da 012 FR-014 e quadro estático quando o aparelho
+    pede menos movimento.
+  - **004** (22 tarefas): inter telas em `lib/app/inter_screens/`; sem internet × fora do ar
+    separados pelo tipo de falha, sem pacote, e volta da rede por `GET /health` a cada 3 s.
+  - Preços de demonstração aceitos (ex.: Caffe Mocha R$ 12,90/14,90/17,90); taxa de entrega
+    R$ 7,00 cobrada como R$ 5,00; entregador Carlos Lima.
+
+### 2026-12-02 — 47. Análise da onda 1 e correções
+- `/speckit-analyze` na onda inteira: 12 achados, todos corrigidos. Decisões do usuário:
+  - **D1**: o limite de tentativas de login entra **já na base** (5 senhas erradas → 15 min,
+    `429 account_locked` com o tempo restante; e-mail inexistente nunca bloqueia).
+  - **F1**: tempo limite das requisições de ~~15 s~~ → **10 s** em todos os documentos.
+  - Demais: campos com limite citados nas tarefas, café passando na base da 003, ordem antiga da
+    001 riscada, avaliações do seed adiadas às ondas 3 e 5, nome `no_internet_return`,
+    `SERVER_DEBUG_DELAY_MS` na 002, justificativa do `crypto`, checagem de desempenho na 003.
+- Implement da onda 1 **aguardando aprovação** do usuário.
+
 ---
 
 ## Decisões vigentes
@@ -481,10 +554,14 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Fonte de verdade | README.md; divergência ou dúvida importante → perguntar |
 | Branches | Trabalho na `dev`; para a `main` só por PR, e o merge é do usuário |
 | Repositórios | Coffee-Shop-Implementado = app completo; Designer-Systen-… = cópia só do DS |
-| Backend | Servidor mock separado, Dart (shelf) + Postgres (Docker Compose), com seed |
+| Backend | Servidor mock separado em `server/`, Dart (shelf) + Postgres ~~(Docker Compose)~~ → **local, instalado ou portátil sem administrador**; Docker só sugestão (constitution 1.7.1, ponto 45) |
+| Ordem de implementação | `specs/ONDAS.md` (8 ondas); a numeração é só a ordem de escrita (ponto 43) |
+| Implement | Só com aprovação explícita do usuário; parar e avisar em bloqueio de permissão (ponto 44) |
 | Mock em memória | `MockApiClient` só para testes |
-| Contrato | Primeiro o contrato; evidente no README; detalhe em `docs/API.md`; OpenAPI a confirmar |
-| Login | E-mail **ou** nome de usuário; bloqueio após 5 erros por 15 min; sessão de 24 h; hash |
+| Contrato | Primeiro o contrato; evidente no README; detalhe em `docs/API.md`; ~~OpenAPI a confirmar~~ → **OpenAPI 3.0.3, versão 1.0.0**, em `packages/api_contract`, prefixo `/v1`, dinheiro em reais com 2 casas (ponto 46) |
+| Login | E-mail **ou** nome de usuário; bloqueio após 5 erros por 15 min (**já na onda 1**, `429 account_locked`); sessão de 24 h; hash |
+| Tempo limite | ~~15 s~~ → **10 s** para virar "fora do ar" (ponto 47) |
+| Sem internet × fora do ar | Pelo tipo de falha, sem pacote; volta da rede por `GET /health` a cada 3 s (ponto 46) |
 | Google/Apple | Simulado com botão; ponto de extensão pronto no servidor |
 | Confirmação de e-mail | Valida o formato e aprova sempre (documentado em `docs/SIMULACOES.md`) |
 | Foto de perfil | Galeria/câmera, opcional; exceção ao princípio X a justificar no plano |
@@ -502,14 +579,18 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Popup do dia | Aleatório (50%); baseado nos pedidos ou no mais consumido |
 | Carrinho lateral | Em todas as telas de compra, menos no mapa (e durante a animação da porta, 016) |
 | Mapa | ~~Desenhado no app, sem pacote~~ → serviço de mapa **real e gratuito** consultado pelo servidor, trajeto pelas ruas, base na Praça dos Girassóis; o desenhado vira plano B (008, 2026-12-02) |
-| Dependências | Só de animação (exceções: foto de perfil, áudio e o pacote de mapa gratuito, constitution 1.2.0) |
+| Dependências | Só de animação (exceções: foto de perfil, áudio, mapa gratuito 1.2.0, salvar arquivos 1.4.0, GPS e navegação do entregador 1.7.0, `http` 1.7.1) |
+| Segurança e acesso | Todo texto de fora é não confiável (1.5.0); papéis cliente/adm/entregador conferidos no servidor (1.6.0/1.7.0) |
 | Animações | Separadas e identificadas (`docs/ASSETS.md`) |
 | Resultado do pagamento | Tela inteira (celular = xícara): café + "certo" em latte art, ou fumaça vermelha + X; dois botões; saída contínua (o líquido passa) |
 | Sons | Macios, timbre de café real e eco curto; toques `tap_<local>_<tipo>` (5 locais × 10 tipos), spec 012 |
 | Texto do fora do ar | "Nosso servidor não responde" / "Servidor indisponível"; nunca "desligado" (004 FR-015) |
 | Prévia visual vigente | `visual-nao-implementado-04` |
 
-## Ordem das specs (ordem de implementação)
+## Specs
+
+A numeração é a ordem em que foram escritas; a **ordem de implementação** está em
+`specs/ONDAS.md` (ponto 43).
 
 | # | Pasta | Feature |
 |---|---|---|
@@ -530,23 +611,35 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | 015 | `specs/015-tela-pix` | Tela do Pix: QR Code, código copia e cola com botão de copiar, prazo de 10 min, vai sozinha ao resultado; simulado; feita junto da 007 |
 | 016 | `specs/016-detalhe-pedido` | Detalhamento do pedido: 5 barras, produtos, motinha na porta, confirmação dupla da entrega; feita junto da 007 e da 008 |
 | 017 | `specs/017-cancelar-pedido` | Cancelar pedido antes de sair, com reembolso só dos produtos (10% após o preparo); feita junto da 016 |
+| 018 | `specs/018-comprovante-nota-fiscal` | Comprovante do pedido e NFC-e simulada |
+| 019 | `specs/019-avaliacao-pedido` | Avaliação do pedido e dos cafés |
+| 020 | `specs/020-notificacoes` | Notificações no app (sino na Home) |
+| 021 | `specs/021-termos-privacidade` | Termos de uso, privacidade (LGPD) e créditos |
+| 022 | `specs/022-promocoes-cupons` | Promoções e cupons de desconto |
+| 023 | `specs/023-personalizar-bebida` | Personalizar a bebida (açúcar, leite, adicionais, observação) |
+| 024 | `specs/024-adm-base` | Painel de ADM: acesso, início e auditoria |
+| 025 | `specs/025-adm-operacao` | Painel de ADM: cardápio, promoções, taxas e revisões |
+| 026 | `specs/026-adm-pessoas` | Painel de ADM: usuários e avaliações |
+| 027 | `specs/027-adm-monitoramento` | Painel de ADM: status do servidor e dashboard |
+| 028 | `specs/028-painel-entregador` | Painel do entregador (só no celular, GPS real) |
+| 029 | `specs/029-chat-entrega` | Chat entre cliente e entregador (ADM só lê) |
+| 030 | `specs/030-telas-conta-analise-bloqueio` | Inter telas de perfil em análise e bloqueado |
 
 ## Estado atual (em 2026-12-02)
 
 - Branch de trabalho: `dev`. ~~PR `dev` → `main` pendente~~ → PR #1 mesclado (`5a2b5b3`).
-- Máquina atual: `C:\Users\07115605106\project\meu-app`, `dev` em `e00717c`.
-- Feature ativa: ~~`specs/001-contrato-api`~~ → `specs/017-cancelar-pedido` (`.specify/feature.json`,
-  apontado assim para o clarify); voltar para a 001 antes do `/speckit-plan`.
+- Máquina atual: `C:\Users\07115605106\project\meu-app`, sem Flutter, Dart, Postgres, Docker,
+  Python e Node instalados.
+- Feature ativa: `specs/001-contrato-api` (`.specify/feature.json`, fora do git).
+- Onda 1 (001 base, 002 base, 003, 004) com plano, pesquisa, modelo de dados, quickstart e
+  tarefas prontos e analisados; enviados à `dev` junto com este registro (pontos 42 a 47).
 - Nenhum código de feature foi implementado ainda.
-- **Não commitado:** specs 016 e 017 (novas), ajustes nas specs 001, 002, 003, 004, 007, 008,
-  010, 012 e 013, o `CLAUDE.md` e esta linha do tempo (pontos 36 a 41). Ficam fora do git só
-  `.claude/settings.local.json` e `.specify/feature.json`.
 - O README ainda precisa receber as decisões novas (backend separado, login por e-mail ou
-  usuário, Palmas-TO, R$, seção "Contrato da API"), o que deve acontecer na primeira feature
-  implementada.
+  usuário, Palmas-TO, R$, seção "Contrato da API"), o que acontece na implementação da 001/002.
 
 ## Próximos passos
 
-1. `/speckit-plan` na 001 → `/speckit-tasks` → (`/speckit-analyze`) → `/speckit-implement`.
-2. Para cada feature seguinte, trocar `.specify/feature.json` e repetir o ciclo, na ordem
-   001 → 017 (a 013 é bônus; 014–017 são feitas junto das features que elas ajustam).
+1. Aprovação do usuário para o `/speckit-implement` da onda 1, na ordem 001 base → 002 base →
+   003 → 004 (instala Flutter e Postgres portáteis em `%USERPROFILE%\tools`).
+2. Depois, onda 2 (005, 021-A, 014-A): trocar `.specify/feature.json` e repetir o ciclo
+   plan → tasks → analyze → aprovação → implement.

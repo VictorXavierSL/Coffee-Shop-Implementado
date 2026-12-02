@@ -12,14 +12,11 @@
 no README. Use como base o que já temos."
 
 > **Ordem recomendada:** pelo princípio VI da constitution (contrato de API primeiro), esta
-> feature deve ser planejada e entregue **antes** da implementação da 002 e das features
-> 003–008, que vão implementar as rotas definidas aqui.
+> feature deve ser planejada e entregue **antes** da implementação da 002 e das ~~features
+> 003–008~~ → specs de cada onda, que vão implementar as rotas definidas aqui, em fatias.
 >
-> **Ordem de implementação das specs:** 001 contrato da API → 002 servidor mock →
-> 003 telas de estado → 004 inter telas (loading e erros previstos) → 005 autenticação →
-> 006 catálogo → 007 carrinho e pagamento →
-> 008 mapa de entrega → 009 esteira de testes → 010 tela de usuário →
-> 011 cadastro de cartões → 012 sons das telas e dos botões → 013 transições de tela (bônus).
+> ~~**Ordem de implementação das specs:** 001 → 002 → … → 013~~ → a ordem de implementação está
+> em [ONDAS.md](../ONDAS.md) (8 ondas, 2026-12-02); a numeração é só a ordem de escrita.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -53,8 +50,8 @@ O contrato descreve cada rota com requisição, respostas de sucesso, erros poss
 O servidor mock (feature 002), o simulador em memória dos testes e o app seguem exatamente esse
 documento, e uma verificação automática acusa qualquer divergência.
 
-**Why this priority**: sem contrato único, servidor, simulador e app divergem, e as features
-003–008 não conseguem ser feitas em paralelo.
+**Why this priority**: sem contrato único, servidor, simulador e app divergem, e as specs das
+ondas seguintes (~~003–008~~) não conseguem ser feitas em paralelo.
 
 **Independent Test**: alterar de propósito a resposta de uma rota no simulador e ver a
 verificação de contrato falhar, apontando a rota.

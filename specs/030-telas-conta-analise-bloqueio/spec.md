@@ -93,7 +93,8 @@ usuários, encerrar e ver "Ativa".
 **Acceptance Scenarios**:
 
 1. **Given** a ficha de uma conta ativa sem pedido ou entrega em andamento, **When** o ADM toca
-   em "Colocar em análise", escreve uma nota interna opcional e confirma a senha, **Then** a conta
+   em "Colocar em análise", escreve uma nota interna opcional (até 500
+   caracteres) e confirma a senha, **Then** a conta
    fica "Em análise" e as sessões dela são encerradas.
 2. **Given** uma conta em análise, **When** o ADM toca em "Encerrar análise", **Then** ela volta a
    "Ativa"; ou o ADM pode "Bloquear" (suspender, com motivo obrigatório).
@@ -129,9 +130,9 @@ usuários, encerrar e ver "Ativa".
   situação do perfil.
 - **FR-005**: As duas telas MUST valer para cliente, entregador e ADM, e MUST encerrar as sessões e
   esquecer a conta lembrada no aparelho.
-- **FR-006**: A 026 MUST ter "Colocar em análise" (nota interna opcional, senha do ADM, sessões
-  encerradas, recusado com pedido ou entrega em andamento e para o último ADM) e "Encerrar
-  análise", registradas na auditoria (024).
+- **FR-006**: A 026 MUST ter "Colocar em análise" (nota interna opcional, de 0 a 500
+  caracteres, senha do ADM, sessões encerradas, recusado com pedido ou entrega em andamento e
+  para o último ADM) e "Encerrar análise", registradas na auditoria (024).
 - **FR-007**: As animações MUST seguir a 003: arte original, tokens do Design System, temas claro
   e escuro, identificadores `account_review` e `account_blocked` em local separado, tocadas **uma
   vez** e paradas no quadro final (a chave para dentro da xícara; as grades fechadas), com linha do
@@ -148,7 +149,8 @@ usuários, encerrar e ver "Ativa".
 ### Key Entities
 
 - **Situação da conta** (amplia a 026): ativa, em análise (nota interna, ADM, data), bloqueada
-  (motivo, ADM, data).
+  (motivo, ADM, data). A nota interna tem até 500 caracteres (decisão de 2026-12-02,
+  revisão das ondas).
 - **Animação de estado** (amplia a 003): `account_review`, `account_blocked`.
 
 ## Success Criteria *(mandatory)*

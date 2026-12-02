@@ -252,7 +252,9 @@ mensagem de quanto tempo falta.
 - **FR-010**: Credenciais inválidas MUST gerar a mensagem genérica "Usuário ou senha
   incorretos".
 - **FR-011**: Após 5 tentativas erradas seguidas, a conta MUST ficar bloqueada para login por
-  15 minutos.
+  15 minutos. (Ondas, 2026-12-02) Já entregue na **onda 1** pela 001/002 base (`429
+  account_locked` com o tempo restante); a 005 só estende a regra ao login por usuário e às contas
+  lembradas.
 - **FR-012**: A sessão MUST expirar (validade padrão de 24 horas) e o logout MUST invalidá-la no
   servidor.
 - **FR-013**: Entradas MUST ser validadas no app (retorno imediato) e no servidor (fonte de

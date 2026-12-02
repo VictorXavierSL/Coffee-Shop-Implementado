@@ -91,7 +91,8 @@ futuro."
   estornado), além da volta da internet. As demais trocas de tela seguem a 013.
 - Identificadores das animações novas: `server_down_recover`, `server_down_retry_fail`,
   `coffee_spilled_recover`, `coffee_spilled_retry_fail`, `cup_empty_recover` e a passagem do café
-  `coffee_pass`, todos separados e substituíveis como as demais (FR-005). Tempos na 012, FR-014.
+  `coffee_pass`, e a volta da rede `no_internet_return` (nome fixado no plano, 2026-12-02), todos
+  separados e substituíveis como as demais (FR-005). Tempos na 012, FR-014.
 - Q: Como é o café passando (`coffee_pass`)? → A: **Igual ao líquido do pagamento aprovado**, que
   parece mais líquido: a frente é uma onda suave que balança de um lado para o outro, e a borda de
   trás também é ondulada e balança, com gotas pingando. Vale para todas as cenas que usam o café

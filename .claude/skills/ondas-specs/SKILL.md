@@ -19,6 +19,21 @@ foram escritas. Esta skill mantém o `ONDAS.md` e as specs coerentes entre si.
 - Trabalho só na branch `dev`; **não** commitar nem dar push sem pedido explícito.
 - Depois de mudar algo, ofereça registrar na `/linha-do-tempo`.
 
+## Parar antes do implement (OBRIGATÓRIO)
+
+- Esta skill **nunca** roda nem sugere rodar direto o `/speckit-implement`. O ciclo que ela
+  conduz ou indica vai **até** `/speckit-tasks` → `/speckit-analyze` e **para ali**.
+- Ao chegar nesse ponto, **peça aprovação** (AskUserQuestion) antes de qualquer implementação,
+  mostrando: a onda e a spec (ou parte), quantas tarefas o `tasks.md` tem, o que será instalado
+  ou executado (Flutter, Dart, Postgres, pacotes, scripts) e o que pode ser bloqueado.
+- Motivo (decisão do usuário, 2026-12-02): nesta máquina o usuário **não tem acesso de
+  administrador**. Uma implementação sem aprovação pode gastar tokens só tentando contornar
+  bloqueios (instaladores, PATH, política de execução, permissões).
+- Se um comando for bloqueado por falta de permissão, **pare e informe** o bloqueio e o comando;
+  não tente caminhos alternativos para contorná-lo sem pedir.
+- No modo `onda <N>`, a "próxima spec a planejar" termina em "pronta para pedir aprovação do
+  implement", nunca em "implementar".
+
 ## Modos
 
 - **Sem argumento** ou `analisar`: faça a análise completa (passos 1–4) e mostre o relatório.

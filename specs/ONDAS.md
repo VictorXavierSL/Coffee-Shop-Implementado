@@ -1,7 +1,7 @@
 # Ondas de implementação — Coffee Shop (Mobile II)
 
 Aprovado pelo dono do repositório em 2026-12-02. Este arquivo manda na **ordem de
-implementação**. A numeração das specs (001–023) é só a ordem em que elas foram escritas.
+implementação**. A numeração das specs (001–030) é só a ordem em que elas foram escritas.
 
 Para reanalisar, encaixar uma spec nova ou procurar incompatibilidades, use **`/ondas-specs`**.
 
