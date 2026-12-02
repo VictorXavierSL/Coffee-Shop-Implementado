@@ -152,6 +152,17 @@ continua funcionando, que a versão sobe como compatível e que o histórico reg
   - **Servidor (002):** verificação de saúde (usada para o aviso de fora do ar); operação
     explícita de demonstração para avançar o status do pedido; restauração dos dados de
     demonstração (apenas em modo de demonstração).
+  - **Detalhamento do pedido (016):** detalhe do pedido com itens e valores do momento da
+    compra; estados do pedido nas 5 etapas (confirmado, preparação, aguardando entregador, saiu
+    para entrega, na porta), "pronto para retirada" e os finais (entregue, concluído, cancelado
+    com motivo); confirmação de entrega pelo cliente ("Recebi meu café"); operações de
+    demonstração do lado do entregador (entregue, não entregue, ausente, não atendeu, recusado)
+    e consulta da fila de análise humana. A marcação do entregador MUST NOT ir ao cliente quando
+    houver divergência (016, FR-025).
+  - **Cancelar pedido (017):** cancelamento pelo cliente (idempotente, recusado a partir de
+    "Saiu para entrega" ou "Pronto para retirada"), com os valores calculados pelo servidor
+    (devolvido, taxa de entrega e taxa de cancelamento de 10%); solicitação de reembolso
+    (idempotente, pelo estorno da 007); texto das políticas de cancelamento e reembolso.
 - **FR-006**: Toda rota simulada MUST ser marcada como "Simulado" no contrato e no README, com
   link para `docs/SIMULACOES.md`.
 - **FR-007**: Rotas de leitura MUST NOT alterar estado.

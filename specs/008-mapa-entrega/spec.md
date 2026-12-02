@@ -31,6 +31,10 @@ ser uma API gratuita, usando como endereço base a Praça dos Girassóis em Palm
   **formulário da 014** (CEP, quadra, lote), e o mapa desta spec mostra o ponto para o cliente
   **confirmar ou ajustar o pino**. A área atendida é o **município de Palmas-TO** inteiro,
   incluindo o Taquaralto (substitui o raio de ~8 km).
+- Q: (016) Como o cliente chega ao mapa do pedido? → A: Pela **tela de detalhamento do pedido**
+  (016), no botão **"Acompanhar pedido"**. O mapa continua sendo uma tela própria; voltar dele
+  retorna à 016. O status do pedido segue as 5 etapas da 016 e o encerramento por confirmação
+  dupla.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -177,6 +181,11 @@ mapa de um pedido: aparece o mapa simplificado, com o aviso, e o status continua
 - **FR-016**: A exibição do mapa real é a **exceção ao princípio X** aprovada na emenda 1.2.0 da
   constitution: o `/speckit-plan` MUST justificar por escrito o pacote de mapa escolhido para o
   app (se houver) e confirmar que é gratuito e de licença livre.
+- **FR-017**: (016) O mapa de um pedido MUST ser aberto pelo botão "Acompanhar pedido" da tela
+  de detalhamento do pedido (016), e voltar MUST retornar a ela. A posição do entregador MUST
+  seguir as etapas da 016: na loja em "Pedido confirmado", "Preparação" e "Aguardando
+  entregador"; sobre o trajeto em "Saiu para entrega"; no destino em "Estamos na porta" e depois.
+  O resumo do mapa MUST mostrar o nome da etapa atual da 016.
 
 ### Key Entities
 

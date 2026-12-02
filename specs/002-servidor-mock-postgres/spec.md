@@ -136,7 +136,13 @@ usando o simulador em memória que segue o mesmo contrato.
 - **FR-011**: O README MUST conter instruções passo a passo para subir o banco, aplicar os dados
   de demonstração, iniciar o servidor, apontar o app para ele e restaurar os dados.
 - **FR-012**: Requisições de leitura MUST NOT alterar dados. O avanço de status do pedido, hoje
-  feito por uma leitura, MUST passar para uma operação explícita documentada.
+  feito por uma leitura, MUST passar para uma operação explícita documentada. (016) O avanço
+  MUST percorrer as 5 etapas do detalhamento do pedido (ou as 3 da retirada); o servidor MUST
+  ter também as operações de demonstração do entregador, a confirmação dupla com os prazos de
+  1 hora (encurtáveis no modo de demonstração), o cancelamento com estorno e a fila de análise
+  humana da 016 (FR-021 a FR-028). (017) O servidor MUST também aceitar o cancelamento pelo
+  cliente nas etapas permitidas, calcular o reembolso pela tabela da 017 (FR-006), confirmar com o
+  banco simulado e fazer o estorno quando o cliente o solicitar.
 - **FR-013**: Configurações sensíveis (senha do banco etc.) MUST vir de variáveis de ambiente,
   com um arquivo de exemplo versionado e o arquivo real fora do versionamento.
 

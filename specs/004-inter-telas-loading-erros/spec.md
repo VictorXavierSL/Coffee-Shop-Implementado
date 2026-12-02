@@ -129,6 +129,10 @@ expirada.
   | Carrinho / Pedido | Recalcular o resumo | — | Compacto no resumo |
   | Pedido | Enviar o pedido | "Enviando seu pedido…" | Tela inteira |
   | Pagamento | Aguardando o banco | "Processando pagamento…" | Tela inteira |
+  | Detalhamento do pedido (016) | Abrir o pedido | "Carregando seu pedido…" | Tela inteira |
+  | Detalhamento do pedido (016) | "Recebi meu café" | — | Compacto no botão |
+  | Cancelar pedido (017) | Enviando o cancelamento | "Cancelando seu pedido…" | Tela inteira |
+  | Cancelar pedido (017) | Solicitar reembolso | — | Compacto no botão |
   | Mapa | Carregar o mapa ou o rastreio | "Localizando seu pedido…" | Tela inteira |
   | Perfil | Enviar a foto | — | Compacto no avatar |
 
@@ -164,11 +168,18 @@ expirada.
   | Serviço de CEP gratuito não responde (014); o servidor do app está bem | **Sem tela de erro**: plano B (o cliente preenche rua e setor, pino obrigatório); **não** é a tela de fora do ar | — | Continuar |
   | Conta sem endereço tentando finalizar o pedido (014) | Aviso no carrinho, "Fazer pedido" desativado | "Cadastre seu endereço para finalizar o pedido." | Cadastrar endereço |
   | Serviço de mapa gratuito não responde ou limite atingido (008); o servidor do app está bem | **Mapa simplificado** (plano B da 008), com aviso discreto; **não** é a tela de fora do ar | "Mapa simplificado: o serviço de mapa não responde no momento." | Tentar de novo (no aviso) |
-  | Pagamento aprovado | **Resultado do pagamento** em tela inteira (`payment_success`) | "Compra concluída!" | Acompanhar pedido · Voltar ao cardápio |
+  | Pagamento aprovado | **Resultado do pagamento** em tela inteira (`payment_success`) | "Compra concluída!" | Acompanhar pedido (vai ao detalhamento do pedido, 016) · Voltar ao cardápio |
   | Pagamento recusado | **Resultado do pagamento** em tela inteira (`payment_failure`) | "Não foi possível realizar a transação." | Tentar outra forma · Voltar ao cardápio |
   | Pagamento estornado | **Resultado do pagamento** em tela inteira (`payment_failure`) | "Não foi possível concluir o pedido. O valor foi estornado." | Voltar ao carrinho · Voltar ao cardápio |
   | Pix expirado sem pagamento (015) | **Resultado do pagamento** em tela inteira (`payment_failure`) | "O Pix expirou. Nenhum valor foi cobrado." | Gerar novo Pix · Voltar ao carrinho |
   | Falha ao copiar o código Pix (015) | Mensagem curta na tela do Pix | "Não foi possível copiar. Toque e segure o código para copiar." | Copiar à mão |
+  | Falha ao atualizar o status com o detalhamento do pedido já aberto (016); o servidor voltou a responder depois | **Sem tela de erro**: mantém o último status | "Não foi possível atualizar agora." (aviso discreto) | Automática na próxima atualização |
+  | Pedido cancelado na entrega: cliente ausente / não atendeu (016) | No lugar das barras, no detalhamento do pedido | "Não encontramos você no endereço. O valor foi estornado." / "Você não atendeu o entregador. O valor foi estornado." | Voltar ao cardápio |
+  | Pedido recusado na porta (016) | No lugar das barras, no detalhamento do pedido | "Pedido recusado. Consulte nossas políticas de reembolso." | Voltar ao cardápio |
+  | Forma de pagamento não aceita (007, FR-003: só Pix, crédito e débito) | Mensagem no pagamento | "Escolha Pix ou cartão para pagar." | Escolher Pix ou cartão |
+  | Pedido cancelado pelo cliente (017) | Tela inteira **pedido cancelado** (`order_cancelled`) | "Pedido cancelado com sucesso." | Ver pedido · Voltar ao cardápio |
+  | Cancelamento recusado: o pedido já saiu para entrega (017) | Mensagem na janela de confirmação | "Seu pedido já saiu para entrega e não pode mais ser cancelado." | Fechar |
+  | Banco simulado não processou o reembolso (017) | Mensagem no detalhamento do pedido | "Não foi possível processar o reembolso agora. Tente mais tarde." | Tentar de novo |
   | Foto de perfil inválida ou grande demais | Mensagem no avatar | "Use uma foto JPG ou PNG de até 5 MB." | Escolher outra |
   | Qualquer outro erro não previsto | Tela inteira **erro** (`coffee_spilled`) | "Algo deu errado." | Tentar novamente: se der certo, o café volta para a xícara, ela se levanta e o café passa até o destino; se falhar, a xícara se levanta, balança e cai de novo (FR-014) |
 

@@ -85,11 +85,13 @@ pedido entregue e um em andamento.
 1. **Given** um cliente com pedidos, **When** ele rola até "Histórico de compras", **Then** vê os
    pedidos do mais recente ao mais antigo, com data, resumo dos itens (ex.: "Caffe Mocha M ×2 +
    1 item"), total (ex.: R$ 25,90) e status.
-2. **Given** um pedido em andamento, **When** o cliente toca nele, **Then** vai para o
-   acompanhamento da entrega (008).
-3. **Given** um pedido concluído, recusado ou estornado, **When** o cliente toca nele, **Then** vê
-   o detalhe: itens, tamanhos, valores, forma de pagamento (com os 4 últimos dígitos, se cartão),
-   endereço e status final.
+2. **Given** um pedido em andamento, **When** o cliente toca nele, **Then** vai para a tela de
+   detalhamento do pedido (016), com as 5 barras de progresso e o botão "Acompanhar pedido" para
+   o mapa (008).
+3. **Given** um pedido concluído, recusado, estornado ou cancelado na entrega, **When** o
+   cliente toca nele, **Then** vê o detalhamento do pedido (016) no estado final: itens,
+   tamanhos, valores, forma de pagamento (com os 4 últimos dígitos, se cartão), endereço e
+   status final.
 4. **Given** mais de 10 pedidos, **When** o cliente chega ao fim da lista, **Then** os próximos são
    carregados aos poucos, com o loading compacto (004).
 5. **Given** um cliente sem pedidos, **When** ele abre o histórico, **Then** aparece o estado vazio
@@ -151,8 +153,11 @@ voltar ao login.
 - **FR-008**: A tela MUST mostrar o histórico de compras do cliente, do mais recente ao mais
   antigo, com data, resumo dos itens, total em R$ (padrão brasileiro) e status, carregando 10
   pedidos por vez.
-- **FR-009**: Tocar em um pedido em andamento MUST abrir o acompanhamento (008); tocar em um
-  pedido encerrado MUST abrir o detalhe dele, sem dados de cartão além dos 4 últimos dígitos.
+- **FR-009**: Tocar em qualquer pedido do histórico MUST abrir a **tela de detalhamento do
+  pedido (016)**: em andamento, com as barras de progresso e o acesso ao mapa (008); encerrado,
+  no estado final. Sem dados de cartão além dos 4 últimos dígitos. (Antes: em andamento abria o
+  mapa direto; mudado em 2026-12-02 com a 016.) Pedidos cancelados pelo cliente (017) aparecem
+  com o status "Cancelado" e, no detalhamento, com a situação do reembolso.
 - **FR-010**: A tela MUST reunir os atalhos da conta: Favoritos, Meus cartões, Sons do app, tema
   claro/escuro e Sair, mostrando só os das features já implementadas.
 - **FR-011**: Todos os dados do perfil e do histórico MUST vir do servidor (constitution,

@@ -110,6 +110,8 @@ desligado, não ouvir nada.
   | Produto da Home → Detalhes | A foto do produto cresce até a posição nos detalhes | Sim |
   | Login → Home, Launch → Home | Esmaecer com leve aproximação | Não |
   | Resultado do pagamento, sem internet e "tentar novamente" das telas de erro | Passagem do café definida na 003 (sem mudança) | Da 012 |
+  | Detalhamento do pedido (016) ↔ mapa (008) | Avançar / voltar (padrão) | Sim |
+  | Pedido chega à porta (016) | Não é troca de tela: animação `delivery_at_door` da 003 na própria tela | Da 012 |
 
 - **FR-003**: Voltar MUST fazer o movimento inverso do avanço, inclusive pelo gesto do sistema.
 - **FR-004**: As transições MUST respeitar a preferência de reduzir movimento do aparelho.

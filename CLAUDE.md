@@ -40,7 +40,11 @@ Instruções para o Claude Code neste repositório. Valem em qualquer máquina.
   010 tela de usuário (perfil) → 011 cadastro de cartões (demonstração) →
   012 sons das telas e dos botões → 013 transições de tela (bônus, opcional) →
   014 cadastro de endereço (feito junto da 005, 007, 008 e 010) →
-  015 tela do Pix (feita junto da 007).
+  015 tela do Pix (feita junto da 007) →
+  016 detalhamento do pedido (5 barras, "Recebi meu café", confirmação dupla; feita junto da
+  007 e da 008) →
+  017 cancelar pedido (até antes de sair; reembolso só dos produtos, 10% após o preparo; feita
+  junto da 016).
 - Feature ativa: `.specify/feature.json`. Esse arquivo fica **fora do git** (padrão do
   spec-kit, porque vale só para a máquina). Numa máquina nova, crie-o com
   `{ "feature_directory": "specs/<pasta-da-feature>" }`, usando a próxima feature não

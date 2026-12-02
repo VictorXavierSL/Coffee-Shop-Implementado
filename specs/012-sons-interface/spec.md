@@ -192,7 +192,7 @@ um som seguindo `docs/ASSETS.md`.
   | `conta` | Launch, onboarding, login, criar conta | Madeira do balcão, batida suave |
   | `catalogo` | Home, detalhes, favoritos, popup do dia | Porcelana da xícara |
   | `carrinho` | Carrinho lateral e completo, pagamento | Gota de café |
-  | `entrega` | Mapa, escolha de endereço, acompanhamento | Grãos de café no saco |
+  | `entrega` | Mapa, escolha de endereço, acompanhamento, detalhamento do pedido (016) | Grãos de café no saco |
   | `perfil` | Tela de usuário, Meus cartões, Sons do app | Caneca de cerâmica fosca, abafada |
 
   | Tipo (`<tipo>`) | Exemplos | Variação |
@@ -239,6 +239,8 @@ um som seguindo `docs/ASSETS.md`.
   | `coffee_spilled_retry_fail` (tentar, falhou) | 560 a xícara fica de pé · 800 e 992 balança (porcelana tremendo) · 1200 tomba e o café derrama · 1600 cai de novo (batida) |
   | `cup_empty_recover` (voltar ao cardápio) | 0 o café começa a encher o copo (enchendo) · 900 copo cheio (tilintar) · 900 o café começa a passar · 2800 tela revelada |
   | `coffee_pass` (café passando) | Começa quando a animação de recuperação termina e dura 1900 ms (líquido passando) |
+  | `order_cancelled` (017: café derramando triste) | 0 a xícara com carinha triste começa a inclinar (porcelana rangendo baixinho) · 600 tomba (tilintar suave) · 800 o café começa a derramar devagar (líquido lento) · 1800 a poça fica completa (nota descendente suave, triste, sem soar como erro) · 2000 aparece "Pedido cancelado com sucesso." |
+  | `delivery_at_door` (016: café passando com a motinha) | 0 o café e a motinha começam a passar (líquido passando, mais o ronco baixo da moto) · 750 e 950 a motinha cruza o meio da tela (buzininha "bi-bi", macia) · 1900 o café termina de passar e aparece "Seu café está na porta!" (o som termina) |
 
 - **FR-015**: A sincronia MUST ter **teste automatizado**: para cada linha da FR-014, o teste lê
   os tempos da animação (atraso, duração e keyframes) e os instantes agendados pelo som, de forma

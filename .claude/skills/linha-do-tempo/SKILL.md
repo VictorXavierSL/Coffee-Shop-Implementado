@@ -192,6 +192,8 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
     "Voltar ao cardápio".
   - Entrada e saída são **um movimento contínuo**: depois do toque, o líquido ou a fumaça
     continua subindo e passa pela tela, com a borda de trás ondulada revelando o destino.
+  - **Obs:** o destino de "Acompanhar pedido" foi alterado no ponto 38 (vai à tela de
+    detalhamento do pedido, 016, e não direto ao mapa).
 - A 004 recebeu a nota e as ações novas no catálogo (FR-005), com a linha de pagamento aprovado.
 - Criada a prévia **`/visual-nao-implementado-02`** com essas telas e com o café fumegante no
   "processando pagamento". A 01 não foi alterada.
@@ -203,6 +205,7 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
   como **010**, depois de todas, sem renumerar.
 - Para não contrariar a 007, o cartão salvo guarda só bandeira, 4 últimos dígitos, nome e
   validade; o CVV é pedido a cada compra. A FR-012 da 007 recebeu essa exceção.
+- **Obs:** numeração alterada no ponto 24 (esta spec virou a **011**).
 
 ### 2026-11-27 — 22. Spec 011: sons e nova animação de erro
 - `/speckit-specify` criou a **011 — Sons das telas de animação e dos botões**: cada tela de
@@ -213,6 +216,8 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
   plano, como a foto de perfil); número **011**, depois de todas.
 - A tela "algo deu errado" passa a mostrar a **xícara caindo e derramando o café**, registrado na
   003 (mesmo identificador `coffee_spilled`).
+- **Obs:** alterado nos pontos 24 (esta spec virou a **012**) e 27 (sons macios por local e tipo;
+  o som do fora do ar virou xícara caindo + letreiro dando choque).
 
 ### 2026-11-27 — 23. Tela de sem internet (clarify da 003 e da 004)
 - Nova inter tela **`no_internet`**, separada do fora do ar do servidor: uma xícara cujo vapor
@@ -223,11 +228,15 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 - Prioridade na 004 (FR-008): **sem internet > fora do ar** > sessão expirada > … O catálogo
   separou "aparelho sem internet" de "servidor não responde".
 - Som (011): chiado de vapor que se apaga e volta junto com o líquido.
+- **Obs:** alterado no ponto 27 (na volta da rede, um "plin" por arco e um "plin" maior; o
+  chiado fica só na perda).
 
 ### 2026-11-27 — 24. Spec 010: tela de usuário e renumeração
 - `/speckit-specify` criou a **010 — Tela de usuário (perfil)**: a foto fica no centro, dentro de
   uma caneca de café vista de cima (iniciais quando não há foto); abaixo, os dados e o
   **histórico de compras** (10 por vez, com detalhe ou acompanhamento do pedido).
+  **Obs:** alterado nos pontos 38 e 39 (todo pedido do histórico abre o detalhamento da 016; o
+  status "Cancelado" entrou com a 017).
 - Pode editar: nome, nome de usuário, foto, endereço de entrega padrão (mapa da 008), e-mail
   (confirmação simulada) e senha (pede a senha atual). Atalhos: Favoritos, Meus cartões, Sons do
   app, tema e Sair.
@@ -340,6 +349,8 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
   mapa fora).
 - Assumido, a confirmar no plano: coordenadas da loja (-10,1845, -48,3336), área de ~8 km, 5 s
   para cair no plano B, dados do OpenStreetMap como candidato. GPS do aparelho fora do escopo.
+- **Obs:** alterado nos pontos 33 (área = município de Palmas) e 38 (o mapa é aberto pelo
+  "Acompanhar pedido" da 016, e o entregador se posiciona pelas 5 etapas).
 
 ### 2026-12-02 — 33. Spec 014: cadastro de endereço e constitution 1.3.0
 - `/speckit-specify` criou a **014 — Cadastro de endereço**: tela com CEP, rua/avenida, setor,
@@ -387,6 +398,80 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 - 005: US5 e US6 novas, FR-017 a FR-023, SC-006 a SC-008, entidades e edge case de sessão
   expirada. 004: 401 leva à tela de senha; duas linhas de erro da recuperação.
 
+### 2026-12-02 — 36. Nova máquina: repositório em `project\meu-app`
+- O branch `dev` (`e00717c`) foi baixado em `C:\Users\07115605106\project\meu-app`, que já tinha
+  uma instalação limpa do spec-kit (1.4.1.dev0, constitution vazia). Decisão do usuário: ficar
+  com as versões do repositório (1.4.5); os 29 arquivos locais foram guardados antes num backup
+  temporário.
+- A pasta fica dentro de outro repositório git (`project`), que não foi alterado.
+
+### 2026-12-02 — 37. Análise das telas que podem entrar (só sugestão)
+- A pedido do usuário, sem alterar nada: as telas que nenhuma spec cobria. Alta: cancelar pedido,
+  resultado da busca / "nenhum café encontrado", comprovante do pedido, "Sobre e créditos" (exigida
+  pelas licenças do mapa e dos sons). Média: avaliar a entrega, notificações, a loja (horário),
+  termos e privacidade. Baixa (bônus): promoções/cupom, fidelidade, personalizar a bebida.
+- Destas, viraram specs: o **detalhamento do pedido** (38) e o **cancelar pedido** (39).
+
+### 2026-12-02 — 38. Spec 016: tela de detalhamento do pedido
+- `/speckit-specify` criou a **016 — Tela de detalhamento do pedido**, à parte do mapa: lista de
+  produtos como nos apps de compra (foto, tamanho com ml, quantidade, preço do momento da compra)
+  e resumo em R$ (pagamento com 4 últimos dígitos, endereço, número e data).
+- No topo, **5 barras sequenciais**: Pedido confirmado → Preparação → Aguardando entregador →
+  Saiu para entrega → Estamos na porta; atualizam sozinhas em até 10 s. Retirada: **3 barras**
+  (confirmado → preparação → pronto para retirada).
+- Na porta: animação **`delivery_at_door`** (o café passando com uma **motinha**) e **buzininha**,
+  com "Seu café está na porta!", uma vez por pedido.
+- Botão **"Acompanhar pedido"** leva ao mapa da 008 (que continua sendo tela própria); botão
+  **"Chat (em breve)"** desativado (o chat e o painel dos ADMs da loja ainda em validação).
+- **Confirmação dupla da entrega** (decisão do usuário): o cliente toca em "Recebi meu café" e o
+  entregador confirma do lado dele (simulado no servidor nesta versão). Concluído quando os dois
+  confirmam; o entregador marcando "entregue" o cliente vê (outra pessoa pode ter recebido);
+  divergência → **"validação humana necessária"** (painel de ADM a definir), e o cliente não vê
+  a marcação do entregador. Prazos: entregador sem resposta por 1 h depois do cliente → conclui
+  só com o cliente; ninguém confirma em 1 h na porta → entregue.
+- Entregador marca **cliente ausente** ou **não atendeu** → cancelado, estornado e o cliente vê o
+  motivo; **recusado** na porta (só o entregador marca) → "Pedido recusado. Consulte nossas
+  políticas de reembolso." Fila de análise: divergência → não recebido → aguardando confirmação.
+- Assumido: só o entregador confirmou e o cliente não confirma em 1 h → concluído; prazos
+  encurtáveis no modo de demonstração; ronco baixo de moto junto da buzininha.
+- Ajustadas: 001 (estados e rotas), 002 (avanço pelas 5 etapas, prazos, fila), 003 ("Acompanhar
+  pedido" vai à 016; `delivery_at_door`), 004 (loading e mensagens), 007 (depois do pagamento vai
+  à 016), 008 (FR-017: aberto pela 016, entregador por etapa), 010 (todo pedido do histórico abre
+  a 016), 012 (marcos da `delivery_at_door`) e 013 (016 ↔ mapa). `CLAUDE.md` com a 016.
+
+### 2026-12-02 — 39. Spec 017: cancelar pedido
+- `/speckit-specify` criou a **017 — Cancelar pedido**, com a 016 como prioridade nas divergências
+  (a 016 deixava o cancelamento pelo cliente fora do escopo; agora é definido aqui).
+- Botão **"Cancelar pedido"** no detalhamento só enquanto o pedido não está em rota: entrega em
+  confirmado, preparação e aguardando entregador; retirada em confirmado e preparação. Janela de
+  confirmação com os valores; animação própria **`order_cancelled`** (xícara com carinha triste
+  derramando devagar, sem parecer erro) e "Pedido cancelado com sucesso."
+- Reembolso **só dos produtos**, calculado pelo servidor: confirmado → 100%; depois que o preparo
+  começa → **90%** (taxa de cancelamento de 10%); na entrega, a **taxa de entrega nunca volta**.
+  Quando o banco simulado confirma o cancelamento, aparece "Solicitar reembolso de R$ X", pelo
+  estorno da 007 (idempotente).
+- Aviso antes de "Fazer pedido" (007, FR-014) e texto de **Políticas de cancelamento e
+  reembolso**, aberto pelo aviso, pela confirmação e pelo "Pedido recusado" da 016.
+- Ajustadas: 001, 002, 003 (`order_cancelled`), 004, 007, 010 (status "Cancelado"), 012 (marcos)
+  e 016 (FR-030). `CLAUDE.md` com a 017.
+
+### 2026-12-02 — 40. Clarify da 017: dinheiro só na retirada
+- Decisão do usuário: dinheiro **só para retirada na loja**, porque cobrar na porta um pedido que
+  pode ser recusado gera transtornos. Ajustadas a 017 (FR-009), a 007 (US3, FR-003 e nova seção de
+  clarificações) e a 004.
+- **Obs:** substituída no ponto 41.
+
+### 2026-12-02 — 41. Pesquisa sobre pedido não retirado e dinheiro removido
+- Pesquisa pedida pelo usuário (pedido preparado que o cliente não busca, pago em dinheiro). Não
+  achei discussões de devs sobre esse caso exato; o mercado usa: só pagamento online (ChowNow,
+  99Food, Square Online), pré-autorização no cartão (expira rápido e exige cobrar pelo sistema),
+  preparar só quando o cliente está chegando, ou anular sem cobrar (prejuízo da loja).
+- Decisão do usuário: **retirar o dinheiro das formas de pagamento**. Ficam **Pix, crédito e
+  débito**, sempre pagos no app; todo cancelamento tem reembolso e a taxa de 10% sempre pode ser
+  aplicada. Ajustadas: 007 (US3, FR-003, premissas), 017 (FR-009, US2) e 004.
+- O código atual (modelo do Figma) ainda tem o texto fixo "Dinheiro/Carteira" (cena `order`,
+  `MockApiClient`, um teste do core e `docs/API.md`); será trocado na implementação da 001/007.
+
 ---
 
 ## Decisões vigentes
@@ -403,7 +488,10 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Google/Apple | Simulado com botão; ponto de extensão pronto no servidor |
 | Confirmação de e-mail | Valida o formato e aprova sempre (documentado em `docs/SIMULACOES.md`) |
 | Foto de perfil | Galeria/câmera, opcional; exceção ao princípio X a justificar no plano |
-| Pagamento | Pix, crédito, débito, dinheiro; pendente → aprovado/recusado → estornado; idempotência |
+| Pagamento | ~~Pix, crédito, débito, dinheiro~~ → **Pix, crédito e débito**, sempre no app (sem dinheiro); pendente → aprovado/recusado → estornado; idempotência. **Obs:** alterado nos pontos 40 e 41 |
+| Detalhamento do pedido | Tela própria (016): 5 barras (3 na retirada), lista de produtos, "Acompanhar pedido" → mapa, "Chat (em breve)" desativado, motinha + buzininha na porta |
+| Confirmação de entrega | Dupla (cliente "Recebi meu café" + entregador); divergência → validação humana; prazos de 1 h; ausente/não atendeu/recusado → cancelado com estorno (016) |
+| Cancelamento pelo cliente | Até antes de sair (entrega) ou de ficar pronto (retirada); reembolso só dos produtos: 100% antes do preparo, 90% depois; taxa de entrega não volta (017) |
 | Cenários de pagamento | Produtos "sempre aprova" e "sempre recusa"; demais com 80% de aprovação |
 | Moeda | Real (R$), obrigatório |
 | Dados de demonstração | Palmas-TO; loja na Praça dos Girassóis |
@@ -412,7 +500,7 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Grão | Nome, origem, saco de grão; amargor, doçura, acidez e corpo de 0 a 5 em grãos claro → escuro |
 | Avaliações | Qualquer cliente avalia qualquer café; uma por café, editável |
 | Popup do dia | Aleatório (50%); baseado nos pedidos ou no mais consumido |
-| Carrinho lateral | Em todas as telas de compra, menos no mapa |
+| Carrinho lateral | Em todas as telas de compra, menos no mapa (e durante a animação da porta, 016) |
 | Mapa | ~~Desenhado no app, sem pacote~~ → serviço de mapa **real e gratuito** consultado pelo servidor, trajeto pelas ruas, base na Praça dos Girassóis; o desenhado vira plano B (008, 2026-12-02) |
 | Dependências | Só de animação (exceções: foto de perfil, áudio e o pacote de mapa gratuito, constitution 1.2.0) |
 | Animações | Separadas e identificadas (`docs/ASSETS.md`) |
@@ -440,14 +528,19 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | 013 | `specs/013-transicoes-telas` | Transições entre telas com som (**bônus, opcional**) |
 | 014 | `specs/014-cadastro-endereco` | Cadastro de endereço (CEP, quadra, lote + pino), obrigatório no 1º login e para finalizar; só Palmas-TO; feito junto da 005/007/008/010 |
 | 015 | `specs/015-tela-pix` | Tela do Pix: QR Code, código copia e cola com botão de copiar, prazo de 10 min, vai sozinha ao resultado; simulado; feita junto da 007 |
+| 016 | `specs/016-detalhe-pedido` | Detalhamento do pedido: 5 barras, produtos, motinha na porta, confirmação dupla da entrega; feita junto da 007 e da 008 |
+| 017 | `specs/017-cancelar-pedido` | Cancelar pedido antes de sair, com reembolso só dos produtos (10% após o preparo); feita junto da 016 |
 
-## Estado atual (em 2026-11-27)
+## Estado atual (em 2026-12-02)
 
 - Branch de trabalho: `dev`. ~~PR `dev` → `main` pendente~~ → PR #1 mesclado (`5a2b5b3`).
-- Feature ativa: `specs/001-contrato-api` (`.specify/feature.json`).
+- Máquina atual: `C:\Users\07115605106\project\meu-app`, `dev` em `e00717c`.
+- Feature ativa: ~~`specs/001-contrato-api`~~ → `specs/017-cancelar-pedido` (`.specify/feature.json`,
+  apontado assim para o clarify); voltar para a 001 antes do `/speckit-plan`.
 - Nenhum código de feature foi implementado ainda.
-- Tudo commitado e enviado ao GitHub. Ficam fora do git só `.claude/settings.local.json` e
-  `.specify/feature.json`.
+- **Não commitado:** specs 016 e 017 (novas), ajustes nas specs 001, 002, 003, 004, 007, 008,
+  010, 012 e 013, o `CLAUDE.md` e esta linha do tempo (pontos 36 a 41). Ficam fora do git só
+  `.claude/settings.local.json` e `.specify/feature.json`.
 - O README ainda precisa receber as decisões novas (backend separado, login por e-mail ou
   usuário, Palmas-TO, R$, seção "Contrato da API"), o que deve acontecer na primeira feature
   implementada.
@@ -456,4 +549,4 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 
 1. `/speckit-plan` na 001 → `/speckit-tasks` → (`/speckit-analyze`) → `/speckit-implement`.
 2. Para cada feature seguinte, trocar `.specify/feature.json` e repetir o ciclo, na ordem
-   001 → 013 (a 013 é bônus).
+   001 → 017 (a 013 é bônus; 014–017 são feitas junto das features que elas ajustam).

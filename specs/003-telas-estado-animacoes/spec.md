@@ -94,6 +94,15 @@ futuro."
   parece mais líquido: a frente é uma onda suave que balança de um lado para o outro, e a borda de
   trás também é ondulada e balança, com gotas pingando. Vale para todas as cenas que usam o café
   passando (tentar novamente nas telas de erro e volta da internet).
+- Q: (016, 2026-12-02) Para onde vai "Acompanhar pedido" do pagamento aprovado? → A: Para a
+  **tela de detalhamento do pedido** (016), que tem o seu próprio "Acompanhar pedido" para o
+  mapa (008). A 016 também usa uma variação do café passando, **`delivery_at_door`**: a mesma
+  onda com uma **motinha** andando sobre ela, quando o pedido chega à porta, seguida de "Seu café
+  está na porta!". É separada e substituível como as demais (FR-005); tempos na 012, FR-014.
+- Q: (017, 2026-12-02) Qual animação o cancelamento do pedido usa? → A: Uma própria,
+  **`order_cancelled`**: a xícara com carinha triste tomba devagar e derrama o café, sem a queda
+  do erro `coffee_spilled`, para não parecer falha. Tela inteira, termina com "Pedido cancelado
+  com sucesso." e os botões "Ver pedido" e "Voltar ao cardápio". Tempos na 012, FR-014.
 
 ## User Scenarios & Testing *(mandatory)*
 

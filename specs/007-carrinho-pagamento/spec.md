@@ -14,6 +14,18 @@ banco/gateway devolver a resposta para exibir o resultado e, se der problema, j�
 reembolso. O resultado é aleatório, mas alguns produtos sempre dão erro para demonstrar e outros
 sempre dão certo (o certo é a prioridade); isso fica na documentação, junto com como tirar."
 
+## Clarifications
+
+### Session 2026-12-02
+
+- Q: (clarify da 017) O pagamento em dinheiro vale para entrega? → A: ~~Não, só para retirada
+  na loja~~ → substituída pela resposta abaixo.
+- Q: (2026-12-02, depois da pesquisa sobre pedidos não retirados) O dinheiro continua na
+  retirada? → A: **Não. O dinheiro sai das formas de pagamento.** Na entrega, cobrar na porta um
+  pedido que pode ser recusado gera transtornos; na retirada, o cliente que não aparece deixa o
+  café pronto sem como cobrar a taxa sem cobrar pelo sistema. Formas aceitas: **Pix, crédito e
+  débito**, sempre pagas no app (US3, FR-003).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Pagar e receber a confirmação do banco (Priority: P1)
@@ -33,7 +45,8 @@ tentar de novo ou trocar a forma de pagamento.
 1. **Given** um carrinho com itens, **When** o cliente confirma o pagamento, **Then** vê
    "Processando pagamento" até a resposta do banco simulado.
 2. **Given** a resposta "aprovado", **When** ela chega, **Then** o pedido é confirmado, a
-   confirmação de sucesso aparece e o cliente segue para o acompanhamento.
+   confirmação de sucesso aparece e o cliente segue para o acompanhamento, que é a tela de
+   detalhamento do pedido (016), com as 5 barras de progresso e o acesso ao mapa (008).
 3. **Given** a resposta "recusado", **When** ela chega, **Then** a mensagem de falha aparece,
    nenhum pedido é confirmado e o carrinho é mantido.
 4. **Given** o banco aprovou mas a confirmação do pedido falhou depois, **When** isso acontece,
@@ -69,7 +82,8 @@ tela completa com os mesmos itens.
 
 ### User Story 3 - Formas de pagamento diversas (Priority: P2)
 
-O cliente escolhe entre Pix, cartão de crédito, cartão de débito e dinheiro na entrega. Para
+O cliente escolhe entre Pix, cartão de crédito e cartão de débito, sempre pagos no app, na
+entrega e na retirada (sem dinheiro, 2026-12-02). Para
 cartão, informa dados fictícios de demonstração; para Pix, vê a tela do Pix da **015** (QR Code,
 código "copia e cola" com botão de copiar e prazo), que vai sozinha para o resultado.
 
@@ -84,8 +98,8 @@ demonstração documentados.
    ou instruções daquela forma.
 2. **Given** dados de cartão com formato inválido, **When** ele confirma, **Then** vê qual campo
    está errado antes de enviar.
-3. **Given** "dinheiro na entrega", **When** ele confirma, **Then** o pedido é confirmado sem
-   etapa de banco, com o campo opcional "troco para".
+3. **Given** a tela de pagamento, com entrega ou retirada, **When** o cliente vê as formas de
+   pagamento, **Then** aparecem só Pix, cartão de crédito e cartão de débito (não há dinheiro).
 
 ---
 
@@ -130,8 +144,11 @@ seguir as instruções de remoção para desligar a simulação.
   exceto no mapa interativo, com acesso à tela completa do pedido.
 - **FR-002**: O carrinho MUST ser mantido no servidor por conta; valores (subtotal, taxas,
   descontos, total) MUST ser calculados pelo servidor.
-- **FR-003**: O sistema MUST suportar Pix, cartão de crédito, cartão de débito e dinheiro na
-  entrega, todos simulados, sem gateway real.
+- **FR-003**: O sistema MUST suportar **Pix, cartão de crédito e cartão de débito**, todos
+  simulados, sem gateway real, sempre pagos no app. O servidor MUST recusar qualquer outra forma
+  de pagamento. (~~dinheiro na entrega~~ → ~~dinheiro só na retirada~~ → **sem dinheiro**,
+  2026-12-02: evita cobrar na porta um pedido recusado e o café pronto não retirado sem como
+  cobrar a taxa.)
 - **FR-004**: O pedido MUST ser confirmado somente após a resposta do banco simulado.
 - **FR-005**: O pagamento MUST seguir os estados: pendente → aprovado ou recusado; aprovado →
   estornado quando algo falha depois da aprovação.
@@ -155,6 +172,11 @@ seguir as instruções de remoção para desligar a simulação.
   endereço para finalizar o pedido" com o botão "Cadastrar endereço" (014) e desativar "Fazer
   pedido"; depois de salvar, o cliente volta ao carrinho com os mesmos itens (decisão do usuário,
   2026-12-02).
+- **FR-014**: (017) A tela completa do pedido MUST mostrar, acima de "Fazer pedido", o aviso de
+  cancelamento: com entrega, "Se você cancelar, a taxa de entrega não será reembolsada. Depois
+  que o preparo começar, 10% do valor dos produtos fica retido."; para retirada, só a parte dos
+  10%. O aviso MUST ter o link "Políticas de cancelamento e reembolso" (017, FR-010 e FR-011). O
+  estorno desta spec também é usado no reembolso do cancelamento.
 
 ### Key Entities
 
@@ -181,8 +203,16 @@ seguir as instruções de remoção para desligar a simulação.
 ## Assumptions
 
 - Depende das features 002 (servidor) e 005 (conta logada) e usa o catálogo da 006.
-- Formas de pagamento adotadas: Pix, crédito, débito e dinheiro (padrão no Brasil).
+- Formas de pagamento adotadas: Pix, crédito e débito. O dinheiro foi retirado por decisão do
+  usuário em 2026-12-02 (clarify da 017 e pesquisa sobre pedidos não retirados).
+- O código atual (modelo do Figma) usa o texto fixo "Dinheiro/Carteira" na cena `order`, no
+  `MockApiClient`, num teste do core e nos exemplos de `docs/API.md`; ele MUST ser trocado
+  quando a 001 e esta feature forem implementadas.
 - Tempo simulado de resposta do banco: 1 a 3 segundos; tempo limite: 15 segundos.
 - A tela completa do pedido estende a cena `order` existente (entrega/retirada, endereço,
   itens, desconto, resumo).
-- O fluxo de estorno foi recomendado e aprovado pelo usuário em 2026-11-27.
+- O fluxo de estorno foi recomendado e aprovado pelo usuário em 2026-11-27. A 016 (2026-12-02)
+  reaproveita esse estorno quando o pedido é cancelado na entrega (cliente ausente, não atendeu
+  ou recusado).
+- (016) Depois do pagamento aprovado, o pedido segue para a tela de detalhamento do pedido; a
+  cena `order` continua sendo a tela completa do pedido antes do pagamento.
