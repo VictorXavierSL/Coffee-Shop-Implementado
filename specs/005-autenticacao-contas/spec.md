@@ -254,7 +254,12 @@ mensagem de quanto tempo falta.
 - **FR-011**: Após 5 tentativas erradas seguidas, a conta MUST ficar bloqueada para login por
   15 minutos. (Ondas, 2026-12-02) Já entregue na **onda 1** pela 001/002 base (`429
   account_locked` com o tempo restante); a 005 só estende a regra ao login por usuário e às contas
-  lembradas.
+  lembradas. (Lições de sistemas semelhantes, 2026-12-02 — 001 research R11) A contagem é pelo
+  identificador digitado, **exista a conta ou não**, com a mesma resposta e o mesmo tempo; no
+  login por usuário, e-mail e usuário da mesma conta MUST somar no mesmo contador. **A decidir no
+  plano da 005 (com o dono):** onde a "conta lembrada" guarda a sessão — no web, `localStorage`
+  pode ser lido por script injetado (opções: só memória, cookie `HttpOnly` ou armazenamento seguro
+  no celular) — e se entra um limite por IP contra o bloqueio proposital de contas alheias.
 - **FR-012**: A sessão MUST expirar (validade padrão de 24 horas) e o logout MUST invalidá-la no
   servidor.
 - **FR-013**: Entradas MUST ser validadas no app (retorno imediato) e no servidor (fonte de

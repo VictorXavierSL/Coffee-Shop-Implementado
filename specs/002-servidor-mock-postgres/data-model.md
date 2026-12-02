@@ -16,13 +16,27 @@ Migração `server/migrations/001_base.sql`:
 | `email` | `TEXT NOT NULL UNIQUE` | minúsculo, até 254 |
 | `username` | `TEXT NOT NULL UNIQUE` | 3–20 (login por usuário na 005) |
 | `password_hash` | `TEXT NOT NULL` | bcrypt; nunca sai em resposta nem log |
-| `failed_attempts` | `INT NOT NULL DEFAULT 0` | senhas erradas seguidas (zera no login certo) |
-| `locked_until` | `TIMESTAMPTZ NULL` | fim do bloqueio de 15 min (limite de tentativas) |
 | `role` | `TEXT NOT NULL DEFAULT 'cliente'` | `CHECK (role IN ('cliente','adm','entregador'))` |
 | `avatar_url` | `TEXT NULL` | |
 | `address_title` | `TEXT NULL` | 1–60 |
 | `address_line` | `TEXT NULL` | 1–160 |
 | `member_since` | `TIMESTAMPTZ NOT NULL` | |
+
+## login_attempts
+
+Limite de tentativas contado pelo **e-mail digitado**, exista a conta ou não (001 research R11 L2).
+~~Colunas `users.failed_attempts` e `users.locked_until`~~ → esta tabela (2026-12-02, decisão do
+dono: a conta não pode revelar se existe).
+
+| Coluna | Tipo | Regras |
+|---|---|---|
+| `identifier` | `TEXT PK` | e-mail normalizado (minúsculo, sem espaços), até 254 |
+| `failed_attempts` | `INT NOT NULL DEFAULT 0` | senhas erradas seguidas; zera no login certo e no fim do bloqueio |
+| `locked_until` | `TIMESTAMPTZ NULL` | fim do bloqueio de 15 min |
+| `updated_at` | `TIMESTAMPTZ NOT NULL DEFAULT now()` | linhas sem bloqueio e sem uso há 24 h são apagadas na subida e no reset |
+
+Atualização: `INSERT … ON CONFLICT (identifier) DO UPDATE SET failed_attempts = … + 1 …
+RETURNING` (atômico, não perde contagem em requisições simultâneas).
 
 ## sessions
 
@@ -94,6 +108,21 @@ Shop — Praça dos Girassóis`, `courier_name = Carlos Lima`, `courier_phone = 
 `unit_price NUMERIC(10,2)`, `PRIMARY KEY (order_id, line)`. Nome e preço copiados no momento da
 compra.
 
+## idempotency_keys
+
+Pedido idempotente (001 research R11 L1; 001 data-model: IdempotencyRecord).
+
+| Coluna | Tipo | Regras |
+|---|---|---|
+| `user_id` | `TEXT NOT NULL REFERENCES users ON DELETE CASCADE` | |
+| `key` | `TEXT NOT NULL` | `^[A-Za-z0-9_-]{16,64}$` |
+| `request_hash` | `TEXT NOT NULL` | SHA-256 do corpo normalizado |
+| `order_id` | `TEXT NOT NULL REFERENCES orders ON DELETE CASCADE` | |
+| `created_at` | `TIMESTAMPTZ NOT NULL DEFAULT now()` | válida por 24 h |
+
+`PRIMARY KEY (user_id, key)`. Gravada **na mesma transação** do pedido; uma segunda requisição
+simultânea com a mesma chave espera a primeira (trava do índice único) e devolve o mesmo pedido.
+
 ## schema_migrations
 
 `version TEXT PK`, `applied_at TIMESTAMPTZ NOT NULL DEFAULT now()`.
@@ -107,8 +136,12 @@ compra.
 - **Pedido**: produto inexistente ou quantidade inválida → `422 invalid_item`; tamanho que o
   produto não tem → `422 invalid_size`; produto indisponível → `422 product_unavailable`;
   entrega sem endereço → `422 address_required`; sem itens → `400 empty_cart`.
-- **Status**: só `POST /demo/orders/{id}/advance` muda (máquina da
-  [001 data-model](../001-contrato-api/data-model.md#orderstatus-base--transições)); o tempo
+  Chave de idempotência: sem chave/fora do formato → `400 validation_error`; mesma chave e mesmo
+  `request_hash` → o mesmo pedido (`201`, `Idempotent-Replayed: true`); mesma chave com outro
+  hash → `422 idempotency_key_reused`.
+- **Status**: só `POST /demo/orders/{id}/advance` muda (com `SELECT … FOR UPDATE` do pedido e
+  revalidação da transição depois da trava — 001 research R11 L6), seguindo a máquina da
+  [001 data-model](../001-contrato-api/data-model.md#orderstatus-base--transições); o tempo
   estimado começa em 10 min (entrega) ou 5 min (retirada) e cai 3 min por etapa (mínimo 1; 0 em
   `delivered`).
 

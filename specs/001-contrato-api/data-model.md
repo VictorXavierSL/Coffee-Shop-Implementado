@@ -19,7 +19,7 @@ Entidades **do contrato** (o que trafega no JSON). As tabelas do Postgres ficam 
 |---|---|---|
 | `error.code` | string | estável, `snake_case`, da tabela de erros |
 | `error.message` | string | em português, legível, sem detalhes internos |
-| `error.details` | objeto | ausente | opcional; `fields: [{ field, rule }]` no `validation_error`; `retryAfterSeconds` (inteiro ≥ 0) no `account_locked` || ausente | opcional; `fields: [{ field, rule }]` no `validation_error` |
+| `error.details` | objeto ou ausente | opcional; `fields: [{ field, rule }]` no `validation_error`; `retryAfterSeconds` (inteiro ≥ 0) no `account_locked` |
 
 ## Versão do contrato
 
@@ -49,11 +49,12 @@ Nunca vão na resposta: senha, hash, token de outros, dados de cartão.
 
 | Regra | Valor |
 |---|---|
+| Contado por | e-mail digitado, normalizado (minúsculo, sem espaços), **exista a conta ou não** (research R11, L2) |
 | Senhas erradas seguidas para bloquear | 5 |
 | Duração do bloqueio | 15 minutos |
 | Resposta durante o bloqueio | `429 account_locked`, `details.retryAfterSeconds` |
 | Zera o contador | login certo fora do bloqueio, ou fim do bloqueio |
-| E-mail inexistente | sempre `401 invalid_credentials`, sem bloqueio |
+| E-mail inexistente | ~~sempre `401 invalid_credentials`, sem bloqueio~~ → `401 invalid_credentials` e conta tentativa igual a um e-mail real; bcrypt falso para o tempo ser igual (2026-12-02, dono) |
 
 ### Session (resposta de login)
 
@@ -104,6 +105,7 @@ Grão, perfil sensorial e ml chegam com a 006 (onda 3).
 
 | Campo | Tipo | Regras |
 |---|---|---|
+| `Idempotency-Key` (cabeçalho, só pedido) | string | `^[A-Za-z0-9_-]{16,64}$`, obrigatório; gerada pelo app por tentativa de compra e reutilizada nas repetições (research R11, L1) |
 | `deliveryType` | `deliver` \| `pick_up` | |
 | `items[]` | `{ productId: Id, size: SizeCode, quantity: 1–20 }` | 1–30 itens |
 | `paymentMethod` (só pedido) | `pix` \| `credit` \| `debit` | sem dinheiro; processamento real na 007 (onda 4) |
@@ -135,6 +137,15 @@ Grão, perfil sensorial e ml chegam com a 006 (onda 3).
 | `createdAt` | DateTime | |
 | `estimatedMinutes` | integer | ≥ 0 |
 | `courier` | `{ name, phone }` \| null | fictício de Palmas-TO; `null` na retirada |
+
+### IdempotencyRecord (só no servidor, não trafega)
+
+| Campo | Regra |
+|---|---|
+| `key` + `userId` | únicos juntos; a mesma chave de outro cliente não colide |
+| `requestHash` | SHA-256 do corpo normalizado; diferente com a mesma chave → `422 idempotency_key_reused` |
+| `orderId` | pedido criado; a repetição devolve este pedido com `201` e `Idempotent-Replayed: true` |
+| validade | 24 h |
 
 ### OrderStatus (base) — transições
 

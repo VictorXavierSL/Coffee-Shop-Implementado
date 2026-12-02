@@ -48,7 +48,9 @@ partes da FR-012 marcadas (016)…(030) entram nas suas ondas.
 - **Decision**: duas formas documentadas no README:
   1. **Portátil (recomendada nesta máquina)**: zip oficial de binários do Postgres para
      Windows extraído em `%USERPROFILE%\tools\pgsql`; `initdb -D %USERPROFILE%\tools\pgdata -U
-     coffee -A scram-sha-256 --pwfile=...`, `pg_ctl -D ... -l pg.log start`, `createdb`.
+     coffee -A scram-sha-256 -E UTF8 --locale=C --pwfile=...`, `pg_ctl -D ... -l pg.log start`,
+     `createdb`. UTF-8 explícito: no Windows o padrão vem do sistema (ex.: WIN1252) e quebra
+     acentos — ver S11.
      Nada é instalado no sistema, nada pede administrador.
   2. **Instalado** (quem tem o Postgres no sistema).
   3. **Sugestão**: `docker-compose.yml` opcional com o Postgres, para quem já usa Docker
@@ -77,7 +79,10 @@ partes da FR-012 marcadas (016)…(030) entram nas suas ondas.
   (decisão do dono, 2026-12-02): 5 senhas erradas seguidas → `locked_until = now() + 15 min` e
   `429 account_locked` com `details.retryAfterSeconds`; atualização atômica
   (`UPDATE … SET failed_attempts = failed_attempts + 1 … RETURNING`) para não perder contagem em
-  requisições simultâneas; e-mail inexistente não cria bloqueio. A 005 só amplia.
+  requisições simultâneas; ~~e-mail inexistente não cria bloqueio~~ → contagem na tabela
+  `login_attempts` pelo **e-mail digitado**, exista a conta ou não, e bcrypt contra um hash falso
+  (gerado na subida) quando o e-mail não existe, para o tempo ser igual (2026-12-02, decisão do
+  dono — S11). A 005 só amplia.
 
 ## S7. Seed e restauração
 
@@ -124,3 +129,33 @@ partes da FR-012 marcadas (016)…(030) entram nas suas ondas.
   - a mesma bateria de contrato da 001 (`packages/api_contract`) valida as respostas.
 - Persistência (US1 cenário 3, SC-003): teste que cria pedido, reinicia o handler (novo pool) e
   encontra o pedido.
+
+## S11. Lições de sistemas semelhantes (pesquisa de 2026-12-02)
+
+Aplicação no servidor das lições da [001 research R11](../001-contrato-api/research.md#r11-lições-de-sistemas-semelhantes-pesquisa-de-2026-12-02)
+(fontes lá). Decisões do dono: pedido idempotente, bloqueio sem revelar contas, retry espaçado.
+
+- **Pedido idempotente (L1)**: tabela `idempotency_keys` (data-model). Em `POST /orders`, numa
+  única transação: procura `(user_id, key)`; se existe com o mesmo `request_hash` → devolve o
+  pedido gravado (`201`, `Idempotent-Replayed: true`); com outro hash → `422
+  idempotency_key_reused`; se não existe → cria o pedido **e** a chave na mesma transação (o índice
+  único faz a segunda requisição simultânea esperar e então devolver o mesmo pedido). Chaves com
+  mais de 24 h são apagadas na subida e no reset.
+- **Bloqueio sem revelar contas (L2)**: tabela `login_attempts` pelo e-mail digitado; bcrypt falso
+  para e-mail inexistente; a ordem é sempre: conferir bloqueio → bcrypt → atualizar contador, com
+  a mesma resposta para conta real ou não.
+- **Travas de linha (L6)**: `advance` usa `SELECT … FOR UPDATE` no pedido e revalida a transição
+  depois da trava; transações curtas, sem chamada externa dentro (regra para as próximas ondas:
+  CEP, mapa, pagamento ficam **fora** da transação).
+- **Postgres portátil no Windows**: `initdb` com `-E UTF8 --locale=C` (o padrão do Windows vem do
+  sistema, ex.: WIN1252); pastas sem espaço no caminho; `pg_ctl` sempre com `-l pg.log` e o script
+  mostra as últimas linhas do log quando a subida falha ("could not start server" sem causa é o
+  erro mais citado). Fontes: [Marc Nuri](https://blog.marcnuri.com/windows-postgresql-without-installation-portable),
+  [onghu (PG16)](https://notepad.onghu.com/2024/portable-postgresql-on-windows-without-installation-pg16/),
+  [kanad13/postgresql-windows-no-admin](https://github.com/kanad13/postgresql-windows-no-admin).
+  Antivírus barrando os binários: não houve fonte; se acontecer, parar e avisar (regra do dono).
+- **Conexão com o banco**: o pool do `postgres` 3.x substitui o antigo `postgres_pool`
+  (descontinuado — [pub.dev](https://pub.dev/packages/postgres_pool/score)); conexão fechada
+  durante uma requisição vira `503 service_unavailable` (nunca `500` com detalhe) e a próxima
+  requisição abre outra conexão; `statement_timeout` de 5 s por consulta para nenhuma requisição
+  passar dos 10 s do app.

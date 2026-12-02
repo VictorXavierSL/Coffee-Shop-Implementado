@@ -227,6 +227,12 @@ continua funcionando, que a versão sobe como compatível e que o histórico reg
   regra não é cumprida. Nenhuma resposta de erro MUST revelar detalhes internos (consulta,
   tabela, stack). A verificação de segurança dos textos (injeção de SQL e demais injeções)
   fica marcada para o plano de cada feature.
+- **FR-016** (lições de sistemas semelhantes, decisão do dono em 2026-12-02 — research R11):
+  a criação de pedido MUST ser **idempotente** por uma chave enviada pelo app e reutilizada nas
+  repetições (repetir não cria um segundo pedido; a mesma chave com outro conteúdo é recusada com
+  erro próprio); o limite de tentativas de login MUST contar as falhas pelo identificador digitado,
+  **exista a conta ou não**, com a mesma resposta e o mesmo tempo, para não revelar quais contas
+  existem.
 
 ### Key Entities
 

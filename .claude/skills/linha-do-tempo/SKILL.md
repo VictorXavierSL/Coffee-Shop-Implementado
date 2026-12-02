@@ -544,6 +544,33 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
     001 riscada, avaliações do seed adiadas às ondas 3 e 5, nome `no_internet_return`,
     `SERVER_DEBUG_DELAY_MS` na 002, justificativa do `crypto`, checagem de desempenho na 003.
 - Implement da onda 1 **aguardando aprovação** do usuário.
+- Commit `fa87add` na `dev` com os planos da onda 1, a constitution 1.7.1 e os pontos 42 a 47.
+
+### 2026-12-02 — 48. Lições de sistemas semelhantes aplicadas à onda 1
+- Pergunta do usuário: o plano considerou debates e artigos sobre falhas de sistemas parecidos?
+  Não tinha considerado. Pesquisa feita (OWASP, AWS, guias de idempotência, Postgres portátil no
+  Windows, Flutter web) e registrada com fontes em **001 research R11** (L1–L7), **002 research
+  S11** e **004 research B8**.
+- Decisões do usuário:
+  - **Pedido idempotente**: `Idempotency-Key` obrigatório no `POST /orders`; repetir com a mesma
+    chave devolve o mesmo pedido (`Idempotent-Replayed: true`); a mesma chave com outro conteúdo →
+    `422 idempotency_key_reused` (20º código do servidor). Tabela `idempotency_keys`, gravada na
+    mesma transação do pedido, válida por 24 h. Nova **001 FR-016**.
+  - **Bloqueio sem revelar contas**: falhas contadas pelo e-mail digitado, exista a conta ou não
+    (tabela `login_attempts`, substitui ~~`users.failed_attempts`/`locked_until`~~), com bcrypt
+    falso para o tempo ser igual.
+  - **Volta da rede**: ~~`GET /health` a cada 3 s~~ → 3 s, 6 s, 12 s e depois 15 s, com ±20 % de
+    variação; na web, na hora pelo evento `online`; "Tentar novamente" confere na hora.
+- Aplicado sem nova decisão (robustez, dentro das specs): `SELECT … FOR UPDATE` no avanço do
+  pedido, `statement_timeout` de 5 s, banco caindo → `503`, `initdb` com UTF-8 e log visível,
+  respostas tardias descartadas, toque duplo bloqueado, repetição automática só de leituras, token
+  só em memória na onda 1.
+- Corrigido de passagem: `$ref` perdido na resposta `429` do `openapi.yaml` e uma linha quebrada
+  da tabela de erro no data-model da 001.
+- **Para a 005 decidir com o dono**: onde guardar a sessão da "conta lembrada" (no web,
+  `localStorage` é legível por script) e se entra limite por IP.
+- As tarefas não mudaram de número (só foram detalhadas): onda 1 com **125 tarefas** — 001: 33,
+  002: 42, 003: 28, 004: 22. Enviado à `dev` com este registro.
 
 ---
 
@@ -559,9 +586,10 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Implement | Só com aprovação explícita do usuário; parar e avisar em bloqueio de permissão (ponto 44) |
 | Mock em memória | `MockApiClient` só para testes |
 | Contrato | Primeiro o contrato; evidente no README; detalhe em `docs/API.md`; ~~OpenAPI a confirmar~~ → **OpenAPI 3.0.3, versão 1.0.0**, em `packages/api_contract`, prefixo `/v1`, dinheiro em reais com 2 casas (ponto 46) |
-| Login | E-mail **ou** nome de usuário; bloqueio após 5 erros por 15 min (**já na onda 1**, `429 account_locked`); sessão de 24 h; hash |
+| Login | E-mail **ou** nome de usuário; bloqueio após 5 erros por 15 min (**já na onda 1**, `429 account_locked`), contado pelo identificador digitado, exista a conta ou não (ponto 48); sessão de 24 h; hash |
+| Pedido | `POST /orders` idempotente por `Idempotency-Key` (ponto 48) |
 | Tempo limite | ~~15 s~~ → **10 s** para virar "fora do ar" (ponto 47) |
-| Sem internet × fora do ar | Pelo tipo de falha, sem pacote; volta da rede por `GET /health` a cada 3 s (ponto 46) |
+| Sem internet × fora do ar | Pelo tipo de falha, sem pacote; volta da rede por `GET /health` ~~a cada 3 s~~ → 3, 6, 12 e 15 s com ±20 % e evento `online` (pontos 46 e 48) |
 | Google/Apple | Simulado com botão; ponto de extensão pronto no servidor |
 | Confirmação de e-mail | Valida o formato e aprova sempre (documentado em `docs/SIMULACOES.md`) |
 | Foto de perfil | Galeria/câmera, opcional; exceção ao princípio X a justificar no plano |
@@ -633,6 +661,8 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 - Feature ativa: `specs/001-contrato-api` (`.specify/feature.json`, fora do git).
 - Onda 1 (001 base, 002 base, 003, 004) com plano, pesquisa, modelo de dados, quickstart e
   tarefas prontos e analisados; enviados à `dev` junto com este registro (pontos 42 a 47).
+  Lições de sistemas semelhantes aplicadas (ponto 48) e enviadas à `dev`. Total da onda 1:
+  **125 tarefas** (001: 33, 002: 42, 003: 28, 004: 22).
 - Nenhum código de feature foi implementado ainda.
 - O README ainda precisa receber as decisões novas (backend separado, login por e-mail ou
   usuário, Palmas-TO, R$, seção "Contrato da API"), o que acontece na implementação da 001/002.

@@ -19,7 +19,7 @@ Depende da **001 base**, **002 base** e **003** concluídas.
 
 ## Phase 1: Setup
 
-- [ ] T001 Acrescentar à tabela da FR-005 de `specs/004-inter-telas-loading-erros/spec.md` as linhas de research B6 (`timeout`, `service_unavailable`, `internal_error`/`method_not_allowed`/`payload_too_large`/`unsupported_media_type`, `product_unavailable`, `invalid_payment_method`, `demo_disabled`) e o nome `429 account_locked` na linha "Conta bloqueada por tentativas" — FR-006
+- [ ] T001 Acrescentar à tabela da FR-005 de `specs/004-inter-telas-loading-erros/spec.md` as linhas de research B6 (`timeout`, `service_unavailable`, `internal_error`/`method_not_allowed`/`payload_too_large`/`unsupported_media_type`, `product_unavailable`, `invalid_payment_method`, `demo_disabled`), `idempotency_key_reused` e o nome `429 account_locked` na linha "Conta bloqueada por tentativas" — FR-006
 - [ ] T002 Conferir que a 002 entregou `SERVER_DEBUG_DELAY_MS` (002 T004 e T010) e usá-lo no quickstart do loading; a 004 não mexe no servidor (achado I3 da análise)
 
 ---
@@ -29,10 +29,10 @@ Depende da **001 base**, **002 base** e **003** concluídas.
 - [ ] T003 `lib/app/inter_screens/inter_screen_texts.dart` com todos os textos da onda 1 (frases de loading de data-model.md: Catálogo da onda 1; títulos/mensagens da FR-005; regra da FR-015)
 - [ ] T004 `lib/app/inter_screens/inter_screen_priority.dart` e `error_catalog.dart`: `InterScreenSpec` (data-model.md: InterScreenSpec.code, kind, animationId, title, message, action, priority) e `ErrorCatalog.resolve(ApiException)` com as linhas da onda 1; código desconhecido → `unexpectedError` (`coffee_spilled`)
 - [ ] T005 `lib/app/inter_screens/loading_gate.dart` (data-model.md: LoadingRule.showAfterMs, LoadingRule.minVisibleMs) com relógio injetável
-- [ ] T006 Classificação de rede no `packages/core/lib/src/api/http_api_client.dart` (research B3): `ApiException.noInternet` × fora do ar; `packages/core/lib/src/api/network_status_web.dart` (`navigator.onLine` via `dart:js_interop`) com import condicional e stub para as outras plataformas
-- [ ] T007 `lib/app/inter_screens/inter_screen_controller.dart` (mixin): `runBlocking(flow, action)` e `runCompact(area, action)` com o `LoadingGate`; guarda a última ação; resolve erros pelo catálogo; uma inter tela por vez com a prioridade (FR-008, FR-009); `retry()` para a recuperação animada da 003 (`Future<bool>`); na tela sem internet, `GET /health` a cada 3 s e repetição automática; descarta respostas depois do `dispose`
+- [ ] T006 Classificação de rede no `packages/core/lib/src/api/http_api_client.dart` (research B3): `ApiException.noInternet` × fora do ar; `packages/core/lib/src/api/network_status_web.dart` (`navigator.onLine` via `dart:js_interop` e aviso do evento `online` para o controller — research B3) com import condicional e stub para as outras plataformas
+- [ ] T007 `lib/app/inter_screens/inter_screen_controller.dart` (mixin): `runBlocking(flow, action)` e `runCompact(area, action)` com o `LoadingGate`; guarda a última ação; não dispara de novo uma ação em andamento (toque duplo); resolve erros pelo catálogo; uma inter tela por vez com a prioridade (FR-008, FR-009); `retry()` para a recuperação animada da 003 (`Future<bool>`); na tela sem internet, `GET /health` em 3 s, 6 s, 12 s e depois 15 s com ±20 % de variação (relógio e sorteio injetáveis), consulta imediata no evento `online` da web e no "Tentar novamente", e repetição automática só de leituras (research B3 e B8); descarta respostas que chegam depois do tempo limite, de ação substituída ou depois do `dispose` (research B8)
 - [ ] T008 `lib/app/inter_screens/inter_screen_host.dart`: mostra a inter tela atual pelo `StateViewFactory` (003) por cima do conteúdo da cena; erros de campo e mensagens ficam com a View da cena
-- [ ] T009 [P] Testes em `test/app/inter_screens/`: `loading_gate_test.dart` (299/301/600 ms, erro dentro do mínimo), `error_catalog_test.dart` (todo código de resposta do `packages/api_contract/openapi.yaml` tem entrada; nenhum texto com código HTTP), `controller_test.dart` (prioridade, não empilhar, retry, polling do health com relógio falso, resposta tardia descartada)
+- [ ] T009 [P] Testes em `test/app/inter_screens/`: `loading_gate_test.dart` (299/301/600 ms, erro dentro do mínimo), `error_catalog_test.dart` (todo código de resposta do `packages/api_contract/openapi.yaml` tem entrada; nenhum texto com código HTTP), `controller_test.dart` (prioridade, não empilhar, retry, intervalos 3–6–12–15 s dentro de ±20 % com relógio e sorteio falsos, evento `online` antecipa a consulta, toque duplo não duplica a ação, resposta tardia descartada)
 
 ---
 
@@ -43,7 +43,7 @@ Depende da **001 base**, **002 base** e **003** concluídas.
 - [ ] T010 [US1] Usar `runBlocking` com as frases da onda 1 em `lib/scenes/launch/launch_view_model.dart` ("Preparando seu café…") e `lib/scenes/login/login_view_model.dart` ("Entrando…"), e o host nas Views correspondentes
 - [ ] T011 [US1] `lib/scenes/home/home_view_model.dart`: primeira carga "Preparando seu cardápio…" (tela inteira) e categoria/busca compacto na grade; View com o host e o loading compacto
 - [ ] T012 [P] [US1] `lib/scenes/product_detail/product_detail_view_model.dart`: "Moendo os grãos…"; View com o host
-- [ ] T013 [P] [US1] `lib/scenes/order/order_view_model.dart`: recalcular resumo compacto e enviar "Enviando seu pedido…"; `lib/scenes/order_tracking/order_tracking_view_model.dart`: "Localizando seu pedido…"; Views com o host
+- [ ] T013 [P] [US1] `lib/scenes/order/order_view_model.dart`: recalcular resumo compacto e enviar "Enviando seu pedido…"; a chave de idempotência do envio é criada ao tocar em "Fazer pedido", reutilizada no "Tentar novamente" e trocada só quando o carrinho, o endereço ou a forma de pagamento mudam (001 research R11 L1); `lib/scenes/order_tracking/order_tracking_view_model.dart`: "Localizando seu pedido…"; Views com o host
 - [ ] T014 [P] [US1] Testes de ViewModel em `test/scenes/` (fakes em `test/helpers/fakes.dart` com atrasos controlados): loading aparece/não aparece e frase certa em cada cena
 
 ---

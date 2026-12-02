@@ -10,7 +10,8 @@ Modelos: [data-model.md](data-model.md). Requer a 002 base (servidor) e a 003 (c
    com o servidor parado → letreiro tenta ligar e apaga (mesma tela); subir o servidor e tentar
    → letreiro liga, café passa e a ação continua.
 4. **Sem internet** — desligar a rede do emulador/aparelho: tela sem internet (não a de fora do
-   ar); religar: em até ~3 s os arcos voltam e a tela sai sozinha.
+   ar); religar: em até ~3 s (queda curta) ou ~18 s (queda longa) os arcos voltam e a tela sai sozinha; no
+   Chrome, volta na hora pelo evento `online`; "Tentar novamente" confere na hora.
 5. **Catálogo** — provocar: café inexistente (copo vazio), pedido de outro cliente
    (`order_not_found`), senha errada (mensagem no formulário), carrinho vazio, Iced Latte
    (indisponível): cada um com o texto e a ação do catálogo; nenhum texto técnico (SC-004).

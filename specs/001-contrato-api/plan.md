@@ -49,7 +49,7 @@ quando `CONTRACT_BASE_URL` existe); `dart test` em `packages/api_contract` (vali
 Docker opcional (constitution 1.7.1); nada de pacote fora do princípio X.
 
 **Scale/Scope**: 13 rotas na 1.0.0 (10 atuais + `health`, `demo/orders/{id}/advance`,
-`demo/reset`); 19 códigos de erro do servidor e 2 do app (`network_error`, `timeout`).
+`demo/reset`); 20 códigos de erro do servidor (inclui `idempotency_key_reused`, research R11) e 2 do app (`network_error`, `timeout`).
 
 ## Constitution Check
 
@@ -69,7 +69,8 @@ Docker opcional (constitution 1.7.1); nada de pacote fora do princípio X.
 | Restrições (R$, Palmas, P/M/G) | ✅ | Dinheiro em R$ (número, 2 casas — decisão do dono); exemplos em Palmas-TO; `S/M/L` exibidos P/M/G. |
 | Login por e-mail **ou** usuário | ⏳ onda 2 | A base mantém o login por e-mail (rota atual); o campo `username` já vem no `User`. O login por usuário é da 005 (onda 2) e estende esta rota. |
 | Docker | ✅ | Opcional (emenda 1.7.1). |
-| VIII limite de tentativas | ✅ | Trazido para a base por decisão do dono (2026-12-02): 5 erros seguidos → `429 account_locked` por 15 min (research R6), igual à 005 FR-011. |
+| VIII limite de tentativas | ✅ | Trazido para a base por decisão do dono (2026-12-02): 5 erros seguidos → `429 account_locked` por 15 min (research R6), igual à 005 FR-011; contado pelo e-mail digitado, exista a conta ou não, com bcrypt falso (research R11 L2). |
+| Lições de sistemas semelhantes (FR-016) | ✅ | Pesquisa em research R11 (L1–L7, com fontes): pedido idempotente por `Idempotency-Key`, bloqueio sem revelar contas, token só em memória, retry espaçado com variação, travas de linha, respostas tardias descartadas. |
 
 **Portão de segurança de texto (1.5.0)**: ✅ — lista completa de campos, regras e testes
 maliciosos em [research.md, R8](research.md#r8-segurança-de-texto-portão-150--campos-da-base):

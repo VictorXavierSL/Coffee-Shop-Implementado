@@ -6,7 +6,8 @@ Detalhes, Pedido, Acompanhamento) e os códigos do contrato 1.0.0 (001 base). As
 (005)…(030) entram nas ondas delas (regra 3), usando o mesmo mecanismo.
 
 Decisão do dono (2026-12-02): "sem internet" × "fora do ar" **sem pacote**, pelo tipo de falha;
-volta da rede detectada consultando `GET /health` a cada 3 s.
+volta da rede detectada consultando `GET /health` ~~a cada 3 s~~ → em 3 s, 6 s, 12 s e depois a cada
+15 s, com ±20 % de variação (decisão do dono, 2026-12-02 — ver B3).
 
 ## B1. Onde mora o "onde e quando"
 
@@ -37,7 +38,11 @@ volta da rede detectada consultando `GET /health` a cada 3 s.
     `errno` 7/101/11001 etc.; na web, `ClientException` sem resposta e
     `window.navigator.onLine == false` via `dart:js_interop` — sem pacote);
   - **fora do ar** (`isServerDown`): conexão recusada, tempo esgotado, 5xx, `service_unavailable`.
-- Na tela sem internet, o controller consulta `GET /health` a cada **3 s**; ao responder, toca
+- Na tela sem internet, o controller consulta `GET /health` ~~a cada **3 s**~~ → com intervalo
+  **espaçado e com variação** (2026-12-02, decisão do dono — 001 research R11 L5): 3 s, 6 s, 12 s e
+  depois a cada 15 s, cada espera com ±20 % de variação aleatória; na web, consulta na hora quando o
+  navegador dispara o evento `online` (via `dart:js_interop`, sem pacote); o "Tentar novamente"
+  manual consulta na hora e reinicia o intervalo; ao responder, toca
   `no_internet_return` e repete a operação (US2 cenário 4 da 003). Se a consulta der fora do ar,
   troca para a tela fora do ar (prioridade).
 - **Limitação aceita**: Wi-Fi conectado sem internet pode aparecer como "fora do ar".
@@ -65,6 +70,7 @@ volta da rede detectada consultando `GET /health` a cada 3 s.
 | `422 product_unavailable` | copo vazio (`cup_empty`) | "Este café está indisponível." | Voltar ao cardápio |
 | `422 invalid_payment_method` | mensagem no pagamento | "Escolha Pix ou cartão para pagar." | Escolher Pix ou cartão |
 | `403 demo_disabled` | mensagem curta (só demonstração) | "Função de demonstração desligada." | — |
+| `422 idempotency_key_reused` (001 R11 L1; só aparece com defeito do app) | erro (`coffee_spilled`) | "Algo deu errado." | Voltar ao carrinho (o app gera uma chave nova ao revisar o pedido) |
 | `429 account_locked` | mensagem no formulário do login (linha "Conta bloqueada por tentativas" da FR-005, já existente) | "Muitas tentativas. Tente novamente em X minutos." (X de `details.retryAfterSeconds`, arredondado para cima) | — |
 
 Estas linhas entram na tabela da FR-005 da spec e em `docs/INTER_TELAS.md`.
@@ -76,3 +82,18 @@ Estas linhas entram na tabela da FR-005 da spec e em `docs/INTER_TELAS.md`.
   `packages/api_contract`), prioridade e não empilhar, classificação sem internet × fora do ar,
   polling do health com relógio falso.
 - ViewModels das cenas: testes com fakes para loading, cada erro da onda 1 e "Tentar novamente".
+
+## B8. Lições de sistemas semelhantes (pesquisa de 2026-12-02)
+
+Fontes e tabela completa na [001 research R11](../001-contrato-api/research.md#r11-lições-de-sistemas-semelhantes-pesquisa-de-2026-12-02).
+Aplicação na 004:
+
+- **Retry espaçado com variação (L5)**: B3. Só leituras repetem sozinhas; o envio do pedido só
+  repete por toque e com a mesma chave de idempotência (L1).
+- **Resposta tardia (L7)**: no web, o tempo limite não cancela a requisição; o controller ignora
+  qualquer resposta que chegue depois do tempo limite, de uma ação substituída ou depois do
+  `dispose`.
+- **Toque duplo**: enquanto uma ação está em andamento, a mesma ação não é disparada de novo
+  (o botão fica inativo durante o loading compacto e a tela inteira bloqueia os toques).
+- **Bloqueio sem revelar contas (L2)**: o texto de `429 account_locked` é o mesmo para qualquer
+  e-mail; nunca "esta conta não existe".

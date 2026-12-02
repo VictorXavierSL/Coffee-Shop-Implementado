@@ -186,6 +186,13 @@ paths:
     post:
       tags: [Pedidos]
       summary: Cria o pedido
+      description: |
+        Idempotente pela chave do cabeçalho Idempotency-Key (gerada pelo app uma vez por tentativa de
+        compra e reutilizada em toda repetição). Mesma chave e mesmo corpo → devolve o pedido já criado
+        (201, cabeçalho Idempotent-Replayed: true), sem criar outro. Mesma chave com corpo diferente →
+        422 idempotency_key_reused. Chave guardada por 24 h. Ver research R11.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -199,6 +206,10 @@ paths:
       responses:
         '201':
           description: Pedido criado
+          headers:
+            Idempotent-Replayed:
+              description: "true quando o pedido já existia com esta chave (repetição)"
+              schema: { type: string, enum: ['true'] }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Order' }
@@ -267,6 +278,12 @@ components:
       in: path
       required: true
       schema: { $ref: '#/components/schemas/Id' }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Chave aleatória da tentativa de compra; ausente ou fora do formato → 400 validation_error.
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]{16,64}$' }
   headers:
     X-Contract-Version:
       schema: { type: string, example: 1.0.0 }
@@ -504,10 +521,10 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
           example: { error: { code: unauthorized, message: Sessão expirada. Faça login novamente. } }
     AccountLocked:
-      description: "429 account_locked — 5 senhas erradas seguidas; bloqueio de 15 min (details.retryAfterSeconds)"
+      description: "429 account_locked — 5 senhas erradas seguidas para o mesmo e-mail digitado, exista a conta ou não; bloqueio de 15 min (details.retryAfterSeconds)"
       content:
         application/json:
-          schema: { : '#/components/schemas/Error' }
+          schema: { $ref: '#/components/schemas/Error' }
           example: { error: { code: account_locked, message: Muitas tentativas. Tente novamente em 15 minutos., details: { retryAfterSeconds: 900 } } }
     DemoDisabled:
       description: "403 demo_disabled — modo de demonstração desligado ou chave ausente/errada"
@@ -525,7 +542,7 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     InvalidOrder:
-      description: "422 invalid_item | invalid_size | product_unavailable | address_required | invalid_payment_method"
+      description: "422 invalid_item | invalid_size | product_unavailable | address_required | invalid_payment_method | idempotency_key_reused"
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }

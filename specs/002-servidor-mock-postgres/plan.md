@@ -68,7 +68,8 @@ histórico; 13 rotas; 1 migração.
 | Restrições (Postgres local, R$, Palmas-TO, P/M/G) | ✅ | Postgres portátil/instalado e Docker opcional (1.7.1); seed em R$ de Palmas-TO, loja na Praça dos Girassóis. |
 | Login e-mail **ou** usuário | ⏳ onda 2 | `username` já existe na tabela e no seed (`ana`); a rota passa a aceitá-lo na 005. |
 | 002 FR-003 (avaliações no seed) | ⏳ ondas 3 e 5 | A base guarda `rating` e `review_count` no produto (como o contrato atual); as avaliações de demonstração entram com a 006 (onda 3) e ligadas a pedidos com a 019 (onda 5) — regra 3 das ondas. |
-| VIII limite de tentativas | ✅ | Na base (decisão do dono): 5 erros → 15 min, `429 account_locked` (research S6). |
+| VIII limite de tentativas | ✅ | Na base (decisão do dono): 5 erros → 15 min, `429 account_locked` (research S6), contado pelo e-mail digitado em `login_attempts`, exista a conta ou não (research S11). |
+| Lições de sistemas semelhantes | ✅ | Research S11 (fontes na 001 R11): pedido idempotente em `idempotency_keys`, travas de linha no `advance`, `statement_timeout` 5 s, banco caindo → `503`, Postgres portátil com UTF-8 e log. |
 
 **Portão de segurança de texto (1.5.0)**: ✅ — os campos e regras são os da 001
 ([research R8](../001-contrato-api/research.md#r8-segurança-de-texto-portão-150--campos-da-base)),

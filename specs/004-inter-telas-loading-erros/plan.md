@@ -17,7 +17,8 @@ do implement.
 Centralizar no app (`lib/app/inter_screens/`) o "onde e quando" das inter telas: textos num só
 lugar, catálogo código → inter tela, um mixin para os ViewModels que aplica os tempos do loading,
 a prioridade e a repetição da última ação, e a classificação sem internet × fora do ar **sem
-pacote** (decisão do dono), com a volta da rede detectada pelo `GET /health` a cada 3 s. As seis
+pacote** (decisão do dono), com a volta da rede detectada pelo `GET /health` em intervalos espaçados com variação (3 s, 6 s,
+12 s, depois 15 s; ±20 % — research B3 e B8). As seis
 cenas atuais passam a usar o café fumegante e as telas de estado da 003, substituindo o estado
 simples "Servidor fora do ar" deixado pela 002.
 
@@ -37,7 +38,8 @@ simples "Servidor fora do ar" deixado pela 002.
 **Project Type**: app móvel.
 
 **Performance Goals**: loading nunca pisca (< 300 ms sem loading); aviso de fora do ar ≤ 10 s
-(002 SC-005); volta da rede percebida em ≤ 3 s.
+(002 SC-005); volta da rede percebida em ≤ 3 s nos primeiros segundos e em até ~18 s depois de uma queda longa
+(ou na hora, no web, pelo evento `online`, e no "Tentar novamente"); ~~≤ 3 s sempre~~ (research B3).
 
 **Constraints**: princípio II (texto vem da ViewModel); princípio X (sem pacote de
 conectividade).
