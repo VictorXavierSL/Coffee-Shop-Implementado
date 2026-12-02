@@ -65,6 +65,8 @@ ou reprovado.
 - **FR-004**: Comportamentos aleatórios MUST poder ser fixados durante os testes.
 - **FR-005**: A esteira MUST rodar localmente com um comando e automaticamente a cada envio ao
   repositório.
+- **FR-006**: Quando a 012 (sons) estiver implementada, a esteira MUST incluir o **teste de
+  sincronia entre som e animação** (012, FR-015), que falha se algum marco passar de ±50 ms.
 
 ## Success Criteria *(mandatory)*
 

@@ -70,7 +70,8 @@ tela completa com os mesmos itens.
 ### User Story 3 - Formas de pagamento diversas (Priority: P2)
 
 O cliente escolhe entre Pix, cartão de crédito, cartão de débito e dinheiro na entrega. Para
-cartão, informa dados fictícios de demonstração; para Pix, vê um código fictício para "pagar".
+cartão, informa dados fictícios de demonstração; para Pix, vê a tela do Pix da **015** (QR Code,
+código "copia e cola" com botão de copiar e prazo), que vai sozinha para o resultado.
 
 **Why this priority**: o protótipo pede pagamentos diversos, mesmo que só o fluxo.
 
@@ -150,6 +151,10 @@ seguir as instruções de remoção para desligar a simulação.
   dígitos podem ser guardados no pedido. Exceção da spec 011 (decisão do usuário em
   2026-11-27): cartões de demonstração salvos na conta guardam só bandeira, 4 últimos dígitos,
   nome impresso e validade; número completo e código de segurança continuam proibidos.
+- **FR-013**: Sem endereço cadastrado, o carrinho (lateral e completo) MUST mostrar "Cadastre seu
+  endereço para finalizar o pedido" com o botão "Cadastrar endereço" (014) e desativar "Fazer
+  pedido"; depois de salvar, o cliente volta ao carrinho com os mesmos itens (decisão do usuário,
+  2026-12-02).
 
 ### Key Entities
 

@@ -1,7 +1,7 @@
-# Specification Quality Checklist: Mapa de Entrega Simulado em Palmas-TO
+# Specification Quality Checklist: Mapa de Entrega com Trajetos Reais em Palmas-TO
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-11-27
+**Created**: 2026-11-27 · **Revalidated**: 2026-12-02 (mapa real com trajetos)
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
@@ -31,7 +31,12 @@
 
 ## Notes
 
-- Decisões técnicas impostas pela constitution (ex.: servidor Dart/Postgres) aparecem apenas em
-  Assumptions como referência, e o detalhamento fica para `/speckit-plan`.
-- Clarificação respondida pelo usuário em 2026-11-27 (Q1: B, Q2: C, Q3: C). Todos os itens passam. Pronta para `/speckit-plan`.
-- Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`
+- 2026-12-02: a 008 deixou de ser simulada e passou a usar um serviço de mapa real e gratuito,
+  consultado pelo servidor (decisão do usuário), com o mapa simulado como plano B. Constitution
+  emendada para 1.2.0 (princípios VII e X).
+- O nome "OpenStreetMap" aparece só em Assumptions, como candidato; a escolha do serviço e do
+  pacote de mapa fica para o `/speckit-plan` (FR-016), como nas exceções da foto e do áudio.
+- Valores padrão assumidos (confirmar no plano): coordenadas da loja, raio de ~8 km da área
+  atendida e tempo limite de 5 s para cair no plano B.
+- GPS do aparelho do cliente ficou fora do escopo.
+- Todos os itens passam. Pronta para `/speckit-clarify` (opcional) ou `/speckit-plan`.

@@ -1,6 +1,15 @@
 <!--
 Sync Impact Report
-- Version change: 1.0.0 → 1.1.0 (MINOR: nova restrição obrigatória de moeda)
+- Version change: 1.2.0 → 1.3.0 (MINOR, 2026-12-02: validação de CEP do cadastro de endereço
+  por um serviço de CEP gratuito real, consultado só pelo servidor, com plano B simulado.
+  Princípios VII e X expandidos. Aprovado pelo dono do repositório; spec afetada: 014.)
+- Anterior: 1.1.0 → 1.2.0 (MINOR, 2026-12-02: o mapa de entrega deixa de ser simulado e
+  passa a usar um serviço de mapa real e gratuito, consultado pelo servidor; o mapa simulado vira
+  plano B. Princípio VII expandido e exceção no princípio X para o pacote de mapa do app.
+  Aprovado pelo dono do repositório; spec afetada: 008.)
+- README: deve receber, na primeira feature implementada, que o mapa usa um serviço gratuito real
+  (com atribuição) e o plano B.
+- Histórico anterior: 1.0.0 → 1.1.0 (MINOR: nova restrição obrigatória de moeda)
 - Histórico: (template sem valores) → 1.0.0 em 2026-11-27 (adoção inicial)
 - Princípios adotados (todos novos):
   I. Separação em Camadas · II. Cenas MVVM com Cinco Papéis ·
@@ -106,8 +115,13 @@ produção.
 
 ### VII. Integrações Simuladas, Documentadas e Substituíveis
 
-Login Google/Apple, verificação de e-mail, gateway de pagamento e mapa de entrega são
-**simulados** nesta fase. Para cada simulação:
+Login Google/Apple, verificação de e-mail e gateway de pagamento são **simulados** nesta fase.
+O **mapa de entrega** usa um **serviço de mapa real e gratuito** (emenda 1.2.0, spec 008): o
+servidor consulta trajetos e endereços por trás de uma interface, com a implementação simulada
+mantida como plano B, e o app só exibe o mapa. A **validação de CEP** do cadastro de endereço
+(emenda 1.3.0, spec 014) também usa um **serviço de CEP gratuito real**, consultado só pelo
+servidor, com plano B simulado (faixa de CEPs de Palmas). Para cada simulação (e para os serviços
+reais de mapa e de CEP):
 
 - O servidor MUST expor a integração por trás de uma interface (ex.: `OAuthProvider`,
   `EmailVerifier`, `PaymentGateway`), com uma implementação `Simulated*`, de modo que uma
@@ -138,9 +152,11 @@ Login Google/Apple, verificação de e-mail, gateway de pagamento e mapa de entr
 
 ### X. Simplicidade, Dependências Mínimas e Propósito Didático
 
-- Novas dependências do app MUST se limitar a bibliotecas de **animação**; mapa, OAuth e
-  demais integrações são simulados sem pacotes extras. No servidor, apenas o necessário para
-  HTTP (shelf), Postgres e hash de senha, com justificativa no plano.
+- Novas dependências do app MUST se limitar a bibliotecas de **animação**; OAuth e demais
+  integrações são simulados sem pacotes extras. **Exceção (emenda 1.2.0):** a exibição do mapa
+  real da spec 008 MAY usar um pacote de mapa **gratuito e de licença livre**, justificado no
+  plano. No servidor, apenas o necessário para HTTP (shelf), Postgres, hash de senha e a
+  consulta aos serviços gratuitos de mapa e de CEP, com justificativa no plano.
 - Animações e imagens MUST ficar em local separado e identificado (ex.: `assets/animations/`,
   com catálogo em `docs/ASSETS.md`) para poderem ser substituídas sem alterar código de cena.
 - Estado com `ChangeNotifier`; ícones do Material.
@@ -194,4 +210,4 @@ Login Google/Apple, verificação de e-mail, gateway de pagamento e mapa de entr
 - **Revisão de conformidade:** todo plano (`/speckit-plan`) e toda análise (`/speckit-analyze`)
   MUST verificar esta constitution.
 
-**Version**: 1.1.0 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-11-27
+**Version**: 1.3.0 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-12-02

@@ -248,6 +248,145 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
   cartão e Meus cartões), grupo "Transições" (013) e botão de sons sintetizados (012), só
   ilustrativos.
 
+### 2026-12-02 — 27. Sons macios, por local e por tipo (clarify da 012) e prévia 04
+- Máquina atual sem Python e sem Flutter no PATH; a `dev` foi atualizada até `5ce9480`.
+- O usuário achou os sons da prévia 03 **secos**. Decisões:
+  - Todos os sons (botões **e** telas de animação) ficam **macios**, com timbre de **café real**
+    e eco curto de cafeteria (FR-013 da 012).
+  - Os toques se dividem por **local** (família de timbre) **e por tipo de botão** (variação),
+    com identificador `tap_<local>_<tipo>` (FR-012 da 012). Locais: `conta` madeira do balcão,
+    `catalogo` porcelana, `carrinho` gota de café, `entrega` grãos no saco, `perfil` caneca de
+    cerâmica fosca. Tipos: primário, secundário, ícone, adicionar, seleção, stepper +/−, aba,
+    voltar, destrutivo (desativado não toca).
+  - Telas abertas por mais de um caminho e as inter telas usam a família do local de origem;
+    arquivo ausente cai para a família `catalogo` e, depois, para o silêncio.
+  - O toque continua abaixo de 0,3 s, e a cauda de eco pode chegar a 0,5 s (SC-004).
+- Criada a **`/visual-nao-implementado-04`** (a 03 não foi alterada), com a **mesa de sons**
+  (locais × tipos e sons das animações) e os sons novos em todos os botões da página.
+- Ajustes pedidos pelo usuário, no mesmo dia:
+  - **Fora do ar**: primeiro a **xícara caindo**, depois o **letreiro dando choque** (estalos e
+    zumbido elétrico na piscada da luz). Substitui "energia desligando e a caneca caindo".
+  - **Sem internet**: na volta da rede, um **"plin" por arco** do Wi-Fi (três, subindo) e um
+    **"plin" maior** quando a conexão volta; o chiado de vapor fica só na perda do sinal. Nota
+    registrada também na clarificação da 003.
+  - Corrigida a prévia 04 para seguir a 013 (US3): botão que troca de tela toca só o som de
+    transição. Regra registrada nas edge cases da 012.
+
+### 2026-12-02 — 28. Sincronia entre som e animação, com teste
+- Pedido do usuário: as animações devem ser **sincronizadas** com os sons, com teste, e isso
+  deve ficar na especificação.
+- Diagnóstico na prévia 04: nada estava sincronizado (animações em loop de 2,8–4 s e o som
+  tocando uma vez no clique; ex.: no fora do ar, a luz piscava antes de a xícara bater).
+- Decisões registradas:
+  - **012 FR-014**: cada animação com som tem uma **linha do tempo única** (marcos em ms), usada
+    pela animação e pelo som, com tolerância de **±50 ms**. Tabela de marcos de referência para
+    `server_down`, `coffee_spilled`, `payment_success`, `payment_failure`, saída do resultado,
+    `no_internet` (perda e volta), `coffee_steaming`, `cup_empty` e transições (013).
+  - **012 FR-015 e SC-008**: **teste automatizado** de sincronia, que lê os tempos da animação e
+    do som de forma independente; ele entra na esteira (**009 FR-006**).
+  - **003**: as telas de estado tocam a animação **uma vez** e param no quadro final (só o loading
+    fica em loop); no fora do ar, a xícara cai e bate (1000 ms) antes do choque do letreiro.
+- Prévia 04 ajustada: animações uma vez, sons presos aos marcos, botão "🔊 Ouvir o som" reinicia
+  a animação junto com o som e painel **"Teste de sincronia"** na mesa de sons.
+- Teste rodado no Edge headless: **35 de 35 marcos** dentro de ±50 ms. Para provar que o teste
+  pega erros, uma cópia com a queda do fora do ar em 2,8 s deu **34 de 35** (❌ "xícara bate":
+  2156 ms × 1000 ms).
+
+### 2026-12-02 — 29. Animação do "tentar novamente" nas telas de erro
+- Pedido do usuário: animar o "tentar novamente" em **algo deu errado**, **café indisponível** e
+  **fora do ar**. No fora do ar, o **letreiro liga**, e a troca de cena usa o **café passando**.
+- Esclarecimento do usuário: o café passando é a troca de cena padrão **só destas telas e da
+  validação do pagamento**, não do app inteiro (as demais seguem a 013).
+- Decisões aprovadas pelo usuário:
+  - Recuperação "volta no tempo": a xícara volta ao letreiro e ele liga; o café derramado volta
+    para a xícara e ela se levanta; o copo vazio se enche de café. Depois, o café passa.
+  - Se falhar de novo, a tela não troca de cena: o letreiro tenta ligar, dá choque e apaga; a
+    xícara se levanta, balança e cai de novo. Indisponível não tem falha.
+- Registrado: **003** (clarificação e identificadores `*_recover`, `*_retry_fail`,
+  `coffee_pass`), **004 FR-014** e ações do catálogo, **012** (marcos e sons na FR-014) e
+  **013** (exceção ampliada).
+- Prévia 04: botões "Tentar novamente"/"Voltar ao cardápio" animados, "✖ Tentar e falhar de novo"
+  e "↺ Ver a tela de erro de novo". O líquido entra quando a recuperação termina (o fim é lido do
+  CSS). Teste de sincronia: **64 de 64** marcos.
+- Pedido do usuário, no mesmo dia: o café do pagamento aprovado "parece mais líquido" e deve ser
+  usado nas demais cenas. O `coffee_pass` passou a ter a mesma onda balançando na frente, a borda
+  de trás ondulada e as gotas pingando (antes eram bolinhas paradas). Registrado na 003; teste de
+  sincronia continua 64 de 64.
+
+### 2026-12-02 — 30. Texto do fora do ar: "não responde", nunca "desligado"
+- Decisão do usuário: a mensagem do servidor fora do ar usa "Nosso servidor não responde" ou
+  "Servidor indisponível" e **nunca** diz que o servidor está desligado.
+- Texto vigente: "Estamos fora do ar" / "Nosso servidor não responde. Tente novamente em
+  instantes." Registrado na **004** (catálogo e nova **FR-015**) e na **003** (US2 e cenário de
+  aceitação). Prévia 04 corrigida (dizia "Nosso servidor desligou").
+
+### 2026-12-02 — 31. Pedido de spec de back end cancelado
+- `/speckit-specify` pedindo uma spec de back end com base no contrato mock e no front. Como o back
+  end já está na **002** (servidor mock + Postgres), o usuário **cancelou** e manteve o que já
+  estava definido. Nada foi criado.
+
+### 2026-12-02 — 32. Mapa real com trajetos (008) e constitution 1.2.0
+- `/speckit-specify`: usar uma **API de mapa gratuita** para trajetos, com base na Praça dos
+  Girassóis. Divergia da 008 (mapa simulado, sem pacotes) e da constitution (VII e X).
+- Decisões do usuário: **mudar a própria 008** (sem spec nova) e o **servidor mock** é quem consulta
+  o serviço de mapa (o app só exibe o mapa).
+- A 008 virou "Mapa de entrega com trajetos reais": ruas reais de Palmas, trajeto pelas ruas com
+  distância e tempo, entregador andando sobre o trajeto (movimento ainda simulado), escolha de
+  endereço tocando no mapa (o servidor converte o ponto em endereço, valida a área e calcula a
+  taxa pela distância), trajetos guardados para poupar o serviço, atribuição visível e o **mapa
+  simulado como plano B** (aviso "Mapa simplificado…", nunca a tela de fora do ar).
+- **Constitution 1.2.0**: o mapa sai da lista de simulações (VII) e ganha exceção para um pacote de
+  mapa gratuito no app (X). A 004 ganhou duas linhas no catálogo (ponto sem trajeto e serviço de
+  mapa fora).
+- Assumido, a confirmar no plano: coordenadas da loja (-10,1845, -48,3336), área de ~8 km, 5 s
+  para cair no plano B, dados do OpenStreetMap como candidato. GPS do aparelho fora do escopo.
+
+### 2026-12-02 — 33. Spec 014: cadastro de endereço e constitution 1.3.0
+- `/speckit-specify` criou a **014 — Cadastro de endereço**: tela com CEP, rua/avenida, setor,
+  quadra, lote, complemento e referência (cidade fixa "Palmas - TO"); **obrigatória no primeiro
+  login** (sem pular, inclusive Google/Apple); o **carrinho exige** o endereço para finalizar; a
+  edição de perfil tem o item **"Endereço"**.
+- Três divergências perguntadas antes; decisões do usuário:
+  - Área: **município de Palmas inteiro, Taquaralto incluso** (substitui o raio de ~8 km da 008).
+  - **Formulário + pino no mapa** da 008 para confirmar o ponto; a 010 passa a usar esta tela.
+  - Validação do CEP por **serviço de CEP gratuito real**, só pelo servidor, com plano B simulado
+    (faixa de CEPs de Palmas) → **constitution 1.3.0** (VII e X).
+- Ajustadas: 004 (seis linhas novas no catálogo), 005 (FR-016, primeiro login), 007 (FR-013,
+  carrinho), 008 (área = Palmas, pino em vez de tocar no mapa, mensagens) e 010 (US2 e FR-007).
+  `CLAUDE.md` com a 014 na lista.
+- Numerada 014 sem renumerar; implementada por partes, junto da 005, 007, 008 e 010. Um endereço
+  por cliente; GPS do aparelho fora do escopo. A feature ativa continua `specs/001-contrato-api`.
+
+### 2026-12-02 — 34. Spec 015: tela do Pix
+- `/speckit-specify` criou a **015 — Tela do Pix**: depois de "Fazer pedido" com Pix, uma tela com
+  valor, **QR Code**, código **"copia e cola"** e botão **"Copiar código"** (um toque, "Código
+  copiado!"), tempo restante e etiqueta "Demonstração". Quando o banco simulado confirma ou nega,
+  o app vai **sozinho** para a tela de resultado da 003.
+- Sem divergência (a 007 já previa o código Pix fictício); sem perguntas. Padrões assumidos, a
+  confirmar no plano: prazo de **10 min**, confirmação simulada entre **5 e 15 s**, atalho "Simular
+  pagamento agora", Pix expirado na tela `payment_failure` com "Gerar novo Pix", retomada ao
+  voltar ao app e código de demonstração **não pagável de verdade**.
+- Ajustadas: 007 (US3 aponta para a 015) e 004 (Pix expirado e falha ao copiar). `CLAUDE.md` com a
+  015. Numerada 015 sem renumerar; feita junto da 007.
+
+### 2026-12-02 — 35. Clarify da 005: boas-vindas, tela de senha e recuperação de senha
+- `/speckit-clarify` na **005** (4 perguntas). Decisões do usuário:
+  - Ao abrir o app com uma conta lembrada, aparece **sempre** a tela de **boas-vindas** (foto,
+    nome, "Entrar", "Trocar de conta"). Sessão válida → Home com 1 toque; sessão vencida → **tela
+    de senha** nova (mesma foto e nome). **Diverge do README** (Launch "vai direto para a Home"):
+    o README será atualizado na entrega da 005.
+  - O aparelho lembra **só a última conta**; "Sair" (no app) e "Trocar de conta" (na entrada)
+    encerram a sessão e esquecem a conta → login completo.
+  - Google/Apple com sessão vencida: "Entrar" repete a autorização simulada, sem senha.
+  - **"Esqueci minha senha"** com o desenho de uma recuperação real (código de 6 dígitos, 15 min,
+    uso único, 5 tentativas, novo pedido após 60 s, mensagem que não revela se a conta existe) e
+    **envio de e-mail simulado**: o servidor põe a mensagem numa **caixa de entrada de
+    demonstração**, que o app mostra como aviso ("📬 Caixa de demonstração… seu código é …") por
+    uma rota só do modo de demonstração; o código também sai no terminal do servidor. Trocar pelo
+    e-mail real não muda app nem contrato.
+- 005: US5 e US6 novas, FR-017 a FR-023, SC-006 a SC-008, entidades e edge case de sessão
+  expirada. 004: 401 leva à tela de senha; duas linhas de erro da recuperação.
+
 ---
 
 ## Decisões vigentes
@@ -268,16 +407,19 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Cenários de pagamento | Produtos "sempre aprova" e "sempre recusa"; demais com 80% de aprovação |
 | Moeda | Real (R$), obrigatório |
 | Dados de demonstração | Palmas-TO; loja na Praça dos Girassóis |
+| Endereço do cliente | Formulário da 014 (CEP, quadra, lote) + pino no mapa; obrigatório no 1º login e para finalizar; aceita o município de Palmas inteiro (Taquaralto incluso); CEP validado por serviço gratuito real no servidor, com plano B |
 | Tamanhos | P/M/G na tela (códigos S/M/L na API), cada um com ml e preço |
 | Grão | Nome, origem, saco de grão; amargor, doçura, acidez e corpo de 0 a 5 em grãos claro → escuro |
 | Avaliações | Qualquer cliente avalia qualquer café; uma por café, editável |
 | Popup do dia | Aleatório (50%); baseado nos pedidos ou no mais consumido |
 | Carrinho lateral | Em todas as telas de compra, menos no mapa |
-| Mapa | Desenhado no app, sem pacote; acompanha a entrega e escolhe o endereço |
-| Dependências | Só de animação (exceções: foto de perfil e áudio) |
+| Mapa | ~~Desenhado no app, sem pacote~~ → serviço de mapa **real e gratuito** consultado pelo servidor, trajeto pelas ruas, base na Praça dos Girassóis; o desenhado vira plano B (008, 2026-12-02) |
+| Dependências | Só de animação (exceções: foto de perfil, áudio e o pacote de mapa gratuito, constitution 1.2.0) |
 | Animações | Separadas e identificadas (`docs/ASSETS.md`) |
 | Resultado do pagamento | Tela inteira (celular = xícara): café + "certo" em latte art, ou fumaça vermelha + X; dois botões; saída contínua (o líquido passa) |
-| Prévia visual vigente | `visual-nao-implementado-03` |
+| Sons | Macios, timbre de café real e eco curto; toques `tap_<local>_<tipo>` (5 locais × 10 tipos), spec 012 |
+| Texto do fora do ar | "Nosso servidor não responde" / "Servidor indisponível"; nunca "desligado" (004 FR-015) |
+| Prévia visual vigente | `visual-nao-implementado-04` |
 
 ## Ordem das specs (ordem de implementação)
 
@@ -290,12 +432,14 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | 005 | `specs/005-autenticacao-contas` | Login, cadastro, Google/Apple, foto, segurança |
 | 006 | `specs/006-catalogo-detalhes-produto` | Home, grão e índices, ml, avaliações, favoritos, indicação do dia |
 | 007 | `specs/007-carrinho-pagamento` | Carrinho lateral e completo, pagamento simulado com estorno |
-| 008 | `specs/008-mapa-entrega` | Mapa simulado de Palmas |
+| 008 | `specs/008-mapa-entrega` | Mapa real gratuito com trajetos pelas ruas de Palmas (plano B: mapa simulado) |
 | 009 | `specs/009-esteira-testes-fluxos` | Esteira de testes dos fluxos (planejada para depois) |
 | 010 | `specs/010-tela-usuario` | Tela de usuário: foto dentro de uma caneca, dados editáveis e histórico de compras |
 | 011 | `specs/011-cadastro-cartoes` | Cadastro de cartões só de demonstração (sem confirmar), pelo pagamento e por "Meus cartões" |
 | 012 | `specs/012-sons-interface` | Sons das telas de animação (tema café) e dos botões, com créditos das bases gratuitas |
 | 013 | `specs/013-transicoes-telas` | Transições entre telas com som (**bônus, opcional**) |
+| 014 | `specs/014-cadastro-endereco` | Cadastro de endereço (CEP, quadra, lote + pino), obrigatório no 1º login e para finalizar; só Palmas-TO; feito junto da 005/007/008/010 |
+| 015 | `specs/015-tela-pix` | Tela do Pix: QR Code, código copia e cola com botão de copiar, prazo de 10 min, vai sozinha ao resultado; simulado; feita junto da 007 |
 
 ## Estado atual (em 2026-11-27)
 
@@ -312,4 +456,4 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 
 1. `/speckit-plan` na 001 → `/speckit-tasks` → (`/speckit-analyze`) → `/speckit-implement`.
 2. Para cada feature seguinte, trocar `.specify/feature.json` e repetir o ciclo, na ordem
-   001 → 009.
+   001 → 013 (a 013 é bônus).

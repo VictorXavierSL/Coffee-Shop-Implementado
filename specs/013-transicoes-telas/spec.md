@@ -83,8 +83,10 @@ desligado, não ouvir nada.
   nenhuma animação), sem deslizar nem crescer.
 - Toques rápidos em sequência (ex.: voltar duas vezes): a transição em andamento é concluída ou
   cortada, sem telas sobrepostas nem som duplicado.
-- As transições especiais já definidas na 003 (resultado do pagamento e sem internet, com o
-  líquido subindo) têm prioridade e não são substituídas pelas desta spec.
+- As transições especiais já definidas na 003 (resultado do pagamento, sem internet e o
+  "tentar novamente" das telas de erro, com o café passando pela tela) têm prioridade e não são
+  substituídas pelas desta spec. O café passando vale **só** para essas cenas, não para o app
+  inteiro.
 - O loading de tela inteira (004) aparece sem transição extra por cima, para não atrasar.
 - O gesto de voltar do sistema acompanha o dedo e completa ou cancela a transição.
 - Aparelhos mais lentos: se a transição travar, ela é encurtada, e a navegação nunca espera por
@@ -107,7 +109,7 @@ desligado, não ouvir nada.
   | Carrinho lateral | Desliza da lateral (já definido na 007) | Sim |
   | Produto da Home → Detalhes | A foto do produto cresce até a posição nos detalhes | Sim |
   | Login → Home, Launch → Home | Esmaecer com leve aproximação | Não |
-  | Resultado do pagamento e sem internet | Passagem do líquido definida na 003 (sem mudança) | Da 012 |
+  | Resultado do pagamento, sem internet e "tentar novamente" das telas de erro | Passagem do café definida na 003 (sem mudança) | Da 012 |
 
 - **FR-003**: Voltar MUST fazer o movimento inverso do avanço, inclusive pelo gesto do sistema.
 - **FR-004**: As transições MUST respeitar a preferência de reduzir movimento do aparelho.

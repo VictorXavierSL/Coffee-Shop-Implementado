@@ -14,6 +14,32 @@ são só um botão que simula, mas o back fica pronto para uma implementação r
 e-mail verifica se o e-mail é válido e sempre aprova, sem pedir código, e isso fica documentado
 junto com como remover. Aplicar as proteções de login mais comuns do mercado."
 
+## Clarifications
+
+### Session 2026-12-02
+
+Pedido do usuário: "Na tela de login deve aparecer a imagem do usuário e o botão de entrar caso
+ele já tenha o token de login; caso não, ele aperta e vai para uma nova tela de login para colocar
+a senha e autenticar. Caso seja a primeira vez, ou ele aperte em logoff (um no menu dentro do app e
+um logo na entrada, antes de logar, para trocar a conta), vai para o login completo. Assim tendo
+mais uma tela."
+
+- Q: Com sessão válida, o app mostra a tela de boas-vindas ou entra direto na Home? → A: **Sempre
+  mostra a tela de boas-vindas** (foto, nome e "Entrar"). Com sessão válida, "Entrar" vai direto
+  à Home; com sessão vencida, "Entrar" abre a tela nova de senha. Substitui o "entra direto" do
+  README (Launch) e da US1, cenário 5; o README deve ser atualizado na entrega da 005.
+- Q: Quantas contas o aparelho lembra na tela de boas-vindas? → A: **Só a última conta.**
+  "Trocar de conta" a esquece e abre o login completo; entrar com outra conta substitui a
+  lembrada.
+- Q: Conta lembrada de Google ou Apple com sessão vencida: o que faz "Entrar"? → A: **Repete a
+  autorização simulada do provedor** e volta à Home, **sem tela de senha**.
+- Q: A tela de senha tem "Esqueci minha senha"? → A: **Sim, com o desenho de uma recuperação
+  real** (código de 6 dígitos, válido por 15 min, uso único, resposta que não revela se a conta
+  existe) e **envio de e-mail simulado**: o servidor guarda a mensagem numa **caixa de entrada de
+  demonstração**, que o app mostra como aviso, por uma rota só do modo de demonstração; o código
+  também aparece no terminal do servidor. Trocar pelo envio real não muda o app nem o contrato
+  (US6, FR-020 a FR-023).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Entrar com e-mail ou nome de usuário (Priority: P1)
@@ -36,7 +62,75 @@ vez com o e-mail e outra com o nome de usuário; os dois chegam à Home.
 4. **Given** campos vazios ou mal formatados, **When** ele tenta entrar, **Then** o app indica o
    campo com problema antes de enviar.
 5. **Given** um login bem-sucedido, **When** o app é fechado e reaberto dentro da validade da
-   sessão, **Then** ele entra direto, sem novo login.
+   sessão, **Then** vê a tela de boas-vindas com a sua foto e o seu nome, e um toque em "Entrar"
+   leva à Home sem pedir a senha (US5).
+
+---
+
+### User Story 5 - Boas-vindas com a foto e entrada rápida (Priority: P1)
+
+Quem já entrou neste aparelho vê, ao abrir o app, uma tela de boas-vindas com a sua foto (ou as
+iniciais), o seu nome e o botão "Entrar". Se a sessão ainda vale, um toque leva à Home. Se a
+sessão venceu, o toque abre uma **tela de senha** com a mesma foto e o mesmo nome, onde ele só
+digita a senha. Nessa tela de boas-vindas também há "Trocar de conta", que encerra e esquece a
+conta e leva ao login completo.
+
+**Why this priority**: é a primeira tela que o cliente vê toda vez que abre o app.
+
+**Independent Test**: entrar com a conta de demonstração, fechar e abrir o app (boas-vindas →
+"Entrar" → Home); forçar a sessão a vencer e repetir (boas-vindas → "Entrar" → tela de senha →
+Home); tocar em "Trocar de conta" e ver o login completo.
+
+**Acceptance Scenarios**:
+
+1. **Given** uma conta lembrada com sessão válida, **When** o app abre, **Then** mostra a tela de
+   boas-vindas (foto, nome, "Entrar", "Trocar de conta"), e "Entrar" leva à Home.
+2. **Given** uma conta lembrada com sessão vencida, **When** o cliente toca em "Entrar", **Then**
+   abre a tela de senha com a foto e o nome; com a senha certa, vai à Home.
+3. **Given** a tela de boas-vindas, **When** o cliente toca em "Trocar de conta", **Then** a
+   sessão é encerrada no servidor, a conta é esquecida no aparelho e abre o login completo.
+4. **Given** o cliente dentro do app, **When** ele toca em "Sair" (perfil ou menu), **Then** a
+   sessão é encerrada, a conta é esquecida e a próxima abertura mostra o login completo.
+5. **Given** a primeira abertura no aparelho (nenhuma conta lembrada), **When** o app abre,
+   **Then** segue o fluxo atual (Onboarding e login completo).
+6. **Given** uma conta lembrada de Google ou Apple com sessão vencida, **When** o cliente toca em
+   "Entrar", **Then** vê a autorização simulada do provedor (US3) e volta à Home, sem tela de
+   senha; se cancelar, fica na tela de boas-vindas.
+
+---
+
+### User Story 6 - Recuperar a senha com código (envio de e-mail simulado) (Priority: P2)
+
+Na tela de senha (ou no login completo), o cliente toca em "Esqueci minha senha" e informa o
+e-mail ou o nome de usuário. O servidor gera um código e o "envia". Na demonstração, o e-mail
+não sai de verdade: ele cai numa **caixa de entrada de demonstração**, e o app mostra o aviso
+"📬 Caixa de demonstração: Coffee Shop — seu código é 482913". O cliente digita o código, cria
+uma senha nova e volta à tela de senha para entrar.
+
+**Why this priority**: toda tela de senha precisa de saída para quem esqueceu; e o fluxo já fica
+no formato de uma recuperação real, pronto para receber o envio de e-mail de verdade.
+
+**Independent Test**: com a conta de demonstração por e-mail, tocar em "Esqueci minha senha",
+ver o aviso da caixa de demonstração com o código, criar uma senha nova e entrar com ela; depois,
+conferir que a senha antiga não funciona e que as outras sessões caíram.
+
+**Acceptance Scenarios**:
+
+1. **Given** a tela de senha, **When** o cliente toca em "Esqueci minha senha" e informa o e-mail
+   ou o usuário, **Then** vê "Se existir uma conta, enviamos um código", **a mesma mensagem**
+   para contas que existem e que não existem.
+2. **Given** o modo de demonstração ligado e uma conta existente, **When** o código é gerado,
+   **Then** o app mostra o aviso da caixa de demonstração com o código, e tocar nele abre o
+   "e-mail" completo; o código também aparece no terminal do servidor.
+3. **Given** o código certo e dentro de 15 minutos, **When** o cliente cria uma senha válida
+   (FR-009), **Then** a senha é trocada, todas as sessões da conta são encerradas e ele volta à
+   tela de senha com "Senha alterada. Entre com a nova senha."
+4. **Given** um código errado, vencido ou já usado, **When** o cliente tenta usar, **Then** vê
+   "Código inválido ou vencido. Peça um novo." ; depois de 5 erros, precisa pedir outro código.
+5. **Given** o pedido de código, **When** o cliente pede de novo, **Then** só pode pedir outro
+   depois de 60 segundos, e o código anterior deixa de valer.
+6. **Given** o modo de demonstração desligado (envio real), **When** o código é gerado, **Then**
+   nenhum aviso aparece no app: o código vai só por e-mail, e as telas e o contrato são os mesmos.
 
 ---
 
@@ -110,7 +204,9 @@ mensagem de quanto tempo falta.
 - Espaços antes ou depois do e-mail ou do nome de usuário são ignorados; e-mail não diferencia
   maiúsculas de minúsculas.
 - Nome de usuário com caracteres não permitidos é rejeitado com mensagem clara.
-- Sessão expirada durante o uso leva ao login com a mensagem "Sessão expirada".
+- Sessão expirada durante o uso leva à **tela de senha** da conta lembrada (ou à autorização do
+  provedor, se Google/Apple), com a mensagem "Sessão expirada. Entre novamente."; depois de
+  entrar, o cliente volta ao que estava fazendo.
 - Perda de conexão durante o login ou o cadastro mostra o aviso de fora do ar (feature 002), e
   não "senha incorreta".
 - Toques repetidos no botão de entrar ou criar conta não geram envios duplicados.
@@ -153,6 +249,35 @@ mensagem de quanto tempo falta.
   animação), e o `/speckit-plan` MUST justificar por escrito o pacote de galeria/câmera
   escolhido.
 - **FR-015**: Mensagens de erro MUST NOT expor detalhes técnicos (stack, SQL, nomes internos).
+- **FR-016**: No **primeiro login** de uma conta sem endereço (e-mail, nome de usuário, Google ou
+  Apple), o app MUST levar ao **cadastro de endereço obrigatório da 014** antes da Home, sem opção
+  de pular (decisão do usuário, 2026-12-02).
+- **FR-017**: Com uma conta lembrada no aparelho, o app MUST abrir na **tela de boas-vindas**
+  (foto ou iniciais, nome, "Entrar" e "Trocar de conta"). "Entrar" MUST ir direto à Home se a
+  sessão vale, e MUST abrir a **tela de senha** (mesma foto e nome, só o campo de senha) se a
+  sessão venceu. A tela de senha segue as mesmas regras de login (FR-010, FR-011, FR-013). Para
+  contas de **Google ou Apple**, "Entrar" com sessão vencida MUST repetir a autorização simulada do
+  provedor (FR-006), sem tela de senha.
+- **FR-018**: "Sair" (dentro do app) e "Trocar de conta" (na tela de boas-vindas) MUST encerrar a
+  sessão no servidor e **esquecer a conta no aparelho**; a próxima abertura MUST mostrar o login
+  completo.
+- **FR-019**: O aparelho MUST lembrar **só a última conta** que entrou (foto, nome e identificador
+  de login, nunca a senha); entrar com outra conta substitui a lembrada.
+- **FR-020**: A tela de senha e o login completo MUST ter "Esqueci minha senha". O pedido MUST
+  aceitar e-mail ou nome de usuário e responder **sempre a mesma mensagem** ("Se existir uma
+  conta, enviamos um código"), sem revelar se a conta existe. Contas só de Google/Apple sem senha
+  recebem a orientação de entrar pelo provedor, pelo mesmo canal (caixa ou e-mail).
+- **FR-021**: O código de recuperação MUST ter 6 dígitos, valer **15 minutos**, ser de **uso
+  único**, aceitar no máximo **5 tentativas** e poder ser pedido de novo só após **60 segundos**
+  (o anterior deixa de valer). Ao trocar a senha, todas as sessões da conta MUST ser encerradas.
+- **FR-022**: O envio do código MUST ficar atrás de um ponto de extensão no servidor (um
+  "carteiro"), com a implementação **simulada** (caixa de entrada de demonstração + terminal do
+  servidor) e espaço para a **real** (e-mail de verdade), trocáveis por configuração. As rotas de
+  recuperação MUST responder igual nos dois modos e **nunca** devolver o código.
+- **FR-023**: A caixa de entrada de demonstração MUST ser lida por uma **rota exclusiva do modo de
+  demonstração**, desligada quando o modo real estiver ativo; o app MUST mostrar o aviso "📬 Caixa
+  de demonstração" só quando essa rota estiver ligada. Tudo isso, e **como ligar o envio real**,
+  MUST estar documentado em `docs/SIMULACOES.md`.
 
 ### Key Entities
 
@@ -160,6 +285,12 @@ mensagem de quanto tempo falta.
   provedor de origem (senha, Google, Apple), e-mail confirmado (sim/não), tentativas falhas e
   bloqueio até.
 - **Sessão**: token, usuário, data de criação e validade.
+- **Conta lembrada** (no aparelho, uma só): nome, foto (ou iniciais), identificador de login
+  (e-mail ou nome de usuário), provedor de origem e a sessão atual, se houver. Nunca a senha.
+- **Código de recuperação**: conta, código (guardado de forma protegida), validade, usado
+  (sim/não), tentativas e data do pedido.
+- **Mensagem da caixa de demonstração**: destinatário, assunto, texto com o código e data; existe
+  só no modo de demonstração.
 - **Identidade externa**: vínculo entre usuário e provedor (Google/Apple) com o identificador
   do provedor.
 
@@ -175,6 +306,12 @@ mensagem de quanto tempo falta.
   registros.
 - **SC-005**: Os quatro caminhos de login (e-mail, nome de usuário, Google, Apple) funcionam com
   os dados de demonstração na primeira tentativa.
+- **SC-006**: Com uma conta lembrada e sessão válida, o cliente chega à Home com **1 toque** a
+  partir da abertura do app.
+- **SC-007**: A recuperação de senha pela caixa de demonstração é concluída em menos de 2
+  minutos, e 100% dos pedidos de código (conta existente ou não) mostram a mesma mensagem.
+- **SC-008**: Com o modo de demonstração desligado, o código de recuperação aparece **0** vezes
+  no app e nas respostas da API.
 
 ## Assumptions
 

@@ -62,7 +62,38 @@ futuro."
   pagamento > não encontrado > erro de campo > erro parcial (registrado na 004, FR-008).
 - Q: Qual som deve acompanhar a tela de sem internet? → A: Chiado de vapor suave que se apaga
   conforme os arcos somem; quando a rede volta, o chiado sobe de novo e se junta ao som do
-  líquido subindo (registrado na tabela de sons da 012, FR-002).
+  líquido subindo (registrado na tabela de sons da 012, FR-002). **Atualizado em 2026-12-02
+  (012):** na volta da rede, o chiado foi trocado por um "plin" por arco e um "plin" maior no fim.
+
+### Session 2026-12-02
+
+- Q: As animações das telas de estado ficam em loop? → A: Não. Para ficarem **sincronizadas com
+  o som** (012, FR-014), as telas de estado tocam a animação **uma vez** e param no quadro final;
+  só o loading (`coffee_steaming`) fica em loop. Os tempos de cada animação seguem a linha do
+  tempo da FR-014 da 012.
+- Q: Qual a ordem no fora do ar (`server_down`)? → A: Primeiro a xícara cai do letreiro e bate
+  (1000 ms); depois o letreiro dá choque e pisca (1350–1970 ms) e apaga (2010 ms).
+- Q: Os arcos do Wi-Fi (`no_internet`) voltam sozinhos durante a perda? → A: Não. Eles somem um a
+  um (até 2200 ms) e ficam apagados até a rede voltar.
+- Q: O que acontece ao tocar em "Tentar novamente" (ou "Voltar ao cardápio") nas telas de erro?
+  → A: Cada tela tem uma **animação de recuperação** e, quando ela termina, o **café passa pela
+  tela** (o líquido sobe, cobre tudo e segue subindo com a borda ondulada), revelando o destino:
+  - **Fora do ar** (`server_down`): a xícara volta ao letreiro e ele **liga** (pisca e acende).
+  - **Algo deu errado** (`coffee_spilled`): o café derramado volta para a xícara e ela se levanta.
+  - **Café indisponível** (`cup_empty`): o copo vazio se enche de café.
+- Q: E se tentar de novo e falhar? → A: A tela **não troca de cena**. Fora do ar: o letreiro tenta
+  ligar, dá choque e apaga de novo. Algo deu errado: a xícara se levanta, balança e cai de novo.
+  Café indisponível não tem falha (o botão só volta ao cardápio).
+- Q: O café passando é a transição do app inteiro? → A: **Não.** É a troca de cena padrão **só**
+  destas telas de erro (ao tentar de novo) e da validação do pagamento (aprovado, recusado,
+  estornado), além da volta da internet. As demais trocas de tela seguem a 013.
+- Identificadores das animações novas: `server_down_recover`, `server_down_retry_fail`,
+  `coffee_spilled_recover`, `coffee_spilled_retry_fail`, `cup_empty_recover` e a passagem do café
+  `coffee_pass`, todos separados e substituíveis como as demais (FR-005). Tempos na 012, FR-014.
+- Q: Como é o café passando (`coffee_pass`)? → A: **Igual ao líquido do pagamento aprovado**, que
+  parece mais líquido: a frente é uma onda suave que balança de um lado para o outro, e a borda de
+  trás também é ondulada e balança, com gotas pingando. Vale para todas as cenas que usam o café
+  passando (tentar novamente nas telas de erro e volta da internet).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -91,7 +122,7 @@ ilustração, o texto e a ação de cada tela.
 
 ### User Story 2 - Aviso de sistema fora do ar e de aparelho sem internet (Priority: P1)
 
-Se o servidor cair em qualquer momento, o cliente vê o letreiro de café com a xícara desligada
+Se o servidor não responder em qualquer momento, o cliente vê o letreiro de café com a xícara desligada
 caindo e a mensagem de que o sistema está fora do ar, com "Tentar novamente". Se o problema for a
 internet do próprio aparelho, ele vê outra tela: a xícara com o vapor em forma de Wi-Fi sumindo.
 
@@ -104,8 +135,8 @@ religar e tentar novamente.
 **Acceptance Scenarios**:
 
 1. **Given** o servidor fora do ar, **When** o cliente faz qualquer ação, **Then** vê a
-   animação da xícara desligada caindo do letreiro e "Estamos fora do ar. Tente novamente em
-   instantes."
+   animação da xícara desligada caindo do letreiro e "Estamos fora do ar" / "Nosso servidor não
+   responde. Tente novamente em instantes." (o texto nunca diz que o servidor está desligado).
 2. **Given** o servidor de volta, **When** o cliente toca em "Tentar novamente", **Then** o app
    segue normalmente.
 3. **Given** o aparelho sem internet (Wi-Fi e dados móveis desligados), **When** o cliente faz

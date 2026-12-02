@@ -142,23 +142,35 @@ expirada.
   | Situação / código | Inter tela | Texto | Ação |
   |---|---|---|---|
   | Aparelho sem internet (nenhuma rede Wi-Fi ou de dados disponível) | Tela inteira **sem internet** (`no_internet`) | "Sem conexão com a internet" / "Verifique o Wi-Fi ou os dados móveis." | Automática: quando a rede volta, repete a operação e leva à tela que o cliente tentava abrir; "Tentar novamente" disponível enquanto isso |
-  | Aparelho com internet, mas o servidor não responde: tempo esgotado, `5xx`, `network_error` | Tela inteira **fora do ar** (`server_down`) | "Estamos fora do ar. Tente novamente em instantes." | Tentar novamente (repete) |
-  | `401 unauthorized` (sessão inválida/expirada) | Aviso e ida ao Login | "Sua sessão expirou. Entre novamente." | Ir para o Login |
+  | Aparelho com internet, mas o servidor não responde: tempo esgotado, `5xx`, `network_error` | Tela inteira **fora do ar** (`server_down`) | "Estamos fora do ar" / "Nosso servidor não responde. Tente novamente em instantes." (nunca dizer que o servidor está desligado; ver FR-015) | Tentar novamente (repete): se o servidor responder, o letreiro liga e o café passa até o destino; se não, o letreiro tenta ligar, dá choque e apaga (FR-014) |
+  | `401 unauthorized` (sessão inválida/expirada) | Aviso e ida à **tela de senha** da conta lembrada (005, US5) | "Sessão expirada. Entre novamente." | Digitar a senha (ou autorizar no Google/Apple) |
+  | Código de recuperação inválido, vencido ou já usado (005) | Mensagem no campo do código | "Código inválido ou vencido. Peça um novo." | Pedir novo código |
+  | Novo código pedido antes de 60 s (005) | Mensagem abaixo do botão | "Aguarde X segundos para pedir outro código." | — |
   | `401 invalid_credentials` | Mensagem no formulário | "Usuário ou senha incorretos." | — |
   | Conta bloqueada por tentativas | Mensagem no formulário | "Muitas tentativas. Tente novamente em X minutos." | — |
   | `400 validation_error`, senha fraca | Mensagem no campo | Texto do campo | — |
   | E-mail ou usuário já em uso | Mensagem no campo | "Este e-mail/usuário já está em uso." | — |
-  | `404 product_not_found` / café indisponível | Tela inteira **copo vazio** (`cup_empty`) | "Este café está indisponível." | Voltar ao cardápio |
+  | `404 product_not_found` / café indisponível | Tela inteira **copo vazio** (`cup_empty`) | "Este café está indisponível." | Voltar ao cardápio: o copo se enche de café e o café passa até o cardápio (FR-014) |
   | Rota/página inexistente (`404 not_found`) | Tela inteira **copo vazio** | "Esta página não existe." | Ir para o início |
   | `404 order_not_found` | Tela inteira **copo vazio** | "Não encontramos este pedido." | Ir para o início |
   | `400 empty_cart` | Estado vazio do carrinho | "Seu carrinho está vazio." | Ver cardápio |
   | `422 invalid_item` / `invalid_size` | Mensagem no carrinho, com o item destacado | "Este item não está mais disponível nesse tamanho." | Remover ou trocar |
   | `422 address_required` / fora da área | Mensagem no endereço | "Informe um endereço dentro da área de entrega." | Escolher no mapa |
+  | Ponto sem trajeto possível (008) | Mensagem no mapa | "Não encontramos um caminho até esse ponto. Escolha outro." | Escolher outro ponto |
+  | CEP com formato inválido (014) | Mensagem no campo CEP (no app, sem consultar o servidor) | "Informe um CEP com 8 dígitos." | Corrigir |
+  | CEP inexistente (014) | Mensagem no campo CEP | "CEP não encontrado. Confira os números." | Corrigir |
+  | CEP ou ponto de outra cidade (014) | Mensagem no campo CEP / no mapa | "Entregamos apenas em Palmas - TO." / "Esse ponto fica fora de Palmas. Ajuste o pino." | Corrigir / ajustar o pino |
+  | Quadra ou lote ausentes (014) | Mensagem no campo | "Informe a quadra." / "Informe o lote." | Corrigir |
+  | Serviço de CEP gratuito não responde (014); o servidor do app está bem | **Sem tela de erro**: plano B (o cliente preenche rua e setor, pino obrigatório); **não** é a tela de fora do ar | — | Continuar |
+  | Conta sem endereço tentando finalizar o pedido (014) | Aviso no carrinho, "Fazer pedido" desativado | "Cadastre seu endereço para finalizar o pedido." | Cadastrar endereço |
+  | Serviço de mapa gratuito não responde ou limite atingido (008); o servidor do app está bem | **Mapa simplificado** (plano B da 008), com aviso discreto; **não** é a tela de fora do ar | "Mapa simplificado: o serviço de mapa não responde no momento." | Tentar de novo (no aviso) |
   | Pagamento aprovado | **Resultado do pagamento** em tela inteira (`payment_success`) | "Compra concluída!" | Acompanhar pedido · Voltar ao cardápio |
   | Pagamento recusado | **Resultado do pagamento** em tela inteira (`payment_failure`) | "Não foi possível realizar a transação." | Tentar outra forma · Voltar ao cardápio |
   | Pagamento estornado | **Resultado do pagamento** em tela inteira (`payment_failure`) | "Não foi possível concluir o pedido. O valor foi estornado." | Voltar ao carrinho · Voltar ao cardápio |
+  | Pix expirado sem pagamento (015) | **Resultado do pagamento** em tela inteira (`payment_failure`) | "O Pix expirou. Nenhum valor foi cobrado." | Gerar novo Pix · Voltar ao carrinho |
+  | Falha ao copiar o código Pix (015) | Mensagem curta na tela do Pix | "Não foi possível copiar. Toque e segure o código para copiar." | Copiar à mão |
   | Foto de perfil inválida ou grande demais | Mensagem no avatar | "Use uma foto JPG ou PNG de até 5 MB." | Escolher outra |
-  | Qualquer outro erro não previsto | Tela inteira **erro** (`coffee_spilled`) | "Algo deu errado." | Tentar novamente |
+  | Qualquer outro erro não previsto | Tela inteira **erro** (`coffee_spilled`) | "Algo deu errado." | Tentar novamente: se der certo, o café volta para a xícara, ela se levanta e o café passa até o destino; se falhar, a xícara se levanta, balança e cai de novo (FR-014) |
 
 - **FR-006**: Todo código de erro do contrato (spec 001) MUST ter uma linha no catálogo; um
   código novo no contrato MUST atualizar o catálogo na mesma entrega.
@@ -174,6 +186,19 @@ expirada.
   II) e ficar reunidos em um único lugar, para revisão.
 - **FR-013**: O catálogo de loading e de erros MUST estar documentado em `docs/INTER_TELAS.md` e
   citado no README e no `docs/API.md` (coluna "inter tela" na tabela de erros).
+- **FR-014**: Nas telas de erro em tela inteira (fora do ar, algo deu errado, café indisponível),
+  a ação de recuperação MUST ser animada (visual na 003, sessão 2026-12-02):
+  - **Deu certo:** a animação de recuperação da tela e, quando ela termina, o **café passa pela
+    tela** até o destino (a tela que o cliente tentava abrir, ou o cardápio).
+  - **Falhou de novo** (mesmo erro): a animação de falha da tela, **sem trocar de cena**; o
+    botão continua disponível. Se o erro mudar (ex.: a internet caiu), vale a prioridade da FR-008.
+  - Enquanto a animação roda, novos toques no botão são ignorados.
+  - O café passando é a troca de cena padrão **só** destas telas e da validação do pagamento;
+    não é a transição do app inteiro (que segue a 013).
+- **FR-015**: Os textos sobre o servidor MUST dizer que ele **não responde** ou está
+  **indisponível** (ex.: "Nosso servidor não responde.", "Servidor indisponível.") e MUST NOT dizer
+  que ele está **desligado** ("desligou", "está desligado", "caiu"), porque o app não sabe a causa
+  (decisão do usuário, 2026-12-02).
 
 ### Key Entities
 

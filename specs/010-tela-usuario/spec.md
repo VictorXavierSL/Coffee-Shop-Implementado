@@ -57,9 +57,9 @@ conferir os valores novos.
    dados novos aparecem no perfil; um nome de usuário já em uso é recusado com mensagem no campo.
 2. **Given** a caneca, **When** o cliente toca nela (ou em "Trocar foto"), **Then** pode escolher
    da galeria, tirar com a câmera ou remover a foto, com as regras da 005 (JPG ou PNG até 5 MB).
-3. **Given** a edição do endereço, **When** o cliente escolhe um ponto no mapa (008) ou um dos
-   endereços de demonstração em Palmas-TO, **Then** ele vira o endereço padrão dos próximos
-   pedidos; um ponto fora da área de entrega é recusado.
+3. **Given** a edição do endereço, **When** o cliente toca em "Endereço", **Then** abre a tela de
+   cadastro de endereço da **014** (CEP, quadra, lote e pino no mapa da 008); o endereço salvo
+   vira o endereço padrão dos próximos pedidos, e endereços fora de Palmas-TO são recusados.
 4. **Given** a troca de e-mail, **When** o cliente informa um e-mail novo e válido, **Then** passa
    pela confirmação simulada da 005 (sem código) e o e-mail novo passa a valer para o login.
 5. **Given** a troca de senha, **When** o cliente informa a senha atual correta e uma nova que
@@ -145,8 +145,9 @@ voltar ao login.
   foto JPG ou PNG de até 5 MB, da galeria ou da câmera.
 - **FR-006**: A troca de senha MUST exigir a senha atual (exceto ao criar a primeira senha de uma
   conta Google ou Apple) e MUST encerrar as outras sessões abertas da conta.
-- **FR-007**: O endereço padrão MUST estar em Palmas-TO, dentro da área de entrega, e poder ser
-  escolhido no mapa da 008 ou entre os endereços de demonstração.
+- **FR-007**: O endereço padrão MUST estar no município de Palmas-TO e ser editado pela tela de
+  cadastro de endereço da **014** (item "Endereço" da edição de perfil), com validação pelo
+  servidor e confirmação do pino no mapa da 008.
 - **FR-008**: A tela MUST mostrar o histórico de compras do cliente, do mais recente ao mais
   antigo, com data, resumo dos itens, total em R$ (padrão brasileiro) e status, carregando 10
   pedidos por vez.
