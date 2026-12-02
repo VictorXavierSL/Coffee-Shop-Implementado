@@ -6,6 +6,8 @@
 
 **Status**: Draft
 
+**Onda**: 8 (bônus, opcional) — ver [ONDAS.md](../ONDAS.md)
+
 **Input**: User description: "Animações de transição de telas. Para mudar de cada tela deve ter
 uma animação simples, para deixar fluido e dinâmico (usando também os sons). Este é um requisito
 não necessário para o projeto, apenas um plus."

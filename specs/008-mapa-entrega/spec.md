@@ -6,6 +6,8 @@
 
 **Status**: Draft
 
+**Onda**: 5 — ver [ONDAS.md](../ONDAS.md)
+
 **Input**: User description (2026-11-27): "Mapa de delivery (usar um mapa gratuito de localização
 de ponto, colocando a loja no meio da Praça dos Girassóis). Todos os endereços simulados em
 Palmas-TO. Criar apenas uma simulação, sem usar outras dependências além das de animação, e deixar
@@ -35,6 +37,13 @@ ser uma API gratuita, usando como endereço base a Praça dos Girassóis em Palm
   (016), no botão **"Acompanhar pedido"**. O mapa continua sendo uma tela própria; voltar dele
   retorna à 016. O status do pedido segue as 5 etapas da 016 e o encerramento por confirmação
   dupla.
+
+### Session 2026-12-02 (028, painel do entregador)
+
+- Q: A posição do entregador continua simulada? → A: **Não, quando houver entregador real.** Com
+  o Painel do entregador (028) e a localização permitida, o mapa mostra a **posição real** (GPS,
+  a cada 10 s); a posição simulada sobre o trajeto vira **plano B** (sem permissão, sem GPS, sem
+  sinal ou no modo de demonstração).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -161,7 +170,9 @@ mapa de um pedido: aparece o mapa simplificado, com o aviso, e o status continua
   o trajeto guardado for válido.
 - **FR-009**: O entregador MUST avançar **sobre a geometria do trajeto**, de acordo com o status do
   pedido (a operação explícita de avançar status vem da 002, FR-012); a simulação do movimento
-  continua (não há rastreio real de entregador).
+  continua ~~(não há rastreio real de entregador)~~ → (028) só como **plano B**: com entregador real e
+  localização permitida, o mapa MUST mostrar a posição real enviada pelo Painel do entregador,
+  com no máximo 15 s de atraso.
 - **FR-010**: O endereço de entrega MUST ser cadastrado pelo formulário da **014**; este mapa
   mostra o ponto achado pelo servidor para o cliente **confirmar ou ajustar o pino**. O servidor
   valida que o ponto fica no **município de Palmas-TO** e calcula a taxa de entrega a partir da
@@ -219,8 +230,8 @@ mapa de um pedido: aparece o mapa simplificado, com o aviso, e o status continua
 ## Assumptions
 
 - Depende das features 001 (contrato: as rotas de trajeto e endereço entram no contrato antes do
-  servidor), 002 (servidor), 004 (catálogo de erros), 007 (pedido) e 010 (endereço padrão no
-  perfil).
+  servidor), 002 (servidor), 004 (catálogo de erros), 007 (pedido) e 014 (endereço de entrega;
+  ~~010, endereço padrão no perfil~~, trocado em 2026-12-02 para desfazer o ciclo 008 ↔ 010).
 - "Palácio de Palmas" = Praça dos Girassóis (onde fica o Palácio Araguaia), confirmado pelo
   usuário. Coordenadas aproximadas da loja: -10,1845, -48,3336; o valor final é confirmado no
   plano.

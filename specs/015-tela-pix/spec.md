@@ -6,13 +6,16 @@
 
 **Status**: Draft
 
+**Onda**: 4 — ver [ONDAS.md](../ONDAS.md)
+
 **Input**: User description: "Para o menu de pagamento, será adicionada mais uma tela para exibir o
 código QR e a chave Pix com um botão de copiar rápido, e o sistema, quando concluído, irá para a
 aba de confirmação/negação de pagamento."
 
 > **Ordem de implementação:** recebe o número **015** sem renumerar, mas é feita junto da **007**
 > (pagamento), porque detalha a etapa do Pix que a 007 já prevê ("para Pix, vê um código fictício
-> para pagar"). Usa as telas de resultado da 003 e as regras de som da 012.
+> para pagar"). Usa as telas de resultado da 003 e as regras de som da 012. **Onda 4**, com a 007;
+> o som entra na onda 8 (ver `specs/ONDAS.md`).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -148,6 +151,9 @@ app e ver o resultado ao voltar.
 - **FR-013**: As novas situações e erros (Pix expirado, Pix cancelado, falha ao copiar) MUST entrar
   no contrato (001), no catálogo da 004 e em `docs/SIMULACOES.md` (como a confirmação é simulada,
   o tempo, o atalho de demonstração e **como trocar por um Pix real**).
+- **FR-014** (020): Se o cliente sair da tela do Pix com ele pendente, o servidor MUST criar a
+  notificação "Seu Pix expira em 2 minutos" 2 minutos antes de expirar (só se continuar
+  pendente), que leva de volta a esta tela; com o cliente nesta tela, o aviso curto não aparece.
 
 ### Key Entities
 

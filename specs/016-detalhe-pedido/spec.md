@@ -6,6 +6,8 @@
 
 **Status**: Draft
 
+**Onda**: 5 — ver [ONDAS.md](../ONDAS.md)
+
 **Input**: User description: "Tela de Pedido/detalhamento do pedido: uma tela onde lista os
 produtos, semelhante aos apps como Amazon e Mercado Livre, onde no topo terá o sistema com 5 barras
 de progresso sequenciais de: preparação, aguardando entregador, saiu para entrega e estamos na
@@ -22,7 +24,8 @@ inteiro só para os ADMs da loja (em validação ainda)."
   início: 1 Pedido confirmado → 2 Preparação → 3 Aguardando entregador → 4 Saiu para entrega →
   5 Estamos na porta.
 - Q: Como fica o chat com o entregador? → A: **Espaço reservado**: a tela mostra um botão
-  "Chat (em breve)" desativado, sem implementar o chat nem o lado dos ADMs da loja.
+  "Chat (em breve)" desativado, sem implementar o chat nem o lado dos ADMs da loja. (→ **029**, 2026-12-02:
+  o chat existe, aberto de "Saiu para entrega" até o encerramento do pedido.)
 - Q: Como esta tela se encaixa com o mapa (008) e o histórico (010)? → A: O **mapa da 008
   continua existindo**; esta é uma **tela nova, à parte**, com um botão **"Acompanhar pedido"**
   que leva ao mapa. As outras specs são adequadas para chegar a esta tela.
@@ -34,7 +37,7 @@ inteiro só para os ADMs da loja (em validação ainda)."
   cliente vê, porque outra pessoa pode ter recebido). Se o cliente marca "Recebi meu café", o
   app confirma para ele, mas o sistema guarda que falta a confirmação do entregador; o pedido só
   fica **concluído** quando os dois confirmam. Divergência entre os dois → **"validação humana
-  necessária"** no painel de ADM (a definir). Prazos: o entregador ignora por mais de **1 hora**
+  necessária"** no painel de ADM (~~a definir~~ → **025**, revisão de pedidos). Prazos: o entregador ignora por mais de **1 hora**
   depois do cliente confirmar → o sistema conclui só com a confirmação do cliente; o pedido fica
   em "Estamos na porta" por mais de 1 hora sem nenhuma confirmação → é marcado como entregue.
 - Q: (mesma resposta) E se o pedido não for recebido? → A: O cliente pode **recusar** o pedido na
@@ -45,11 +48,22 @@ inteiro só para os ADMs da loja (em validação ainda)."
   entregue" contra a confirmação dele (fica para a análise humana), mas **vê** quando ele marca
   "entregue".
 - Q: O que o cliente vê quando o entregador marca "cliente ausente" ou "não atendeu"? → A: **O
-  motivo**, junto com o estorno.
+  motivo**, junto com o estorno. (Atualizado na sessão da 028: "não atendeu" virou "cliente ausente", e o
+  estorno só vem com a decisão do ADM.)
 - Q: O app tem um botão "Recusar pedido"? → A: **Não.** Só o entregador registra a recusa; o app
   mostra "Pedido recusado" com "Consulte nossas políticas de reembolso."
 - Q: Quais etapas um pedido para retirada mostra? → A: **3 barras**: "Pedido confirmado" →
   "Preparação" → "Pronto para retirada", sem a animação da motinha.
+
+### Session 2026-12-02 (028, painel do entregador)
+
+- Q: Quais marcações o entregador tem? → A: **Cliente recebeu** (entregue), **Cliente ausente** e
+  **Recusado**. ~~"Não entregue"~~ e ~~"Cliente não atendeu"~~ passam a ser **"Cliente ausente"**
+  (significam a mesma coisa). As marcações vêm do Painel do entregador (028); as operações de
+  demonstração continuam para testes.
+- Q: "Cliente ausente" cancela na hora? → A: **Não.** ~~Cancela e estorna~~ → vai para a
+  **revisão humana** sem quebrar o fluxo: o entregador pode tentar de novo mais tarde, e o **ADM
+  dá a palavra final** (025). Com o "Recebi meu café" já dado, é **divergência**.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -159,6 +173,8 @@ estar de novo na tela do pedido; tocar em "Chat (em breve)" e ver que nada acont
 3. **Given** o botão "Chat (em breve)", **When** o cliente toca nele, **Then** nada abre e não
    toca som (botão desativado, 012); a tela pode mostrar a dica "O chat com o entregador chega em
    breve."
+   (→ **029**: o botão vira **"Chat"**, ativo de "Saiu para entrega" até o encerramento, e só
+   leitura depois; antes disso, desativado com "O chat abre quando o pedido sair para entrega.".)
 
 ---
 
@@ -168,15 +184,15 @@ Na etapa "Estamos na porta", a tela mostra o botão **"Recebi meu café"**. A en
 pelos dois lados: o cliente, no app, e o entregador (no lado do entregador, simulado no
 servidor nesta versão). Quando um dos dois confirma, o cliente vê o pedido como entregue; o
 pedido só fica concluído de vez quando os dois confirmam, ou quando vence o prazo de 1 hora. Se
-o entregador marcar que não entregou (cliente ausente, não atendeu ou recusou), o pedido é
-cancelado e o valor devolvido.
+o entregador marcar "recusado", o pedido é cancelado e o valor devolvido; se marcar "cliente
+ausente", o pedido vai para a revisão do ADM e o entregador pode tentar de novo (028).
 
 **Why this priority**: fecha o ciclo do pedido com segurança para o cliente e para a loja; vem
 depois de acompanhar e de ver o pedido.
 
 **Independent Test**: com operações de demonstração do entregador, testar cada caminho: só o
-cliente confirma; só o entregador confirma; os dois confirmam; cliente confirma e entregador diz
-que não entregou (divergência); entregador marca ausente, não atendeu e recusado; e os dois
+cliente confirma; só o entregador confirma; os dois confirmam; cliente confirma e entregador marca
+"cliente ausente" (divergência); entregador marca ausente (nova tentativa) e recusado; e os dois
 prazos de 1 hora.
 
 **Acceptance Scenarios**:
@@ -189,16 +205,18 @@ prazos de 1 hora.
    "Recebi meu café".
 3. **Given** os dois confirmaram, **When** o cliente abre o pedido, **Then** ele aparece como
    concluído, sem pendências.
-4. **Given** o cliente confirmou e o entregador marcou que não entregou, **When** isso acontece,
+4. **Given** o cliente confirmou e o entregador marcou "cliente ausente", **When** isso acontece,
    **Then** o cliente continua vendo "Pedido entregue" (sem ver a marcação do entregador) e o
    pedido entra na fila de **validação humana necessária** com prioridade de divergência.
 5. **Given** o cliente confirmou e o entregador não respondeu, **When** passa 1 hora, **Then** o
    pedido é concluído só com a confirmação do cliente.
 6. **Given** um pedido em "Estamos na porta" sem nenhuma confirmação, **When** passa 1 hora,
    **Then** o pedido é marcado como entregue.
-7. **Given** o entregador marca "cliente ausente" ou "cliente não atendeu", **When** isso
-   acontece, **Then** o pedido é cancelado, o valor é estornado e o cliente vê o motivo (ex.:
-   "Não encontramos você no endereço. O valor foi estornado.").
+7. **Given** o entregador marca "cliente ausente" (sem confirmação do cliente), **When** isso
+   acontece, **Then** o pedido **não** é cancelado: vai para a revisão do ADM (025), o cliente vê
+   "O entregador não encontrou você no endereço. Ele vai tentar de novo em breve." e o entregador
+   pode tentar de novo; só a decisão do ADM cancela e estorna ("Não encontramos você no endereço.
+   O valor foi estornado.").
 8. **Given** o cliente recusou o pedido na porta, **When** o entregador marca "recusado",
    **Then** o pedido é cancelado, o valor é devolvido e o cliente vê "Pedido recusado. Consulte
    nossas políticas de reembolso."
@@ -222,7 +240,7 @@ estornado e conferir o que cada um mostra.
    de entregue (ver FR-004), os itens e o resumo, e o botão "Acompanhar pedido" não aparece.
 2. **Given** um pedido com pagamento estornado, **When** é aberto, **Then** no lugar das barras
    aparece "Pagamento estornado" (ou "Pagamento recusado"), com os itens e o resumo.
-3. **Given** um pedido cancelado na entrega (ausente, não atendeu ou recusado), **When** é aberto,
+3. **Given** um pedido cancelado na entrega (ausente, por decisão do ADM, ou recusado), **When** é aberto,
    **Then** no lugar das barras aparece o motivo de FR-026 ou FR-027, com os itens e o resumo.
 
 ### Edge Cases
@@ -274,7 +292,8 @@ estornado e conferir o que cada um mostra.
 - **FR-007**: Abaixo das barras, a tela MUST listar os produtos do pedido, cada um com foto,
   nome, tamanho (P/M/G com ml), quantidade e preço, e um resumo com subtotal, desconto, taxa de
   entrega, total (sempre em R$, padrão brasileiro), forma de pagamento, endereço de entrega,
-  número e data do pedido.
+  número e data do pedido. (022) O desconto MUST mostrar o código do cupom. (023) Cada produto
+  MUST mostrar o resumo da personalização (leite, açúcar, adicionais e observação).
 - **FR-008**: Os itens e valores MUST ser os **do momento da compra**, mesmo que o produto ou o
   preço mudem depois no cardápio.
 - **FR-009**: Dados de cartão MUST aparecer só como bandeira e 4 últimos dígitos (007 FR-012 e
@@ -292,9 +311,10 @@ estornado e conferir o que cada um mostra.
 - **FR-013**: A tela MUST ter o botão **"Acompanhar pedido"**, que abre o **mapa da 008** do mesmo
   pedido; voltar do mapa MUST retornar a esta tela. O botão MUST aparecer só em pedidos com
   entrega em andamento.
-- **FR-014**: A tela MUST ter um botão **"Chat (em breve)"** desativado, como espaço reservado
-  para um chat com o entregador. Nenhuma conversa, mensagem ou tela de ADM da loja faz parte
-  desta feature.
+- **FR-014**: A tela MUST ter um botão **"Chat"** (~~"Chat (em breve)" desativado, espaço
+  reservado~~ → **029**, 2026-12-02): desativado até "Saiu para entrega", ativo até o pedido ser
+  concluído ou cancelado e só leitura depois. A conversa, as mensagens e a tela de chats do ADM
+  são definidas na 029.
 - **FR-015**: Pedidos com pagamento recusado ou estornado MUST mostrar o status final no lugar
   das barras ("Pagamento recusado" / "Pagamento estornado"), com os itens e o resumo.
 - **FR-016**: Pedidos **para retirada** MUST mostrar **3 barras**: "Pedido confirmado",
@@ -308,15 +328,16 @@ estornado e conferir o que cada um mostra.
   último status.
 - **FR-019**: A tela MUST seguir o Design System (tokens, temas claro e escuro) e a arquitetura
   de cenas MVVM (constitution, princípios I a IV). Os textos MUST vir da ViewModel.
-- **FR-020**: A tela, as etapas, a animação da porta e o espaço reservado do chat MUST estar
+- **FR-020**: A tela, as etapas, a animação da porta e o botão de chat (029) MUST estar
   documentados no README (lista de telas) e em `docs/ASSETS.md` (animação e som).
 - **FR-021**: Na etapa "Estamos na porta", a tela MUST mostrar o botão **"Recebi meu café"**. Ao
   tocar, o app MUST confirmar ao cliente ("Pedido entregue. Bom café!") e o servidor MUST guardar
   a confirmação do cliente, ainda aguardando a do entregador.
-- **FR-022**: O lado do entregador MUST poder marcar o pedido como: **entregue**, **não
-  entregue**, **cliente ausente**, **cliente não atendeu** ou **recusado**. Nesta versão não há
-  app do entregador: essas marcações são **operações de demonstração** do servidor (como o avanço
-  de status da 002, FR-012), documentadas em `docs/SIMULACOES.md`.
+- **FR-022**: O lado do entregador MUST poder marcar o pedido como: **entregue** ("Cliente
+  recebeu"), **cliente ausente** ou **recusado** (~~não entregue~~ e ~~cliente não atendeu~~ →
+  "cliente ausente", 2026-12-02). ~~Nesta versão não há app do entregador~~ → as marcações vêm do
+  **Painel do entregador (028)**; as **operações de demonstração** do servidor continuam para
+  testes, documentadas em `docs/SIMULACOES.md`.
 - **FR-023**: O pedido MUST ficar **concluído** quando cliente e entregador confirmam a entrega.
   Quando só o entregador confirma, o cliente MUST ver "Pedido entregue" (outra pessoa pode ter
   recebido) e ainda pode confirmar.
@@ -325,25 +346,37 @@ estornado e conferir o que cada um mostra.
   por mais de **1 hora** sem nenhuma confirmação, o servidor MUST marcá-lo como entregue. Se só
   o entregador confirmou e o cliente não confirmar em 1 hora, o pedido MUST ser concluído com a
   confirmação do entregador (assumido, como espelho da primeira regra).
-- **FR-025**: Se o cliente confirmou e o entregador marcar **não entregue**, o servidor MUST
+- **FR-025**: Se o cliente confirmou e o entregador marcar **cliente ausente** (~~não entregue~~), o servidor MUST
   colocar o pedido em **"validação humana necessária"**. O cliente MUST NOT ver a marcação do
   entregador nesse caso; para ele, o pedido continua "Pedido entregue".
-- **FR-026**: Se o entregador marcar **cliente ausente** ou **cliente não atendeu**, o pedido MUST
-  ser cancelado, o valor MUST ser estornado (pelo fluxo de estorno da 007) e o cliente MUST ver o
-  motivo: "Não encontramos você no endereço. O valor foi estornado." ou "Você não atendeu o
-  entregador. O valor foi estornado."
+- **FR-026**: Se o entregador marcar **cliente ausente** (sem confirmação do cliente), o pedido
+  MUST NOT ser cancelado na hora (~~cancelado e estornado~~, mudado em 2026-12-02 com a 028): ele
+  entra na fila de análise humana (grupo 2), o cliente MUST ver "O entregador não encontrou você no
+  endereço. Ele vai tentar de novo em breve." e o entregador pode tentar de novo. Se o ADM (025)
+  decidir cancelar, o valor MUST ser estornado (fluxo da 007, regra da FR-027a) e o cliente MUST ver
+  "Não encontramos você no endereço. O valor foi estornado." A decisão do ADM prevalece sobre a
+  marcação do entregador.
 - **FR-027**: Se o entregador marcar **recusado** (o cliente recusou na porta), o pedido MUST ser
   cancelado, o valor MUST ser devolvido e o cliente MUST ver "Pedido recusado. Consulte nossas
   políticas de reembolso." O app MUST NOT ter um botão para o cliente recusar o pedido.
+- **FR-027a** (025, 2026-12-02): Nos cancelamentos da FR-026 (decididos pelo ADM) e da FR-027, o valor devolvido MUST
+  seguir a regra da 017 para "depois do preparo" (produtos menos a **taxa de cancelamento
+  configurada** pelo ADM na 025; a taxa de entrega fica retida), salvo decisão "Estornar tudo" na
+  revisão do ADM (025).
 - **FR-028**: O servidor MUST manter uma **fila de análise humana**, na ordem de prioridade:
-  1 divergência entre cliente e entregador · 2 pedido não recebido (ausente, não atendeu,
-  recusado) · 3 aguardando confirmação. O painel de ADM que mostra essa fila está **fora do
-  escopo** (a definir); a fila MUST poder ser consultada por uma operação de demonstração.
+  1 divergência entre cliente e entregador · 2 pedido não recebido (cliente ausente,
+  com nova tentativa possível, ou recusado) · 3 aguardando confirmação. ~~O painel de ADM que mostra essa fila está fora do
+  escopo (a definir)~~ → a fila é mostrada e decidida na **025** (ADM, revisão de pedidos,
+  2026-12-02); a operação de demonstração continua para testes.
 - **FR-029**: Cancelamentos e estornos desta feature MUST aparecer na tela no lugar das barras,
   como em FR-015, com o motivo de FR-026 ou FR-027.
 - **FR-030**: (017) A tela MUST receber o botão **"Cancelar pedido"** e a situação do reembolso
   definidos na 017. A mensagem "Consulte nossas políticas de reembolso." (FR-027) MUST levar ao
   texto de políticas da 017.
+- **FR-031**: (018) A tela MUST receber os botões **"Baixar comprovante"** e **"Nota fiscal"**
+  (NFC-e simulada, PDF e XML) definidos na 018, em todo pedido com pagamento aprovado.
+- **FR-032**: (019) Em pedidos recebidos, a tela MUST ter o botão **"Avaliar pedido"** e o cartão
+  "Avalie seu pedido" enquanto houver algo sem avaliar, levando à tela de avaliação da 019.
 
 ### Key Entities
 
@@ -351,7 +384,7 @@ estornado e conferir o que cada um mostra.
   pagamento, resumo de valores, status atual, tempo estimado e se a animação da porta já foi
   vista.
 - **Confirmação de entrega**: quem confirmou (cliente, entregador), quando, a marcação do
-  entregador (entregue, não entregue, cliente ausente, não atendeu, recusado) e como o pedido foi
+  entregador (entregue, cliente ausente, recusado; ~~não entregue, não atendeu~~), as tentativas e como o pedido foi
   encerrado (pelos dois, só pelo cliente após 1 h, por prazo sem confirmação, cancelado).
 - **Item da fila de análise humana**: pedido, motivo (divergência, não recebido, aguardando
   confirmação), prioridade e data de entrada; visível só pelo lado da loja.
@@ -384,26 +417,32 @@ estornado e conferir o que cada um mostra.
 
 - Depende das features 001 (estados do pedido e rota de detalhe no contrato), 002 (servidor e
   avanço de status), 003 (`coffee_pass`), 004 (loading e erros), 007 (pedido), 008 (mapa) e 012
-  (sons); é usada pela 010 (histórico). Entra como **016**, sem renumerar, e é feita junto da 007
-  e da 008.
+  (sons); é usada pela 010 (histórico). Entra como **016**, sem renumerar, na **onda 5**, com a 008
+  (ver `specs/ONDAS.md`).
 - A tela atual de acompanhamento (`order_tracking`, com o mapa) segue como a tela do mapa da 008;
   esta é uma cena nova.
 - Atualização do status: o app pergunta ao servidor a cada poucos segundos enquanto a tela está
   aberta (o meio exato fica para o plano); notificações fora do app estão **fora do escopo**.
+  As notificações **dentro do app** (sino na Home e aviso curto no topo) são definidas na
+  **020**, para cada mudança de etapa e cancelamento deste pedido.
 - O texto pedido "Seu Café Está na porta" foi escrito como **"Seu café está na porta!"**, no
   padrão de maiúsculas das outras mensagens do app.
 - Linha do tempo de referência da animação da porta (o plano pode ajustar, mudando animação e
   som juntos; registrada na 012, FR-014): 0 ms o café e a motinha começam a passar (líquido
   passando e um ronco baixo de moto, assumido) · 750 e 950 ms buzininha ("bi-bi"),
   quando a motinha cruza o meio da tela · 1900 ms o café termina de passar e a mensagem aparece.
-- Chat com o entregador, **painel de ADM da loja** (incluindo a tela da fila de análise humana),
-  app do entregador, avaliar a entrega e comprovante em arquivo estão **fora do escopo**.
+- ~~Chat com o entregador~~ (→ **029**), ~~painel de ADM da loja (incluindo a tela da fila de análise humana)~~
+  (→ definido nas specs **024–027**, 2026-12-02), ~~app do entregador~~ (→ Painel do entregador, **028**) e avaliar o entregador separadamente
+  estão **fora do escopo**. ~~Avaliar a
+  entrega~~ → definido na **019** (avaliação da experiência do pedido). ~~Comprovante em arquivo~~ →
+  definido na **018** (2026-12-02): botões "Baixar comprovante" e "Nota fiscal" nesta tela.
   ~~Cancelar o pedido pelo cliente~~ → definido na **017** (2026-12-02): botão "Cancelar pedido"
   nesta tela enquanto o pedido não está em rota, com reembolso só dos produtos.
 - Os prazos de 1 hora valem no uso normal; no modo de demonstração eles podem ser encurtados por
   configuração do servidor, para testar sem esperar (valor no plano).
 - ~~O texto das "políticas de reembolso" ainda não existe~~ → definido na 017 (Políticas de
   cancelamento e reembolso).
-- O "não entregue" genérico (FR-025) só se aplica quando o cliente já confirmou; sem confirmação
-  do cliente, o entregador usa "cliente ausente", "não atendeu" ou "recusado".
+- ~~O "não entregue" genérico (FR-025) só se aplica quando o cliente já confirmou~~ → (028) só
+  existem "cliente recebeu", "cliente ausente" e "recusado"; "cliente ausente" com o cliente já
+  confirmado é divergência.
 - As prévias visuais (01–04) não mostram esta tela e não foram alteradas.

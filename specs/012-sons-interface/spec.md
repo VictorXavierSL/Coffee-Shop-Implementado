@@ -6,6 +6,8 @@
 
 **Status**: Draft
 
+**Onda**: 8 — ver [ONDAS.md](../ONDAS.md)
+
 **Input**: User description: "Cada tela de animação deve ter um som, de uma base gratuita
 (colocando os créditos no repositório), e cada botão deve ter um som baixo e cativante. Os sons
 devem seguir o tema de café (menos os botões e o fora do ar, que terá um som de energia caindo
@@ -167,6 +169,7 @@ um som seguindo `docs/ASSETS.md`.
   | Pagamento aprovado (`payment_success`) | Café enchendo e um tilintar curto de xícara | Sim |
   | Pagamento recusado / estornado (`payment_failure`) | Chiado de vapor (fumaça) e um tom grave curto | Sim |
   | Toque em botão | Varia por local e por tipo (FR-012) | Sim (timbre de café) |
+  | Aviso curto de notificação (020, `notification_in`) | Duas notas macias de colher na xícara, baixinhas, abaixo do volume das telas de animação | Sim |
 
 - **FR-003**: Todo botão ativo do Design System MUST tocar o som do seu tipo, na família do local
   em que está (FR-012), uma vez por toque, em volume menor que o das telas de animação; botões
@@ -189,11 +192,13 @@ um som seguindo `docs/ASSETS.md`.
 
   | Local (`<local>`) | Telas | Família de timbre (café real) |
   |---|---|---|
-  | `conta` | Launch, onboarding, login, criar conta | Madeira do balcão, batida suave |
-  | `catalogo` | Home, detalhes, favoritos, popup do dia | Porcelana da xícara |
-  | `carrinho` | Carrinho lateral e completo, pagamento | Gota de café |
-  | `entrega` | Mapa, escolha de endereço, acompanhamento, detalhamento do pedido (016) | Grãos de café no saco |
-  | `perfil` | Tela de usuário, Meus cartões, Sons do app | Caneca de cerâmica fosca, abafada |
+  | `conta` | Launch, onboarding, login, criar conta, aceite dos termos (021) | Madeira do balcão, batida suave |
+  | `catalogo` | Home, detalhes com a personalização (023), favoritos, popup do dia, notificações (020), Promoções (022) | Porcelana da xícara |
+  | `carrinho` | Carrinho lateral e completo, pagamento, cupom (022), tela do Pix (015) | Gota de café |
+  | `entrega` | Mapa, escolha de endereço, cadastro de endereço (014), acompanhamento, detalhamento do pedido (016), cancelar (017), comprovante e nota (018), avaliação (019) | Grãos de café no saco |
+  | `perfil` | Tela de usuário, Meus cartões, Meus cupons (022), Sons do app, Termos, privacidade e créditos, baixar dados e excluir conta (021) | Caneca de cerâmica fosca, abafada |
+  | `adm` | Painel de ADM e todas as telas de ADM (024–027) | Colher no pires, discreta e sóbria |
+  | `entregador` | Painel do entregador (028) | Grãos de café no saco, mais fortes e curtos (para ouvir na rua) |
 
   | Tipo (`<tipo>`) | Exemplos | Variação |
   |---|---|---|
@@ -240,6 +245,8 @@ um som seguindo `docs/ASSETS.md`.
   | `cup_empty_recover` (voltar ao cardápio) | 0 o café começa a encher o copo (enchendo) · 900 copo cheio (tilintar) · 900 o café começa a passar · 2800 tela revelada |
   | `coffee_pass` (café passando) | Começa quando a animação de recuperação termina e dura 1900 ms (líquido passando) |
   | `order_cancelled` (017: café derramando triste) | 0 a xícara com carinha triste começa a inclinar (porcelana rangendo baixinho) · 600 tomba (tilintar suave) · 800 o café começa a derramar devagar (líquido lento) · 1800 a poça fica completa (nota descendente suave, triste, sem soar como erro) · 2000 aparece "Pedido cancelado com sucesso." |
+  | `account_review` (030: café neutro, chave mexendo) | 0 a chave entra na xícara (tilintar baixo) · 400–2000 duas voltas lentas (colher macia, ritmada) · 2000 a chave para · 2200 aparece o texto |
+  | `account_blocked` (030: café atrás das grades) | 0 o café aparece · 500 as grades descem (metal suave) · 1000 as grades batem embaixo (batida abafada) · 1200 o rosto fica triste (nota descendente curta) · 1500 aparece o texto |
   | `delivery_at_door` (016: café passando com a motinha) | 0 o café e a motinha começam a passar (líquido passando, mais o ronco baixo da moto) · 750 e 950 a motinha cruza o meio da tela (buzininha "bi-bi", macia) · 1900 o café termina de passar e aparece "Seu café está na porta!" (o som termina) |
 
 - **FR-015**: A sincronia MUST ter **teste automatizado**: para cada linha da FR-014, o teste lê
@@ -277,7 +284,9 @@ um som seguindo `docs/ASSETS.md`.
 
 ## Assumptions
 
-- Depende da 003 (animações) e das telas das features 005–011 (a opção "Sons do app" fica na tela de usuário, 010); por isso vem por último (012).
+- Depende da 003 (animações) e das telas de todas as ondas (a opção "Sons do app" fica na tela de
+  usuário, 010). Fica na **onda 8**: as animações nascem nas ondas 1–7 já com os marcos da FR-014,
+  e esta spec liga o som em todas as telas de uma vez (ver `specs/ONDAS.md`, regra 5).
 - Bases gratuitas sugeridas: sons com licença de domínio público (CC0) ou livres de uso, como
   Freesound (filtro CC0), Pixabay e Kenney; a escolha final fica para o plano.
 - Volume de referência: toque de botão em cerca de 30% do volume das telas de animação.

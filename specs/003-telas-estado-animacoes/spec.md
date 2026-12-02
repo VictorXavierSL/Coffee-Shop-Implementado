@@ -6,6 +6,8 @@
 
 **Status**: Draft
 
+**Onda**: 1 — ver [ONDAS.md](../ONDAS.md)
+
 **Input**: User description: "As inter telas serão: de login, uma animação de café fumegante; de
 erro, um café derramado dizendo que algo deu errado; caso o café não exista ou a página não
 exista, um copo vazio dizendo que a página não existe ou que o café está indisponível. Caso o
@@ -292,7 +294,7 @@ alterar nenhuma cena.
 ## Assumptions
 
 - Vem logo depois do servidor (002) porque as telas de estado são componentes do Design System
-  usados pelas features 004–008. Usa a detecção de fora do ar da 002. As telas de pagamento
+  usados pelas features seguintes (ver `specs/ONDAS.md`). Usa a detecção de fora do ar da 002. As telas de pagamento
   são entregues como componentes prontos e ligadas aos resultados reais quando a 007 for
   implementada; até lá, são exercitadas com estados simulados no Sample App.
 - O componente `StateView` existente no Design System é a base a ser estendida.
@@ -302,3 +304,9 @@ alterar nenhuma cena.
 - Tempos de referência do resultado do pagamento (da prévia `visual-nao-implementado-02`,
   ajustáveis no plano): cerca de 1,5 s para o líquido ou a fumaça cobrir a tela, o símbolo logo
   depois, e cerca de 0,8 s para a passagem de saída.
+- **Reduzir animações** (acessibilidade: trocar as animações de tela inteira por transições
+  simples) fica registrada **só como ideia, fora do escopo** (decisão de 2026-12-02; ver
+  `specs/ONDAS.md`).
+- (030) Duas inter telas novas de conta, com o mesmo padrão desta spec: **perfil em análise**
+  (`account_review`, café neutro com uma chave mexendo) e **perfil bloqueado** (`account_blocked`,
+  café triste atrás das grades). Definidas na 030, implementadas na onda 7.

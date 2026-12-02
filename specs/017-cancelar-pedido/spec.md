@@ -6,6 +6,8 @@
 
 **Status**: Draft
 
+**Onda**: 5 — ver [ONDAS.md](../ONDAS.md)
+
 **Input**: User description: "Cancelar pedido: na tela de detalhamento terá um botão de cancelar
 pedido, que só pode ficar disponível caso o pedido não esteja em rota de entrega, onde ele deverá
 confirmar que deseja cancelar. Tocando uma animação de café derramando triste, dizendo que o
@@ -172,7 +174,9 @@ são as mesmas da janela de confirmação.
 - Pedido em análise humana (016) ou já cancelado pelo entregador: sem botão de cancelar.
 - Pedido pago por Pix ainda pendente (015): cancelar a tela do Pix não é esta feature; esta só
   vale para pedidos com pagamento aprovado.
-- Desconto: o reembolso usa o valor **pago** pelos produtos (depois do desconto).
+- Desconto: o reembolso usa o valor **pago** pelos produtos (depois do desconto). (022) O cupom
+  usado volta a "Disponível" se ainda estiver na validade. (023) Os adicionais pagos entram no
+  valor dos produtos.
 - Arredondamento: valores sempre em R$ com 2 casas, arredondados para o centavo mais próximo.
 - Sons desligados ou reduzir movimento: a animação aparece sem som, ou é trocada por um
   esmaecimento até a mensagem (como na 016).
@@ -206,6 +210,10 @@ são as mesmas da janela de confirmação.
   | Retirada | Pedido confirmado | 100% do valor pago pelos produtos | — |
   | Retirada | Preparação | 90% do valor pago pelos produtos | 10% dos produtos |
 
+- **FR-006a** (025, 2026-12-02): Os **10%** e a **taxa de entrega** da FR-006 MUST vir da
+  configuração de taxas do ADM (025): ~~10% fixo~~ → taxa de cancelamento configurável (0% a 50%,
+  padrão 10%). Cada pedido usa as taxas do momento da compra, e o aviso da FR-010 e as políticas
+  da FR-011 MUST mostrar o valor configurado.
 - **FR-007**: Depois que o servidor confirma o cancelamento com o banco simulado, o detalhamento
   MUST mostrar o botão **"Solicitar reembolso de R$ X"**; enquanto isso, "Processando o
   cancelamento…". O botão MUST continuar disponível no pedido até ser usado.
@@ -213,8 +221,8 @@ são as mesmas da janela de confirmação.
   idempotência), voltar para a mesma forma de pagamento e mostrar "Reembolso solicitado" e depois
   "Reembolsado: R$ X". Repetir o toque MUST NOT gerar um segundo estorno.
 - **FR-009**: Como o app **não aceita dinheiro** (007, FR-003), todo pedido é pago por Pix ou
-  cartão antes do preparo, e todo cancelamento MUST ter reembolso pela FR-006 e a taxa de 10%
-  quando o preparo já começou.
+  cartão antes do preparo, e todo cancelamento MUST ter reembolso pela FR-006 e a taxa de
+  cancelamento quando o preparo já começou.
 - **FR-010**: A tela completa do pedido (007) MUST mostrar, acima de "Fazer pedido", o aviso das
   regras de cancelamento (taxa de entrega não reembolsada, quando houver entrega; 10% depois do
   início do preparo) e o link "Políticas de cancelamento e reembolso".
@@ -233,6 +241,8 @@ são as mesmas da janela de confirmação.
   cancelamentos e recusas pelo entregador seguem a 016 sem mudança.
 - **FR-016**: As regras, as taxas, os textos e a animação MUST estar documentados no README, em
   `docs/SIMULACOES.md` (banco simulado no cancelamento) e em `docs/ASSETS.md` (animação e som).
+- **FR-017**: (018) Cancelar um pedido com nota emitida MUST cancelar a nota (evento simulado) e
+  o comprovante MUST passar a mostrar "CANCELADO", o valor devolvido e as taxas retidas.
 
 ### Key Entities
 
@@ -264,7 +274,7 @@ são as mesmas da janela de confirmação.
 - Depende das features 001 (rotas de cancelamento, reembolso e políticas no contrato), 002
   (servidor), 003 (animação), 004 (loading e erros), 007 (estorno e aviso no pedido), 012 (som) e
   **016** (detalhamento do pedido, que tem prioridade nas divergências). Entra como **017**, sem
-  renumerar, feita junto da 016.
+  renumerar, na **onda 5**, com a 016 (ver `specs/ONDAS.md`).
 - O banco simulado confirma o cancelamento em 1 a 3 segundos, como o pagamento da 007.
 - Linha do tempo de referência da `order_cancelled` (o plano pode ajustar, mudando animação e som
   juntos): 0 ms a xícara com carinha triste começa a inclinar (porcelana rangendo baixinho) ·

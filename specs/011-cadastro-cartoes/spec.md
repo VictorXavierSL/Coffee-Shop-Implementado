@@ -6,6 +6,8 @@
 
 **Status**: Draft
 
+**Onda**: 4 (parte A) e 6 (parte B) — ver [ONDAS.md](../ONDAS.md)
+
 **Input**: User description: "Tela de cadastro de cartões, simples e direta, seguindo os temas do
 app. É apenas teste: não deve confirmar os cartões, apenas exibir um exemplo de cadastro. Acesso
 pelo pagamento do pedido e pelo perfil (Meus cartões)."
@@ -134,6 +136,16 @@ pedido e conferir que o resultado segue as regras da 007.
   `docs/SIMULACOES.md`, junto com como trocar por uma tokenização real.
 - **FR-010**: Erros de formato MUST aparecer no próprio campo; cartão repetido e limite de cartões
   MUST ter mensagens próprias, seguindo o catálogo de inter telas da 004.
+- **FR-011** (segurança de texto — **verificar no `/speckit-plan`**, pedido do usuário em
+  2026-12-02): Todo texto digitado no cadastro de cartão (número, nome impresso, validade) MUST
+  ser tratado como **dado não confiável**: validado no servidor (tamanho máximo, formato e
+  caracteres permitidos; a validação do app só ajuda o cliente e nunca substitui a do servidor)
+  e MUST NOT ser interpretado como comando em nenhuma camada. O plano MUST mostrar como a feature
+  se protege de **injeção de SQL** (consultas ao banco sempre parametrizadas, nunca montadas
+  juntando texto), além de: só os caracteres permitidos em cada campo e número completo nunca
+  gravado nem registrado em log, e quais testes com textos maliciosos (ex.: `' OR '1'='1`,
+  `<script>alert(1)</script>`, quebras de linha, caracteres de controle e textos gigantes) entram
+  na esteira (009).
 
 ### Key Entities
 
@@ -153,7 +165,9 @@ pedido e conferir que o resultado segue as regras da 007.
 
 ## Assumptions
 
-- Depende da 005 (conta logada) e da 007 (pagamento); e da 010 (tela de usuário); por isso é a 011.
+- Depende da 005 (conta logada) e da 007 (pagamento). Dividida em partes (ver `specs/ONDAS.md`):
+  **011-A** (onda 4) é o cadastro pelo pagamento; **011-B** (onda 6) é "Meus cartões" no perfil
+  (010).
 - "Cadastro de exemplo" foi interpretado como cadastro que salva, mas sem confirmação real. Guardar
   só os dados mascarados mantém a regra da 007 de não armazenar dados de cartão.
 - Cartões de demonstração usam números de teste públicos de mercado (ex.: Visa 4242 4242 4242

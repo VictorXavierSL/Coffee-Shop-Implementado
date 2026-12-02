@@ -6,6 +6,8 @@
 
 **Status**: Draft
 
+**Onda**: 2 (parte A), 5 (parte B) e 6 (parte C) — ver [ONDAS.md](../ONDAS.md)
+
 **Input**: User description: "Uma tela de cadastro de endereço, sendo acessada no menu de edição de
 perfil. Caso não tenha cadastrado, ao abrir o carrinho ele deve exigir o endereço para finalizar.
 No primeiro login o usuário deve obrigatoriamente cadastrar seu endereço: CEP, quadra, lote. A API
@@ -14,6 +16,8 @@ deve validar esse endereço como válido, só sendo possível usar endereços de
 > **Ordem de implementação:** recebe o número **014** sem renumerar as outras, mas é feita junto
 > das features que a usam: a obrigatoriedade no primeiro login entra com a 005, a exigência no
 > carrinho com a 007, a confirmação no mapa com a 008 e o acesso pelo perfil com a 010.
+> **Ondas** (2026-12-02): **014-A** na onda 2, **014-B** na onda 5 e **014-C** na onda 6; a
+> exigência no carrinho entra com a 007 (onda 4). Ver `specs/ONDAS.md`.
 
 ## Clarifications
 
@@ -198,6 +202,17 @@ cada um recusado; depois um CEP do Taquaralto, aceito.
 - **FR-015**: O serviço de CEP escolhido, a política de uso, a faixa de CEPs de Palmas, o plano B
   e **como trocar de serviço** MUST estar documentados em `docs/SIMULACOES.md` e citados no
   README.
+- **FR-016** (segurança de texto — **verificar no `/speckit-plan`**, pedido do usuário em
+  2026-12-02): Todo texto digitado no cadastro de endereço (CEP, rua/avenida, setor, quadra,
+  lote, complemento, referência) MUST ser tratado como **dado não confiável**: validado no
+  servidor (tamanho máximo, formato e caracteres permitidos; a validação do app só ajuda o
+  cliente e nunca substitui a do servidor) e MUST NOT ser interpretado como comando em nenhuma
+  camada. O plano MUST mostrar como a feature se protege de **injeção de SQL** (consultas ao
+  banco sempre parametrizadas, nunca montadas juntando texto), além de: texto enviado aos
+  serviços de CEP e de mapa sempre codificado nos parâmetros (contra injeção na consulta
+  externa) e texto reaproveitado no comprovante e na nota (018) sempre escapado, e quais testes
+  com textos maliciosos (ex.: `' OR '1'='1`, `<script>alert(1)</script>`, quebras de linha,
+  caracteres de controle e textos gigantes) entram na esteira (009).
 
 ### Key Entities
 

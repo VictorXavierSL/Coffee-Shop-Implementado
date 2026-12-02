@@ -6,6 +6,8 @@
 
 **Status**: Draft
 
+**Onda**: 2 — ver [ONDAS.md](../ONDAS.md)
+
 **Input**: User description: "Telas de login e criação de conta, usando os métodos de login de
 nome e senha (verificar erros e fragilidades comuns) e confirmação de e-mail (sem validar de
 verdade), e os logins automatizados do Google e da Apple. É possível colocar uma foto de perfil,
@@ -220,7 +222,20 @@ mensagem de quanto tempo falta.
 - **FR-002**: O sistema MUST ter ao menos um usuário de demonstração pronto para login por
   e-mail e outro por nome de usuário, ambos listados no README.
 - **FR-003**: O sistema MUST permitir criar conta com nome, nome de usuário, e-mail, senha e
-  confirmação de senha; a foto de perfil é opcional.
+  confirmação de senha; a foto de perfil é opcional. (021) O cadastro MUST ter também a caixa
+  obrigatória de aceite dos Termos de Uso e da Política de Privacidade; o primeiro acesso por
+  Google ou Apple passa pela tela de aceite, e uma versão nova dos termos pede novo aceite no
+  próximo login, antes da Home (e antes do endereço obrigatório da FR-016). Login e boas-vindas
+  MUST ter o rodapé "Projeto de estudo, sem fim comercial · Créditos".
+  (022) Toda conta nova MUST receber o cupom de boas-vindas `BEMVINDO10`.
+  (024 e 026) Toda conta MUST ter um papel (cliente ou ADM); conta ADM entra no Painel de ADM.
+  Conta **bloqueada** (suspensa, 026) ou **em análise** (030) MUST ver, depois de credenciais
+  corretas, a inter tela da 030 (~~"Sua conta está suspensa. Motivo: …" no login~~); com
+  credenciais erradas, vale a mensagem genérica.
+  (024, clarify) Conta **ADM** entra **só com senha**: Google/Apple, "Entrar" direto na
+  boas-vindas e conta lembrada não valem para ela; o login mostra "Contas ADM entram só com
+  senha.". (028) A mesma regra vale para a conta **entregador**, que entra no Painel do
+  entregador (só no celular).
 - **FR-004**: O sistema MUST validar o formato do e-mail e a unicidade do e-mail e do nome de
   usuário.
 - **FR-005**: A confirmação de e-mail MUST ser simulada: o formato é verificado e a confirmação
@@ -278,6 +293,18 @@ mensagem de quanto tempo falta.
   demonstração**, desligada quando o modo real estiver ativo; o app MUST mostrar o aviso "📬 Caixa
   de demonstração" só quando essa rota estiver ligada. Tudo isso, e **como ligar o envio real**,
   MUST estar documentado em `docs/SIMULACOES.md`.
+- **FR-024** (segurança de texto — **verificar no `/speckit-plan`**, pedido do usuário em
+  2026-12-02): Todo texto digitado no login, no cadastro, na tela de senha e na recuperação
+  (e-mail, nome de usuário, nome, senha, código de recuperação) MUST ser tratado como **dado
+  não confiável**: validado no servidor (tamanho máximo, formato e caracteres permitidos; a
+  validação do app só ajuda o cliente e nunca substitui a do servidor) e MUST NOT ser
+  interpretado como comando em nenhuma camada. O plano MUST mostrar como a feature se protege de
+  **injeção de SQL** (consultas ao banco sempre parametrizadas, nunca montadas juntando texto),
+  além de: login que não pode ser burlado por texto especial, senha e código nunca gravados em
+  log, e quebras de linha recusadas no e-mail (contra injeção na mensagem da caixa de
+  demonstração), e quais testes com textos maliciosos (ex.: `' OR '1'='1`,
+  `<script>alert(1)</script>`, quebras de linha, caracteres de controle e textos gigantes) entram
+  na esteira (009).
 
 ### Key Entities
 

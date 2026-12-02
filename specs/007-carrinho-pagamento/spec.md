@@ -6,6 +6,8 @@
 
 **Status**: Draft
 
+**Onda**: 4 — ver [ONDAS.md](../ONDAS.md)
+
 **Input**: User description: "Um painel de carrinho lateral e um completo, suporte a pagamentos
 diversos (apenas o fluxo de confirmação, sem uso de gateway de pagamento real). O painel lateral
 deve aparecer sempre que possível, menos no mapa interativo, com botão para a tela completa. Na
@@ -143,7 +145,9 @@ seguir as instruções de remoção para desligar a simulação.
 - **FR-001**: O sistema MUST oferecer um painel lateral de carrinho em todas as telas de compra,
   exceto no mapa interativo, com acesso à tela completa do pedido.
 - **FR-002**: O carrinho MUST ser mantido no servidor por conta; valores (subtotal, taxas,
-  descontos, total) MUST ser calculados pelo servidor.
+  descontos, total) MUST ser calculados pelo servidor. (022) A tela completa do pedido MUST ter
+  "Adicionar cupom" (um por pedido, desconto só nos produtos). (023) Itens com personalizações
+  diferentes MUST ser linhas separadas, com o resumo das escolhas e "Editar".
 - **FR-003**: O sistema MUST suportar **Pix, cartão de crédito e cartão de débito**, todos
   simulados, sem gateway real, sempre pagos no app. O servidor MUST recusar qualquer outra forma
   de pagamento. (~~dinheiro na entrega~~ → ~~dinheiro só na retirada~~ → **sem dinheiro**,
@@ -177,6 +181,16 @@ seguir as instruções de remoção para desligar a simulação.
   que o preparo começar, 10% do valor dos produtos fica retido."; para retirada, só a parte dos
   10%. O aviso MUST ter o link "Políticas de cancelamento e reembolso" (017, FR-010 e FR-011). O
   estorno desta spec também é usado no reembolso do cancelamento.
+- **FR-015** (segurança de texto — **verificar no `/speckit-plan`**, pedido do usuário em
+  2026-12-02): Todo texto digitado no pagamento (dados de cartão de demonstração, código de
+  segurança) MUST ser tratado como **dado não confiável**: validado no servidor (tamanho
+  máximo, formato e caracteres permitidos; a validação do app só ajuda o cliente e nunca
+  substitui a do servidor) e MUST NOT ser interpretado como comando em nenhuma camada. O plano
+  MUST mostrar como a feature se protege de **injeção de SQL** (consultas ao banco sempre
+  parametrizadas, nunca montadas juntando texto), além de: só dígitos aceitos nos campos
+  numéricos, número completo e código de segurança nunca gravados em log, e quais testes com
+  textos maliciosos (ex.: `' OR '1'='1`, `<script>alert(1)</script>`, quebras de linha,
+  caracteres de controle e textos gigantes) entram na esteira (009).
 
 ### Key Entities
 

@@ -4,7 +4,9 @@
 
 **Created**: 2026-11-27
 
-**Status**: Draft (planejada para depois das features 002–008)
+**Status**: Draft
+
+**Onda**: 8 (esteira completa) — ver [ONDAS.md](../ONDAS.md)
 
 **Input**: User description: "Marque para depois uma esteira de testes para testar os fluxos do
 protótipo."
@@ -58,7 +60,11 @@ ou reprovado.
 - **FR-001**: A esteira MUST cobrir no mínimo estes fluxos: login por e-mail, login por nome de
   usuário, login Google/Apple simulado, criação de conta, bloqueio por tentativas, Home →
   detalhes com índices, favoritar, avaliações, carrinho lateral → completo, pagamento aprovado,
-  recusado e estornado, mapa de entrega, telas de erro, não encontrado e fora do ar.
+  recusado e estornado, mapa de entrega, telas de erro, não encontrado e fora do ar. (Ondas)
+  Também os fluxos principais das specs 014–023: cadastro de endereço, Pix (pago e expirado),
+  detalhamento com confirmação dupla, cancelar e solicitar reembolso, baixar comprovante e nota,
+  avaliar pedido e café, notificações, aceite dos termos, baixar dados e excluir conta, aplicar
+  cupom e personalizar a bebida.
 - **FR-002**: A esteira MUST incluir as análises e os testes já existentes (análise estática,
   ViewModels, contrato).
 - **FR-003**: A esteira MUST restaurar os dados de demonstração antes de rodar.
@@ -67,6 +73,18 @@ ou reprovado.
   repositório.
 - **FR-006**: Quando a 012 (sons) estiver implementada, a esteira MUST incluir o **teste de
   sincronia entre som e animação** (012, FR-015), que falha se algum marco passar de ±50 ms.
+- **FR-007** (segurança de texto — **verificar no `/speckit-plan`**, pedido do usuário em
+  2026-12-02): A esteira MUST ter um conjunto de **textos maliciosos** (injeção de SQL,
+  script/marcação, injeção de XML, quebras de linha, caracteres de controle e invisíveis,
+  textos gigantes) aplicado a todos os campos de texto das features 005, 006, 007, 010, 011, 014,
+  018, 019, 020, 021 (confirmação da exclusão e arquivo exportado), 022 (código do cupom), 023
+  (observação da bebida), 024–027 (textos do ADM: produto, promoção, cupom, motivos, notas,
+  buscas e filtros, mais os testes de acesso negado a rotas de ADM) e 028 (posições e marcações
+  do entregador, acesso negado e entrega de outro entregador), 029 (mensagem do chat, acesso
+  negado a conversa de outro pedido ou de entregador antigo), 030 (motivo e nota interna; perfis em
+  análise ou bloqueados sem acesso),
+  e MUST falhar se algum texto for aceito fora da regra, alterar dados indevidos ou
+  aparecer interpretado na tela ou nos arquivos.
 
 ## Success Criteria *(mandatory)*
 
@@ -78,6 +96,7 @@ ou reprovado.
 
 ## Assumptions
 
-- Depende das features 002 a 008; seu `/speckit-plan` só deve ser executado depois delas.
+- Fica na onda 8 (ver `specs/ONDAS.md`); seu `/speckit-plan` só deve ser executado depois das
+  ondas 1 a 7. Os testes de cada spec são entregues na onda dela.
 - Os testes de ViewModel e de contrato continuam sendo entregues por cada feature (constitution,
   princípio IX); esta esteira os integra e acrescenta os testes de ponta a ponta.

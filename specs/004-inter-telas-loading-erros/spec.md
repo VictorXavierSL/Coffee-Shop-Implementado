@@ -6,6 +6,8 @@
 
 **Status**: Draft
 
+**Onda**: 1 — ver [ONDAS.md](../ONDAS.md)
+
 **Input**: User description: "Adicionar as inter telas como uma nova spec: telas de loading com
 a animação de café fumegante e as telas de erro previstas."
 
@@ -133,6 +135,20 @@ expirada.
   | Detalhamento do pedido (016) | "Recebi meu café" | — | Compacto no botão |
   | Cancelar pedido (017) | Enviando o cancelamento | "Cancelando seu pedido…" | Tela inteira |
   | Cancelar pedido (017) | Solicitar reembolso | — | Compacto no botão |
+  | Detalhamento do pedido (018) | Baixar comprovante ou nota | — | Compacto no botão |
+  | Avaliação do pedido (019) | Enviar avaliação | — | Compacto no botão |
+  | Notificações (020) | Abrir a lista | "Carregando seus avisos…" | Tela inteira |
+  | Notificações (020) | Atualizar o contador do sino | — | Nenhum (o sino mantém o último número) |
+  | Termos (021) | Abrir Termos, Política ou Créditos | "Carregando…" | Tela inteira |
+  | Conta (021) | Baixar meus dados | "Preparando seus dados…" | Tela inteira |
+  | Conta (021) | Excluir minha conta | "Excluindo sua conta…" | Tela inteira |
+  | Promoções (022) | Abrir a tela de promoções ou "Meus cupons" | "Buscando promoções…" | Tela inteira |
+  | Pedido (022) | Aplicar ou remover cupom | — | Compacto no botão |
+  | Detalhes do café (023) | Recalcular o preço com a personalização | — | Compacto no preço |
+  | Painel de ADM (024–027) | Abrir o painel, listas, dashboard ou status | "Carregando o painel…" | Tela inteira |
+  | Painel de ADM (024–027) | Salvar (produto, cupom, taxa, decisão, ação de conta ou de avaliação) | — | Compacto no botão |
+  | Painel do entregador (028) | Abrir listas, pegar entrega, "Cheguei" e marcações | — | Compacto no botão |
+  | Chat (029) | Enviar mensagem | "Enviando…" na própria mensagem | Nenhum (a mensagem mostra a situação) |
   | Mapa | Carregar o mapa ou o rastreio | "Localizando seu pedido…" | Tela inteira |
   | Perfil | Enviar a foto | — | Compacto no avatar |
 
@@ -174,12 +190,49 @@ expirada.
   | Pix expirado sem pagamento (015) | **Resultado do pagamento** em tela inteira (`payment_failure`) | "O Pix expirou. Nenhum valor foi cobrado." | Gerar novo Pix · Voltar ao carrinho |
   | Falha ao copiar o código Pix (015) | Mensagem curta na tela do Pix | "Não foi possível copiar. Toque e segure o código para copiar." | Copiar à mão |
   | Falha ao atualizar o status com o detalhamento do pedido já aberto (016); o servidor voltou a responder depois | **Sem tela de erro**: mantém o último status | "Não foi possível atualizar agora." (aviso discreto) | Automática na próxima atualização |
-  | Pedido cancelado na entrega: cliente ausente / não atendeu (016) | No lugar das barras, no detalhamento do pedido | "Não encontramos você no endereço. O valor foi estornado." / "Você não atendeu o entregador. O valor foi estornado." | Voltar ao cardápio |
+  | Cliente ausente, aguardando nova tentativa (016, 028) | Aviso no lugar da etapa, no detalhamento | "O entregador não encontrou você no endereço. Ele vai tentar de novo em breve." | — |
+  | Pedido cancelado na entrega: cliente ausente, por decisão do ADM (016, 025; ~~não atendeu~~ virou ausente) | No lugar das barras, no detalhamento do pedido | "Não encontramos você no endereço. O valor foi estornado." | Voltar ao cardápio |
   | Pedido recusado na porta (016) | No lugar das barras, no detalhamento do pedido | "Pedido recusado. Consulte nossas políticas de reembolso." | Voltar ao cardápio |
   | Forma de pagamento não aceita (007, FR-003: só Pix, crédito e débito) | Mensagem no pagamento | "Escolha Pix ou cartão para pagar." | Escolher Pix ou cartão |
   | Pedido cancelado pelo cliente (017) | Tela inteira **pedido cancelado** (`order_cancelled`) | "Pedido cancelado com sucesso." | Ver pedido · Voltar ao cardápio |
   | Cancelamento recusado: o pedido já saiu para entrega (017) | Mensagem na janela de confirmação | "Seu pedido já saiu para entrega e não pode mais ser cancelado." | Fechar |
   | Banco simulado não processou o reembolso (017) | Mensagem no detalhamento do pedido | "Não foi possível processar o reembolso agora. Tente mais tarde." | Tentar de novo |
+  | Nota fiscal ainda em processamento (018) | Mensagem curta no botão "Nota fiscal" | "A nota está sendo emitida. Tente de novo em instantes." | — |
+  | Falha ao baixar comprovante ou nota: sem internet ou servidor sem resposta (018) | Mensagem curta, **sem** tela inteira (o pedido continua visível) | "Não foi possível baixar agora." / "Sem conexão. Tente baixar de novo." | Tentar de novo |
+  | Sem espaço ou sem permissão para salvar o arquivo (018) | Mensagem curta | "Não foi possível salvar. Use Compartilhar." | Compartilhar |
+  | Avaliar café que o cliente não comprou (019) | Mensagem nos detalhes do café | "Só quem comprou pode avaliar." | — |
+  | Comentário da avaliação acima de 250 caracteres (019) | Mensagem no campo | "O comentário pode ter até 250 caracteres." | Corrigir |
+  | Falha ao atualizar o contador do sino (020) | Nenhuma: o sino mantém o último número | — | Tenta de novo sozinho na próxima busca |
+  | Lista de notificações vazia (020) | Estado vazio na lista | "Nenhuma notificação por aqui." | — |
+  | Cadastro sem aceite dos termos (021) | Botão desativado e dica | "Aceite os termos para continuar." | Marcar a caixa |
+  | Versão nova dos termos (021) | Tela "Atualizamos nossos termos" antes da Home | Resumo das mudanças | Aceitar e continuar / Agora não (sai) |
+  | Exportação pedida há menos de 1 hora (021) | Mensagem curta | "Você já baixou seus dados há pouco. Tente de novo em alguns minutos." | — |
+  | Excluir conta com pedido em andamento (021) | Mensagem no diálogo | "Você tem um pedido em andamento. Espere a entrega ou cancele o pedido antes de excluir a conta." | Ver pedido |
+  | Senha ou "EXCLUIR" incorretos na confirmação (021) | Mensagem no campo | "Confirmação incorreta." | Corrigir |
+  | Cupom recusado (022): não encontrado, expirado, não começou, já usado, valor mínimo, sem cafés participantes | Mensagem no campo do cupom | As mensagens da 022, FR-007 | Corrigir ou remover |
+  | Cupom saiu porque o carrinho mudou ou venceu (022) | Aviso curto no resumo | "O cupom X saiu: …" (motivo) | — |
+  | Muitos códigos inválidos (022) | Mensagem no campo | "Muitas tentativas. Tente de novo mais tarde." | Usar "Meus cupons" |
+  | Nenhuma promoção ativa (022) | Estado vazio na tela | "Nenhuma promoção agora. Volte em breve!" | Voltar ao cardápio |
+  | Adicional ou opção indisponível (023) | Aviso curto no carrinho | "O adicional X acabou e saiu do seu Y." | — |
+  | Observação acima de 100 caracteres (023) | Mensagem no campo | "A observação pode ter até 100 caracteres." | Corrigir |
+  | Função de ADM chamada sem papel ADM (024) | Tela inteira de erro "não encontrado" (sem revelar a função) | "Página não encontrada." | Voltar |
+  | Senha do ADM incorreta na confirmação (024) | Mensagem no campo | "Senha incorreta." | Corrigir |
+  | Conta ADM tentando Google/Apple ou entrada rápida (024) | Mensagem no login | "Contas ADM entram só com senha." (sem senha: "… Enviamos um código para você criar a sua.") | Entrar com senha |
+  | Painel do entregador fora do celular (028) | Tela de aviso | "O painel do entregador funciona só no celular." | — |
+  | Entregador tenta a 4ª entrega (028) | Mensagem na lista | "Você já tem 3 entregas. Conclua uma antes de pegar outra." | — |
+  | Pedido já pego por outro entregador (028) | Mensagem na lista | "Outro entregador já pegou este pedido." | Atualizar a lista |
+  | Localização negada ou GPS desligado (028) | Aviso no mapa do entregador | "Ligue a localização para ser guiado." | Abrir as configurações |
+  | Suspender ou remover entregador com entregas (026) | Mensagem no diálogo | "Este entregador tem entregas em andamento. Passe-as para outro entregador antes." | — |
+  | Chat antes de "Saiu para entrega" (029) | Botão desativado com dica | "O chat abre quando o pedido sair para entrega." | — |
+  | Mensagem não enviada (sem internet ou servidor sem resposta) (029) | Na própria mensagem | "Não enviada" | Tentar de novo |
+  | Mensagem depois do encerramento (029) | Mensagem no chat | "A conversa foi encerrada." | — |
+  | Muitas mensagens seguidas (029) | Mensagem no campo | "Aguarde um pouco para enviar." | — |
+  | Perfil em análise tentando entrar (030) | Tela inteira **perfil em análise** (`account_review`: café neutro com uma chave mexendo) | "Seu perfil está em análise" / "Estamos revisando sua conta. Tente entrar de novo mais tarde." | Voltar ao login · Tentar de novo |
+  | Perfil bloqueado (suspenso, 026) tentando entrar (030; ~~mensagem "Sua conta está suspensa…" no login~~) | Tela inteira **perfil bloqueado** (`account_blocked`: café triste atrás das grades) | "Seu perfil foi bloqueado" / "Motivo: <motivo>." | Voltar ao login |
+  | Suspender ou tornar ADM com pedido em andamento (026) | Mensagem no diálogo | "Esta conta tem um pedido em andamento. Espere a conclusão ou o cancelamento." | — |
+  | Remover o último ADM (026) | Mensagem no diálogo | "O sistema precisa de ao menos um ADM." | — |
+  | Pedido da fila já revisado por outro ADM (025) | Mensagem na tela | "Este pedido já foi revisado por <ADM> às HH:MM." | Voltar à fila |
+  | Taxa ou preço fora dos limites (025) | Mensagem no campo | "Use um valor entre X e Y." | Corrigir |
   | Foto de perfil inválida ou grande demais | Mensagem no avatar | "Use uma foto JPG ou PNG de até 5 MB." | Escolher outra |
   | Qualquer outro erro não previsto | Tela inteira **erro** (`coffee_spilled`) | "Algo deu errado." | Tentar novamente: se der certo, o café volta para a xícara, ela se levanta e o café passa até o destino; se falhar, a xícara se levanta, balança e cai de novo (FR-014) |
 
@@ -236,7 +289,8 @@ expirada.
 ## Assumptions
 
 - Depende da 001 (códigos de erro), da 002 (detecção de fora do ar) e da 003 (componentes e
-  animações). As features 005–008 usam este catálogo ao implementar seus fluxos.
+  animações). Todas as features seguintes usam este catálogo; as linhas de cada spec entram na
+  onda dela (ver `specs/ONDAS.md`, regra 3).
 - Os limites de 300 ms (não mostrar), 600 ms (mínimo) e 15 s (tempo limite) seguem padrões de
   mercado e as specs 002/003, e podem ser ajustados no plano.
 - Os códigos novos (bloqueio, e-mail em uso, fora da área etc.) são nomeados no plano da 001; o

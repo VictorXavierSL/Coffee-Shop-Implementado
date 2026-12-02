@@ -6,6 +6,8 @@
 
 **Status**: Draft
 
+**Onda**: 6 — ver [ONDAS.md](../ONDAS.md)
+
 **Input**: User description: "Tela de usuário, onde o usuário pode ver seus dados e editar. A
 imagem que ele colocou fica ao centro, como dentro de uma caneca, e as informações ficam abaixo,
 junto com um histórico de compras."
@@ -159,7 +161,9 @@ voltar ao login.
   mapa direto; mudado em 2026-12-02 com a 016.) Pedidos cancelados pelo cliente (017) aparecem
   com o status "Cancelado" e, no detalhamento, com a situação do reembolso.
 - **FR-010**: A tela MUST reunir os atalhos da conta: Favoritos, Meus cartões, Sons do app, tema
-  claro/escuro e Sair, mostrando só os das features já implementadas.
+  claro/escuro e Sair, mostrando só os das features já implementadas. (021) MUST ter também a
+  seção "Termos, privacidade e créditos", com "Baixar meus dados" e "Excluir minha conta".
+  (022) MUST ter também "Meus cupons".
 - **FR-011**: Todos os dados do perfil e do histórico MUST vir do servidor (constitution,
   princípio V); as rotas novas (editar perfil, trocar e-mail, trocar senha, listar pedidos com
   paginação, detalhe do pedido) MUST entrar no contrato da 001 antes de serem implementadas.
@@ -167,6 +171,18 @@ voltar ao login.
   listada em `docs/ASSETS.md`, para poder ser trocada sem alterar a tela.
 - **FR-013**: Erros seguem o catálogo da 004: erros de validação no próprio campo; falha no
   histórico só no histórico.
+- **FR-014** (segurança de texto — **verificar no `/speckit-plan`**, pedido do usuário em
+  2026-12-02): Todo texto digitado na edição do perfil (nome, nome de usuário, e-mail, senha)
+  MUST ser tratado como **dado não confiável**: validado no servidor (tamanho máximo, formato e
+  caracteres permitidos; a validação do app só ajuda o cliente e nunca substitui a do servidor)
+  e MUST NOT ser interpretado como comando em nenhuma camada. O plano MUST mostrar como a feature
+  se protege de **injeção de SQL** (consultas ao banco sempre parametrizadas, nunca montadas
+  juntando texto), além de: nome e nome de usuário exibidos a outros clientes (ex.: nas
+  avaliações, 019) sempre como texto, nunca como marcação ou script; e, na foto, o tipo real
+  do arquivo conferido pelo servidor e o nome do arquivo enviado nunca usado como caminho (contra
+  travessia de diretório), e quais testes com textos maliciosos (ex.: `' OR '1'='1`,
+  `<script>alert(1)</script>`, quebras de linha, caracteres de controle e textos gigantes) entram
+  na esteira (009).
 
 ### Key Entities
 
@@ -191,11 +207,12 @@ voltar ao login.
 
 ## Assumptions
 
-- Depende da 005 (conta, foto e regras de validação), da 007 (pedidos) e da 008 (mapa e pontos de
-  entrega).
+- Depende da 005 (conta, foto e regras de validação), da 007 (pedidos), da 008 (mapa e pontos de
+  entrega), da 014 (endereço) e da 016 (detalhamento). Onda 6 (ver `specs/ONDAS.md`).
 - A caneca é vista de cima, com a foto no lugar do café; a arte é original do projeto e só usa os
   tokens do Design System.
 - Histórico com 10 pedidos por vez e resumo de itens no formato "Produto Tamanho ×Qtd + N itens"
   são padrões adotados, ajustáveis no plano.
-- "Pedir de novo", excluir a conta e exportar os dados estão fora do escopo.
+- "Pedir de novo" está fora do escopo. ~~Excluir a conta e exportar os dados estão fora do escopo~~
+  → entram pela **021** (LGPD, 2026-12-02), na seção "Termos, privacidade e créditos" do perfil.
 - A tela substitui a área de perfil citada nas specs 005, 011 e 012.
