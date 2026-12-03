@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 
 import 'app_text_field_view_model.dart';
 
@@ -49,6 +49,7 @@ abstract final class AppTextFieldFactory {
     String? hint,
     String initialValue = '',
     String? errorText,
+    bool isEnabled = true,
     ValueChanged<String>? onChanged,
   }) {
     return AppTextFieldViewModel(
@@ -57,9 +58,48 @@ abstract final class AppTextFieldFactory {
       hint: hint,
       initialValue: initialValue,
       errorText: errorText,
+      isEnabled: isEnabled,
       onChanged: onChanged,
     );
   }
+
+  /// E-mail ou nome de usuário (005 US1).
+  static AppTextFieldViewModel identifier({
+    String label = 'E-mail ou usuário',
+    String hint = 'voce@email.com ou seu usuário',
+    String initialValue = '',
+    String? errorText,
+    bool isEnabled = true,
+    ValueChanged<String>? onChanged,
+  }) =>
+      AppTextFieldViewModel(
+        kind: AppTextFieldKind.identifier,
+        label: label,
+        hint: hint,
+        initialValue: initialValue,
+        errorText: errorText,
+        isEnabled: isEnabled,
+        onChanged: onChanged,
+      );
+
+  /// Só dígitos e hífen (CEP, 014-A).
+  static AppTextFieldViewModel number({
+    required String label,
+    String? hint,
+    String initialValue = '',
+    String? errorText,
+    bool isEnabled = true,
+    ValueChanged<String>? onChanged,
+  }) =>
+      AppTextFieldViewModel(
+        kind: AppTextFieldKind.number,
+        label: label,
+        hint: hint,
+        initialValue: initialValue,
+        errorText: errorText,
+        isEnabled: isEnabled,
+        onChanged: onChanged,
+      );
 
   /// Busca escura do cabeçalho da Home.
   static AppTextFieldViewModel search({

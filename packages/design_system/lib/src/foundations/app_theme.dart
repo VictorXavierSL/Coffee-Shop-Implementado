@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'app_color_tokens.dart';
+import 'app_scene_colors.dart';
 import 'app_spacing.dart';
 
 /// Monta os `ThemeData` claro e escuro a partir dos [AppColorTokens].
@@ -55,6 +56,9 @@ abstract final class AppTheme {
 
 /// Atalhos para ler o tema a partir de qualquer `BuildContext`.
 extension AppThemeContext on BuildContext {
+  /// Cores fixas das cenas de estado (prévia 04).
+  AppSceneColors get sceneColors => AppSceneColors.values;
+
   AppColorTokens get colors =>
       Theme.of(this).extension<AppColorTokens>() ?? AppColorTokens.light;
 

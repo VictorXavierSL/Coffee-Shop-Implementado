@@ -12,8 +12,14 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # Pacote oficial do Dart para o HttpApiClient (web, Android e iOS). Exceção ao
+  # princípio X aprovada na constitution 1.7.1.
+  http: ^1.2.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+  # Contrato único e validador, só para os testes de contrato.
+  api_contract:
+    path: ../api_contract

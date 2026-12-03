@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../foundations/app_color_tokens.dart';
+import '../../foundations/app_scene_colors.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_theme.dart';
 import '../../foundations/app_typography.dart';
@@ -142,6 +143,13 @@ class _ButtonSpec {
           c.heroSurface,
           disabled ? c.textSecondary : c.onHero,
           BorderSide.none,
+        ),
+      ActionButtonStyle.milk => (c.milk, AppSceneColors.values.coffeeRim, BorderSide.none),
+      ActionButtonStyle.milkOnSmoke => (c.milk, c.smoke, BorderSide.none),
+      ActionButtonStyle.glass => (
+          Colors.transparent,
+          AppSceneColors.values.onStage,
+          BorderSide(color: AppSceneColors.values.onStage.withValues(alpha: 0.7), width: 1.5),
         ),
     };
 

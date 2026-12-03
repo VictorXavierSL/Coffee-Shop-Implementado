@@ -1,28 +1,87 @@
+import 'dart:convert';
+import 'dart:math';
+
 import '../api/api_client.dart';
 import '../models/models.dart';
+import '../session/remember_vault.dart';
 import '../session/session_store.dart';
 
 /// Repository: traduz JSON da API em modelos de domínio. As cenas (Servers)
 /// falam com repositórios, nunca com o [ApiClient] diretamente.
 
 class AuthRepository {
-  AuthRepository({required ApiClient api, required SessionStore sessionStore})
+  AuthRepository({required ApiClient api, required SessionStore sessionStore, RememberVault? vault})
       : _api = api,
-        _sessionStore = sessionStore;
+        _sessionStore = sessionStore,
+        _vault = vault ?? const CookieVault();
 
   final ApiClient _api;
   final SessionStore _sessionStore;
+  final RememberVault _vault;
 
-  /// `POST /auth/login` — salva a sessão em caso de sucesso.
-  Future<Session> login({required String email, required String password}) async {
-    final json = await _api.post('/auth/login', {'email': email, 'password': password});
-    final session = Session(
-      token: json!['token'] as String,
-      user: User.fromJson(json['user'] as Json),
-    );
-    _sessionStore.save(session);
-    return session;
+  /// Celular: lembrete no corpo, guardado no cofre. Web: no cookie `HttpOnly`.
+  Json get _rememberMode => _vault.storesToken ? const {'remember': 'body'} : const {};
+
+  Future<AuthResult> _keep(Json? json) async {
+    final result = AuthResult.fromJson(json!);
+    _sessionStore.save(result.session);
+    final token = result.rememberToken;
+    if (token != null) await _vault.write(token);
+    return result;
   }
+
+  /// `POST /auth/login` por e-mail ou usuário (005 US1). Salva a sessão e o lembrete.
+  Future<Session> login({required String identifier, required String password}) async =>
+      (await _keep(await _api.post('/auth/login', {'identifier': identifier, 'password': password, ..._rememberMode})))
+          .session;
+
+  /// `POST /auth/register` (005 US2).
+  Future<AuthResult> register({
+    required String name,
+    required String username,
+    required String email,
+    required String password,
+    required LegalVersions acceptedTerms,
+  }) async =>
+      _keep(await _api.post('/auth/register', {
+        'name': name,
+        'username': username,
+        'email': email,
+        'password': password,
+        'acceptedTerms': acceptedTerms.toJson(),
+        ..._rememberMode,
+      }));
+
+  /// `POST /auth/external` — Google ou Apple (005 US3). Na demonstração o comprovante é fixo
+  /// (`demo-google` / `demo-apple`, **simulado**).
+  Future<Session> external(AuthProvider provider, {String? grant}) async => (await _keep(await _api.post(
+          '/auth/external', {'provider': provider.apiValue, 'grant': grant ?? 'demo-${provider.apiValue}', ..._rememberMode})))
+      .session;
+
+  Json get _rememberBody => const {};
+
+  Future<Json> _withToken() async {
+    final token = await _vault.read();
+    return token == null ? _rememberBody : {'rememberToken': token};
+  }
+
+  /// `POST /auth/remembered` — a conta lembrada neste aparelho, ou `null` (`404`).
+  Future<RememberedAccount?> remembered() async {
+    if (_vault.storesToken && await _vault.read() == null) return null;
+    try {
+      return RememberedAccount.fromJson((await _api.post('/auth/remembered', await _withToken()))!);
+    } on ApiException catch (e) {
+      if (e.code == 'remembered_not_found') {
+        await _vault.clear();
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  /// `POST /auth/resume` — entra com a sessão ainda válida do aparelho ("Entrar" da boas-vindas).
+  /// `401 session_expired` → tela de senha.
+  Future<Session> resume() async => (await _keep(await _api.post('/auth/resume', await _withToken()))).session;
 
   /// `GET /me` — valida o token salvo e devolve o usuário atual.
   Future<User> me() async {
@@ -32,7 +91,8 @@ class AuthRepository {
     return user;
   }
 
-  /// `POST /auth/logout` — a sessão local é apagada mesmo se a API falhar.
+  /// `POST /auth/logout` — encerra a sessão e **esquece o aparelho** (005 FR-018). A sessão local
+  /// e o lembrete são apagados mesmo se a API falhar.
   Future<void> logout() async {
     try {
       await _api.post('/auth/logout');
@@ -40,11 +100,138 @@ class AuthRepository {
       // Ignorado: o importante é limpar a sessão local.
     } finally {
       _sessionStore.clear();
+      await _vault.clear();
     }
   }
 
+  /// `POST /auth/password/forgot` — sempre a mesma resposta, exista a conta ou não.
+  Future<void> forgotPassword(String identifier) => _api.post('/auth/password/forgot', {'identifier': identifier});
+
+  /// `POST /auth/password/reset` — `400 invalid_code` para código errado, vencido ou usado.
+  Future<void> resetPassword({required String identifier, required String code, required String newPassword}) =>
+      _api.post('/auth/password/reset', {'identifier': identifier, 'code': code, 'newPassword': newPassword});
+
+  /// `GET /demo/inbox?to=` — **simulado**: a caixa de e-mails de demonstração (só `DEMO_MODE`).
+  Future<List<DemoMessage>> demoInbox(String to) async {
+    final json = await _api.get('/demo/inbox', query: {'to': to});
+    return ((json?['messages'] as List?) ?? const []).cast<Json>().map(DemoMessage.fromJson).toList();
+  }
+
+  /// `PUT /me/avatar` — JPEG ou PNG até 5 MB.
+  Future<User> uploadAvatar(List<int> bytes, {required String contentType}) async {
+    final response = await _api.send(ApiRequest(
+      method: HttpMethod.put,
+      path: '/me/avatar',
+      headers: {'Content-Type': contentType},
+      bytes: bytes,
+    ));
+    if (!response.isSuccess) throw ApiException.fromResponse(response);
+    final user = User.fromJson(response.body!);
+    _sessionStore.updateUser(user);
+    return user;
+  }
+
+  /// `DELETE /me/avatar` — volta às iniciais.
+  Future<User> removeAvatar() async {
+    final user = User.fromJson((await _api.delete('/me/avatar'))!);
+    _sessionStore.updateUser(user);
+    return user;
+  }
+
+  /// Apaga só a sessão local (sessão expirada, spec 004 B5): o carrinho e o lembrete ficam.
+  void clearSession() => _sessionStore.clear();
+
   bool get hasSession => _sessionStore.hasSession;
   User? get currentUser => _sessionStore.user;
+}
+
+/// Termos, Política e Créditos (021-A).
+class LegalRepository {
+  LegalRepository({required ApiClient api, required SessionStore sessionStore})
+      : _api = api,
+        _sessionStore = sessionStore;
+
+  final ApiClient _api;
+  final SessionStore _sessionStore;
+
+  /// `GET /legal` — versões vigentes (o cadastro manda as que a pessoa aceitou).
+  Future<LegalVersions> versions() async => LegalVersions.fromJson((await _api.get('/legal'))!);
+
+  /// `GET /legal/{type}`
+  Future<LegalDocument> document(LegalType type) async =>
+      LegalDocument.fromJson((await _api.get('/legal/${type.apiValue}'))!);
+
+  /// `POST /me/legal-acceptance` — aceita as versões vigentes. `409 terms_outdated` traz as novas.
+  Future<User> accept(LegalVersions versions) async {
+    final user = User.fromJson((await _api.post('/me/legal-acceptance', versions.toJson()))!);
+    _sessionStore.updateUser(user);
+    return user;
+  }
+}
+
+/// Endereço de entrega (014-A).
+class AddressRepository {
+  AddressRepository({required ApiClient api, required SessionStore sessionStore})
+      : _api = api,
+        _sessionStore = sessionStore;
+
+  final ApiClient _api;
+  final SessionStore _sessionStore;
+
+  /// `GET /cep/{cep}` — só depois de 8 dígitos.
+  Future<CepResult> lookup(String cep) async => CepResult.fromJson((await _api.get('/cep/$cep'))!);
+
+  /// `PUT /me/address` — salva e atualiza o usuário da sessão.
+  Future<DeliveryAddress> save(DeliveryAddress address) async {
+    final saved = DeliveryAddress.fromJson((await _api.put('/me/address', address.toRequestJson()))!);
+    final user = _sessionStore.user;
+    if (user != null) {
+      _sessionStore.updateUser(User(
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        memberSince: user.memberSince,
+        username: user.username,
+        role: user.role,
+        avatarUrl: user.avatarUrl,
+        address: Address(title: 'Casa', line: saved.formatted),
+        provider: user.provider,
+        emailConfirmed: user.emailConfirmed,
+        termsAccepted: user.termsAccepted,
+        deliveryAddress: saved,
+      ));
+    }
+    return saved;
+  }
+}
+
+/// "E-mail" da caixa de demonstração (005 US6, **simulado**).
+class DemoMessage {
+  const DemoMessage({required this.subject, required this.body, required this.createdAt});
+  final String subject;
+  final String body;
+  final DateTime createdAt;
+
+  factory DemoMessage.fromJson(Json json) => DemoMessage(
+        subject: json['subject'] as String,
+        body: json['body'] as String,
+        createdAt: DateTime.parse(json['createdAt'] as String),
+      );
+
+  /// O código de 6 dígitos do texto, se houver.
+  String? get code => RegExp(r'\b\d{6}\b').firstMatch(body)?.group(0);
+}
+
+/// `GET /health` (spec 004): consultado na tela sem internet para saber quando a rede voltou.
+/// Lança [ApiException] (sem internet, fora do ar ou `503 service_unavailable`).
+class HealthRepository {
+  HealthRepository({required ApiClient api}) : _api = api;
+
+  final ApiClient _api;
+
+  Future<void> check() async {
+    await _api.get('/health');
+  }
 }
 
 class CatalogRepository {
@@ -98,26 +285,50 @@ class OrderRepository {
   }
 
   /// `POST /orders` — cria o pedido.
+  ///
+  /// [idempotencyKey] é gerada por quem chama ([newIdempotencyKey]) uma vez por tentativa
+  /// de compra e **reutilizada** em toda repetição: se a resposta se perder, repetir com a
+  /// mesma chave devolve o mesmo pedido em vez de criar outro (research R11 L1 da 001).
   Future<Order> place({
     required DeliveryType deliveryType,
     required List<CartItem> items,
-    required String paymentMethod,
+    required PaymentMethod paymentMethod,
+    required String idempotencyKey,
     Address? address,
   }) async {
-    final json = await _api.post('/orders', {
-      'deliveryType': deliveryType.apiValue,
-      'paymentMethod': paymentMethod,
-      if (address != null) 'address': address.toJson(),
-      'items': items.map((i) => i.toOrderJson()).toList(),
-    });
+    final json = await _api.post(
+      '/orders',
+      {
+        'deliveryType': deliveryType.apiValue,
+        'paymentMethod': paymentMethod.apiValue,
+        if (address != null) 'address': {'title': address.title, 'line': address.line},
+        'items': items.map((i) => i.toOrderJson()).toList(),
+      },
+      {'Idempotency-Key': idempotencyKey},
+    );
     return Order.fromJson(json!);
   }
 
-  /// `GET /orders/{id}`
+  /// `GET /orders/{id}` — só consulta; nunca muda o pedido.
   Future<Order> order(String id) async {
     final json = await _api.get('/orders/$id');
     return Order.fromJson(json!);
   }
+
+  /// `POST /demo/orders/{id}/advance` — **Simulado**: avança uma etapa do pedido
+  /// (ver `docs/SIMULACOES.md`).
+  Future<Order> advanceDemo(String id) async {
+    final json = await _api.post('/demo/orders/$id/advance');
+    return Order.fromJson(json!);
+  }
+
+  /// Chave aleatória de 24 bytes em base64url (32 caracteres), sem pacote extra.
+  static String newIdempotencyKey() {
+    final bytes = List<int>.generate(24, (_) => _random.nextInt(256));
+    return base64Url.encode(bytes).replaceAll('=', '');
+  }
+
+  static final _random = Random.secure();
 }
 
 List<Json> _items(Json? json) => ((json?['items'] as List?) ?? const []).cast<Json>();

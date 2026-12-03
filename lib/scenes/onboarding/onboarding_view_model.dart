@@ -3,7 +3,8 @@ import 'package:design_system/design_system.dart';
 import 'onboarding_coordinator.dart';
 
 class OnboardingViewModel {
-  OnboardingViewModel({required OnboardingCoordinator coordinator}) : _coordinator = coordinator;
+  OnboardingViewModel({required OnboardingCoordinator coordinator})
+      : _coordinator = coordinator;
 
   final OnboardingCoordinator _coordinator;
 

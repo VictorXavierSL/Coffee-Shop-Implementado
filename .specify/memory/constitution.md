@@ -1,6 +1,58 @@
 <!--
 Sync Impact Report
-- Version change: 1.0.0 → 1.1.0 (MINOR: nova restrição obrigatória de moeda)
+- Version change: 2.0.0 → 2.1.0 (MINOR, 2026-12-02: duas exceções no princípio X para a 005: o
+  pacote **`image_picker`** (foto de perfil da galeria ou da câmera, decisão do dono de 2026-11-27,
+  FR-014) e o **`flutter_secure_storage`** (lembrete da conta lembrada no cofre do celular nativo,
+  decisão do dono no `/speckit-plan` da 005: "cookie protegido" na web). Aprovado pelo dono;
+  spec afetada: 005.)
+- Anterior: 1.7.1 → 2.0.0 (MAJOR, 2026-12-02: o princípio III é redefinido. ~~Fiel ao Figma~~ →
+  **Fiel à Prévia 04**: a prévia `/visual-nao-implementado-04` é o padrão do visual, das animações
+  e dos sons de todas as ondas, convertida no Design System do git (`packages/design_system`), que
+  é a fonte da verdade do código. A prévia decide como fica; as specs decidem o que acontece; onde a
+  prévia está desatualizada, vale a spec. O Figma fica só como referência histórica. Tokens de cena
+  (`context.sceneColors`) entram ao lado de `context.colors`. Aprovado pelo dono do repositório;
+  afeta todas as specs 003–030 (linha "Padrão visual") e `specs/ONDAS.md` regra 8.)
+- Princípio modificado: III. Design System Guiado por Tokens e Fiel ao Figma → III. Design System
+  Guiado por Tokens e Fiel à Prévia 04. Seções adicionadas ou removidas: nenhuma.
+- Templates: nenhuma alteração (o plan-template lê esta constitution em tempo de execução).
+- Acompanhamento: README, `docs/DESIGN_SYSTEM.md`, `docs/ASSETS.md` e cada spec recebem a
+  referência à prévia 04; levar o DS para o repositório `Designer-Systen-model-viwer-Aulas-Mobile-2`
+  fica como demanda da linha do tempo (ponto 51).
+- Anterior: 1.7.0 → 1.7.1 (PATCH, 2026-12-02: o Postgres roda localmente (instalado ou
+  portátil, sem administrador) e o Docker Compose passa a ser só sugestão no README; exceção no
+  princípio X para o pacote oficial `http` do Dart no app (HttpApiClient em Android, iOS e web).
+  Aprovado pelo dono do repositório no `/speckit-plan` da 001; specs afetadas: 001 e 002.)
+- Anterior: 1.6.0 → 1.7.0 (MINOR, 2026-12-02: Painel do entregador. Exceção no princípio X
+  para os pacotes de localização (GPS, só para o entregador, durante as entregas) e de abrir o app
+  de navegação; papel "entregador" no princípio VIII. Aprovado pelo dono do repositório; specs
+  afetadas: 028, 008, 016, 024, 026 e 021.)
+- Anterior: 1.5.0 → 1.6.0 (MINOR, 2026-12-02: papéis e acesso administrativo. Princípio
+  VIII expandido: papel verificado pelo servidor em toda rota restrita, acessos negados
+  registrados, registro de ações de ADM só de acréscimo, senha de novo em ações sensíveis, acesso
+  mínimo a dados pessoais e ao menos um ADM ativo. Aprovado pelo dono do repositório; specs
+  afetadas: 024, 025, 026, 027 e 005.)
+- Anterior: 1.4.0 → 1.5.0 (MINOR, 2026-12-02: segurança de texto vira regra global.
+  Princípio VIII expandido (todo texto de fora é não confiável: validação no servidor, consultas
+  parametrizadas contra injeção de SQL, codificação na saída, logs seguros, limite de corpo e
+  testes maliciosos na esteira) e novo portão no "Fluxo de Trabalho": todo plano com entrada de
+  texto lista os campos e como se protege, sem exceção. Aprovado pelo dono do repositório; specs
+  afetadas: as FRs de segurança de texto marcadas em 001, 002, 005, 006, 007, 009, 010, 011,
+  014, 018, 019 e 020, que passam a ser exigências da constitution.)
+- Anterior: 1.3.0 → 1.4.0 (MINOR, 2026-12-02: comprovante do pedido e nota fiscal de
+  consumidor (NFC-e, modelo 65) simulada, sem a SEFAZ, por trás de uma interface pronta para a
+  emissão real; exceção no princípio X para gerar PDF/XML no servidor e salvar/compartilhar
+  arquivos no app. Princípios VII e X expandidos. Aprovado pelo dono do repositório; spec
+  afetada: 018.)
+- Anterior: 1.2.0 → 1.3.0 (MINOR, 2026-12-02: validação de CEP do cadastro de endereço
+  por um serviço de CEP gratuito real, consultado só pelo servidor, com plano B simulado.
+  Princípios VII e X expandidos. Aprovado pelo dono do repositório; spec afetada: 014.)
+- Anterior: 1.1.0 → 1.2.0 (MINOR, 2026-12-02: o mapa de entrega deixa de ser simulado e
+  passa a usar um serviço de mapa real e gratuito, consultado pelo servidor; o mapa simulado vira
+  plano B. Princípio VII expandido e exceção no princípio X para o pacote de mapa do app.
+  Aprovado pelo dono do repositório; spec afetada: 008.)
+- README: deve receber, na primeira feature implementada, que o mapa usa um serviço gratuito real
+  (com atribuição) e o plano B.
+- Histórico anterior: 1.0.0 → 1.1.0 (MINOR: nova restrição obrigatória de moeda)
 - Histórico: (template sem valores) → 1.0.0 em 2026-11-27 (adoção inicial)
 - Princípios adotados (todos novos):
   I. Separação em Camadas · II. Cenas MVVM com Cinco Papéis ·
@@ -58,13 +110,24 @@ Telas de estado (carregando, erro, vazio, sem conexão, sucesso/falha de pagamen
 componentes reutilizáveis do Design System, acionados pela ViewModel, e não lógica espalhada
 nas Views.
 
-### III. Design System Guiado por Tokens e Fiel ao Figma
+### III. Design System Guiado por Tokens e Fiel à Prévia 04
 
-- Componentes MUST NOT usar cor hexadecimal: leem papéis por `context.colors.<papel>` e
-  tipografia por `AppTypography`.
+- A prévia **`/visual-nao-implementado-04`** (`.claude/skills/visual-nao-implementado-04/index.html`)
+  é o padrão do **visual, das animações e dos sons** de todas as ondas. Ela é convertida no Design
+  System que mora **no git** (`packages/design_system`), e esse DS é a fonte da verdade do código.
+- A prévia decide **como fica** (cores, desenho, movimento, som); as specs decidem **o que
+  acontece** (regras, textos, dados). Onde a prévia ficou desatualizada em relação a uma spec
+  (ex.: "Dinheiro" no pagamento), MUST valer a spec.
+- Telas que a prévia não mostra MUST usar os mesmos tokens e componentes do DS.
+- Componentes e primitivas MUST NOT usar cor hexadecimal nem `AppColors` direto: leem papéis por
+  `context.colors.<papel>`, cores fixas das cenas por `context.sceneColors.<papel>` e tipografia
+  por `AppTypography`.
 - Espaçamentos (4/8/12/16/24/32/48) e raios (6/8/12/16/24) MUST vir dos tokens.
-- O Figma *Coffee Shop Mobile App Design* é a fonte da verdade do tema claro; o tema escuro é
-  extensão do projeto, e todo componente MUST funcionar nos dois temas.
+- Animações MUST seguir o desenho e os `@keyframes` da prévia, com as linhas do tempo de marcos
+  da 012 (FR-014). Os sons seguem a mesa de sons da prévia e entram na onda 8 (012).
+- Todo componente MUST funcionar nos temas claro e escuro.
+- O Figma *Coffee Shop Mobile App Design* fica só como **referência histórica**; uma nova versão
+  visual MUST ser uma nova prévia (`-05`), aprovada pelo dono, e depois convertida no DS.
 
 ### IV. Componentes = ViewModel + Factory + Component
 
@@ -106,8 +169,14 @@ produção.
 
 ### VII. Integrações Simuladas, Documentadas e Substituíveis
 
-Login Google/Apple, verificação de e-mail, gateway de pagamento e mapa de entrega são
-**simulados** nesta fase. Para cada simulação:
+Login Google/Apple, verificação de e-mail, gateway de pagamento e emissão da nota fiscal
+(NFC-e, emenda 1.4.0) são **simulados** nesta fase.
+O **mapa de entrega** usa um **serviço de mapa real e gratuito** (emenda 1.2.0, spec 008): o
+servidor consulta trajetos e endereços por trás de uma interface, com a implementação simulada
+mantida como plano B, e o app só exibe o mapa. A **validação de CEP** do cadastro de endereço
+(emenda 1.3.0, spec 014) também usa um **serviço de CEP gratuito real**, consultado só pelo
+servidor, com plano B simulado (faixa de CEPs de Palmas). Para cada simulação (e para os serviços
+reais de mapa e de CEP):
 
 - O servidor MUST expor a integração por trás de uma interface (ex.: `OAuthProvider`,
   `EmailVerifier`, `PaymentGateway`), com uma implementação `Simulated*`, de modo que uma
@@ -117,6 +186,11 @@ Login Google/Apple, verificação de e-mail, gateway de pagamento e mapa de entr
 - Pagamento: o pedido só é confirmado após a resposta do gateway (estados
   `pending → approved | declined`, e `approved → refunded` quando algo falha após a
   aprovação, com estorno automático). Toda tentativa MUST ter chave de idempotência.
+- Nota fiscal (emenda 1.4.0, spec 018): a **NFC-e é simulada** a partir de um modelo, sem
+  consultar a SEFAZ, por trás de uma interface (ex.: `FiscalDocumentIssuer`) com a implementação
+  `Simulated*`. Todo documento simulado MUST trazer, de forma visível, "SEM VALOR FISCAL —
+  DOCUMENTO DE DEMONSTRAÇÃO" e dados de emitente fictícios, para nunca se passar por uma nota
+  real.
 
 ### VIII. Segurança por Padrão de Mercado
 
@@ -126,6 +200,30 @@ Login Google/Apple, verificação de e-mail, gateway de pagamento e mapa de entr
 - Tokens MUST expirar; sessão expirada leva ao login.
 - Segredos e credenciais MUST NOT ser versionados; configurações vêm de variáveis de ambiente
   com exemplo em `.env.example`.
+- (1.5.0) **Todo texto vindo de fora** (digitado pelo cliente, vindo de serviços externos ou de
+  arquivos enviados) MUST ser tratado como dado não confiável, em todas as features:
+  - validado **no servidor** (tamanho máximo, formato, caracteres permitidos); a validação do app
+    só ajuda o cliente e nunca a substitui;
+  - consultas ao banco MUST ser **sempre parametrizadas**, nunca montadas juntando texto
+    (proteção contra injeção de SQL); curingas de busca tratados como texto comum;
+  - texto MUST NOT ser interpretado como comando, marcação ou código em nenhuma camada: exibido
+    sempre como texto, codificado na saída (HTML, PDF, XML com entidades externas desligadas,
+    URLs) e sem quebrar logs (sem dados sensíveis, quebras de linha neutralizadas);
+  - corpos de requisição com limite de tamanho;
+  - a esteira (009) MUST ter testes com textos maliciosos (ex.: `' OR '1'='1`,
+    `<script>alert(1)</script>`, quebras de linha, caracteres de controle e textos gigantes) em
+    cada campo de texto.
+- (1.6.0) **Papéis e acesso administrativo** (specs 024–027; entregador na 1.7.0, spec 028):
+  - toda conta MUST ter um papel (cliente, ADM ou entregador), e o **servidor** MUST verificar o papel em
+    **toda** rota restrita; esconder botões no app não é proteção;
+  - acessos negados MUST ser recusados sem revelar a função e MUST ser registrados;
+  - toda ação de ADM que muda dados MUST entrar num **registro de ações só de acréscimo** (quem,
+    quando, o quê, antes e depois, sem segredos);
+  - ações sensíveis (dar ou tirar papel, suspender ou reativar conta, mudar taxas) MUST pedir a
+    senha do ADM de novo;
+  - o ADM MUST ver só os dados pessoais necessários à tarefa (LGPD): nunca senha, hash, tokens,
+    códigos de recuperação, número de cartão ou código de segurança;
+  - o sistema MUST ter sempre ao menos um ADM ativo.
 
 ### IX. Testabilidade por Interfaces
 
@@ -138,9 +236,23 @@ Login Google/Apple, verificação de e-mail, gateway de pagamento e mapa de entr
 
 ### X. Simplicidade, Dependências Mínimas e Propósito Didático
 
-- Novas dependências do app MUST se limitar a bibliotecas de **animação**; mapa, OAuth e
-  demais integrações são simulados sem pacotes extras. No servidor, apenas o necessário para
-  HTTP (shelf), Postgres e hash de senha, com justificativa no plano.
+- Novas dependências do app MUST se limitar a bibliotecas de **animação**; OAuth e demais
+  integrações são simulados sem pacotes extras. **Exceção (emenda 1.2.0):** a exibição do mapa
+  real da spec 008 MAY usar um pacote de mapa **gratuito e de licença livre**, justificado no
+  plano. **Exceção (emenda 1.4.0):** o app MAY usar um pacote gratuito e de licença livre para
+  salvar ou compartilhar arquivos baixados (comprovante e nota da spec 018), justificado no plano.
+  **Exceção (emenda 1.7.0):** o app MAY usar um pacote gratuito e de licença livre de
+  **localização** (GPS do celular, só no Painel do entregador, spec 028, com permissão e só durante
+  as entregas) e um para **abrir o app de navegação** do celular, justificados no plano.
+  **Exceção (emenda 1.7.1):** o app MAY usar o pacote oficial **`http`** do Dart (licença BSD)
+  no `HttpApiClient`, para falar com o servidor em Android, iOS e web.
+  **Exceção (emenda 2.1.0):** o app MAY usar o pacote **`image_picker`** (foto de perfil da
+  galeria ou da câmera, spec 005) e o **`flutter_secure_storage`** (guardar o lembrete da conta
+  lembrada no cofre do sistema, só no celular nativo; na web vale o cookie `HttpOnly`), ambos
+  gratuitos e de licença livre, justificados no plano da 005.
+  No servidor, apenas o necessário para HTTP (shelf), Postgres, hash de senha, a consulta aos
+  serviços gratuitos de mapa e de CEP e a geração dos arquivos de comprovante e nota (PDF e
+  XML, emenda 1.4.0), com justificativa no plano.
 - Animações e imagens MUST ficar em local separado e identificado (ex.: `assets/animations/`,
   com catálogo em `docs/ASSETS.md`) para poderem ser substituídas sem alterar código de cena.
 - Estado com `ChangeNotifier`; ícones do Material.
@@ -150,7 +262,8 @@ Login Google/Apple, verificação de e-mail, gateway de pagamento e mapa de entr
 ## Restrições Técnicas e de Dados
 
 - **Stack:** Flutter ≥ 3.27, Dart ≥ 3.6, `flutter_lints`; servidor Dart (shelf) + Postgres
-  executado via Docker Compose.
+  executado localmente (instalado ou em versão portátil, sem administrador); ~~via Docker
+  Compose~~ → Docker Compose é **opcional**, só sugerido no README (emenda 1.7.1).
 - **Idioma:** documentação e textos de interface em português; identificadores de código em
   inglês.
 - **Dados de demonstração:** endereços, loja e entregadores simulados em **Palmas-TO**, com a
@@ -178,6 +291,14 @@ Login Google/Apple, verificação de e-mail, gateway de pagamento e mapa de entr
   4. componentes novos aparecem no Sample App.
 - O plano de cada feature MUST passar pelo "Constitution Check" e justificar por escrito
   qualquer exceção.
+- (1.5.0) **Portão de segurança de texto:** o plano de toda feature com entrada de texto MUST
+  listar cada campo de texto (e cada texto vindo de serviço externo), dizer como ele cumpre o
+  princípio VIII (validação no servidor, consulta parametrizada, codificação na saída) e quais
+  testes maliciosos entram na esteira. Sem essa lista, o plano não passa no "Constitution
+  Check". Sem exceção possível.
+- (1.6.0) **Portão de acesso:** o plano de toda feature com rota restrita MUST listar cada rota,
+  o papel exigido, o que vai para o registro de ações e os testes de acesso negado. Sem essa
+  lista, o plano não passa no "Constitution Check".
 
 ## Governance
 
@@ -194,4 +315,4 @@ Login Google/Apple, verificação de e-mail, gateway de pagamento e mapa de entr
 - **Revisão de conformidade:** todo plano (`/speckit-plan`) e toda análise (`/speckit-analyze`)
   MUST verificar esta constitution.
 
-**Version**: 1.1.0 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-11-27
+**Version**: 2.1.0 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-12-02

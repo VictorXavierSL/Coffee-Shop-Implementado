@@ -6,17 +6,17 @@
 
 **Status**: Draft
 
+**Onda**: 1 (base) e fatias em todas — ver [ONDAS.md](../ONDAS.md)
+
 **Input**: User description: "Crie mais uma spec para o contrato da API; ele deve ficar evidente
 no README. Use como base o que já temos."
 
 > **Ordem recomendada:** pelo princípio VI da constitution (contrato de API primeiro), esta
-> feature deve ser planejada e entregue **antes** da implementação da 002 e das features
-> 003–008, que vão implementar as rotas definidas aqui.
+> feature deve ser planejada e entregue **antes** da implementação da 002 e das ~~features
+> 003–008~~ → specs de cada onda, que vão implementar as rotas definidas aqui, em fatias.
 >
-> **Ordem de implementação das specs:** 001 contrato da API → 002 servidor mock →
-> 003 telas de estado → 004 inter telas (loading e erros previstos) → 005 autenticação →
-> 006 catálogo → 007 carrinho e pagamento →
-> 008 mapa de entrega → 009 esteira de testes.
+> ~~**Ordem de implementação das specs:** 001 → 002 → … → 013~~ → a ordem de implementação está
+> em [ONDAS.md](../ONDAS.md) (8 ondas, 2026-12-02); a numeração é só a ordem de escrita.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -50,8 +50,8 @@ O contrato descreve cada rota com requisição, respostas de sucesso, erros poss
 O servidor mock (feature 002), o simulador em memória dos testes e o app seguem exatamente esse
 documento, e uma verificação automática acusa qualquer divergência.
 
-**Why this priority**: sem contrato único, servidor, simulador e app divergem, e as features
-003–008 não conseguem ser feitas em paralelo.
+**Why this priority**: sem contrato único, servidor, simulador e app divergem, e as specs das
+ondas seguintes (~~003–008~~) não conseguem ser feitas em paralelo.
 
 **Independent Test**: alterar de propósito a resposta de uma rota no simulador e ver a
 verificação de contrato falhar, apontando a rota.
@@ -69,7 +69,8 @@ verificação de contrato falhar, apontando a rota.
 
 ### User Story 3 - Contrato completo para as features do protótipo (Priority: P1)
 
-O contrato cobre, além das rotas atuais, tudo o que as features 002–008 precisam: cadastro,
+O contrato cobre, além das rotas atuais, tudo o que as features precisam, em fatias por onda
+(`specs/ONDAS.md`): cadastro,
 login por e-mail ou usuário, Google/Apple simulado, confirmação de e-mail, foto de perfil,
 grão e índices, tamanhos com ml, avaliações, favoritos, indicação do dia, carrinho, pagamento
 com idempotência e estorno, mapa e pontos de entrega, avanço de status e verificação de saúde
@@ -77,12 +78,12 @@ do servidor.
 
 **Why this priority**: o contrato vem antes da implementação (constitution, princípio VI).
 
-**Independent Test**: para cada requisito funcional das specs 002–008 que envolve dados,
+**Independent Test**: para cada requisito funcional das specs da onda atual e das anteriores que envolve dados,
 encontrar a rota correspondente no contrato.
 
 **Acceptance Scenarios**:
 
-1. **Given** as specs 002–008, **When** cada requisito de dados é cruzado com o contrato,
+1. **Given** as specs da onda atual e das anteriores, **When** cada requisito de dados é cruzado com o contrato,
    **Then** 100% têm rota correspondente.
 2. **Given** uma rota simulada (Google/Apple, e-mail, pagamento, mapa), **When** a pessoa lê o
    detalhe, **Then** vê a marcação "Simulado", o comportamento e o link para
@@ -132,11 +133,15 @@ continua funcionando, que a versão sobe como compatível e que o histórico reg
 - **FR-004**: O contrato MUST preservar as 10 rotas atuais e o envelope de erro
   `{ "error": { "code", "message" } }`; qualquer mudança incompatível nelas MUST ser listada no
   histórico de mudanças.
-- **FR-005**: O contrato MUST cobrir as capacidades das features 002–008:
+- **FR-005**: O contrato MUST cobrir as capacidades de todas as features, em fatias: cada onda
+  acrescenta, primeiro no contrato, as rotas das specs dela (`specs/ONDAS.md`, regra 2):
   - **Autenticação e conta (005):** cadastro; login por e-mail **ou** nome de usuário;
     login Google/Apple simulado; confirmação de e-mail simulada; perfil; envio, troca e
     remoção da foto de perfil; logout; bloqueio por tentativas (erro próprio com tempo
-    restante).
+    restante). (Onda 2, plano da 005) Lembrete do aparelho (conta lembrada e retomada da
+    sessão), recuperação de senha por código, caixa de demonstração e limite por IP.
+  - **Busca e catálogo (031):** busca paginada por nome, descrição e grão (sem acento, com ordem
+    de relevância); catálogo paginado por categoria; cafés mais pedidos para a busca vazia.
   - **Catálogo (006):** categorias; produtos com grão (nome, origem, ilustração), perfil
     sensorial (amargor, doçura, acidez e corpo, de 0 a 5 em passos de 0,5) e tamanhos com
     volume em ml e preço; promoções; avaliações paginadas com média e total; criar ou
@@ -151,6 +156,54 @@ continua funcionando, que a versão sobe como compatível e que o histórico reg
   - **Servidor (002):** verificação de saúde (usada para o aviso de fora do ar); operação
     explícita de demonstração para avançar o status do pedido; restauração dos dados de
     demonstração (apenas em modo de demonstração).
+  - **Detalhamento do pedido (016):** detalhe do pedido com itens e valores do momento da
+    compra; estados do pedido nas 5 etapas (confirmado, preparação, aguardando entregador, saiu
+    para entrega, na porta), "pronto para retirada" e os finais (entregue, concluído, cancelado
+    com motivo); confirmação de entrega pelo cliente ("Recebi meu café"); operações de
+    demonstração do lado do entregador (entregue, não entregue, ausente, não atendeu, recusado)
+    e consulta da fila de análise humana. A marcação do entregador MUST NOT ir ao cliente quando
+    houver divergência (016, FR-025).
+  - **Cancelar pedido (017):** cancelamento pelo cliente (idempotente, recusado a partir de
+    "Saiu para entrega" ou "Pronto para retirada"), com os valores calculados pelo servidor
+    (devolvido, taxa de entrega e taxa de cancelamento de 10%); solicitação de reembolso
+    (idempotente, pelo estorno da 007); texto das políticas de cancelamento e reembolso.
+  - **Comprovante e nota (018):** download do comprovante (PDF) e da NFC-e simulada (PDF do
+    DANFE e XML), só pelo dono do pedido; situação da nota (em processamento, emitida,
+    cancelada). Rotas marcadas como "Simulado" (FR-006).
+  - **Avaliação do pedido (019):** avaliar ou editar a experiência do pedido (1 a 5, até 250
+    caracteres); avaliar ou editar um café do pedido, recusado para quem não o recebeu
+    (substitui "qualquer cliente avalia qualquer café" da 006); situação de avaliação de cada
+    item do pedido.
+  - **Notificações (020):** listar as notificações do cliente (mais novas primeiro, 20 por vez,
+    só as dos últimos 30 dias), contar as não lidas, marcar uma ou todas como lidas; cada
+    notificação traz tipo, título, texto puro, destino (tela e identificador) e data. Só o dono
+    vê as próprias.
+  - **Termos, privacidade e conta (021):** ler Termos, Política e Créditos sem login (com
+    versão e vigência); registrar o aceite (recusar cadastro sem aceite); responder "falta
+    aceite" quando a versão mudar; baixar os dados da conta (com confirmação, no máximo 1 por
+    hora); excluir a conta (confirmação forte, recusada com pedido em andamento).
+  - **Promoções e cupons (022):** a lista de promoções ganha regra, validade, cupom ligado e
+    cafés participantes; aplicar e remover cupom do carrinho (um por pedido, recusas com códigos
+    próprios, limite de tentativas); "Meus cupons" (listar e salvar); desconto e código no
+    pedido.
+  - **Personalização (023):** opções e adicionais aceitos por café (com preço e limite); itens
+    do carrinho e do pedido com açúcar, leite, adicionais e observação; recusa de personalização
+    inválida com `validation_error`.
+  - **Painel de ADM (024–027):** papel da conta; rotas só de ADM (recusadas com "acesso negado"
+    para clientes); índices do dia; lista e detalhe de pedidos; registro de ações; cardápio,
+    categorias e adicionais (com custo); promoções e cupons com compatibilidade; taxas; fila e
+    decisões de revisão; contas (busca, ficha, recuperação, desbloqueio, suspensão com motivo,
+    reativação, papel); moderação de avaliações; dashboard, rankings e regiões; status do
+    servidor.
+  - **Painel do entregador (028):** papel entregador; entregas disponíveis (sem dados pessoais);
+    pegar (atômico, até 3), devolver, iniciar viagem; envio de posição; "Cheguei" e marcações
+    (cliente recebeu, cliente ausente, recusado), aceitas uma vez só; designar e redesignar pelo
+    ADM; lista de entregadores; posição real do entregador no rastreio do cliente (008).
+  - **Chat da entrega (029):** abrir conversa do pedido (só cliente do pedido, entregador da vez
+    e ADM), listar e enviar mensagens (1 a 250 caracteres, 10 por minuto, sem duplicar),
+    encerramento, painel de chats do ADM com filtros (entregador, pedido, nome de usuário).
+  - **Situação do perfil (030):** respostas do login para perfil em análise e bloqueado (com o
+    motivo), só depois de credenciais corretas; colocar e encerrar análise pelo ADM.
 - **FR-006**: Toda rota simulada MUST ser marcada como "Simulado" no contrato e no README, com
   link para `docs/SIMULACOES.md`.
 - **FR-007**: Rotas de leitura MUST NOT alterar estado.
@@ -171,6 +224,18 @@ continua funcionando, que a versão sobe como compatível e que o histórico reg
   paginação definida no contrato.
 - **FR-014**: Códigos de tamanho MUST continuar `S`/`M`/`L` no contrato, exibidos ao cliente
   como P/M/G.
+- **FR-015** (segurança de texto — **verificar no `/speckit-plan`**, pedido do usuário em
+  2026-12-02): O contrato MUST declarar, para cada campo de texto enviado pelo app, o tamanho
+  máximo, o formato e os caracteres permitidos, e a resposta `validation_error` (400) quando a
+  regra não é cumprida. Nenhuma resposta de erro MUST revelar detalhes internos (consulta,
+  tabela, stack). A verificação de segurança dos textos (injeção de SQL e demais injeções)
+  fica marcada para o plano de cada feature.
+- **FR-016** (lições de sistemas semelhantes, decisão do dono em 2026-12-02 — research R11):
+  a criação de pedido MUST ser **idempotente** por uma chave enviada pelo app e reutilizada nas
+  repetições (repetir não cria um segundo pedido; a mesma chave com outro conteúdo é recusada com
+  erro próprio); o limite de tentativas de login MUST contar as falhas pelo identificador digitado,
+  **exista a conta ou não**, com a mesma resposta e o mesmo tempo, para não revelar quais contas
+  existem.
 
 ### Key Entities
 
@@ -189,13 +254,13 @@ continua funcionando, que a versão sobe como compatível e que o histórico reg
   5 minutos.
 - **SC-002**: 100% das rotas usadas pelo app estão no contrato, e 100% das rotas do contrato
   passam na verificação contra o servidor e o simulador.
-- **SC-003**: 100% dos requisitos de dados das specs 002–008 têm rota correspondente.
+- **SC-003**: 100% dos requisitos de dados das specs de cada onda entregue têm rota correspondente.
 - **SC-004**: Toda alteração de contrato aparece no histórico com versão e data.
 - **SC-005**: 0 rotas de leitura alteram estado.
 
 ## Assumptions
 
-- Base: o `docs/API.md` atual (10 rotas, envelope de erro, exemplos) e as specs 002–008.
+- Base: o `docs/API.md` atual (10 rotas, envelope de erro, exemplos) e as specs 002–023, em fatias por onda.
 - O formato legível por máquina adotado será OpenAPI 3, a confirmar no `/speckit-plan`.
 - O endereço base segue o já documentado, com o prefixo `/v1`; no servidor local de
   demonstração vale o mesmo prefixo.

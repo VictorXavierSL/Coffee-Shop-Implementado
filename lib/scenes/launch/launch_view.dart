@@ -1,6 +1,8 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 
+import '../../app/inter_screens/inter_screen_host.dart';
+import '../../app/inter_screens/inter_screen_texts.dart';
 import 'launch_view_model.dart';
 
 class LaunchView extends StatefulWidget {
@@ -16,7 +18,8 @@ class _LaunchViewState extends State<LaunchView> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => widget.viewModel.start());
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => widget.viewModel.start());
   }
 
   @override
@@ -27,29 +30,15 @@ class _LaunchViewState extends State<LaunchView> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return Scaffold(
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-            colors: [c.heroStart, c.heroEnd],
-          ),
-        ),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.coffee_rounded, size: 64, color: c.primary),
-              const SizedBox(height: AppSpacing.md),
-              Text('Coffee Shop', style: AppTypography.headline.copyWith(color: c.onHero)),
-              const SizedBox(height: AppSpacing.lg),
-              SizedBox.square(
-                dimension: 20,
-                child: CircularProgressIndicator(strokeWidth: 2, color: c.primary),
-              ),
-            ],
+      body: InterScreenHost(
+        controller: widget.viewModel,
+        // Prévia 04: café fumegante no palco escuro, com o nome da loja e a frase do loading.
+        child: const StateViewComponent(
+          viewModel: StateViewViewModel(
+            kind: StateViewKind.loading,
+            title: 'Coffee Shop',
+            message: InterScreenTexts.launch,
           ),
         ),
       ),

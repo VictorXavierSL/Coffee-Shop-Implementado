@@ -3,10 +3,15 @@ import 'package:design_system/design_system.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../app/safe_change_notifier.dart';
+import '../../app/inter_screens/error_catalog.dart';
+import '../../app/inter_screens/inter_screen_controller.dart';
+import '../../app/inter_screens/inter_screen_priority.dart';
+import '../../app/inter_screens/inter_screen_texts.dart';
 import 'product_detail_coordinator.dart';
 import 'product_detail_server.dart';
 
-class ProductDetailViewModel extends ChangeNotifier with SafeChangeNotifier {
+class ProductDetailViewModel extends ChangeNotifier
+    with SafeChangeNotifier, InterScreenController {
   ProductDetailViewModel({
     required this.productId,
     required ProductDetailServer server,
@@ -43,19 +48,35 @@ class ProductDetailViewModel extends ChangeNotifier with SafeChangeNotifier {
 
   // ------------------------------------------------------------- ações
 
+  /// "Moendo os grãos…" em tela inteira; café inexistente ou indisponível → copo vazio com
+  /// "Voltar ao cardápio" (spec 004 FR-005).
   Future<void> load() async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
-    try {
-      _product = await _server.product(productId);
-      final sizes = _product!.sizes.map((s) => s.code);
-      if (!sizes.contains(_selectedSize)) _selectedSize = sizes.first;
-    } on ApiException catch (e) {
-      _errorMessage = e.message;
-    } finally {
-      _isLoading = false;
-      notifyListeners();
+    final error = await runBlocking(InterScreenTexts.productDetail,
+        () => _server.product(productId), _apply);
+    _isLoading = false;
+    if (error != null) _errorMessage = ErrorCatalog.resolve(error).title;
+    notifyListeners();
+  }
+
+  void _apply(Product product) {
+    _product = product;
+    final sizes = product.sizes.map((s) => s.code);
+    if (!sizes.contains(_selectedSize)) _selectedSize = sizes.first;
+    notifyListeners();
+  }
+
+  @override
+  void onInterScreenAction(InterScreenAction action) {
+    switch (action) {
+      case InterScreenAction.goLogin:
+        _coordinator.sessionExpired();
+      case InterScreenAction.goMenu || InterScreenAction.goHome:
+        _coordinator.back();
+      case _:
+        break;
     }
   }
 
@@ -94,9 +115,11 @@ class ProductDetailViewModel extends ChangeNotifier with SafeChangeNotifier {
         onFavorite: toggleFavorite,
       );
 
+  /// Só o erro que não é de tela inteira (o resto fica com o host das inter telas).
   StateViewViewModel? get contentState {
-    if (_isLoading) return StateViewFactory.loading;
-    if (_errorMessage != null) return StateViewFactory.error(message: _errorMessage!, onRetry: load);
+    if (_errorMessage != null) {
+      return StateViewFactory.error(message: _errorMessage!, onRetry: load);
+    }
     return null;
   }
 

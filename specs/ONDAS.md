@@ -1,0 +1,96 @@
+# Ondas de implementação — Coffee Shop (Mobile II)
+
+Aprovado pelo dono do repositório em 2026-12-02. Este arquivo manda na **ordem de
+implementação**. A numeração das specs (001–031) é só a ordem em que elas foram escritas.
+
+Para reanalisar, encaixar uma spec nova ou procurar incompatibilidades, use **`/ondas-specs`**.
+
+## Regras
+
+1. **Uma onda por vez.** As specs de uma onda passam juntas pelo ciclo `/speckit-plan` →
+   `/speckit-tasks` → (`/speckit-analyze`) → `/speckit-implement`, uma spec ou parte por vez,
+   na ordem da tabela.
+2. **Contrato primeiro, em fatias.** A 001 (contrato) e a 002 (servidor e seed) crescem a cada
+   onda. Na onda 1 entram a base e as regras gerais. Em cada onda seguinte, as rotas, os erros e os
+   dados de demonstração das specs dessa onda entram **primeiro no contrato**, depois no
+   servidor, depois no app (constitution, princípio VI).
+3. **Notas cruzadas.** Uma nota "(0NN) …" dentro da spec X é implementada **na onda mais tarde
+   entre a de X e a de 0NN**. Exemplos:
+   - "(020) sino na Home", dentro da 006 (onda 3): entra na onda 5, com a 020;
+   - "(014) exigência de endereço no carrinho", dentro da 007 (onda 4): entra na onda 4, com a
+     007, porque o carrinho só existe nela.
+4. **Partes.** Uma spec dividida em partes (A, B, C) tem cada parte planejada na sua onda. O
+   `plan.md` da parte B **estende** o da parte A, sem refazê-lo.
+5. **Animações e sons.** As animações nascem na sua onda já com a **linha do tempo de marcos**
+   (em ms) da 012 (FR-014). O **som** de todas as telas entra de uma vez na onda 8, com a 012 e
+   o teste de sincronia.
+6. **Testes.** Cada spec entrega os próprios testes na sua onda (constitution, princípio IX),
+   incluindo os textos maliciosos do portão de segurança de texto (constitution 1.5.0). A 009,
+   na onda 8, junta tudo na esteira e acrescenta os testes de ponta a ponta.
+7. **Divergências.** Se uma spec pedir algo de uma onda que ainda não chegou, a parte que falta
+   fica para aquela onda e o plano registra isso. Nada de implementar antes da hora.
+8. **Padrão visual: prévia 04** (decisão do dono, 2026-12-02). O visual, as animações e os sons
+   de **todas** as ondas seguem a prévia `/visual-nao-implementado-04`, convertida no Design
+   System no git (`packages/design_system`). A prévia decide **como fica** (cores, desenho,
+   movimento, som); as specs decidem **o que acontece** (regras, textos, dados). Onde a prévia
+   ficou desatualizada em relação a uma spec (ex.: "Dinheiro" no pagamento), vale a spec. Os sons
+   seguem a mesa de sons da prévia e entram na onda 8 (regra 5). Telas que a prévia não mostra
+   usam os mesmos tokens e componentes do DS.
+
+## Ondas
+
+| Onda | Nome | Specs e partes |
+|---|---|---|
+| 1 | Base | 001 (base), 002 (base), 003, 004 |
+| 2 | Conta | 005, 021-A, 014-A |
+| 3 | Catálogo | 006, 031 |
+| 4 | Compra | 007, 015, 023, 011-A, 022-A |
+| 5 | Pedido e entrega | 008, 014-B, 016, 017, 018, 019, 020 |
+| 6 | Perfil | 010, 011-B, 014-C, 021-B, 022-B |
+| 7 | ADM e entregador | 024, 025, 026, 027, 028, 029, 030 |
+| 8 | Acabamento | 012, 009 (esteira completa), 013 (bônus, opcional) |
+
+## Partes
+
+| Parte | O que entra |
+|---|---|
+| 001 / 002 (base) | Convenções, formato de erro, autenticação das rotas, versão do contrato, banco, seed base, instruções para rodar, detecção de fora do ar. O restante entra em fatias (regra 2). |
+| 011-A | Cadastro de cartão pelo pagamento ("Adicionar cartão"). |
+| 011-B | "Meus cartões" no perfil (listar e remover). |
+| 014-A | Tela de cadastro de endereço (CEP real com plano B) e obrigatoriedade no primeiro login. A exigência no carrinho entra com a 007 (regra 3). |
+| 014-B | Confirmação do endereço no mapa (008). |
+| 014-C | Endereços pelo perfil (010). |
+| 021-A | Textos legais (Termos, Política, Créditos), aceite no cadastro e no Google/Apple, novo aceite por versão, rodapé do login. |
+| 021-B | Seção "Termos, privacidade e créditos" no perfil, "Baixar meus dados" e "Excluir minha conta". |
+| 022-A | Tela de Promoções, cupom no pedido, cupom de boas-vindas. Código do cupom no detalhamento, comprovante e cancelamento entra na onda 5 (regra 3). |
+| 022-B | "Meus cupons" no perfil. |
+
+## Dependências que mudaram com as ondas
+
+- A 008 (mapa) depende do **endereço da 014**, não mais do perfil (010). Isso desfaz o ciclo
+  008 ↔ 010.
+- A 019 (avaliação) é toda da onda 5. Na onda 3, a 006 mostra as avaliações só para leitura, com
+  os dados do seed.
+- A 023 (personalização) é da onda 4. O resumo das escolhas no detalhamento e nos documentos
+  entra na onda 5 (regra 3).
+
+## Ideias registradas, fora do escopo
+
+- **Reduzir animações** (acessibilidade): opção para trocar as animações de tela inteira por
+  transições simples. É só uma ideia; está fora do escopo de todas as specs (decisão de
+  2026-12-02).
+
+## Encaixes posteriores
+
+- 2026-12-02: painel de ADM (024 base, 025 operação, 026 pessoas, 027 monitoramento) entrou como
+  **onda 7**, e o acabamento (012, 009, 013) passou para a **onda 8**, para que sons e esteira
+  cubram também as telas de ADM. O ADM depende das ondas 2 a 6 (conta, cardápio, compra, pedido,
+  fila de revisão, avaliações, LGPD).
+- 2026-12-02: Painel do entregador (**028**) entrou na **onda 7**, depois da 024–027 (usa os
+  papéis, a lista de entregadores da 026 e a fila de revisão da 025).
+- 2026-12-02: Chat da entrega (**029**) entrou na **onda 7**, depois da 028.
+- 2026-12-02: Inter telas de perfil em análise e bloqueado (**030**) entraram na **onda 7**,
+  depois da 026 (usam a suspensão e a ação nova "Colocar em análise").
+- 2026-12-02: Busca de produtos e catálogo filtrado por categoria (**031**) entraram na **onda 3**,
+  depois da 006 (usam a Home, os produtos e as categorias dela). A aba "Catálogo" muda a barra
+  inferior (Home, Catálogo, Favoritos, Sacola, Notificações); o sino da 020 continua na onda 5.

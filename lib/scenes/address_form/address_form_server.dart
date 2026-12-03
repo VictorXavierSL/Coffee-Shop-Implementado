@@ -1,0 +1,33 @@
+import 'package:core/core.dart';
+
+abstract interface class AddressFormServer {
+  /// `GET /cep/{cep}` — só com 8 dígitos.
+  Future<CepResult> lookup(String cep);
+
+  /// `PUT /me/address` — devolve o usuário já com o endereço.
+  Future<User> save(DeliveryAddress address);
+
+  /// O endereço atual (para editar), se houver.
+  DeliveryAddress? get current;
+}
+
+class DefaultAddressFormServer implements AddressFormServer {
+  DefaultAddressFormServer({required AddressRepository addressRepository, required AuthRepository authRepository})
+      : _address = addressRepository,
+        _auth = authRepository;
+
+  final AddressRepository _address;
+  final AuthRepository _auth;
+
+  @override
+  Future<CepResult> lookup(String cep) => _address.lookup(cep);
+
+  @override
+  Future<User> save(DeliveryAddress address) async {
+    await _address.save(address);
+    return _auth.currentUser!;
+  }
+
+  @override
+  DeliveryAddress? get current => _auth.currentUser?.deliveryAddress;
+}

@@ -1,0 +1,62 @@
+# Animações de estado — ids, marcos e como trocar
+
+As telas de estado (spec 003) desenham as animações em **Flutter puro** (`CustomPainter`),
+redesenhadas a partir do **SVG e dos `@keyframes` da prévia `/visual-nao-implementado-04`**, o padrão
+visual do projeto (constitution 2.0.0), com as mesmas coordenadas (`StateDrawing.viewBox`) e as
+cores dos tokens (`context.colors` e `context.sceneColors`).
+Cada animação tem um **id** e uma **linha do tempo única** (marcos em ms), definida em
+`packages/design_system/lib/src/animations/state_animation_id.dart`. A animação calcula os seus
+movimentos a partir desses marcos, e o som da spec 012 (onda 8) vai ler os mesmos marcos.
+
+As telas tocam a animação **uma vez** e param no quadro final; só o loading fica em laço. Com
+"reduzir movimento" ligado no aparelho, aparece direto o quadro final.
+
+| Id | Arquivo (`packages/design_system/lib/src/animations/`) | Duração | Marcos (ms) | Quadro estático | Onde é usada |
+|---|---|---|---|---|---|
+| `coffee_steaming` | `coffee_steaming/coffee_steaming.dart` | 2800, laço | appears 0 · loop_end 2800 | xícara com vapor | loading (entrada, login, carregamentos) |
+| `coffee_spilled` | `coffee_spilled/coffee_spilled.dart` | 2592 | fall_starts 0 · cup_hits 1152 · cup_tips 1440 · drops_fly 1620 · spill_starts 1728 · puddle_full 2592 | xícara tombada e a poça | algo deu errado |
+| `coffee_spilled_recover` | `coffee_spilled_recover/…` | 2900 | coffee_back 0 · puddle_gone 500 · cup_upright 1000 · pass_starts 1000 · revealed 2900 | xícara de pé | "Tentar novamente" deu certo |
+| `coffee_spilled_retry_fail` | `coffee_spilled_retry_fail/…` | 1600 | rising 0 · cup_upright 560 · wobble_1 800 · wobble_2 992 · tips_spills 1200 · falls_again 1600 | xícara tombada | "Tentar novamente" falhou |
+| `cup_empty` | `cup_empty/cup_empty.dart` | estática | spoon_1 0 · spoon_2 260 | xícara vazia com a colher | não encontrado, indisponível |
+| `cup_empty_recover` | `cup_empty_recover/…` | 2800 | fill_starts 0 · cup_full 900 · pass_starts 900 · revealed 2800 | xícara cheia | "Voltar ao cardápio" |
+| `server_down` | `server_down/server_down.dart` | 2400 | fall_starts 0 · cup_hits 1000 · flicker_1…6 1350/1460/1540/1710/1780/1970 · sign_off 2010 · fizz_end 2400 | letreiro apagado, xícara no chão | servidor fora do ar |
+| `server_down_recover` | `server_down_recover/…` | 3200 | cup_rises 0 · cup_back 700 · flicker_1…3 750/850/920 · sign_on 1000 · pass_starts 1300 · revealed 3200 | letreiro aceso | "Tentar novamente" deu certo |
+| `server_down_retry_fail` | `server_down_retry_fail/…` | 900 | try_1 300 · try_2 400 · zap_1…3 600/700/760 · sign_off 900 | letreiro apagado | "Tentar novamente" falhou |
+| `no_internet` | `no_internet/no_internet.dart` | 2200 | appears 0 · arc_1_out 1000 · arc_2_out 1600 · arc_3_out 2200 | Wi-Fi de vapor apagado | sem internet |
+| `no_internet_return` | `no_internet_return/…` | 3150 | arc_1_in 0 · arc_2_in 200 · arc_3_in 400 · wifi_full 900 · pass_starts 1250 · revealed 3150 | Wi-Fi completo | a rede voltou |
+| `payment_success` | `payment_success/payment_success.dart` | 2300 | fill_starts 0 · screen_full 1500 · check_starts 1750 · check_done 2300 | tela de café com o "certo" de leite | pagamento aprovado |
+| `payment_failure` | `payment_failure/payment_failure.dart` | 2300 | smoke_starts 0 · screen_full 1500 · x_stroke_1 1750 · x_stroke_2 1950 · x_done 2300 | fumaça vermelha com o X | recusado, estornado |
+| `coffee_pass` | `coffee_pass/coffee_pass.dart` | 1900 | pass_starts 0 · covered 950 · revealed 1900 | — | café passando (recuperações e volta da rede) |
+| saída do pagamento | `paymentExitTimeline` em `state_animation_id.dart` | 800 | exit_starts 0 · destination 800 | — | botões do resultado do pagamento |
+
+O café passando das recuperações começa no marco `pass_starts` e dura sempre 1900 ms. Ele é
+tocado por cima de tudo (`CoffeePassTransition`). Quando a tela está coberta (`covered`), a
+cena troca o conteúdo por baixo (`onRecovered`), e a borda de trás revela o destino.
+
+Reservados para as próximas ondas, usando a mesma base: `order_cancelled` (017),
+`delivery_at_door` (016), `account_review` e `account_blocked` (030).
+
+## Como trocar uma animação
+
+Nenhuma tela muda: as telas pedem a animação **pelo id** ao `StateAnimationRegistry`.
+
+1. Escreva o novo desenho como um `StateAnimationBuilder`, isto é, uma função
+   `(BuildContext context, double ms) → Widget` que desenha o quadro do instante `ms`.
+2. Registre o desenho no início do app (ex.: em `main.dart`, antes do `runApp`):
+   ```dart
+   StateAnimationRegistry.instance.register(
+     StateAnimationId.coffeeSpilled,
+     (context, ms) => MeuDesenho(ms: ms),
+     staticBuilder: (context) => const MinhaIlustracaoParada(), // opcional
+   );
+   ```
+3. Mantenha os **marcos**: se o novo desenho precisar de outros tempos, mude a linha do tempo em
+   `state_animation_id.dart` (e a tabela da 012 FR-014), porque o som usa os mesmos marcos.
+4. Rode `cd packages/design_system && flutter test`, que confere os marcos e a troca pelo registro.
+
+**Arquivo de animação profissional (futuro):** o builder pode tocar um arquivo (Lottie, Rive,
+vídeo) indo até o quadro de `ms`, desde que o pacote seja aprovado pela constitution
+(princípio X). As telas e os testes das cenas continuam iguais.
+
+**Se faltar ou quebrar:** sem desenho registrado, o registro mostra a ilustração parada do id
+(o quadro final); sem ela, um ícone do Material com o mesmo texto da tela.

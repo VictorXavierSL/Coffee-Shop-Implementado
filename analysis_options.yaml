@@ -1,3 +1,12 @@
+analyzer:
+  exclude:
+    - build/**
+    - web/**
+  errors:
+    # Flutter 3.47+ marca `package:flutter/material.dart` como obsoleto (troca por
+    # `material_ui`). Decisão do dono (2026-12-02): manter material.dart, sem pacote novo,
+    # para funcionar do Flutter 3.27 ao 3.50. Migrar fica como tarefa futura.
+    deprecated_member_use: ignore
 include: package:flutter_lints/flutter.yaml
 
 linter:

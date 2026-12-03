@@ -6,13 +6,13 @@ final testUser = User(
   name: 'Teste',
   email: 'teste@coffee.dev',
   memberSince: DateTime(2026, 1, 1),
-  address: const Address(title: 'Rua A, 10', line: 'Centro, Palmas.'),
+  address: const Address(title: 'Casa', line: 'Quadra 104 Norte, Palmas-TO'),
 );
 
 Product testProduct({
   String id = 'p_1',
   String name = 'Caffe Mocha',
-  double medium = 4.53,
+  double medium = 14.90,
   String categoryId = 'latte',
   bool isAvailable = true,
 }) {
@@ -26,9 +26,9 @@ Product testProduct({
     reviewCount: 10,
     isAvailable: isAvailable,
     sizes: [
-      ProductSize(code: 'S', price: medium - 0.5),
+      ProductSize(code: 'S', price: medium - 2),
       ProductSize(code: 'M', price: medium),
-      ProductSize(code: 'L', price: medium + 1),
+      ProductSize(code: 'L', price: medium + 3),
     ],
   );
 }
@@ -36,3 +36,10 @@ Product testProduct({
 const unauthorized = ApiException(statusCode: 401, code: 'unauthorized', message: 'Sessão expirada.');
 const invalidCredentials =
     ApiException(statusCode: 401, code: 'invalid_credentials', message: 'E-mail ou senha incorretos.');
+
+/// Servidor fora do ar (spec 002, US3): sem rede e erro 500.
+const serverError = ApiException(statusCode: 500, code: 'internal_error', message: 'Erro inesperado. Tente novamente.');
+const networkDown = ApiException.network;
+
+/// Sem internet no aparelho (spec 004).
+const noInternet = ApiException.noInternet;

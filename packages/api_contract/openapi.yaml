@@ -1,0 +1,1110 @@
+openapi: 3.0.3
+info:
+  title: Coffee Shop API
+  version: 1.1.0
+  description: |
+    Contrato da API do Coffee Shop (Mobile II) — parte BASE (onda 1) e fatia da onda 2
+    (1.1.0: contas e login da 005, termos e créditos da 021-A, endereço da 014-A).
+    Fonte única do contrato; resumo no README e detalhe em docs/API.md.
+    - Todos os valores monetários são em real (R$), número com até 2 casas (ex.: 14.90).
+    - Datas em ISO 8601, UTC, com "Z".
+    - Toda resposta traz o cabeçalho X-Contract-Version.
+    - Rotas marcadas "Simulado" estão descritas em docs/SIMULACOES.md.
+    - O cliente MUST ignorar campos desconhecidos (mudanças compatíveis).
+servers:
+  - url: http://localhost:8080/v1
+    description: Servidor local de demonstração (web e simulador iOS)
+  - url: http://10.0.2.2:8080/v1
+    description: Servidor local visto do emulador Android
+security:
+  - bearerAuth: []
+tags:
+  - name: Servidor
+  - name: Autenticação
+  - name: Catálogo
+  - name: Pedidos
+  - name: Demonstração
+  - name: Termos
+  - name: Endereço
+paths:
+  /health:
+    get:
+      tags: [Servidor]
+      summary: Saúde do servidor (usada para o aviso de fora do ar)
+      security: []
+      responses:
+        '200':
+          description: Servidor e banco no ar
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /auth/login:
+    post:
+      tags: [Autenticação]
+      summary: Login por e-mail OU nome de usuário (identifier) e senha — 005
+      description: |
+        identifier com @ é e-mail, sem @ é usuário. O campo email da 1.0.0 continua aceito como apelido
+        de identifier até a 2.0.0. Mensagem genérica "Usuário ou senha incorretos.". Bloqueio por conta
+        (5 erros → 15 min, somando e-mail e usuário) e por IP (20 falhas em 15 min).
+        remember: body devolve o lembrete do aparelho no corpo (Android/iOS); na web ele vai no cookie.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+            example: { identifier: ana, password: '123456' }
+      responses:
+        '200':
+          description: Sessão criada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResult' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/InvalidCredentials' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /auth/logout:
+    post:
+      tags: [Autenticação]
+      summary: Encerra a sessão e esquece o aparelho (revoga o lembrete e apaga o cookie cs_remember)
+      responses:
+        '204': { description: Sessão encerrada }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /me:
+    get:
+      tags: [Autenticação]
+      summary: Usuário logado
+      responses:
+        '200':
+          description: Usuário
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /categories:
+    get:
+      tags: [Catálogo]
+      summary: Categorias (a aba "Todos" é montada pelo app)
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Category' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /products:
+    get:
+      tags: [Catálogo]
+      summary: Produtos, com filtro por categoria e busca no nome e subtítulo
+      parameters:
+        - name: categoryId
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/Id' }
+        - name: q
+          in: query
+          required: false
+          description: Busca sem diferenciar maiúsculas; % e _ são texto comum.
+          schema: { type: string, maxLength: 60 }
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Product' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /products/{id}:
+    get:
+      tags: [Catálogo]
+      summary: Detalhe do produto
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Produto
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/ProductNotFound' }
+  /promotions:
+    get:
+      tags: [Catálogo]
+      summary: Banners de promoção da Home
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Promotion' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /orders/quote:
+    post:
+      tags: [Pedidos]
+      summary: Calcula os valores do pedido sem criá-lo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuoteRequest' }
+            example:
+              deliveryType: deliver
+              items: [{ productId: p_caffe_mocha, size: M, quantity: 1 }]
+      responses:
+        '200':
+          description: Resumo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PriceSummary' }
+              example:
+                subtotal: 14.90
+                deliveryFeeOriginal: 7.00
+                deliveryFee: 5.00
+                discount: 2.00
+                discountLabel: 1 desconto aplicado
+                total: 19.90
+        '400': { $ref: '#/components/responses/ValidationErrorOrEmptyCart' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '422': { $ref: '#/components/responses/InvalidOrder' }
+  /orders:
+    post:
+      tags: [Pedidos]
+      summary: Cria o pedido
+      description: |
+        Idempotente pela chave do cabeçalho Idempotency-Key (gerada pelo app uma vez por tentativa de
+        compra e reutilizada em toda repetição). Mesma chave e mesmo corpo → devolve o pedido já criado
+        (201, cabeçalho Idempotent-Replayed: true), sem criar outro. Mesma chave com corpo diferente →
+        422 idempotency_key_reused. Chave guardada por 24 h. Ver research R11.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderRequest' }
+            example:
+              deliveryType: deliver
+              paymentMethod: pix
+              address: { title: Casa, line: 'Quadra 104 Norte, Alameda 5, Lote 10, Plano Diretor Norte, Palmas-TO' }
+              items: [{ productId: p_caffe_mocha, size: M, quantity: 1 }]
+      responses:
+        '201':
+          description: Pedido criado
+          headers:
+            Idempotent-Replayed:
+              description: "true quando o pedido já existia com esta chave (repetição)"
+              schema: { type: string, enum: ['true'] }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/ValidationErrorOrEmptyCart' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '422': { $ref: '#/components/responses/InvalidOrder' }
+  /orders/{id}:
+    get:
+      tags: [Pedidos]
+      summary: Consulta o pedido do próprio cliente (não altera nada)
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Pedido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+  /demo/orders/{id}/advance:
+    post:
+      tags: [Demonstração]
+      summary: "Simulado: avança uma etapa do pedido do próprio cliente"
+      description: |
+        Substitui o avanço que antes acontecia no GET. deliver: placed → preparing → on_the_way → delivered;
+        pick_up: placed → preparing → delivered. Em delivered, devolve o pedido igual (idempotente).
+        Só com o servidor em DEMO_MODE=true; desligado → 403 demo_disabled.
+        Ver docs/SIMULACOES.md.
+      x-simulated: true
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Pedido depois do avanço
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/DemoDisabledOrTerms' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+  /demo/reset:
+    post:
+      tags: [Demonstração]
+      summary: "Simulado: restaura os dados de demonstração"
+      description: Só com DEMO_MODE=true e o cabeçalho X-Demo-Key correto. Ver docs/SIMULACOES.md.
+      x-simulated: true
+      security: []
+      parameters:
+        - name: X-Demo-Key
+          in: header
+          required: true
+          schema: { type: string, maxLength: 200 }
+      responses:
+        '204': { description: Dados restaurados }
+        '403': { $ref: '#/components/responses/DemoDisabled' }
+  /auth/register:
+    post:
+      tags: [Autenticação]
+      summary: Cria a conta (005 US2) com o aceite dos termos (021-A); confirmação de e-mail simulada
+      description: |
+        Senha nova: 8 a 72 caracteres, ao menos uma letra e um número; senão 400 validation_error com
+        details.fields [{field: password, rule: min_length|letter|digit}]. acceptedTerms precisa trazer as
+        versões vigentes de GET /legal; ausente → 400 (field acceptedTerms); versão velha → 409 terms_outdated.
+        "Simulado": a confirmação do e-mail é aprovada na hora (emailConfirmation auto_approved). Ver docs/SIMULACOES.md.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Conta criada e logada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResult' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+  /auth/external:
+    post:
+      tags: [Autenticação]
+      summary: "Simulado: entrar com Google ou Apple (005 US3)"
+      description: grant é o comprovante do provedor; no modo simulado só valem demo-google e demo-apple.
+      x-simulated: true
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExternalLoginRequest' }
+      responses:
+        '200':
+          description: Sessão criada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResult' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/InvalidGrant' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+  /auth/remembered:
+    post:
+      tags: [Autenticação]
+      summary: Conta lembrada neste aparelho (boas-vindas, 005 US5)
+      description: |
+        Web: o lembrete vem no cookie cs_remember (HttpOnly; SameSite=Strict; Path=/v1/auth).
+        Android/iOS: no corpo, rememberToken. Não precisa do token de acesso.
+      security: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RememberRequest' }
+      responses:
+        '200':
+          description: Conta lembrada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RememberedAccount' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/RememberedNotFound' }
+  /auth/resume:
+    post:
+      tags: [Autenticação]
+      summary: Entrar com 1 toque (sessão ainda válida); gira o lembrete
+      security: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RememberRequest' }
+      responses:
+        '200':
+          description: Token novo (o antigo é revogado)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResult' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/SessionExpired' }
+        '404': { $ref: '#/components/responses/RememberedNotFound' }
+  /auth/password/forgot:
+    post:
+      tags: [Autenticação]
+      summary: Pede o código de recuperação (resposta sempre igual)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identifier]
+              properties:
+                identifier: { type: string, minLength: 1, maxLength: 254 }
+      responses:
+        '202':
+          description: '"Se existir uma conta, enviamos um código." — exista a conta ou não'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: { type: string }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+  /auth/password/reset:
+    post:
+      tags: [Autenticação]
+      summary: Troca a senha com o código; encerra todas as sessões e lembretes da conta
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identifier, code, newPassword]
+              properties:
+                identifier: { type: string, minLength: 1, maxLength: 254 }
+                code: { type: string, pattern: '^\d{6}$' }
+                newPassword: { type: string, minLength: 8, maxLength: 72 }
+      responses:
+        '204': { description: Senha trocada }
+        '400': { $ref: '#/components/responses/InvalidCodeOrValidation' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+  /me/avatar:
+    put:
+      tags: [Autenticação]
+      summary: Envia a foto de perfil (image/jpeg ou image/png, até 5 MB, conferida pelos bytes)
+      requestBody:
+        required: true
+        content:
+          image/jpeg: { schema: { type: string, format: binary } }
+          image/png: { schema: { type: string, format: binary } }
+      responses:
+        '200':
+          description: Usuário com a foto nova
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '413': { $ref: '#/components/responses/AvatarTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedImage' }
+    delete:
+      tags: [Autenticação]
+      summary: Remove a foto (volta às iniciais)
+      responses:
+        '200':
+          description: Usuário sem foto
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /avatars/{avatarId}:
+    get:
+      tags: [Autenticação]
+      summary: A foto (público; o id é aleatório). Content-Type certo e X-Content-Type-Options nosniff
+      security: []
+      parameters:
+        - name: avatarId
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9_-]{16,64}$' }
+      responses:
+        '200':
+          description: Imagem
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /demo/inbox:
+    get:
+      tags: [Demonstração]
+      summary: "Simulado: caixa de e-mails de demonstração (código de recuperação)"
+      description: Só com DEMO_MODE=true. As últimas 5 mensagens da conta. Nenhuma outra rota devolve o código.
+      x-simulated: true
+      security: []
+      parameters:
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 254 }
+      responses:
+        '200':
+          description: Mensagens
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [messages]
+                properties:
+                  messages:
+                    type: array
+                    maxItems: 5
+                    items: { $ref: '#/components/schemas/DemoMessage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/DemoDisabled' }
+  /legal:
+    get:
+      tags: [Termos]
+      summary: Versões vigentes dos Termos, da Política e dos Créditos (021-A, público)
+      security: []
+      responses:
+        '200':
+          description: Versões
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LegalVersions' }
+  /legal/{type}:
+    get:
+      tags: [Termos]
+      summary: Documento vigente (texto puro; "## " subtítulo e "- " item)
+      security: []
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/LegalType' }
+      responses:
+        '200':
+          description: Documento
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LegalDocument' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /me/legal-acceptance:
+    post:
+      tags: [Termos]
+      summary: Aceita as versões vigentes (primeiro acesso por Google/Apple ou versão nova)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AcceptedTerms' }
+      responses:
+        '200':
+          description: Usuário com termsAccepted true
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/TermsOutdated' }
+  /demo/legal/{type}/publish:
+    post:
+      tags: [Demonstração]
+      summary: "Simulado: publica uma versão nova (versão + 0.1) para testar o novo aceite"
+      x-simulated: true
+      security: []
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/LegalType' }
+        - name: X-Demo-Key
+          in: header
+          required: true
+          schema: { type: string, maxLength: 200 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [changesSummary]
+              properties:
+                changesSummary: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200':
+          description: Versão publicada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LegalDocument' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/DemoDisabled' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /cep/{cep}:
+    get:
+      tags: [Endereço]
+      summary: Consulta o CEP no servidor (ViaCEP com cache; plano B se não responder em 5 s) — 014-A
+      parameters:
+        - name: cep
+          in: path
+          required: true
+          schema: { type: string, maxLength: 9 }
+      responses:
+        '200':
+          description: Resultado (rua e setor ausentes no plano B)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CepResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/CepNotFound' }
+        '422': { $ref: '#/components/responses/InvalidAddress' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+  /me/address:
+    put:
+      tags: [Endereço]
+      summary: Salva o endereço de entrega (um por conta; só Palmas-TO). Valida tudo de novo no servidor.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddressRequest' }
+      responses:
+        '200':
+          description: Endereço salvo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeliveryAddress' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/CepNotFound' }
+        '422': { $ref: '#/components/responses/InvalidAddress' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Token opaco devolvido pelo login; expira em expiresAt.
+  parameters:
+    PathId:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Chave aleatória da tentativa de compra; ausente ou fora do formato → 400 validation_error.
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]{16,64}$' }
+  headers:
+    X-Contract-Version:
+      schema: { type: string, example: 1.1.0 }
+  schemas:
+    Id:
+      type: string
+      pattern: '^[a-z0-9_]{1,40}$'
+    Money:
+      type: number
+      minimum: 0
+      multipleOf: 0.01
+      description: Valor em real (R$), 2 casas.
+    SizeCode:
+      type: string
+      enum: [S, M, L]
+    DeliveryType:
+      type: string
+      enum: [deliver, pick_up]
+    PaymentMethod:
+      type: string
+      enum: [pix, credit, debit]
+    OrderStatus:
+      type: string
+      enum: [placed, preparing, on_the_way, delivered]
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details:
+              type: object
+              properties:
+                retryAfterSeconds: { type: integer, minimum: 0 }
+                fields:
+                  type: array
+                  items:
+                    type: object
+                    required: [field, rule]
+                    properties:
+                      field: { type: string }
+                      rule: { type: string }
+    Page:
+      description: Formato de lista paginada para as próximas ondas (?page=1&pageSize=20, máx. 50).
+      type: object
+      required: [items, page, pageSize, total]
+      properties:
+        items: { type: array, items: {} }
+        page: { type: integer, minimum: 1 }
+        pageSize: { type: integer, minimum: 1, maximum: 50 }
+        total: { type: integer, minimum: 0 }
+    Health:
+      type: object
+      required: [status, database, contractVersion, serverVersion, time]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        database: { type: string, enum: [ok, down] }
+        contractVersion: { type: string }
+        serverVersion: { type: string }
+        time: { type: string, format: date-time }
+    LoginRequest:
+      description: identifier (e-mail ou usuário) ou email (apelido da 1.0.0); um dos dois é obrigatório.
+      type: object
+      required: [password]
+      additionalProperties: false
+      properties:
+        identifier: { type: string, minLength: 1, maxLength: 254 }
+        email: { type: string, format: email, minLength: 3, maxLength: 254 }
+        remember: { type: string, enum: [cookie, body] }
+        password: { type: string, minLength: 6, maxLength: 128 }
+    Address:
+      type: object
+      required: [title, line]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 60 }
+        line: { type: string, minLength: 1, maxLength: 160 }
+    User:
+      type: object
+      required: [id, name, email, username, role, avatarUrl, memberSince, address, provider, emailConfirmed, termsAccepted, hasAddress, deliveryAddress]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        email: { type: string }
+        username: { type: string }
+        role: { type: string, enum: [cliente, adm, entregador] }
+        avatarUrl: { type: string, nullable: true }
+        memberSince: { type: string, format: date-time }
+        address:
+          allOf: [{ $ref: '#/components/schemas/Address' }]
+          nullable: true
+        provider: { $ref: '#/components/schemas/AuthProvider' }
+        emailConfirmed: { type: boolean }
+        termsAccepted: { type: boolean, description: "aceitou as versões vigentes dos Termos e da Política (021-A)" }
+        hasAddress: { type: boolean, description: "tem endereço de entrega (014-A)" }
+        deliveryAddress:
+          allOf: [{ $ref: '#/components/schemas/DeliveryAddress' }]
+          nullable: true
+    Session:
+      type: object
+      required: [token, expiresAt, user]
+      properties:
+        token: { type: string }
+        expiresAt: { type: string, format: date-time }
+        user: { $ref: '#/components/schemas/User' }
+    RegisterRequest:
+      type: object
+      required: [name, username, email, password, acceptedTerms]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        username: { type: string, pattern: '^[a-z][a-z0-9._]{2,19}$' }
+        email: { type: string, format: email, minLength: 3, maxLength: 254 }
+        password: { type: string, minLength: 8, maxLength: 72 }
+        acceptedTerms: { $ref: '#/components/schemas/AcceptedTerms' }
+        remember: { type: string, enum: [cookie, body] }
+    ExternalLoginRequest:
+      type: object
+      required: [provider, grant]
+      properties:
+        provider: { type: string, enum: [google, apple] }
+        grant: { type: string, minLength: 1, maxLength: 200 }
+        remember: { type: string, enum: [cookie, body] }
+    RememberRequest:
+      type: object
+      properties:
+        rememberToken: { type: string, maxLength: 100 }
+    AuthResult:
+      description: Session da 1.0.0 com o lembrete (só no corpo quando remember=body) e a confirmação do e-mail.
+      allOf: [{ $ref: '#/components/schemas/Session' }]
+      type: object
+      properties:
+        rememberToken: { type: string }
+        emailConfirmation: { type: string, enum: [auto_approved] }
+    RememberedAccount:
+      type: object
+      required: [name, avatarUrl, initials, loginHint, provider, sessionActive]
+      properties:
+        name: { type: string }
+        avatarUrl: { type: string, nullable: true }
+        initials: { type: string, minLength: 1, maxLength: 2 }
+        loginHint: { type: string }
+        provider: { $ref: '#/components/schemas/AuthProvider' }
+        sessionActive: { type: boolean }
+    AuthProvider:
+      type: string
+      enum: [password, google, apple]
+    DemoMessage:
+      type: object
+      required: [subject, body, createdAt]
+      properties:
+        subject: { type: string }
+        body: { type: string }
+        createdAt: { type: string, format: date-time }
+    LegalType:
+      type: string
+      enum: [terms, privacy, credits]
+    LegalVersion:
+      type: object
+      required: [version, effectiveAt]
+      properties:
+        version: { type: string, pattern: '^\d{1,3}\.\d{1,3}$' }
+        effectiveAt: { type: string, format: date-time }
+    LegalVersions:
+      type: object
+      required: [terms, privacy, credits]
+      properties:
+        terms: { $ref: '#/components/schemas/LegalVersion' }
+        privacy: { $ref: '#/components/schemas/LegalVersion' }
+        credits: { $ref: '#/components/schemas/LegalVersion' }
+    LegalDocument:
+      type: object
+      required: [type, version, title, body, effectiveAt, changesSummary]
+      properties:
+        type: { $ref: '#/components/schemas/LegalType' }
+        version: { type: string, pattern: '^\d{1,3}\.\d{1,3}$' }
+        title: { type: string, minLength: 1, maxLength: 80 }
+        body: { type: string, maxLength: 50000 }
+        effectiveAt: { type: string, format: date-time }
+        changesSummary: { type: string, nullable: true, maxLength: 500 }
+    AcceptedTerms:
+      type: object
+      required: [termsVersion, privacyVersion]
+      properties:
+        termsVersion: { type: string, pattern: '^\d{1,3}\.\d{1,3}$' }
+        privacyVersion: { type: string, pattern: '^\d{1,3}\.\d{1,3}$' }
+    AddressRequest:
+      type: object
+      required: [cep, street, district, block, lot]
+      properties:
+        cep: { type: string, maxLength: 9 }
+        street: { type: string, minLength: 2, maxLength: 120 }
+        district: { type: string, minLength: 2, maxLength: 80 }
+        block: { type: string, minLength: 1, maxLength: 30 }
+        lot: { type: string, minLength: 1, maxLength: 10 }
+        complement: { type: string, maxLength: 80 }
+        reference: { type: string, maxLength: 120 }
+    DeliveryAddress:
+      description: Endereço de entrega completo (014-A). O Address da 1.0.0 (title, line) não muda.
+      type: object
+      required: [cep, street, district, block, lot, complement, reference, city, state, pointStatus, formatted]
+      properties:
+        cep: { type: string, pattern: '^\d{8}$' }
+        street: { type: string }
+        district: { type: string }
+        block: { type: string }
+        lot: { type: string }
+        complement: { type: string, nullable: true }
+        reference: { type: string, nullable: true }
+        city: { type: string, enum: [Palmas] }
+        state: { type: string, enum: [TO] }
+        pointStatus: { type: string, enum: [pending, confirmed] }
+        formatted: { type: string, maxLength: 160 }
+    CepResult:
+      type: object
+      required: [cep, street, district, city, state, source]
+      properties:
+        cep: { type: string, pattern: '^\d{8}$' }
+        street: { type: string, nullable: true }
+        district: { type: string, nullable: true }
+        city: { type: string }
+        state: { type: string }
+        source: { type: string, enum: [viacep, cache, fallback] }
+    Category:
+      type: object
+      required: [id, name]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+    ProductSize:
+      type: object
+      required: [code, price]
+      properties:
+        code: { $ref: '#/components/schemas/SizeCode' }
+        price: { $ref: '#/components/schemas/Money' }
+    Product:
+      type: object
+      required: [id, name, subtitle, description, categoryId, rating, reviewCount, imageUrl, sizes, features, isAvailable]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        subtitle: { type: string }
+        description: { type: string }
+        categoryId: { $ref: '#/components/schemas/Id' }
+        rating: { type: number, minimum: 0, maximum: 5 }
+        reviewCount: { type: integer, minimum: 0 }
+        imageUrl: { type: string, nullable: true }
+        sizes:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items: { $ref: '#/components/schemas/ProductSize' }
+        features:
+          type: array
+          items: { type: string, enum: [fast_delivery, quality_bean, extra_milk] }
+        isAvailable: { type: boolean }
+    Promotion:
+      type: object
+      required: [id, tag, title, imageUrl]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        tag: { type: string }
+        title: { type: string }
+        imageUrl: { type: string, nullable: true }
+    OrderItemRequest:
+      type: object
+      required: [productId, size, quantity]
+      properties:
+        productId: { $ref: '#/components/schemas/Id' }
+        size: { $ref: '#/components/schemas/SizeCode' }
+        quantity: { type: integer, minimum: 1, maximum: 20 }
+    QuoteRequest:
+      type: object
+      required: [deliveryType, items]
+      properties:
+        deliveryType: { $ref: '#/components/schemas/DeliveryType' }
+        items:
+          type: array
+          maxItems: 30
+          items: { $ref: '#/components/schemas/OrderItemRequest' }
+    OrderRequest:
+      type: object
+      required: [deliveryType, paymentMethod, items]
+      properties:
+        deliveryType: { $ref: '#/components/schemas/DeliveryType' }
+        paymentMethod: { $ref: '#/components/schemas/PaymentMethod' }
+        address: { $ref: '#/components/schemas/Address' }
+        items:
+          type: array
+          maxItems: 30
+          items: { $ref: '#/components/schemas/OrderItemRequest' }
+    PriceSummary:
+      type: object
+      required: [subtotal, deliveryFeeOriginal, deliveryFee, discount, discountLabel, total]
+      properties:
+        subtotal: { $ref: '#/components/schemas/Money' }
+        deliveryFeeOriginal: { $ref: '#/components/schemas/Money' }
+        deliveryFee: { $ref: '#/components/schemas/Money' }
+        discount: { $ref: '#/components/schemas/Money' }
+        discountLabel: { type: string, nullable: true }
+        total: { $ref: '#/components/schemas/Money' }
+    OrderItem:
+      type: object
+      required: [productId, name, size, quantity, unitPrice]
+      properties:
+        productId: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        size: { $ref: '#/components/schemas/SizeCode' }
+        quantity: { type: integer, minimum: 1 }
+        unitPrice: { $ref: '#/components/schemas/Money' }
+    Courier:
+      type: object
+      required: [name, phone]
+      properties:
+        name: { type: string }
+        phone: { type: string }
+    Order:
+      type: object
+      required: [id, userId, status, deliveryType, address, paymentMethod, items, summary, createdAt, estimatedMinutes, courier]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        userId: { $ref: '#/components/schemas/Id' }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        deliveryType: { $ref: '#/components/schemas/DeliveryType' }
+        address:
+          allOf: [{ $ref: '#/components/schemas/Address' }]
+          nullable: true
+        paymentMethod: { $ref: '#/components/schemas/PaymentMethod' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/OrderItem' }
+        summary: { $ref: '#/components/schemas/PriceSummary' }
+        createdAt: { type: string, format: date-time }
+        estimatedMinutes: { type: integer, minimum: 0 }
+        courier:
+          allOf: [{ $ref: '#/components/schemas/Courier' }]
+          nullable: true
+  responses:
+    ValidationError:
+      description: "400 validation_error — campo ausente, tipo errado ou fora do formato"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: validation_error, message: Dados inválidos., details: { fields: [{ field: email, rule: format }] } } }
+    ValidationErrorOrEmptyCart:
+      description: "400 validation_error ou 400 empty_cart (sem itens)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InvalidCredentials:
+      description: "401 invalid_credentials — mensagem genérica"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: invalid_credentials, message: Usuário ou senha incorretos. } }
+    Unauthorized:
+      description: "401 unauthorized — token ausente, inválido, expirado ou após logout"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: unauthorized, message: Sessão expirada. Faça login novamente. } }
+    AccountLocked:
+      description: "429 account_locked — 5 senhas erradas seguidas para o mesmo e-mail digitado, exista a conta ou não; bloqueio de 15 min (details.retryAfterSeconds)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: account_locked, message: Muitas tentativas. Tente novamente em 15 minutos., details: { retryAfterSeconds: 900 } } }
+    DemoDisabled:
+      description: "403 demo_disabled — modo de demonstração desligado ou chave ausente/errada"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ProductNotFound:
+      description: "404 product_not_found"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    OrderNotFound:
+      description: "404 order_not_found — inexistente ou de outro cliente"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InvalidOrder:
+      description: "422 invalid_item | invalid_size | product_unavailable | address_required | invalid_payment_method | idempotency_key_reused"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    PayloadTooLarge:
+      description: "413 payload_too_large — corpo acima de 64 KB"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    UnsupportedMediaType:
+      description: "415 unsupported_media_type — corpo que não é application/json"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InternalError:
+      description: "500 internal_error — sem detalhes internos"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooManyAttempts:
+      description: "429 account_locked (conta) ou too_many_attempts (IP: login 20/15 min, recuperação 10/15 min, cadastro 10/h, CEP 30/min) — details.retryAfterSeconds"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: "409 email_taken | username_taken | terms_outdated (details: versões vigentes)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TermsOutdated:
+      description: "409 terms_outdated — a versão aceita não é a vigente (details.termsVersion, details.privacyVersion)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TermsAcceptanceRequired:
+      description: "403 terms_acceptance_required — a conta ainda não aceitou as versões vigentes dos Termos e da Política (021-A)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InvalidGrant:
+      description: "401 invalid_grant — comprovante do provedor inválido"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    SessionExpired:
+      description: "401 session_expired — o lembrete vale, mas a sessão venceu (tela de senha)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RememberedNotFound:
+      description: "404 remembered_not_found — aparelho esquecido, vencido ou lembrete reutilizado (o cookie é apagado)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InvalidCodeOrValidation:
+      description: "400 invalid_code (errado, vencido, usado ou esgotado — sempre o mesmo) ou 400 validation_error"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    AvatarTooLarge:
+      description: "413 payload_too_large — foto acima de 5 MB"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    UnsupportedImage:
+      description: "415 unsupported_media_type — não é JPEG nem PNG pelos bytes"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: "404 not_found"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    CepNotFound:
+      description: "404 cep_not_found — CEP não encontrado. Confira os números."
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InvalidAddress:
+      description: "422 invalid_cep (Informe um CEP com 8 dígitos.) | outside_service_area (Entregamos apenas em Palmas - TO.)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    DemoDisabledOrTerms:
+      description: "403 demo_disabled ou terms_acceptance_required"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ServiceUnavailable:
+      description: "503 service_unavailable — banco fora do ar"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }

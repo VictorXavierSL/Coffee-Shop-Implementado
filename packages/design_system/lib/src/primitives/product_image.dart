@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../foundations/app_theme.dart';
+import 'coffee_art.dart';
 
 /// Primitiva: foto de produto com fallback.
 ///
@@ -15,6 +15,7 @@ class ProductImage extends StatelessWidget {
     this.height,
     this.radius = 12,
     this.semanticLabel,
+    this.showFallback = true,
   });
 
   final String? source;
@@ -22,6 +23,9 @@ class ProductImage extends StatelessWidget {
   final double? height;
   final double radius;
   final String? semanticLabel;
+
+  /// `false` = sem foto não desenha nada (o fundo de quem chama aparece).
+  final bool showFallback;
 
   @override
   Widget build(BuildContext context) {
@@ -33,8 +37,10 @@ class ProductImage extends StatelessWidget {
 
   Widget _image(BuildContext context) {
     final src = source;
-    Widget fallback(BuildContext ctx, Object _, StackTrace? __) => const _Placeholder();
-    if (src == null || src.isEmpty) return const _Placeholder();
+    if (!showFallback && (src == null || src.isEmpty)) return const SizedBox.shrink();
+    Widget fallback(BuildContext ctx, Object _, StackTrace? __) =>
+        showFallback ? _Placeholder(semanticLabel ?? source) : const SizedBox.shrink();
+    if (src == null || src.isEmpty) return _Placeholder(semanticLabel ?? source);
     if (src.startsWith('http')) {
       return Image.network(src, fit: BoxFit.cover, semanticLabel: semanticLabel, errorBuilder: fallback);
     }
@@ -43,28 +49,11 @@ class ProductImage extends StatelessWidget {
 }
 
 class _Placeholder extends StatelessWidget {
-  const _Placeholder();
+  const _Placeholder(this.seed);
 
+  final String? seed;
+
+  /// Prévia 04: o café visto de cima, no lugar da foto.
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [c.heroEnd, c.primary],
-        ),
-      ),
-      child: LayoutBuilder(
-        builder: (context, box) => Center(
-          child: Icon(
-            Icons.coffee_rounded,
-            color: c.onPrimary.withValues(alpha: 0.85),
-            size: (box.biggest.shortestSide * 0.4).clamp(16, 72).toDouble(),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => CoffeeArt.forKey(seed);
 }

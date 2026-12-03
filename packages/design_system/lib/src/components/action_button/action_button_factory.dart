@@ -130,4 +130,25 @@ abstract final class ActionButtonFactory {
       semanticLabel: semanticLabel,
     );
   }
+
+  /// Botão de leite sobre o café ou a fumaça (prévia 04, `.btn.milk`): ação principal do resultado
+  /// do pagamento. [onSmoke] = texto vermelho, sobre a fumaça.
+  static ActionButtonViewModel milk({required String label, VoidCallback? onPressed, bool onSmoke = false}) {
+    return ActionButtonViewModel(
+      label: label,
+      style: onSmoke ? ActionButtonStyle.milkOnSmoke : ActionButtonStyle.milk,
+      onPressed: onPressed,
+    );
+  }
+
+  /// Botão de contorno claro sobre fundo escuro (prévia 04, `.btn.glass`): ação secundária do
+  /// pagamento e "Tentar novamente" do sem internet.
+  static ActionButtonViewModel glass({required String label, VoidCallback? onPressed, bool expand = true}) {
+    return ActionButtonViewModel(
+      label: label,
+      style: ActionButtonStyle.glass,
+      onPressed: onPressed,
+      expand: expand,
+    );
+  }
 }

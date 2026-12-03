@@ -5,12 +5,20 @@ import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/safe_change_notifier.dart';
+import '../../app/inter_screens/error_catalog.dart';
+import '../../app/inter_screens/inter_screen_controller.dart';
+import '../../app/inter_screens/inter_screen_priority.dart';
+import '../../app/inter_screens/inter_screen_texts.dart';
 import 'home_coordinator.dart';
 import 'home_server.dart';
 
 enum HomeStatus { loading, ready, error }
 
-class HomeViewModel extends ChangeNotifier with SafeChangeNotifier {
+/// Área do loading compacto da grade (trocar categoria ou buscar, spec 004 FR-002).
+const homeGridArea = 'grid';
+
+class HomeViewModel extends ChangeNotifier
+    with SafeChangeNotifier, InterScreenController {
   HomeViewModel({
     required HomeServer server,
     required HomeCoordinator coordinator,
@@ -44,12 +52,12 @@ class HomeViewModel extends ChangeNotifier with SafeChangeNotifier {
   int _selectedCategory = 0;
   String _query = '';
   CoffeeTab _tab = CoffeeTab.home;
-  bool _isRefreshing = false;
   Timer? _debounce;
-  int _requestId = 0;
 
   HomeStatus get status => _status;
-  bool get isRefreshing => _isRefreshing;
+
+  /// Loading compacto na grade (categoria ou busca).
+  bool get isRefreshing => isCompactLoading(homeGridArea);
   CoffeeTab get tab => _tab;
   String get query => _query;
   List<Product> get products => _products;
@@ -65,25 +73,31 @@ class HomeViewModel extends ChangeNotifier with SafeChangeNotifier {
 
   // ------------------------------------------------------------- ações
 
+  /// Primeira carga: "Preparando seu cardápio…" em tela inteira (spec 004).
   Future<void> load() async {
     _status = HomeStatus.loading;
     notifyListeners();
-    try {
-      final data = await _server.load();
-      _user = data.user;
-      _categories = data.categories;
-      _promotion = data.promotions.isEmpty ? null : data.promotions.first;
-      _products = data.products;
-      _status = HomeStatus.ready;
-    } on ApiException catch (e) {
-      if (e.isUnauthorized) {
-        _coordinator.goToLogin();
-        return;
-      }
-      _errorMessage = e.message;
+    final error =
+        await runBlocking(InterScreenTexts.homeFirstLoad, _server.load, _apply);
+    if (error != null) {
+      _errorMessage = ErrorCatalog.resolve(error).title;
       _status = HomeStatus.error;
+      notifyListeners();
     }
+  }
+
+  void _apply(HomeData data) {
+    _user = data.user;
+    _categories = data.categories;
+    _promotion = data.promotions.isEmpty ? null : data.promotions.first;
+    _products = data.products;
+    _status = HomeStatus.ready;
     notifyListeners();
+  }
+
+  @override
+  void onInterScreenAction(InterScreenAction action) {
+    if (action == InterScreenAction.goLogin) _coordinator.sessionExpired();
   }
 
   void selectCategory(int index) {
@@ -99,15 +113,18 @@ class HomeViewModel extends ChangeNotifier with SafeChangeNotifier {
     _debounce = Timer(searchDebounce, _reloadProducts);
   }
 
-  void openProduct(Product product) => _coordinator.goToProductDetail(product.id);
+  void openProduct(Product product) =>
+      _coordinator.goToProductDetail(product.id);
 
   void addToCart(Product product) {
     if (!product.isAvailable) {
-      _coordinator.showMessage(AppMessageFactory.error('${product.name} está indisponível.'));
+      _coordinator.showMessage(
+          AppMessageFactory.error('${product.name} está indisponível.'));
       return;
     }
     _cart.add(product);
-    _coordinator.showMessage(AppMessageFactory.success('${product.name} (M) adicionado à sacola.'));
+    _coordinator.showMessage(
+        AppMessageFactory.success('${product.name} (M) adicionado à sacola.'));
   }
 
   void selectTab(CoffeeTab tab) {
@@ -115,7 +132,8 @@ class HomeViewModel extends ChangeNotifier with SafeChangeNotifier {
       case CoffeeTab.bag:
         _coordinator.goToOrder();
       case CoffeeTab.notifications:
-        _coordinator.showMessage(AppMessageFactory.info('Nenhuma notificação por enquanto.'));
+        _coordinator.showMessage(
+            AppMessageFactory.info('Nenhuma notificação por enquanto.'));
       case CoffeeTab.home:
       case CoffeeTab.favorites:
         _tab = tab;
@@ -135,20 +153,19 @@ class HomeViewModel extends ChangeNotifier with SafeChangeNotifier {
     _coordinator.goToLogin();
   }
 
+  /// Categoria ou busca: loading compacto só na grade; a busca mais nova vence.
   Future<void> _reloadProducts() async {
-    final requestId = ++_requestId;
-    _isRefreshing = true;
-    notifyListeners();
-    try {
-      final list = await _server.products(categoryId: _selectedCategoryId, query: _query);
-      if (requestId == _requestId) _products = list;
-    } on ApiException catch (e) {
-      _coordinator.showMessage(AppMessageFactory.error(e.message));
-    } finally {
-      if (requestId == _requestId) {
-        _isRefreshing = false;
+    final error = await runCompact(
+      homeGridArea,
+      () => _server.products(categoryId: _selectedCategoryId, query: _query),
+      (List<Product> list) {
+        _products = list;
         notifyListeners();
-      }
+      },
+    );
+    if (error != null) {
+      _coordinator.showMessage(
+          AppMessageFactory.error(ErrorCatalog.resolve(error).title));
     }
   }
 
@@ -157,10 +174,13 @@ class HomeViewModel extends ChangeNotifier with SafeChangeNotifier {
   late final AppTextFieldViewModel searchField =
       AppTextFieldFactory.search(onChanged: onSearchChanged);
 
-  ActionButtonViewModel get filterButton => ActionButtonFactory.filter(onPressed: openFilters);
+  ActionButtonViewModel get filterButton =>
+      ActionButtonFactory.filter(onPressed: openFilters);
 
   ActionButtonViewModel get themeButton => ActionButtonFactory.heroIcon(
-        icon: _theme.isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+        icon: _theme.isDark
+            ? Icons.light_mode_outlined
+            : Icons.dark_mode_outlined,
         semanticLabel: _theme.isDark ? 'Usar tema claro' : 'Usar tema escuro',
         onPressed: toggleTheme,
       );
@@ -214,21 +234,29 @@ class HomeViewModel extends ChangeNotifier with SafeChangeNotifier {
       );
 
   /// `null` quando há produtos para mostrar.
+  /// Erros de tela inteira e o loading ficam com o host das inter telas (spec 004).
   StateViewViewModel? get contentState {
-    if (_status == HomeStatus.loading) return StateViewFactory.loading;
+    if (_status == HomeStatus.loading) return null;
     if (_status == HomeStatus.error) {
-      return StateViewFactory.error(message: _errorMessage, onRetry: load);
+      return StateViewFactory.error(
+          message: _errorMessage, onAnimatedRetry: _retryLoad);
     }
     if (visibleProducts.isNotEmpty) return null;
     return _tab == CoffeeTab.favorites
         ? StateViewFactory.empty(
             title: 'Nenhum favorito ainda',
-            message: 'Toque no coração na página de um café para salvá-lo aqui.',
+            message:
+                'Toque no coração na página de um café para salvá-lo aqui.',
           )
         : StateViewFactory.empty(
             title: 'Nenhum café encontrado',
             message: 'Tente outra categoria ou outro termo de busca.',
           );
+  }
+
+  Future<bool> _retryLoad() async {
+    await load();
+    return _status == HomeStatus.ready;
   }
 
   @override

@@ -168,6 +168,622 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 - Na `dev`, à frente da `main`: `a22a996`, `422ab54`, `af02628` e este registro.
 - O usuário encerrou a sessão para continuar em outra máquina.
 
+### 2026-11-27 — 19. Nova máquina e PR #1 mesclado
+- Repositório clonado em outra máquina (branch `dev`), com Flutter 3.47.9. As pastas de
+  plataforma (`android/`, `ios/`, `web/`) foram geradas com `flutter create`, sem ir para o git.
+- O **PR #1 `dev` → `main`** foi aberto e mesclado pelo usuário (`5a2b5b3`). A `main` agora tem
+  o mesmo conteúdo da `dev`.
+- No Flutter 3.47, `package:flutter/widgets.dart` não exporta mais `TextInputAction`. O
+  `AppTextField` precisa importar `package:flutter/services.dart`. Essa correção foi aplicada
+  só localmente e **não foi commitada**, porque o projeto está na fase de specs.
+- Spec-kit conferido nesta máquina: arquivos íntegros, `.specify/feature.json` recriado,
+  Python 3.13 + PyYAML instalados (só usados por presets). As skills do repositório ficam
+  visíveis na pasta-mãe `Downloads\Project` por uma junção em `.claude\skills`, fora do git.
+
+### 2026-11-27 — 20. Resultado do pagamento em tela inteira (clarify da 003) e prévia 02
+- `/speckit-clarify` na spec **003**, com nota na **004**. O resultado do pagamento ocupa a
+  **tela inteira, como se o celular fosse a xícara**:
+  - Aprovado: o café marrom sobe e enche a tela, e um "certo" branco aparece desenhado como
+    leite (latte art), com "Compra concluída!" e "Seu pagamento foi confirmado e o pedido já
+    está sendo preparado."
+  - Recusado/estornado: uma fumaça vermelha sobe e cobre a tela, com um X branco no meio.
+  - Não avança sozinho. Dois botões: aprovado = "Acompanhar pedido" + "Voltar ao cardápio";
+    recusado = "Tentar outra forma" + "Voltar ao cardápio"; estornado = "Voltar ao carrinho" +
+    "Voltar ao cardápio".
+  - Entrada e saída são **um movimento contínuo**: depois do toque, o líquido ou a fumaça
+    continua subindo e passa pela tela, com a borda de trás ondulada revelando o destino.
+  - **Obs:** o destino de "Acompanhar pedido" foi alterado no ponto 38 (vai à tela de
+    detalhamento do pedido, 016, e não direto ao mapa).
+- A 004 recebeu a nota e as ações novas no catálogo (FR-005), com a linha de pagamento aprovado.
+- Criada a prévia **`/visual-nao-implementado-02`** com essas telas e com o café fumegante no
+  "processando pagamento". A 01 não foi alterada.
+
+### 2026-11-27 — 21. Spec 010: cadastro de cartões
+- `/speckit-specify` criou a **010 — Cadastro de cartões de demonstração**: tela simples, nos
+  temas do app, acessada pelo pagamento ("Adicionar cartão") e pelo perfil ("Meus cartões").
+- Decisões do usuário: é **só teste**, sem confirmar o cartão (confere apenas o formato); entra
+  como **010**, depois de todas, sem renumerar.
+- Para não contrariar a 007, o cartão salvo guarda só bandeira, 4 últimos dígitos, nome e
+  validade; o CVV é pedido a cada compra. A FR-012 da 007 recebeu essa exceção.
+- **Obs:** numeração alterada no ponto 24 (esta spec virou a **011**).
+
+### 2026-11-27 — 22. Spec 011: sons e nova animação de erro
+- `/speckit-specify` criou a **011 — Sons das telas de animação e dos botões**: cada tela de
+  animação tem um som curto no tema de café; o fora do ar tem som de energia desligando e da
+  caneca caindo; os botões têm um clique baixo e agradável. Sons de bases gratuitas, com créditos
+  em `docs/CREDITOS.md`, opção "Sons do app" no perfil e respeito ao modo silencioso.
+- Decisões do usuário: **exceção ao princípio X** para o pacote de áudio (a justificar no
+  plano, como a foto de perfil); número **011**, depois de todas.
+- A tela "algo deu errado" passa a mostrar a **xícara caindo e derramando o café**, registrado na
+  003 (mesmo identificador `coffee_spilled`).
+- **Obs:** alterado nos pontos 24 (esta spec virou a **012**) e 27 (sons macios por local e tipo;
+  o som do fora do ar virou xícara caindo + letreiro dando choque).
+
+### 2026-11-27 — 23. Tela de sem internet (clarify da 003 e da 004)
+- Nova inter tela **`no_internet`**, separada do fora do ar do servidor: uma xícara cujo vapor
+  desenha o Wi-Fi, com os arcos sumindo um a um. Texto "Sem conexão com a internet" /
+  "Verifique o Wi-Fi ou os dados móveis."
+- Quando a rede volta, o app continua sozinho: o vapor redesenha o Wi-Fi e a tela sai subindo
+  como o líquido do pagamento aprovado, revelando a tela que o cliente tentava abrir.
+- Prioridade na 004 (FR-008): **sem internet > fora do ar** > sessão expirada > … O catálogo
+  separou "aparelho sem internet" de "servidor não responde".
+- Som (011): chiado de vapor que se apaga e volta junto com o líquido.
+- **Obs:** alterado no ponto 27 (na volta da rede, um "plin" por arco e um "plin" maior; o
+  chiado fica só na perda).
+
+### 2026-11-27 — 24. Spec 010: tela de usuário e renumeração
+- `/speckit-specify` criou a **010 — Tela de usuário (perfil)**: a foto fica no centro, dentro de
+  uma caneca de café vista de cima (iniciais quando não há foto); abaixo, os dados e o
+  **histórico de compras** (10 por vez, com detalhe ou acompanhamento do pedido).
+  **Obs:** alterado nos pontos 38 e 39 (todo pedido do histórico abre o detalhamento da 016; o
+  status "Cancelado" entrou com a 017).
+- Pode editar: nome, nome de usuário, foto, endereço de entrega padrão (mapa da 008), e-mail
+  (confirmação simulada) e senha (pede a senha atual). Atalhos: Favoritos, Meus cartões, Sons do
+  app, tema e Sair.
+- Decisão do usuário: entra como **010** porque cartões e sons dependem do perfil. Renumeração:
+  ~~010 cadastro de cartões~~ → **011**; ~~011 sons~~ → **012**. As entradas 21–23 acima usam a
+  numeração antiga.
+
+### 2026-11-27 — 25. Spec 013: transições de tela (bônus)
+- `/speckit-specify` criou a **013 — Animações de transição entre telas**: cada troca de tela tem
+  uma animação simples (200–350 ms), com tabela por tipo (avançar/voltar, abas, popups, carrinho
+  lateral, produto crescendo até os detalhes) e som curto de transição, seguindo as regras da 012.
+- Marcada como **requisito opcional (bônus)**: o projeto fica completo sem ela, e as transições
+  especiais da 003 (pagamento e sem internet) têm prioridade.
+
+### 2026-11-27 — 26. Prévia visual 03
+- Criada a **`/visual-nao-implementado-03`** (a 02 não foi alterada): xícara caindo no erro,
+  tela de sem internet com a volta da rede, grupo "Conta" (perfil com a caneca, cadastro de
+  cartão e Meus cartões), grupo "Transições" (013) e botão de sons sintetizados (012), só
+  ilustrativos.
+
+### 2026-12-02 — 27. Sons macios, por local e por tipo (clarify da 012) e prévia 04
+- Máquina atual sem Python e sem Flutter no PATH; a `dev` foi atualizada até `5ce9480`.
+- O usuário achou os sons da prévia 03 **secos**. Decisões:
+  - Todos os sons (botões **e** telas de animação) ficam **macios**, com timbre de **café real**
+    e eco curto de cafeteria (FR-013 da 012).
+  - Os toques se dividem por **local** (família de timbre) **e por tipo de botão** (variação),
+    com identificador `tap_<local>_<tipo>` (FR-012 da 012). Locais: `conta` madeira do balcão,
+    `catalogo` porcelana, `carrinho` gota de café, `entrega` grãos no saco, `perfil` caneca de
+    cerâmica fosca. Tipos: primário, secundário, ícone, adicionar, seleção, stepper +/−, aba,
+    voltar, destrutivo (desativado não toca).
+  - Telas abertas por mais de um caminho e as inter telas usam a família do local de origem;
+    arquivo ausente cai para a família `catalogo` e, depois, para o silêncio.
+  - O toque continua abaixo de 0,3 s, e a cauda de eco pode chegar a 0,5 s (SC-004).
+- Criada a **`/visual-nao-implementado-04`** (a 03 não foi alterada), com a **mesa de sons**
+  (locais × tipos e sons das animações) e os sons novos em todos os botões da página.
+- Ajustes pedidos pelo usuário, no mesmo dia:
+  - **Fora do ar**: primeiro a **xícara caindo**, depois o **letreiro dando choque** (estalos e
+    zumbido elétrico na piscada da luz). Substitui "energia desligando e a caneca caindo".
+  - **Sem internet**: na volta da rede, um **"plin" por arco** do Wi-Fi (três, subindo) e um
+    **"plin" maior** quando a conexão volta; o chiado de vapor fica só na perda do sinal. Nota
+    registrada também na clarificação da 003.
+  - Corrigida a prévia 04 para seguir a 013 (US3): botão que troca de tela toca só o som de
+    transição. Regra registrada nas edge cases da 012.
+
+### 2026-12-02 — 28. Sincronia entre som e animação, com teste
+- Pedido do usuário: as animações devem ser **sincronizadas** com os sons, com teste, e isso
+  deve ficar na especificação.
+- Diagnóstico na prévia 04: nada estava sincronizado (animações em loop de 2,8–4 s e o som
+  tocando uma vez no clique; ex.: no fora do ar, a luz piscava antes de a xícara bater).
+- Decisões registradas:
+  - **012 FR-014**: cada animação com som tem uma **linha do tempo única** (marcos em ms), usada
+    pela animação e pelo som, com tolerância de **±50 ms**. Tabela de marcos de referência para
+    `server_down`, `coffee_spilled`, `payment_success`, `payment_failure`, saída do resultado,
+    `no_internet` (perda e volta), `coffee_steaming`, `cup_empty` e transições (013).
+  - **012 FR-015 e SC-008**: **teste automatizado** de sincronia, que lê os tempos da animação e
+    do som de forma independente; ele entra na esteira (**009 FR-006**).
+  - **003**: as telas de estado tocam a animação **uma vez** e param no quadro final (só o loading
+    fica em loop); no fora do ar, a xícara cai e bate (1000 ms) antes do choque do letreiro.
+- Prévia 04 ajustada: animações uma vez, sons presos aos marcos, botão "🔊 Ouvir o som" reinicia
+  a animação junto com o som e painel **"Teste de sincronia"** na mesa de sons.
+- Teste rodado no Edge headless: **35 de 35 marcos** dentro de ±50 ms. Para provar que o teste
+  pega erros, uma cópia com a queda do fora do ar em 2,8 s deu **34 de 35** (❌ "xícara bate":
+  2156 ms × 1000 ms).
+
+### 2026-12-02 — 29. Animação do "tentar novamente" nas telas de erro
+- Pedido do usuário: animar o "tentar novamente" em **algo deu errado**, **café indisponível** e
+  **fora do ar**. No fora do ar, o **letreiro liga**, e a troca de cena usa o **café passando**.
+- Esclarecimento do usuário: o café passando é a troca de cena padrão **só destas telas e da
+  validação do pagamento**, não do app inteiro (as demais seguem a 013).
+- Decisões aprovadas pelo usuário:
+  - Recuperação "volta no tempo": a xícara volta ao letreiro e ele liga; o café derramado volta
+    para a xícara e ela se levanta; o copo vazio se enche de café. Depois, o café passa.
+  - Se falhar de novo, a tela não troca de cena: o letreiro tenta ligar, dá choque e apaga; a
+    xícara se levanta, balança e cai de novo. Indisponível não tem falha.
+- Registrado: **003** (clarificação e identificadores `*_recover`, `*_retry_fail`,
+  `coffee_pass`), **004 FR-014** e ações do catálogo, **012** (marcos e sons na FR-014) e
+  **013** (exceção ampliada).
+- Prévia 04: botões "Tentar novamente"/"Voltar ao cardápio" animados, "✖ Tentar e falhar de novo"
+  e "↺ Ver a tela de erro de novo". O líquido entra quando a recuperação termina (o fim é lido do
+  CSS). Teste de sincronia: **64 de 64** marcos.
+- Pedido do usuário, no mesmo dia: o café do pagamento aprovado "parece mais líquido" e deve ser
+  usado nas demais cenas. O `coffee_pass` passou a ter a mesma onda balançando na frente, a borda
+  de trás ondulada e as gotas pingando (antes eram bolinhas paradas). Registrado na 003; teste de
+  sincronia continua 64 de 64.
+
+### 2026-12-02 — 30. Texto do fora do ar: "não responde", nunca "desligado"
+- Decisão do usuário: a mensagem do servidor fora do ar usa "Nosso servidor não responde" ou
+  "Servidor indisponível" e **nunca** diz que o servidor está desligado.
+- Texto vigente: "Estamos fora do ar" / "Nosso servidor não responde. Tente novamente em
+  instantes." Registrado na **004** (catálogo e nova **FR-015**) e na **003** (US2 e cenário de
+  aceitação). Prévia 04 corrigida (dizia "Nosso servidor desligou").
+
+### 2026-12-02 — 31. Pedido de spec de back end cancelado
+- `/speckit-specify` pedindo uma spec de back end com base no contrato mock e no front. Como o back
+  end já está na **002** (servidor mock + Postgres), o usuário **cancelou** e manteve o que já
+  estava definido. Nada foi criado.
+
+### 2026-12-02 — 32. Mapa real com trajetos (008) e constitution 1.2.0
+- `/speckit-specify`: usar uma **API de mapa gratuita** para trajetos, com base na Praça dos
+  Girassóis. Divergia da 008 (mapa simulado, sem pacotes) e da constitution (VII e X).
+- Decisões do usuário: **mudar a própria 008** (sem spec nova) e o **servidor mock** é quem consulta
+  o serviço de mapa (o app só exibe o mapa).
+- A 008 virou "Mapa de entrega com trajetos reais": ruas reais de Palmas, trajeto pelas ruas com
+  distância e tempo, entregador andando sobre o trajeto (movimento ainda simulado), escolha de
+  endereço tocando no mapa (o servidor converte o ponto em endereço, valida a área e calcula a
+  taxa pela distância), trajetos guardados para poupar o serviço, atribuição visível e o **mapa
+  simulado como plano B** (aviso "Mapa simplificado…", nunca a tela de fora do ar).
+- **Constitution 1.2.0**: o mapa sai da lista de simulações (VII) e ganha exceção para um pacote de
+  mapa gratuito no app (X). A 004 ganhou duas linhas no catálogo (ponto sem trajeto e serviço de
+  mapa fora).
+- Assumido, a confirmar no plano: coordenadas da loja (-10,1845, -48,3336), área de ~8 km, 5 s
+  para cair no plano B, dados do OpenStreetMap como candidato. GPS do aparelho fora do escopo.
+- **Obs:** alterado nos pontos 33 (área = município de Palmas) e 38 (o mapa é aberto pelo
+  "Acompanhar pedido" da 016, e o entregador se posiciona pelas 5 etapas).
+
+### 2026-12-02 — 33. Spec 014: cadastro de endereço e constitution 1.3.0
+- `/speckit-specify` criou a **014 — Cadastro de endereço**: tela com CEP, rua/avenida, setor,
+  quadra, lote, complemento e referência (cidade fixa "Palmas - TO"); **obrigatória no primeiro
+  login** (sem pular, inclusive Google/Apple); o **carrinho exige** o endereço para finalizar; a
+  edição de perfil tem o item **"Endereço"**.
+- Três divergências perguntadas antes; decisões do usuário:
+  - Área: **município de Palmas inteiro, Taquaralto incluso** (substitui o raio de ~8 km da 008).
+  - **Formulário + pino no mapa** da 008 para confirmar o ponto; a 010 passa a usar esta tela.
+  - Validação do CEP por **serviço de CEP gratuito real**, só pelo servidor, com plano B simulado
+    (faixa de CEPs de Palmas) → **constitution 1.3.0** (VII e X).
+- Ajustadas: 004 (seis linhas novas no catálogo), 005 (FR-016, primeiro login), 007 (FR-013,
+  carrinho), 008 (área = Palmas, pino em vez de tocar no mapa, mensagens) e 010 (US2 e FR-007).
+  `CLAUDE.md` com a 014 na lista.
+- Numerada 014 sem renumerar; implementada por partes, junto da 005, 007, 008 e 010. Um endereço
+  por cliente; GPS do aparelho fora do escopo. A feature ativa continua `specs/001-contrato-api`.
+
+### 2026-12-02 — 34. Spec 015: tela do Pix
+- `/speckit-specify` criou a **015 — Tela do Pix**: depois de "Fazer pedido" com Pix, uma tela com
+  valor, **QR Code**, código **"copia e cola"** e botão **"Copiar código"** (um toque, "Código
+  copiado!"), tempo restante e etiqueta "Demonstração". Quando o banco simulado confirma ou nega,
+  o app vai **sozinho** para a tela de resultado da 003.
+- Sem divergência (a 007 já previa o código Pix fictício); sem perguntas. Padrões assumidos, a
+  confirmar no plano: prazo de **10 min**, confirmação simulada entre **5 e 15 s**, atalho "Simular
+  pagamento agora", Pix expirado na tela `payment_failure` com "Gerar novo Pix", retomada ao
+  voltar ao app e código de demonstração **não pagável de verdade**.
+- Ajustadas: 007 (US3 aponta para a 015) e 004 (Pix expirado e falha ao copiar). `CLAUDE.md` com a
+  015. Numerada 015 sem renumerar; feita junto da 007.
+
+### 2026-12-02 — 35. Clarify da 005: boas-vindas, tela de senha e recuperação de senha
+- `/speckit-clarify` na **005** (4 perguntas). Decisões do usuário:
+  - Ao abrir o app com uma conta lembrada, aparece **sempre** a tela de **boas-vindas** (foto,
+    nome, "Entrar", "Trocar de conta"). Sessão válida → Home com 1 toque; sessão vencida → **tela
+    de senha** nova (mesma foto e nome). **Diverge do README** (Launch "vai direto para a Home"):
+    o README será atualizado na entrega da 005.
+  - O aparelho lembra **só a última conta**; "Sair" (no app) e "Trocar de conta" (na entrada)
+    encerram a sessão e esquecem a conta → login completo.
+  - Google/Apple com sessão vencida: "Entrar" repete a autorização simulada, sem senha.
+  - **"Esqueci minha senha"** com o desenho de uma recuperação real (código de 6 dígitos, 15 min,
+    uso único, 5 tentativas, novo pedido após 60 s, mensagem que não revela se a conta existe) e
+    **envio de e-mail simulado**: o servidor põe a mensagem numa **caixa de entrada de
+    demonstração**, que o app mostra como aviso ("📬 Caixa de demonstração… seu código é …") por
+    uma rota só do modo de demonstração; o código também sai no terminal do servidor. Trocar pelo
+    e-mail real não muda app nem contrato.
+- 005: US5 e US6 novas, FR-017 a FR-023, SC-006 a SC-008, entidades e edge case de sessão
+  expirada. 004: 401 leva à tela de senha; duas linhas de erro da recuperação.
+
+### 2026-12-02 — 36. Nova máquina: repositório em `project\meu-app`
+- O branch `dev` (`e00717c`) foi baixado em `C:\Users\07115605106\project\meu-app`, que já tinha
+  uma instalação limpa do spec-kit (1.4.1.dev0, constitution vazia). Decisão do usuário: ficar
+  com as versões do repositório (1.4.5); os 29 arquivos locais foram guardados antes num backup
+  temporário.
+- A pasta fica dentro de outro repositório git (`project`), que não foi alterado.
+
+### 2026-12-02 — 37. Análise das telas que podem entrar (só sugestão)
+- A pedido do usuário, sem alterar nada: as telas que nenhuma spec cobria. Alta: cancelar pedido,
+  resultado da busca / "nenhum café encontrado", comprovante do pedido, "Sobre e créditos" (exigida
+  pelas licenças do mapa e dos sons). Média: avaliar a entrega, notificações, a loja (horário),
+  termos e privacidade. Baixa (bônus): promoções/cupom, fidelidade, personalizar a bebida.
+- Destas, viraram specs: o **detalhamento do pedido** (38) e o **cancelar pedido** (39).
+
+### 2026-12-02 — 38. Spec 016: tela de detalhamento do pedido
+- `/speckit-specify` criou a **016 — Tela de detalhamento do pedido**, à parte do mapa: lista de
+  produtos como nos apps de compra (foto, tamanho com ml, quantidade, preço do momento da compra)
+  e resumo em R$ (pagamento com 4 últimos dígitos, endereço, número e data).
+- No topo, **5 barras sequenciais**: Pedido confirmado → Preparação → Aguardando entregador →
+  Saiu para entrega → Estamos na porta; atualizam sozinhas em até 10 s. Retirada: **3 barras**
+  (confirmado → preparação → pronto para retirada).
+- Na porta: animação **`delivery_at_door`** (o café passando com uma **motinha**) e **buzininha**,
+  com "Seu café está na porta!", uma vez por pedido.
+- Botão **"Acompanhar pedido"** leva ao mapa da 008 (que continua sendo tela própria); botão
+  **"Chat (em breve)"** desativado (o chat e o painel dos ADMs da loja ainda em validação).
+- **Confirmação dupla da entrega** (decisão do usuário): o cliente toca em "Recebi meu café" e o
+  entregador confirma do lado dele (simulado no servidor nesta versão). Concluído quando os dois
+  confirmam; o entregador marcando "entregue" o cliente vê (outra pessoa pode ter recebido);
+  divergência → **"validação humana necessária"** (painel de ADM a definir), e o cliente não vê
+  a marcação do entregador. Prazos: entregador sem resposta por 1 h depois do cliente → conclui
+  só com o cliente; ninguém confirma em 1 h na porta → entregue.
+- Entregador marca **cliente ausente** ou **não atendeu** → cancelado, estornado e o cliente vê o
+  motivo; **recusado** na porta (só o entregador marca) → "Pedido recusado. Consulte nossas
+  políticas de reembolso." Fila de análise: divergência → não recebido → aguardando confirmação.
+- Assumido: só o entregador confirmou e o cliente não confirma em 1 h → concluído; prazos
+  encurtáveis no modo de demonstração; ronco baixo de moto junto da buzininha.
+- Ajustadas: 001 (estados e rotas), 002 (avanço pelas 5 etapas, prazos, fila), 003 ("Acompanhar
+  pedido" vai à 016; `delivery_at_door`), 004 (loading e mensagens), 007 (depois do pagamento vai
+  à 016), 008 (FR-017: aberto pela 016, entregador por etapa), 010 (todo pedido do histórico abre
+  a 016), 012 (marcos da `delivery_at_door`) e 013 (016 ↔ mapa). `CLAUDE.md` com a 016.
+
+### 2026-12-02 — 39. Spec 017: cancelar pedido
+- `/speckit-specify` criou a **017 — Cancelar pedido**, com a 016 como prioridade nas divergências
+  (a 016 deixava o cancelamento pelo cliente fora do escopo; agora é definido aqui).
+- Botão **"Cancelar pedido"** no detalhamento só enquanto o pedido não está em rota: entrega em
+  confirmado, preparação e aguardando entregador; retirada em confirmado e preparação. Janela de
+  confirmação com os valores; animação própria **`order_cancelled`** (xícara com carinha triste
+  derramando devagar, sem parecer erro) e "Pedido cancelado com sucesso."
+- Reembolso **só dos produtos**, calculado pelo servidor: confirmado → 100%; depois que o preparo
+  começa → **90%** (taxa de cancelamento de 10%); na entrega, a **taxa de entrega nunca volta**.
+  Quando o banco simulado confirma o cancelamento, aparece "Solicitar reembolso de R$ X", pelo
+  estorno da 007 (idempotente).
+- Aviso antes de "Fazer pedido" (007, FR-014) e texto de **Políticas de cancelamento e
+  reembolso**, aberto pelo aviso, pela confirmação e pelo "Pedido recusado" da 016.
+- Ajustadas: 001, 002, 003 (`order_cancelled`), 004, 007, 010 (status "Cancelado"), 012 (marcos)
+  e 016 (FR-030). `CLAUDE.md` com a 017.
+
+### 2026-12-02 — 40. Clarify da 017: dinheiro só na retirada
+- Decisão do usuário: dinheiro **só para retirada na loja**, porque cobrar na porta um pedido que
+  pode ser recusado gera transtornos. Ajustadas a 017 (FR-009), a 007 (US3, FR-003 e nova seção de
+  clarificações) e a 004.
+- **Obs:** substituída no ponto 41.
+
+### 2026-12-02 — 41. Pesquisa sobre pedido não retirado e dinheiro removido
+- Pesquisa pedida pelo usuário (pedido preparado que o cliente não busca, pago em dinheiro). Não
+  achei discussões de devs sobre esse caso exato; o mercado usa: só pagamento online (ChowNow,
+  99Food, Square Online), pré-autorização no cartão (expira rápido e exige cobrar pelo sistema),
+  preparar só quando o cliente está chegando, ou anular sem cobrar (prejuízo da loja).
+- Decisão do usuário: **retirar o dinheiro das formas de pagamento**. Ficam **Pix, crédito e
+  débito**, sempre pagos no app; todo cancelamento tem reembolso e a taxa de 10% sempre pode ser
+  aplicada. Ajustadas: 007 (US3, FR-003, premissas), 017 (FR-009, US2) e 004.
+- O código atual (modelo do Figma) ainda tem o texto fixo "Dinheiro/Carteira" (cena `order`,
+  `MockApiClient`, um teste do core e `docs/API.md`); será trocado na implementação da 001/007.
+
+### 2026-12-02 — 42. Specs 018 a 030 e constitution 1.4.0 → 1.7.0
+- Novas specs (commit `4b8b1a3`):
+  - **018** comprovante do pedido e NFC-e simulada; **019** avaliação do pedido e dos cafés;
+    **020** notificações (sino na Home); **021** termos, privacidade (LGPD) e créditos;
+    **022** promoções e cupons; **023** personalizar a bebida (açúcar, leite, adicionais,
+    observação).
+  - Painel de ADM: **024** base (acesso, início, auditoria), **025** operação (cardápio,
+    promoções e cupons, taxas, revisões), **026** pessoas (usuários e avaliações), **027**
+    monitoramento (status e dashboard).
+  - **028** painel do entregador (só no celular, GPS real, até 3 entregas, "Cliente recebeu",
+    "Cliente ausente" com nova tentativa e "Recusado"); **029** chat da entrega (abre em "Saiu
+    para entrega", 250 caracteres, guardado 6 meses, ADM só lê); **030** inter telas de perfil
+    em análise (café neutro com uma chave mexendo) e bloqueado (café triste atrás das grades,
+    com o motivo; nota interna de 0 a 500 caracteres).
+- Constitution: **1.4.0** NFC-e simulada e exceção para PDF/XML e salvar arquivos; **1.5.0**
+  segurança de texto vira regra global (portão em todo plano com texto de fora); **1.6.0** papéis
+  e acesso administrativo; **1.7.0** papel "entregador" e exceção para GPS e abrir o app de
+  navegação.
+
+### 2026-12-02 — 43. Ondas de implementação e skill `/ondas-specs`
+- A numeração das specs passou a ser só a ordem em que foram escritas. A ordem de implementação
+  mora em **`specs/ONDAS.md`**: 8 ondas (1 Base, 2 Conta, 3 Catálogo, 4 Compra, 5 Pedido e
+  entrega, 6 Perfil, 7 ADM e entregador, 8 Acabamento), contrato em fatias, notas cruzadas
+  implementadas na onda mais tardia das duas specs, e partes A/B/C (ex.: 014-A/B/C, 021-A/B).
+- Criada a skill **`/ondas-specs`** (analisar, encaixar spec nova, `onda <N>`, `onde <NNN>`).
+  Rodada na revisão: 4 achados, todos corrigidos (fluxos da onda 7 na 009, locais de som do chat
+  e da 030 na 012, limite da nota interna da 030, intervalo 001–030 no `ONDAS.md`).
+
+### 2026-12-02 — 44. Implement só com aprovação
+- Pedido do usuário: a skill `/ondas-specs` (e o fluxo do spec-kit) **para antes do
+  `/speckit-implement`** e pede aprovação, mostrando o que será instalado e rodado. Motivo: a
+  máquina não tem administrador, e uma implementação poderia gastar tokens só contornando
+  bloqueios. Se algo for bloqueado por permissão, parar e avisar, sem contornar.
+- Registrado na skill (seção "Parar antes do implement") e na memória do Claude.
+
+### 2026-12-02 — 45. Revisão do back end atual
+- O "servidor" atual é o simulador em memória do `packages/core` (Dart). Bugs achados:
+  `GET /orders/{id}` avança o pedido antes de conferir o dono; corpo com tipo errado gera exceção
+  mascarada como `network_error`; produto indisponível pode ser pedido.
+- Decisão do usuário: adequar o back end às specs com o **servidor separado do app**, para
+  simular de verdade o MVVM. Planejar pelo spec-kit; **Docker só como sugestão**; ferramentas
+  portáteis na pasta do usuário são permitidas.
+- **Constitution 1.7.1**: Postgres local (instalado ou portátil, sem administrador), Docker
+  Compose opcional; exceção ao princípio X para o pacote oficial `http` no app.
+
+### 2026-12-02 — 46. Planos e tarefas da onda 1
+- `/speckit-plan` e `/speckit-tasks` para a onda 1, com as decisões do usuário:
+  - **001 base** (33 tarefas): contrato **1.0.0** em OpenAPI 3.0.3 no pacote novo
+    `packages/api_contract`, prefixo `/v1`, dinheiro como número em reais com 2 casas, datas em
+    UTC, envelope de erro com `details`, cabeçalho `X-Contract-Version`, 13 rotas, token aleatório
+    guardado como SHA-256 e válido por 24 h, corpo até 64 KB; a mesma bateria de testes roda
+    contra o simulador e contra o servidor real.
+  - **002 base** (42 tarefas): servidor em `server/` (Dart + shelf + Postgres 3 + bcrypt +
+    crypto), migrações SQL, `bin/server|migrate|reset`, `tool/pg_local.ps1`/`.sh` para o
+    Postgres portátil, `.env.example`; no app, `HttpApiClient` com `API_BASE_URL`/`USE_MOCK_API`.
+  - **003** (28 tarefas): as 14 animações em Flutter puro (CustomPainter), seguindo o que foi
+    feito na prévia 04, com linhas do tempo da 012 FR-014 e quadro estático quando o aparelho
+    pede menos movimento.
+  - **004** (22 tarefas): inter telas em `lib/app/inter_screens/`; sem internet × fora do ar
+    separados pelo tipo de falha, sem pacote, e volta da rede por `GET /health` a cada 3 s.
+  - Preços de demonstração aceitos (ex.: Caffe Mocha R$ 12,90/14,90/17,90); taxa de entrega
+    R$ 7,00 cobrada como R$ 5,00; entregador Carlos Lima.
+
+### 2026-12-02 — 47. Análise da onda 1 e correções
+- `/speckit-analyze` na onda inteira: 12 achados, todos corrigidos. Decisões do usuário:
+  - **D1**: o limite de tentativas de login entra **já na base** (5 senhas erradas → 15 min,
+    `429 account_locked` com o tempo restante; e-mail inexistente nunca bloqueia).
+  - **F1**: tempo limite das requisições de ~~15 s~~ → **10 s** em todos os documentos.
+  - Demais: campos com limite citados nas tarefas, café passando na base da 003, ordem antiga da
+    001 riscada, avaliações do seed adiadas às ondas 3 e 5, nome `no_internet_return`,
+    `SERVER_DEBUG_DELAY_MS` na 002, justificativa do `crypto`, checagem de desempenho na 003.
+- Implement da onda 1 **aguardando aprovação** do usuário.
+- Commit `fa87add` na `dev` com os planos da onda 1, a constitution 1.7.1 e os pontos 42 a 47.
+
+### 2026-12-02 — 48. Lições de sistemas semelhantes aplicadas à onda 1
+- Pergunta do usuário: o plano considerou debates e artigos sobre falhas de sistemas parecidos?
+  Não tinha considerado. Pesquisa feita (OWASP, AWS, guias de idempotência, Postgres portátil no
+  Windows, Flutter web) e registrada com fontes em **001 research R11** (L1–L7), **002 research
+  S11** e **004 research B8**.
+- Decisões do usuário:
+  - **Pedido idempotente**: `Idempotency-Key` obrigatório no `POST /orders`; repetir com a mesma
+    chave devolve o mesmo pedido (`Idempotent-Replayed: true`); a mesma chave com outro conteúdo →
+    `422 idempotency_key_reused` (20º código do servidor). Tabela `idempotency_keys`, gravada na
+    mesma transação do pedido, válida por 24 h. Nova **001 FR-016**.
+  - **Bloqueio sem revelar contas**: falhas contadas pelo e-mail digitado, exista a conta ou não
+    (tabela `login_attempts`, substitui ~~`users.failed_attempts`/`locked_until`~~), com bcrypt
+    falso para o tempo ser igual.
+  - **Volta da rede**: ~~`GET /health` a cada 3 s~~ → 3 s, 6 s, 12 s e depois 15 s, com ±20 % de
+    variação; na web, na hora pelo evento `online`; "Tentar novamente" confere na hora.
+- Aplicado sem nova decisão (robustez, dentro das specs): `SELECT … FOR UPDATE` no avanço do
+  pedido, `statement_timeout` de 5 s, banco caindo → `503`, `initdb` com UTF-8 e log visível,
+  respostas tardias descartadas, toque duplo bloqueado, repetição automática só de leituras, token
+  só em memória na onda 1.
+- Corrigido de passagem: `$ref` perdido na resposta `429` do `openapi.yaml` e uma linha quebrada
+  da tabela de erro no data-model da 001.
+- **Para a 005 decidir com o dono**: onde guardar a sessão da "conta lembrada" (no web,
+  `localStorage` é legível por script) e se entra limite por IP.
+- As tarefas não mudaram de número (só foram detalhadas): onda 1 com **125 tarefas** — 001: 33,
+  002: 42, 003: 28, 004: 22. Enviado à `dev` com este registro.
+
+### 2026-12-02 — 49. Máquina `Downloads\projecto` e skill `/ambiente-dev`
+- A `dev` desta máquina (`C:\Users\joaov\Downloads\projecto`) foi atualizada até `989c835`
+  (commit da skill **`/ambiente-dev`**: listar, verificar, instalar e remover o ambiente).
+- Pela `/ambiente-dev`, com confirmação item por item, instalados de forma portátil, sem
+  administrador: **Flutter 3.50.1 / Dart 3.14.0** em `%USERPROFILE%\tools\flutter` e
+  **PostgreSQL 18.7** em `%USERPROFILE%\tools\pgsql` (dados em `tools\pgdata`), registrados no
+  manifesto `tools\coffee-shop-ambiente.json`. Opcionais: nenhum (só web).
+- O usuário vai testar pelo **Chrome** e também pelo **celular, via web, pelo link**.
+- Pedidos de `/speckit-plan` da onda 2 foram cancelados; o usuário pediu primeiro o implement da
+  onda 1. A mudança da regra 1 do `ONDAS.md` ("última forma", planejar à frente) **não** foi
+  aplicada.
+
+### 2026-12-02 — 50. Implement da onda 1 (001 base → 002 base → 003 → 004)
+- **001 base**: contrato 1.0.0 em `packages/api_contract`; a bateria única de testes passou a
+  morar lá (`contract_suite.dart`) e roda contra o simulador, contra o handler do servidor e, por
+  HTTP, contra o servidor de pé.
+- **002 base**: servidor em `server/` (shelf + Postgres + bcrypt), migrações, seed, reset,
+  `tool/pg_local.ps1`; no app, `HttpApiClient`, `ApiConfig` (`API_BASE_URL`/`USE_MOCK_API`; na
+  web usa o host da página na porta 8080) e o estado de fora do ar. Quickstart: cenários 1, 3, 4,
+  6, 7 e 8 conferidos (pedido `ord_1004` sobreviveu ao reinício; reset em 0,24 s).
+- **003**: 14 animações em Flutter puro (`CustomPainter`) com linha do tempo por id e registro
+  para trocar o desenho; `StateView` com recuperação animada e volta da rede; componentes novos
+  `PaymentResult` (tela inteira, não avança sozinho, saída contínua) e `CoffeePass`; 13 cores
+  novas nos tokens; página "Telas de estado" no Sample App; `docs/ASSETS.md`.
+- **004**: `lib/app/inter_screens/` (textos num só lugar, catálogo com todos os códigos do
+  contrato, loading 300/600 ms, prioridade, uma tela por vez, `InterScreenHost`); sem internet ×
+  fora do ar pelo tipo de falha e, na web, por `navigator.onLine` e o evento `online`
+  (`dart:js_interop`, sem pacote); consultas ao `GET /health` em 3/6/12/15 s ±20 %; só leituras
+  repetem sozinhas; sessão expirada apaga só a sessão (o carrinho fica) e vai ao login; o mixin
+  `ServerDownAware` da 002 foi substituído. `docs/INTER_TELAS.md` e coluna "inter tela" no
+  `docs/API.md`.
+- Decisão do usuário: **silenciar o aviso `deprecated_member_use`** no `analysis_options.yaml`.
+- Testes: app 60, `core` 99, `design_system` 34, `api_contract` 17, `server` 115 (com
+  Postgres), bateria por HTTP 73 (+4 puladas); `flutter analyze` sem avisos; `flutter build web` ok.
+- De passagem: um `flutter create` rodou por engano dentro de `server/` e foi desfeito; o
+  `flutter create --platforms=web .` na raiz criou `web/`, `.metadata` e `coffee_shop.iml` (fora
+  do git, como no ponto 19). O `dart format` (80 colunas, o projeto não define largura) quebrou
+  linhas de algumas telas mexidas.
+- Fica para o dono conferir na tela: 002 T042 (cenários 2 e 5), 003 cenários visuais 1–7 e 11,
+  004 T022 (cenários 1–7). Nada foi commitado ainda.
+- **Perguntas em aberto**: (1) liberar no CORS do servidor os endereços da rede local para o
+  acesso pelo celular via link (hoje só `localhost`/`127.0.0.1`, T010 da 002); (2) texto da
+  senha errada: "Usuário ou senha incorretos." (FR-005) com o login ainda só por e-mail na
+  onda 1; (3) pôr `web/`, `.metadata` e `coffee_shop.iml` no `.gitignore`.
+
+### 2026-12-02 — 51. Prévia 04 vira o padrão visual do projeto
+- Respostas às perguntas do ponto 50: o CORS do servidor passou a aceitar os endereços da **rede
+  local** (10.x, 172.16–31.x, 192.168.x), para abrir o app pelo celular via link
+  (`flutter run -d web-server --web-hostname 0.0.0.0 --web-port 5000`); o dono abriu o app no
+  celular. As outras duas perguntas (texto da senha errada e `.gitignore`) seguem em aberto.
+- Decisão do dono: o **design, as animações e os sons da prévia 04** são o padrão do projeto, no
+  implement atual e em todas as specs e ondas ("está melhor que a usada no implement"). A prévia 04
+  vale acima do Figma, e o repositório deve dizer que o **Design System fica no git**. Sons:
+  registrados como padrão agora, implementados na onda 8 (012), sem pacote novo por enquanto.
+- Feito na onda 1 (comparado com a prévia por imagens geradas nos testes):
+  - Tokens: success ~~`#3E9B5B`~~ → `#2E9E6A`, danger ~~`#ED5151`~~ → `#D6453D` (o selo "Promo"
+    segue `#ED5151`); `AppSceneColors` (`context.sceneColors`) com as cores fixas das cenas.
+  - As **14 animações redesenhadas** a partir do SVG/CSS da prévia (`StateDrawing.viewBox` e
+    `keyframes`), com as mesmas linhas do tempo da 012 FR-014 (a sincronia com o som continua).
+  - Palco escuro no loading em tela inteira, no fora do ar e no sem internet; botão de contorno
+    claro no sem internet; títulos maiores; animação de 220.
+  - Resultado do pagamento: café com onda subindo sobre o fundo creme, "certo" de leite sobre a
+    crema, fumaça em nuvens com o X, botões **leite** e **vidro** (`ActionButtonFactory.milk` e
+    `glass`).
+  - `CoffeeArt` (café visto de cima, 4 variantes) no lugar das fotos; banner com o gradiente e a
+    xícara da prévia (sem as faixas escuras do Figma); selo da nota à esquerda com vírgula ("4,8");
+    Launch com o café fumegante no palco escuro; Login sem o ícone e com a conta de demonstração
+    num cartão.
+  - Regra 8 no `specs/ONDAS.md`: a prévia decide **como fica**, as specs decidem **o que
+    acontece**; onde a prévia está desatualizada (ex.: "Dinheiro"), vale a spec.
+- Ficam para as ondas delas (registrado na regra 8): endereço em Palmas na Home, P/M/G com ml,
+  saco de grão, carrinho lateral, Google/Apple, mapa, perfil e cartões.
+- **Demanda nova (para depois):** levar o design da prévia 04 para o repositório do Design
+  System (`Designer-Systen-model-viwer-Aulas-Mobile-2`), que passa a ser o novo Design System.
+
+### 2026-12-02 — 52. Teste de fluxo do login ao pedido e café fumegante no envio
+- Pedido do dono: testar o fluxo do login até o pedido e conferir as inter telas, porque "não
+  tocou a animação de processando pedido".
+- Medido no servidor de demonstração: login 91 ms, cardápio 8 ms, cotação 8 ms, pedido ~17 ms,
+  acompanhamento 9 ms (criou 3 pedidos de demonstração da ana@coffee.dev). Por isso o loading não
+  aparecia: a 004 (FR-003) só o mostra depois de 300 ms. O "Processando pagamento…" e o resultado
+  do pagamento são da 007 (onda 4) e ainda não estão no fluxo.
+- Decisão do dono: no **envio do pedido** ("Enviando seu pedido…"), o café fumegante aparece **na
+  hora** e fica no mínimo **1,2 s**, mesmo com o servidor rápido (`LoadingGate.placeOrder`). Os
+  outros loadings seguem 300/600 ms. Registrado na **004 FR-003** e no `docs/INTER_TELAS.md`.
+- Novo `test/flows/login_ate_pedido_test.dart`, com os servidores e repositórios reais e o
+  simulador em memória (4 cenários): fluxo feliz com os quatro loadings; servidor rápido (só o
+  pedido mostra o café, por 1,2 s); sem internet no cardápio com a volta da rede e fora do ar no
+  pedido com "Tentar novamente" (o carrinho fica e o acompanhamento só abre depois do café cobrir);
+  sessão expirada no pedido vai ao login sem perder o carrinho.
+- Testes: app **64**, `design_system` **43**; `flutter analyze` sem avisos.
+- Commit `8b543fd` na `dev` com a onda 1 e os pontos 49 a 52, enviado ao GitHub (só a `dev`).
+
+### 2026-12-02 — 53. Prévia 04 registrada como padrão e preparo da onda 2
+- Pergunta do dono: "estamos prontos para rodar a segunda onda?". Faltava fechar o registro da
+  prévia 04, porque todo plano é checado contra a constitution, que ainda dizia "Fiel ao Figma".
+  Decisão do dono: fechar isso antes da onda 2.
+- **Constitution 2.0.0** (MAJOR): princípio III ~~Fiel ao Figma~~ → **Fiel à Prévia 04**. A prévia
+  é o padrão do visual, das animações e dos sons; o DS do git é a fonte da verdade do código; a
+  prévia decide como fica e as specs o que acontece; `context.sceneColors` ao lado de
+  `context.colors`; nova mudança visual = nova prévia `-05`; o Figma fica como referência
+  histórica.
+- Atualizados: README (abertura, protótipo, tema, componentes, imagens, histórico, créditos),
+  `docs/DESIGN_SYSTEM.md` (fonte, danger/success, nova tabela `sceneColors`, `milk`/`glass`,
+  `CoffeeArt`), `docs/ASSETS.md`, `CLAUDE.md` (a prévia 04 no lugar da 01) e a linha **"Padrão
+  visual"** nas specs 003–030 (grupo da prévia de cada uma, ou "usar os tokens do DS").
+
+### 2026-12-02 — 54. Spec 031: busca de produtos e catálogo por categoria
+- `/speckit-specify` criou a **031 — Busca de produtos e catálogo filtrado por tipo**: tocar na
+  barra de pesquisa da Home faz a **barra subir até o topo** (300–450 ms, ao contrário na volta,
+  com marcos para o som da 012 e "reduzir movimento") e abre a tela de busca; a **listagem de
+  produtos** mostra o resultado (nome, descrição e grão, sem acento, 20 por página, "Nenhum café
+  encontrado" com "Ver catálogo", últimas 5 buscas no aparelho); a **tela de catálogo** filtra por
+  tipo.
+- Decisões do dono: o tipo é a **categoria do café**; o catálogo abre pelo botão de filtro da
+  Home, pelo "Ver todos" das categorias, pelo "Ver catálogo" da busca e por uma **aba nova
+  "Catálogo"** na barra inferior; entra na **onda 3**, depois da 006.
+- Ajustadas: 006 (FR-001: a busca abre a 031 e a grade deixa de filtrar pelo texto), 013 (a barra
+  subindo é exceção, como as da 003), `specs/ONDAS.md` (onda 3 = 006, 031) e `CLAUDE.md`.
+
+### 2026-12-02 — 55. Onda 2: plano da 005 (autenticação e contas)
+- `/speckit-plan` da **005**, primeira da onda 2 (005 → 021-A → 014-A). Decisões do dono:
+  - **Conta lembrada**: token de acesso só em memória; **lembrete do aparelho** (30 dias, girado a
+    cada uso, reuso detectado) num **cookie `HttpOnly; SameSite=Strict`** na web e no **cofre do
+    sistema** no celular (`flutter_secure_storage`). Rotas `/auth/remembered` e `/auth/resume`;
+    "Sair" e "Trocar de conta" esquecem o aparelho.
+  - **Limite por IP**: 20 falhas de login em 15 min → `429 too_many_attempts` por 15 min (também
+    para recuperação e cadastro).
+- **Constitution 2.1.0**: exceções no princípio X para `image_picker` (foto, decisão de
+  2026-11-27) e `flutter_secure_storage`.
+- Plano: contrato **1.1.0** (login por e-mail ou usuário, cadastro com confirmação simulada,
+  Google/Apple simulados, recuperação com caixa de demonstração, foto até 5 MB conferida pelos
+  bytes), migração `002_auth.sql`, contas novas Bia Google e Caio Apple, 4 cenas novas
+  (boas-vindas, senha, criar conta, recuperar senha), `PostLoginRouter` para a 021-A e a 014-A
+  encaixarem o aceite e o endereço. A mensagem de senha errada passa a "Usuário ou senha
+  incorretos." (fecha a pergunta do ponto 50).
+- Corrigido na spec: a premissa "Recuperação de senha está fora do escopo" (já substituída pela
+  US6).
+
+### 2026-12-02 — 56. `/ondas-specs analisar` depois da 031 e do plano da 005
+- As 31 specs estão coerentes com o `ONDAS.md`: todas têm a linha "Onda", sem ciclo, sem
+  dependência para frente; a constitution 2.1.0 cobre os pacotes da 005. Nenhuma onda mudou.
+- 8 tabelas atualizadas (aprovado pelo dono): 004 FR-002 (loadings da busca, do catálogo, da
+  boas-vindas e da recuperação) e FR-005 (busca vazia, categoria vazia, limite por IP, foto
+  recusada); 012 FR-012 (locais `conta` e `catalogo`) e FR-014 (marcos da `search_bar_rise`, id
+  registrado na 031); 009 FR-001 e FR-007; 001 FR-005; 002 FR-003 (Bia Google e Caio Apple no
+  seed); 021 FR-005 (o que fica no aparelho: lembrete e últimas buscas).
+
+### 2026-12-02 — 57. Implement da onda 2 (005 → 021-A → 014-A), em andamento, sem commit
+- Antes, planos e tarefas das três (005: 74, 021-A: 32, 014-A: 21 tarefas) e `/speckit-analyze`
+  da onda. As correções F1, F2, U1, E1–E5, U2, I1 e I2 foram aplicadas nos artefatos. CEP:
+  **ViaCEP** (decisão do dono), com plano B pela faixa de Palmas.
+- **Feito:**
+  - **Servidor** (`server/`):
+    - Migrações `002_auth`, `003_legal` e `004_address`.
+    - Validação nova (login por e-mail ou usuário, senha 8–72 com letra e número, endereço).
+    - Limite por conta (5 → 15 min) e por IP: login 20/15 min, recuperação 10/15 min, cadastro
+      10/h, CEP 30/min.
+    - Sessões e lembrete do aparelho: cookie `cs_remember` na web, corpo no celular. O token gira
+      a cada uso e o reuso detectado esquece o aparelho.
+    - Google/Apple simulados (Bia e Caio).
+    - Recuperação com código de 6 dígitos e caixa de demonstração.
+    - Foto até 5 MB, conferida pelos bytes.
+    - Termos, Privacidade e Créditos 1.0, aceite e o portão `403 terms_acceptance_required`.
+    - CEP com cache.
+    - Seed com Ana, Bia, Caio e Davi (sem endereço).
+    - Contrato e servidor na versão **1.1.0**.
+  - **Correção de upgrade**: base criada na onda 1 → o servidor a restaura ao seed atual uma vez
+    (`SeedBase.upgradeIfOutdated`). Sem isso, todos ficavam barrados no 403 dos termos.
+  - **api_contract**: grupos contas, termos e endereço na bateria (97 testes no simulador e no
+    servidor).
+  - **core**:
+    - Modelos novos (`AuthResult`, `RememberedAccount`, `LegalVersions`, `DeliveryAddress`,
+      `CepResult`…).
+    - `RememberVault` e `AuthRepository` com login, cadastro, external, remembered, resume,
+      recuperação e foto.
+    - `LegalRepository` e `AddressRepository`.
+    - Simulador espelhando o servidor.
+    - Validadores `identifier`, `username`, `name` e `newPassword`.
+  - **Design System**: componentes `Avatar`, `PasswordRules`, `ProviderButton` (Google/Apple),
+    `CodeInput` e `StudyFooter`; campos `identifier` e `number`; página "Conta" no Sample App.
+  - **App**:
+    - `PostLoginRouter` (termos → endereço → Home).
+    - Cenas novas: `legal_document`, `terms_acceptance`, `address_form`, `register`,
+      `password_recovery`, `password`, `welcome`.
+    - Login reescrito: e-mail ou usuário, Google/Apple com folha simulada, "Esqueci minha senha",
+      "Criar conta" e rodapé com Termos, Privacidade e Créditos.
+    - Launch com conta lembrada → boas-vindas.
+    - Ganchos `installSessionHooks`: 401 com conta lembrada → senha por cima; 403 de termos →
+      aceite por cima.
+    - `SecureStorageVault` no celular.
+- **Testes (todos passando):** app **87** (novo `test/scenes/onda2_scenes_test.dart`), `core`
+  **119**, `design_system` **43**, `api_contract` **17**, `server` **162**; `flutter analyze` sem
+  avisos.
+- Bateria por HTTP contra o servidor de pé: **passou inteira na 1ª rodada**. As rodadas seguintes
+  dão `429 too_many_attempts`, porque o limite por IP funciona e cada rodada faz dezenas de
+  logins. Para repetir: esperar 15 min ou rodar com `CONTRACT_DEMO_KEY`, e o reset limpa
+  `ip_attempts`. O dono recusou ler a chave do `server/.env` por comando; falta decidir como
+  passá-la.
+- **Falta:**
+  1. Decidir com o dono como rodar a bateria HTTP repetida (chave do reset ou esperar).
+  2. Teste no navegador e no celular: login por usuário, cadastro com foto, Google/Apple,
+     recuperação pela caixa, boas-vindas, aceite e endereço com o ViaCEP.
+  3. Docs: `docs/API.md` (rotas 1.1.0), `docs/SIMULACOES.md` (Google/Apple, e-mail, caixa,
+     plano B do CEP), `docs/INTER_TELAS.md`, `docs/ARQUITETURA.md`, `docs/DESIGN_SYSTEM.md`
+     (5 componentes novos).
+  4. README: contas Ana/Bia/Caio/Davi, variáveis novas do `.env`, ViaCEP, conta lembrada,
+     upgrade da base e a abertura (boas-vindas no lugar do "vai direto para a Home", ponto 35).
+  5. Marcar `[X]` nos três `tasks.md` (005, 021-A, 014-A) e conferir as tarefas que faltarem.
+  6. Commit na `dev` só quando o dono pedir.
+- Servidor de demonstração (:8080) e app web (:5000) ficaram rodando nesta sessão.
+
 ---
 
 ## Decisões vigentes
@@ -177,27 +793,47 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Fonte de verdade | README.md; divergência ou dúvida importante → perguntar |
 | Branches | Trabalho na `dev`; para a `main` só por PR, e o merge é do usuário |
 | Repositórios | Coffee-Shop-Implementado = app completo; Designer-Systen-… = cópia só do DS |
-| Backend | Servidor mock separado, Dart (shelf) + Postgres (Docker Compose), com seed |
+| Backend | Servidor mock separado em `server/`, Dart (shelf) + Postgres ~~(Docker Compose)~~ → **local, instalado ou portátil sem administrador**; Docker só sugestão (constitution 1.7.1, ponto 45) |
+| Ordem de implementação | `specs/ONDAS.md` (8 ondas); a numeração é só a ordem de escrita (ponto 43) |
+| Implement | Só com aprovação explícita do usuário; parar e avisar em bloqueio de permissão (ponto 44) |
+| Avisos do analyzer | `deprecated_member_use` silenciado no `analysis_options.yaml` (decisão do dono, ponto 50) |
+| Inter telas | `lib/app/inter_screens/`: catálogo com todo código do contrato, uma tela por vez pela prioridade; sessão expirada mantém o carrinho (ponto 50); loading 300/600 ms, menos o envio do pedido: na hora e no mínimo 1,2 s (ponto 52) |
 | Mock em memória | `MockApiClient` só para testes |
-| Contrato | Primeiro o contrato; evidente no README; detalhe em `docs/API.md`; OpenAPI a confirmar |
-| Login | E-mail **ou** nome de usuário; bloqueio após 5 erros por 15 min; sessão de 24 h; hash |
+| Contrato | Primeiro o contrato; evidente no README; detalhe em `docs/API.md`; ~~OpenAPI a confirmar~~ → **OpenAPI 3.0.3, versão 1.0.0**, em `packages/api_contract`, prefixo `/v1`, dinheiro em reais com 2 casas (ponto 46) |
+| Login | E-mail **ou** nome de usuário; bloqueio após 5 erros por 15 min (**já na onda 1**, `429 account_locked`), contado pelo identificador digitado, exista a conta ou não (ponto 48); sessão de 24 h; hash |
+| Pedido | `POST /orders` idempotente por `Idempotency-Key` (ponto 48) |
+| Tempo limite | ~~15 s~~ → **10 s** para virar "fora do ar" (ponto 47) |
+| Sem internet × fora do ar | Pelo tipo de falha, sem pacote; volta da rede por `GET /health` ~~a cada 3 s~~ → 3, 6, 12 e 15 s com ±20 % e evento `online` (pontos 46 e 48) |
 | Google/Apple | Simulado com botão; ponto de extensão pronto no servidor |
 | Confirmação de e-mail | Valida o formato e aprova sempre (documentado em `docs/SIMULACOES.md`) |
 | Foto de perfil | Galeria/câmera, opcional; exceção ao princípio X a justificar no plano |
-| Pagamento | Pix, crédito, débito, dinheiro; pendente → aprovado/recusado → estornado; idempotência |
+| Pagamento | ~~Pix, crédito, débito, dinheiro~~ → **Pix, crédito e débito**, sempre no app (sem dinheiro); pendente → aprovado/recusado → estornado; idempotência. **Obs:** alterado nos pontos 40 e 41 |
+| Detalhamento do pedido | Tela própria (016): 5 barras (3 na retirada), lista de produtos, "Acompanhar pedido" → mapa, "Chat (em breve)" desativado, motinha + buzininha na porta |
+| Confirmação de entrega | Dupla (cliente "Recebi meu café" + entregador); divergência → validação humana; prazos de 1 h; ausente/não atendeu/recusado → cancelado com estorno (016) |
+| Cancelamento pelo cliente | Até antes de sair (entrega) ou de ficar pronto (retirada); reembolso só dos produtos: 100% antes do preparo, 90% depois; taxa de entrega não volta (017) |
 | Cenários de pagamento | Produtos "sempre aprova" e "sempre recusa"; demais com 80% de aprovação |
 | Moeda | Real (R$), obrigatório |
 | Dados de demonstração | Palmas-TO; loja na Praça dos Girassóis |
+| Endereço do cliente | Formulário da 014 (CEP, quadra, lote) + pino no mapa; obrigatório no 1º login e para finalizar; aceita o município de Palmas inteiro (Taquaralto incluso); CEP validado por serviço gratuito real no servidor, com plano B |
 | Tamanhos | P/M/G na tela (códigos S/M/L na API), cada um com ml e preço |
 | Grão | Nome, origem, saco de grão; amargor, doçura, acidez e corpo de 0 a 5 em grãos claro → escuro |
 | Avaliações | Qualquer cliente avalia qualquer café; uma por café, editável |
 | Popup do dia | Aleatório (50%); baseado nos pedidos ou no mais consumido |
-| Carrinho lateral | Em todas as telas de compra, menos no mapa |
-| Mapa | Desenhado no app, sem pacote; acompanha a entrega e escolhe o endereço |
-| Dependências | Só de animação (exceto a foto de perfil) |
-| Animações | Separadas e identificadas (`docs/ASSETS.md`) |
+| Carrinho lateral | Em todas as telas de compra, menos no mapa (e durante a animação da porta, 016) |
+| Mapa | ~~Desenhado no app, sem pacote~~ → serviço de mapa **real e gratuito** consultado pelo servidor, trajeto pelas ruas, base na Praça dos Girassóis; o desenhado vira plano B (008, 2026-12-02) |
+| Dependências | Só de animação (exceções: foto de perfil, áudio, mapa gratuito 1.2.0, salvar arquivos 1.4.0, GPS e navegação do entregador 1.7.0, `http` 1.7.1) |
+| Segurança e acesso | Todo texto de fora é não confiável (1.5.0); papéis cliente/adm/entregador conferidos no servidor (1.6.0/1.7.0) |
+| Animações | Separadas e identificadas (`docs/ASSETS.md`); Flutter puro (`CustomPainter`), id + linha do tempo + registro para trocar (ponto 50) |
+| Resultado do pagamento | Tela inteira (celular = xícara): café + "certo" em latte art, ou fumaça vermelha + X; dois botões; saída contínua (o líquido passa) |
+| Sons | Macios, timbre de café real e eco curto; toques `tap_<local>_<tipo>` (5 locais × 10 tipos), spec 012 |
+| Texto do fora do ar | "Nosso servidor não responde" / "Servidor indisponível"; nunca "desligado" (004 FR-015) |
+| Prévia visual vigente | `visual-nao-implementado-04` (constitution **2.0.0**, ponto 53), agora **padrão do projeto** (visual, animações e sons) acima do Figma; o DS fica no git; a prévia decide como fica, as specs o que acontece (`ONDAS.md` regra 8, ponto 51) |
+| CORS do servidor | `localhost`, `127.0.0.1` e a rede local (10.x, 172.16–31.x, 192.168.x), para o celular via link (ponto 51) |
 
-## Ordem das specs (ordem de implementação)
+## Specs
+
+A numeração é a ordem em que foram escritas; a **ordem de implementação** está em
+`specs/ONDAS.md` (ponto 43).
 
 | # | Pasta | Feature |
 |---|---|---|
@@ -208,24 +844,51 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | 005 | `specs/005-autenticacao-contas` | Login, cadastro, Google/Apple, foto, segurança |
 | 006 | `specs/006-catalogo-detalhes-produto` | Home, grão e índices, ml, avaliações, favoritos, indicação do dia |
 | 007 | `specs/007-carrinho-pagamento` | Carrinho lateral e completo, pagamento simulado com estorno |
-| 008 | `specs/008-mapa-entrega` | Mapa simulado de Palmas |
+| 008 | `specs/008-mapa-entrega` | Mapa real gratuito com trajetos pelas ruas de Palmas (plano B: mapa simulado) |
 | 009 | `specs/009-esteira-testes-fluxos` | Esteira de testes dos fluxos (planejada para depois) |
+| 010 | `specs/010-tela-usuario` | Tela de usuário: foto dentro de uma caneca, dados editáveis e histórico de compras |
+| 011 | `specs/011-cadastro-cartoes` | Cadastro de cartões só de demonstração (sem confirmar), pelo pagamento e por "Meus cartões" |
+| 012 | `specs/012-sons-interface` | Sons das telas de animação (tema café) e dos botões, com créditos das bases gratuitas |
+| 013 | `specs/013-transicoes-telas` | Transições entre telas com som (**bônus, opcional**) |
+| 014 | `specs/014-cadastro-endereco` | Cadastro de endereço (CEP, quadra, lote + pino), obrigatório no 1º login e para finalizar; só Palmas-TO; feito junto da 005/007/008/010 |
+| 015 | `specs/015-tela-pix` | Tela do Pix: QR Code, código copia e cola com botão de copiar, prazo de 10 min, vai sozinha ao resultado; simulado; feita junto da 007 |
+| 016 | `specs/016-detalhe-pedido` | Detalhamento do pedido: 5 barras, produtos, motinha na porta, confirmação dupla da entrega; feita junto da 007 e da 008 |
+| 017 | `specs/017-cancelar-pedido` | Cancelar pedido antes de sair, com reembolso só dos produtos (10% após o preparo); feita junto da 016 |
+| 018 | `specs/018-comprovante-nota-fiscal` | Comprovante do pedido e NFC-e simulada |
+| 019 | `specs/019-avaliacao-pedido` | Avaliação do pedido e dos cafés |
+| 020 | `specs/020-notificacoes` | Notificações no app (sino na Home) |
+| 021 | `specs/021-termos-privacidade` | Termos de uso, privacidade (LGPD) e créditos |
+| 022 | `specs/022-promocoes-cupons` | Promoções e cupons de desconto |
+| 023 | `specs/023-personalizar-bebida` | Personalizar a bebida (açúcar, leite, adicionais, observação) |
+| 024 | `specs/024-adm-base` | Painel de ADM: acesso, início e auditoria |
+| 025 | `specs/025-adm-operacao` | Painel de ADM: cardápio, promoções, taxas e revisões |
+| 026 | `specs/026-adm-pessoas` | Painel de ADM: usuários e avaliações |
+| 027 | `specs/027-adm-monitoramento` | Painel de ADM: status do servidor e dashboard |
+| 028 | `specs/028-painel-entregador` | Painel do entregador (só no celular, GPS real) |
+| 029 | `specs/029-chat-entrega` | Chat entre cliente e entregador (ADM só lê) |
+| 030 | `specs/030-telas-conta-analise-bloqueio` | Inter telas de perfil em análise e bloqueado |
+| 031 | `specs/031-busca-catalogo` | Busca de produtos (barra subindo) e catálogo filtrado por categoria; onda 3 |
 
-## Estado atual (em 2026-11-27)
 
-- Branch de trabalho: `dev`. **PR `dev` → `main` pendente**: abrir com
-  `gh pr create --base main --head dev` (depois de `gh auth login`) ou pelo link
-  `https://github.com/VictorXavierSL/Coffee-Shop-Implementado/compare/main...dev?expand=1`.
-- Feature ativa: `specs/001-contrato-api` (`.specify/feature.json`).
-- Nenhum código de feature foi implementado ainda.
-- Tudo commitado e enviado ao GitHub. Ficam fora do git só `.claude/settings.local.json` e
-  `.specify/feature.json`.
-- O README ainda precisa receber as decisões novas (backend separado, login por e-mail ou
-  usuário, Palmas-TO, R$, seção "Contrato da API"), o que deve acontecer na primeira feature
-  implementada.
+
+## Estado atual (em 2026-12-02)
+
+- Branch de trabalho: `dev`. ~~PR `dev` → `main` pendente~~ → PR #1 mesclado (`5a2b5b3`).
+- Máquina atual: `C:\Users\joaov\Downloads\projecto`, com Flutter 3.50.1 e PostgreSQL 18.7
+  portáteis em `%USERPROFILE%\tools` (ponto 49). ~~`C:\Users\07115605106\project\meu-app`~~.
+- Feature ativa: `specs/014-cadastro-endereco` (onda 2) (`.specify/feature.json`, fora do git).
+- **Onda 2 em implementação** (ponto 57): código e testes prontos, **sem commit**; faltam docs,
+  README, `tasks.md` marcados e o teste na tela.
+- **Onda 1 implementada** (ponto 50) e ajustada ao padrão da prévia 04 (pontos 51 e 52),
+  commitada e enviada na `dev` (`8b543fd`): 001 33/33, 002 41/42 (T042 aguarda a conferência na tela), 003 28/28,
+  004 21/22 (T022 aguarda a conferência na tela).
+- Prévia 04 registrada como padrão (constitution 2.0.0, ponto 53).
+- Perguntas do ponto 50 em aberto: texto da senha errada e `.gitignore` das pastas de plataforma.
 
 ## Próximos passos
 
-1. `/speckit-plan` na 001 → `/speckit-tasks` → (`/speckit-analyze`) → `/speckit-implement`.
-2. Para cada feature seguinte, trocar `.specify/feature.json` e repetir o ciclo, na ordem
-   001 → 009.
+1. O dono confere na tela os cenários pendentes (002, 003 e 004) e responde as duas perguntas.
+2. Levar o design da prévia 04 para o repositório do Design System (demanda do ponto 51).
+3. PR `dev` → `main`, se o dono pedir.
+4. ~~Onda 2: ciclo plan → tasks → analyze → aprovação → implement~~ → terminar a onda 2 pela
+   lista "Falta" do ponto 57.

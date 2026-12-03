@@ -20,10 +20,21 @@
 ┌──────────────▼───────────────┐      ┌───────────────▼──────────────────┐
 │ packages/design_system       │      │ packages/core                    │
 │ tokens · tema · componentes  │      │ modelos · ApiClient (protocolo)  │
-│ (Component/ViewModel/Factory)│      │ MockApiClient · repositórios     │
+│ (Component/ViewModel/Factory)│      │ HttpApiClient · repositórios     │
 │                              │      │ SessionStore · CartStore         │
-└──────────────────────────────┘      └──────────────────────────────────┘
+└──────────────────────────────┘      └───────────────┬──────────────────┘
+                                                      │ HTTP /v1 (contrato 1.0.0)
+                                      ┌───────────────▼──────────────────┐
+                                      │ server/ (programa separado)      │
+                                      │ shelf · middlewares · rotas      │
+                                      │ Postgres (migrations, seed)      │
+                                      └──────────────────────────────────┘
 ```
+
+O app fala com o servidor pelo `HttpApiClient`. O simulador em memória (`MockApiClient`) fica
+para os testes e para rodar sem servidor (`--dart-define=USE_MOCK_API=true`): os dois são
+**Strategies** do mesmo protocolo `ApiClient`, escolhidas só em `app/app_dependencies.dart`
+(endereço em `app/api_config.dart`).
 
 ## Fluxo de uma cena
 
@@ -83,7 +94,72 @@ flowchart LR
 | Home | `GET /me`, `/categories`, `/promotions`, `/products`, `POST /auth/logout` | → Detail, Order, Login |
 | Product Detail | `GET /products/{id}` | ← voltar, → Order |
 | Order | `POST /orders/quote`, `POST /orders` | ← voltar, → Tracking |
-| Order Tracking | `GET /orders/{id}` | → Home |
+| Order Tracking | `GET /orders/{id}`, `POST /demo/orders/{id}/advance` (Simulado) | → Home |
+
+## Contrato da API — `packages/api_contract`
+
+Pacote **Dart puro** (sem Flutter) com o contrato único e o validador:
+
+| Arquivo | Papel |
+|---|---|
+| `openapi.yaml` | Contrato OpenAPI 3.0.3, versão 1.0.0: rotas, formatos, erros. **Fonte única** |
+| `lib/src/contract.dart` | `ContractDocument`: carrega o YAML, resolve `$ref` e acha a rota por método e caminho |
+| `lib/src/response_validator.dart` | `ResponseValidator`: confere status, campos obrigatórios, tipos, enum, `null`, R$ com 2 casas e datas UTC; aponta `ROTA · campo · esperado X, veio Y` |
+
+Ele fica num pacote próprio porque é usado por dois lados que não podem depender um do outro:
+o `packages/core` (Flutter) e o servidor `server/` (Dart puro, princípio I). Entra só como
+`dev_dependency`: o app em produção não carrega o YAML.
+
+A **mesma bateria** (`packages/api_contract/lib/src/contract_suite.dart`, Dart puro) roda contra:
+
+- o simulador em memória (`packages/core/test/contract/mock_contract_test.dart`, sempre);
+- o handler do servidor com o banco `coffee_test` (`server/test/contract/server_contract_test.dart`,
+  pulado sem Postgres);
+- o servidor de pé, por HTTP (`packages/core/test/contract/server_contract_test.dart`, só com
+  `CONTRACT_BASE_URL`).
+
+### Contrato primeiro, em fatias
+
+O contrato cresce a cada onda (`specs/ONDAS.md`, regra 2). Em cada onda, as rotas, os erros e
+os dados de demonstração das specs da onda entram **primeiro no `openapi.yaml`**, depois no
+servidor, depois no app. Toda mudança entra em `docs/API_CHANGELOG.md` com a regra de versão
+(MINOR acrescenta, MAJOR muda ou remove, PATCH só texto).
+
+## Servidor de demonstração — `server/`
+
+Programa Dart separado do app (princípio V), que só depende de `api_contract` nos testes.
+
+| Camada | Onde | Papel |
+|---|---|---|
+| Entrada | `bin/server.dart`, `migrate.dart`, `reset.dart` | lê a configuração, conecta (5 tentativas), migra, aplica o seed e sobe |
+| Configuração | `lib/src/config.dart` | variáveis de ambiente e `server/.env`; valor inválido cita a variável sem mostrar segredos |
+| Banco | `lib/src/db/database.dart` | pool do `postgres` 3, só `Sql.named` com parâmetros, `statement_timeout` de 5 s, banco fora → `503` |
+| HTTP | `lib/src/http/` | middlewares (abaixo) e o envelope de erro |
+| Rotas | `auth/`, `catalog/`, `orders/`, `health/`, `demo/` | uma classe por grupo; validação central em `validation/validator.dart` antes do banco |
+| Seed | `seed/seed_base.dart` | dados de demonstração e o reset numa transação |
+
+Ordem dos middlewares (`buildHandler` em `lib/server.dart`): log seguro (sem corpo, senha ou
+token) → erro (`500` sem detalhes; `503` com banco fora) → CORS (`localhost`/`127.0.0.1` e rede local) →
+`X-Contract-Version` → atraso de demonstração → corpo até 64 KB (`413`) → só JSON (`415`) →
+sessão (`401`, tentativa negada vai para o log) → rotas (`404`/`405`).
+
+Regras de segurança: senha com bcrypt; token aleatório de 32 bytes guardado só como SHA-256, com
+validade; limite de 5 tentativas por e-mail digitado (exista a conta ou não, com bcrypt contra um
+hash falso para o tempo ser igual); pedido idempotente (chave e pedido na mesma transação, com
+trava); avanço de status com `SELECT … FOR UPDATE`; busca com `ILIKE … ESCAPE` (curingas viram
+texto).
+
+## Inter telas: loading e erros no app (spec 004)
+
+As ViewModels que falam com o servidor usam o mixin `InterScreenController`
+(`lib/app/inter_screens/`): `runBlocking` mostra o loading do café fumegante com a frase do fluxo
+(só depois de 300 ms, por no mínimo 600 ms) e `runCompact` mostra a versão compacta numa área. Os
+erros passam pelo `ErrorCatalog`: sem internet, fora do ar, não encontrado e erro inesperado viram
+tela inteira (o `InterScreenHost` as mostra por cima da cena, com as telas da 003), uma por vez e
+pela prioridade; erros de campo e avisos voltam para a cena. "Tentar novamente" repete a última
+ação, e a troca de conteúdo acontece quando o café cobre a tela. O envio do pedido só repete por
+toque e com a mesma chave de idempotência. A abertura do app (Launch) não apaga a sessão quando o
+servidor está fora do ar. Detalhes: [INTER_TELAS.md](INTER_TELAS.md).
 
 ## Sessão ("chave salva") e a tela invisível
 
@@ -123,6 +199,8 @@ verifica se a chave existe e se o token ainda vale (`GET /me`).
 ## Testes
 
 ```bash
-flutter test                         # cenas: Launch, Login, Home, Order
-cd packages/core && flutter test     # contrato do servidor mockado
+flutter test                           # cenas: Launch, Login, Home, Order, servidor fora do ar
+cd packages/core && flutter test       # repositórios, HttpApiClient e a bateria contra o simulador
+cd packages/api_contract && dart test  # o próprio validador do contrato
+cd server && dart test                 # servidor: unidade, integração e a bateria contra o handler
 ```

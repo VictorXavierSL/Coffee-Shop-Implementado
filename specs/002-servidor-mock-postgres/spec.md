@@ -6,6 +6,8 @@
 
 **Status**: Draft
 
+**Onda**: 1 (base) e fatias em todas — ver [ONDAS.md](../ONDAS.md)
+
 **Input**: User description: "Ele possui um back-end com uma API mock, atualmente servindo apenas
 de demonstração, contendo dados já criados para teste e um banco de dados simples Postgres.
 Mock separado do app com o Postgres e adicionar as instruções para rodar ele. Caso a API caia em
@@ -117,7 +119,8 @@ usando o simulador em memória que segue o mesmo contrato.
   reinícios.
 - **FR-003**: O servidor MUST criar automaticamente os dados de demonstração (seed) na primeira
   execução: usuários de demonstração, categorias, produtos, promoções, avaliações e histórico
-  de pedidos, todos localizados em Palmas-TO, com a loja na Praça dos Girassóis.
+  de pedidos, todos localizados em Palmas-TO, com a loja na Praça dos Girassóis. (005) O seed
+  MUST trazer também as contas de demonstração do Google (Bia Google) e da Apple (Caio Apple).
 - **FR-004**: O servidor MUST oferecer um comando para restaurar o banco ao estado de
   demonstração.
 - **FR-005**: O servidor MUST responder todas as rotas já documentadas em `docs/API.md` com os
@@ -136,9 +139,52 @@ usando o simulador em memória que segue o mesmo contrato.
 - **FR-011**: O README MUST conter instruções passo a passo para subir o banco, aplicar os dados
   de demonstração, iniciar o servidor, apontar o app para ele e restaurar os dados.
 - **FR-012**: Requisições de leitura MUST NOT alterar dados. O avanço de status do pedido, hoje
-  feito por uma leitura, MUST passar para uma operação explícita documentada.
+  feito por uma leitura, MUST passar para uma operação explícita documentada. (016) O avanço
+  MUST percorrer as 5 etapas do detalhamento do pedido (ou as 3 da retirada); o servidor MUST
+  ter também as operações de demonstração do entregador, a confirmação dupla com os prazos de
+  1 hora (encurtáveis no modo de demonstração), o cancelamento com estorno e a fila de análise
+  humana da 016 (FR-021 a FR-028). (017) O servidor MUST também aceitar o cancelamento pelo
+  cliente nas etapas permitidas, calcular o reembolso pela tabela da 017 (FR-006), confirmar com o
+  banco simulado e fazer o estorno quando o cliente o solicitar. (018) O servidor MUST gerar o
+  comprovante e emitir a NFC-e simulada na aprovação do pagamento (modelo, sem SEFAZ, atrás de
+  uma interface trocável), uma por pedido, e cancelá-la quando o pedido for cancelado ou
+  estornado. (019) O servidor MUST guardar as avaliações de pedido, aceitar avaliação de café só
+  de quem o recebeu, limitar comentários a 250 caracteres, e o seed MUST ligar as avaliações de
+  demonstração a pedidos recebidos. (020) O servidor MUST criar e guardar as notificações da
+  020 (FR-004) a cada evento, incluindo o aviso de Pix 2 minutos antes de expirar, sem gerar
+  notificação das marcações do entregador escondidas do cliente, e apagar as de mais de 30 dias.
+  (021) O servidor MUST guardar os textos legais versionados e os aceites, exigir novo aceite a
+  cada versão, gerar o arquivo de exportação sem segredos e excluir a conta em uma única operação
+  (apaga os dados pessoais e anonimiza pedidos, notas e avaliações); o seed MUST trazer as contas
+  de demonstração com o aceite atual.
+  (022) O servidor MUST guardar promoções, cupons e cupons da conta, calcular e revalidar o
+  desconto, dar o cupom de boas-vindas a cada conta nova e devolver o cupom no cancelamento; o
+  seed MUST trazer os cupons de demonstração da 022 (FR-013). (023) O servidor MUST guardar as
+  opções e adicionais de cada café, calcular o preço do item com a personalização e recusar
+  personalizações inválidas; o seed MUST trazer cafés com e sem leite. (024–027) O servidor MUST
+  checar o papel ADM em toda rota de ADM, manter o registro de ações só de acréscimo, guardar
+  custos, taxas configuráveis, situação das contas e moderação das avaliações, calcular os índices
+  e o dashboard e medir o status dos serviços; o seed MUST trazer a conta `admin`, custos e
+  pedidos de 30 dias em alguns bairros. (028) O servidor MUST controlar as entregas (pegar atômico,
+  limite de 3, designação), validar e guardar as posições por até 24 h depois da entrega, aplicar
+  as marcações do entregador às regras da 016 e da 025, e o seed MUST trazer a conta `entregador`.
+  (029) O servidor MUST guardar as conversas por 6 meses depois do encerramento do pedido e
+  apagá-las depois, anonimizar as mensagens de conta excluída e recusar mensagens fora da janela.
+  (030) O servidor MUST guardar a situação "em análise", recusar o login e as chamadas de perfis em
+  análise ou bloqueados, e o seed MUST trazer `cliente_analise` e `cliente_bloqueado`.
 - **FR-013**: Configurações sensíveis (senha do banco etc.) MUST vir de variáveis de ambiente,
   com um arquivo de exemplo versionado e o arquivo real fora do versionamento.
+- **FR-014** (segurança de texto — **verificar no `/speckit-plan`**, pedido do usuário em
+  2026-12-02): Todo texto recebido pelo servidor, em qualquer rota, MUST ser tratado como **dado
+  não confiável**: validado no servidor (tamanho máximo, formato e caracteres permitidos; a
+  validação do app só ajuda o cliente e nunca substitui a do servidor) e MUST NOT ser
+  interpretado como comando em nenhuma camada. O plano MUST mostrar como a feature se protege de
+  **injeção de SQL** (consultas ao banco sempre parametrizadas, nunca montadas juntando texto),
+  além de: limite de tamanho do corpo da requisição, validação central dos campos antes de
+  chegar ao banco, codificação dos textos na saída, logs sem senhas nem dados de cartão e com
+  quebras de linha neutralizadas (contra falsificação de log), e quais testes com textos
+  maliciosos (ex.: `' OR '1'='1`, `<script>alert(1)</script>`, quebras de linha, caracteres de
+  controle e textos gigantes) entram na esteira (009).
 
 ### Key Entities
 
@@ -168,7 +214,8 @@ usando o simulador em memória que segue o mesmo contrato.
 ## Assumptions
 
 - Conforme a constitution (princípio V), o servidor é escrito em Dart (shelf) com Postgres, e o
-  banco roda via Docker Compose. Os detalhes ficam para o `/speckit-plan`.
+  banco roda localmente (instalado ou portátil); ~~via Docker Compose~~ → Docker Compose fica só
+  como sugestão no README (constitution 1.7.1). Os detalhes ficam para o `/speckit-plan`.
 - O simulador em memória (`MockApiClient`) continua em `packages/core`, só para testes.
 - Não há requisito de hospedagem em nuvem; tudo roda localmente.
 - O endereço do Figma ("Jl. Kpg Sutoyo") é substituído por endereços simulados em Palmas-TO, e o

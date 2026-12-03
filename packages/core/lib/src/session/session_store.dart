@@ -2,8 +2,9 @@ import '../models/models.dart';
 
 /// Guarda a sessão do usuário logado.
 ///
-/// Contrato (interface) para poder trocar a implementação: em memória hoje,
-/// `shared_preferences` / `flutter_secure_storage` num app de produção.
+/// Contrato (interface) para poder trocar a implementação. Na onda 1 o token fica
+/// **só em memória** (nada em `localStorage` na web — research R11 L4 da 001); a forma
+/// de guardar a "conta lembrada" é decidida na 005.
 abstract interface class SessionStore {
   String? get token;
   User? get user;
@@ -42,7 +43,7 @@ class InMemorySessionStore implements SessionStore {
   @override
   void updateUser(User user) {
     final current = _session;
-    if (current != null) _storage[sessionKey] = Session(token: current.token, user: user);
+    if (current != null) _storage[sessionKey] = current.copyWith(user: user);
   }
 
   @override

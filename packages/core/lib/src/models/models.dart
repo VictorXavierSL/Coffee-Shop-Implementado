@@ -1,9 +1,25 @@
 import 'package:flutter/foundation.dart';
 
 /// Modelos de domínio. Cada um sabe se construir a partir do JSON da API
-/// (`fromJson`) — o formato está documentado em `docs/API.md`.
+/// (`fromJson`) — o formato está no contrato (`packages/api_contract/openapi.yaml`).
+///
+/// Leitura tolerante: campos desconhecidos são ignorados e valores novos de enum caem
+/// num padrão, para o app não quebrar quando o contrato ganhar algo compatível.
 
 typedef Json = Map<String, dynamic>;
+
+/// Papel da conta. Rotas por papel chegam na onda 7 (024).
+enum UserRole {
+  cliente('cliente'),
+  adm('adm'),
+  entregador('entregador');
+
+  const UserRole(this.apiValue);
+  final String apiValue;
+
+  static UserRole fromApi(String? value) =>
+      values.firstWhere((r) => r.apiValue == value, orElse: () => cliente);
+}
 
 @immutable
 class User {
@@ -12,24 +28,54 @@ class User {
     required this.name,
     required this.email,
     required this.memberSince,
+    this.username = '',
+    this.role = UserRole.cliente,
     this.avatarUrl,
     this.address,
+    this.provider = AuthProvider.password,
+    this.emailConfirmed = true,
+    this.termsAccepted = true,
+    this.deliveryAddress,
   });
 
   final String id;
   final String name;
   final String email;
+
+  /// Nome de usuário (login por usuário chega na 005).
+  final String username;
+  final UserRole role;
   final String? avatarUrl;
   final DateTime memberSince;
   final Address? address;
+
+  /// Como a conta entra (005): senha, Google ou Apple.
+  final AuthProvider provider;
+  final bool emailConfirmed;
+
+  /// Aceitou as versões vigentes dos Termos e da Política (021-A)? Ausente = `true` (onda 1).
+  final bool termsAccepted;
+
+  /// Endereço de entrega estruturado (014-A); `null` = precisa cadastrar.
+  final DeliveryAddress? deliveryAddress;
+
+  bool get hasAddress => deliveryAddress != null;
 
   factory User.fromJson(Json json) => User(
         id: json['id'] as String,
         name: json['name'] as String,
         email: json['email'] as String,
+        username: json['username'] as String? ?? '',
+        role: UserRole.fromApi(json['role'] as String?),
         avatarUrl: json['avatarUrl'] as String?,
         memberSince: DateTime.parse(json['memberSince'] as String),
         address: json['address'] == null ? null : Address.fromJson(json['address'] as Json),
+        provider: AuthProvider.fromApi(json['provider'] as String?),
+        emailConfirmed: json['emailConfirmed'] as bool? ?? true,
+        termsAccepted: json['termsAccepted'] as bool? ?? true,
+        deliveryAddress: json['deliveryAddress'] is Map
+            ? DeliveryAddress.fromJson((json['deliveryAddress'] as Map).cast<String, dynamic>())
+            : null,
       );
 }
 
@@ -37,10 +83,10 @@ class User {
 class Address {
   const Address({required this.title, required this.line, this.note});
 
-  /// Ex.: "Jl. Kpg Sutoyo".
+  /// Ex.: "Casa".
   final String title;
 
-  /// Ex.: "Kpg. Sutoyo No. 620, Bilzen, Tanjungbalai."
+  /// Ex.: "Quadra 104 Norte, Alameda 5, Lote 10, Plano Diretor Norte, Palmas-TO".
   final String line;
   final String? note;
 
@@ -57,10 +103,21 @@ class Address {
 
 @immutable
 class Session {
-  const Session({required this.token, required this.user});
+  const Session({required this.token, required this.user, this.expiresAt});
 
   final String token;
   final User user;
+
+  /// Validade do token (contrato 1.0.0); depois dela o servidor responde `401`.
+  final DateTime? expiresAt;
+
+  factory Session.fromJson(Json json) => Session(
+        token: json['token'] as String,
+        user: User.fromJson(json['user'] as Json),
+        expiresAt: json['expiresAt'] == null ? null : DateTime.parse(json['expiresAt'] as String),
+      );
+
+  Session copyWith({User? user}) => Session(token: token, user: user ?? this.user, expiresAt: expiresAt);
 }
 
 @immutable
@@ -164,6 +221,22 @@ enum DeliveryType {
 
   static DeliveryType fromApi(String value) =>
       values.firstWhere((t) => t.apiValue == value, orElse: () => deliver);
+}
+
+/// Formas de pagamento do contrato 1.0.0 — sempre pagas no app, sem dinheiro (007).
+enum PaymentMethod {
+  pix('pix', 'Pix'),
+  credit('credit', 'Cartão de crédito'),
+  debit('debit', 'Cartão de débito');
+
+  const PaymentMethod(this.apiValue, this.label);
+  final String apiValue;
+
+  /// Nome exibido na tela.
+  final String label;
+
+  static PaymentMethod fromApi(String? value) =>
+      values.firstWhere((m) => m.apiValue == value, orElse: () => pix);
 }
 
 enum OrderStatus {
@@ -290,7 +363,7 @@ class Order {
   final Address? address;
   final List<OrderLine> items;
   final PriceSummary summary;
-  final String paymentMethod;
+  final PaymentMethod paymentMethod;
   final DateTime createdAt;
   final int estimatedMinutes;
   final Courier? courier;
@@ -302,9 +375,228 @@ class Order {
         address: json['address'] == null ? null : Address.fromJson(json['address'] as Json),
         items: (json['items'] as List).cast<Json>().map(OrderLine.fromJson).toList(),
         summary: PriceSummary.fromJson(json['summary'] as Json),
-        paymentMethod: json['paymentMethod'] as String,
+        paymentMethod: PaymentMethod.fromApi(json['paymentMethod'] as String?),
         createdAt: DateTime.parse(json['createdAt'] as String),
         estimatedMinutes: json['estimatedMinutes'] as int,
         courier: json['courier'] == null ? null : Courier.fromJson(json['courier'] as Json),
+      );
+}
+
+// ---------------------------------------------------------------------------------- onda 2
+
+/// Como a conta entra (005).
+enum AuthProvider {
+  password('password'),
+  google('google'),
+  apple('apple');
+
+  const AuthProvider(this.apiValue);
+  final String apiValue;
+
+  static AuthProvider fromApi(String? value) =>
+      values.firstWhere((p) => p.apiValue == value, orElse: () => password);
+}
+
+/// Resposta do login, do cadastro, do Google/Apple e do `resume` (005): sessão + lembrete.
+@immutable
+class AuthResult {
+  const AuthResult({required this.session, this.rememberToken, this.emailConfirmation});
+
+  final Session session;
+
+  /// Lembrete do aparelho quando pedido no corpo (`"remember": "body"`, celular). Na web vem no
+  /// cookie `cs_remember` e fica `null` aqui.
+  final String? rememberToken;
+
+  /// Só no cadastro: `auto_approved` (simulado, 005 R4).
+  final String? emailConfirmation;
+
+  factory AuthResult.fromJson(Json json) => AuthResult(
+        session: Session.fromJson(json),
+        rememberToken: json['rememberToken'] as String?,
+        emailConfirmation: json['emailConfirmation'] as String?,
+      );
+}
+
+/// A conta lembrada neste aparelho (boas-vindas, 005 US5).
+@immutable
+class RememberedAccount {
+  const RememberedAccount({
+    required this.name,
+    required this.initials,
+    required this.loginHint,
+    required this.provider,
+    required this.sessionActive,
+    this.avatarUrl,
+  });
+
+  final String name;
+  final String? avatarUrl;
+  final String initials;
+
+  /// O que a pessoa digitou no login (e-mail ou usuário).
+  final String loginHint;
+  final AuthProvider provider;
+
+  /// A sessão ainda vale: "Entrar" basta; senão a tela de senha (ou o provedor).
+  final bool sessionActive;
+
+  factory RememberedAccount.fromJson(Json json) => RememberedAccount(
+        name: json['name'] as String,
+        avatarUrl: json['avatarUrl'] as String?,
+        initials: json['initials'] as String? ?? '?',
+        loginHint: json['loginHint'] as String? ?? '',
+        provider: AuthProvider.fromApi(json['provider'] as String?),
+        sessionActive: json['sessionActive'] as bool? ?? false,
+      );
+}
+
+/// Tipo de documento legal (021-A).
+enum LegalType {
+  terms('terms'),
+  privacy('privacy'),
+  credits('credits');
+
+  const LegalType(this.apiValue);
+  final String apiValue;
+
+  static LegalType fromApi(String? value) => values.firstWhere((t) => t.apiValue == value, orElse: () => terms);
+}
+
+@immutable
+class LegalDocument {
+  const LegalDocument({
+    required this.type,
+    required this.version,
+    required this.title,
+    required this.body,
+    required this.effectiveAt,
+    this.changesSummary,
+  });
+
+  final LegalType type;
+  final String version;
+  final String title;
+
+  /// Texto puro (o app mostra como texto, nunca como HTML).
+  final String body;
+  final DateTime effectiveAt;
+
+  /// Resumo do que mudou (versão nova, 021-A US2).
+  final String? changesSummary;
+
+  factory LegalDocument.fromJson(Json json) => LegalDocument(
+        type: LegalType.fromApi(json['type'] as String?),
+        version: json['version'] as String,
+        title: json['title'] as String,
+        body: json['body'] as String,
+        effectiveAt: DateTime.parse(json['effectiveAt'] as String),
+        changesSummary: json['changesSummary'] as String?,
+      );
+}
+
+/// Versões vigentes dos Termos e da Política (para aceitar).
+@immutable
+class LegalVersions {
+  const LegalVersions({required this.terms, required this.privacy});
+  final String terms;
+  final String privacy;
+
+  Json toJson() => {'termsVersion': terms, 'privacyVersion': privacy};
+
+  factory LegalVersions.fromJson(Json json) => LegalVersions(
+        terms: (json['terms'] as Map)['version'] as String,
+        privacy: (json['privacy'] as Map)['version'] as String,
+      );
+
+  /// A partir de `details` de `409 terms_outdated` / `403 terms_acceptance_required`.
+  static LegalVersions? fromDetails(Json? details) {
+    final t = details?['termsVersion'];
+    final p = details?['privacyVersion'];
+    return t is String && p is String ? LegalVersions(terms: t, privacy: p) : null;
+  }
+}
+
+/// Endereço de entrega (014-A). Só Palmas-TO.
+@immutable
+class DeliveryAddress {
+  const DeliveryAddress({
+    required this.cep,
+    required this.street,
+    required this.district,
+    required this.block,
+    required this.lot,
+    required this.formatted,
+    this.complement,
+    this.reference,
+    this.city = 'Palmas',
+    this.state = 'TO',
+    this.pointConfirmed = false,
+  });
+
+  /// 8 dígitos, sem hífen.
+  final String cep;
+  final String street;
+  final String district;
+  final String block;
+  final String lot;
+  final String? complement;
+  final String? reference;
+  final String city;
+  final String state;
+
+  /// O ponto no mapa foi confirmado (014-B)? Na 014-A fica `false` (`pending`).
+  final bool pointConfirmed;
+
+  /// "Quadra 104 Norte, Alameda 5, Lote 10, Plano Diretor Norte, Palmas-TO".
+  final String formatted;
+
+  /// CEP com hífen: `77006-002`.
+  String get cepLabel => cep.length == 8 ? '${cep.substring(0, 5)}-${cep.substring(5)}' : cep;
+
+  factory DeliveryAddress.fromJson(Json json) => DeliveryAddress(
+        cep: json['cep'] as String,
+        street: json['street'] as String,
+        district: json['district'] as String,
+        block: json['block'] as String,
+        lot: json['lot'] as String,
+        complement: json['complement'] as String?,
+        reference: json['reference'] as String?,
+        city: json['city'] as String? ?? 'Palmas',
+        state: json['state'] as String? ?? 'TO',
+        pointConfirmed: json['pointStatus'] == 'confirmed',
+        formatted: json['formatted'] as String? ?? '',
+      );
+
+  Json toRequestJson() => {
+        'cep': cep,
+        'street': street,
+        'district': district,
+        'block': block,
+        'lot': lot,
+        if (complement != null && complement!.isNotEmpty) 'complement': complement,
+        if (reference != null && reference!.isNotEmpty) 'reference': reference,
+      };
+}
+
+/// Resultado de `GET /cep/{cep}` (014-A).
+@immutable
+class CepResult {
+  const CepResult({required this.cep, this.street, this.district, this.fromFallback = false});
+
+  final String cep;
+
+  /// Rua e setor do serviço de CEP; `null` = a pessoa digita (CEP geral ou plano B).
+  final String? street;
+  final String? district;
+
+  /// O serviço de CEP não respondeu e o servidor usou a faixa de Palmas (plano B).
+  final bool fromFallback;
+
+  factory CepResult.fromJson(Json json) => CepResult(
+        cep: json['cep'] as String,
+        street: json['street'] as String?,
+        district: json['district'] as String?,
+        fromFallback: json['source'] == 'fallback',
       );
 }

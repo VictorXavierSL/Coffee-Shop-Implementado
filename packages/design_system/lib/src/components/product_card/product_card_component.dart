@@ -34,7 +34,7 @@ class ProductCardComponent extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     ProductImage(source: viewModel.imageSource, semanticLabel: viewModel.title),
-                    Positioned(top: 0, right: 0, child: RatingLabel.badge(rating: viewModel.rating)),
+                    Positioned(top: 0, left: 0, child: RatingLabel.badge(rating: viewModel.rating)),
                   ],
                 ),
               ),

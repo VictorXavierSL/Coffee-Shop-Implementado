@@ -7,13 +7,17 @@ abstract interface class OrderServer {
   /// `POST /orders/quote`
   Future<PriceSummary> quote({required DeliveryType deliveryType, required List<CartItem> items});
 
-  /// `POST /orders`
+  /// `POST /orders` — a mesma [idempotencyKey] em toda repetição da mesma tentativa.
   Future<Order> place({
     required DeliveryType deliveryType,
     required List<CartItem> items,
-    required String paymentMethod,
+    required PaymentMethod paymentMethod,
+    required String idempotencyKey,
     Address? address,
   });
+
+  /// Chave nova para uma tentativa de compra.
+  String newIdempotencyKey();
 }
 
 class DefaultOrderServer implements OrderServer {
@@ -37,14 +41,19 @@ class DefaultOrderServer implements OrderServer {
   Future<Order> place({
     required DeliveryType deliveryType,
     required List<CartItem> items,
-    required String paymentMethod,
+    required PaymentMethod paymentMethod,
+    required String idempotencyKey,
     Address? address,
   }) {
     return _orders.place(
       deliveryType: deliveryType,
       items: items,
       paymentMethod: paymentMethod,
+      idempotencyKey: idempotencyKey,
       address: address,
     );
   }
+
+  @override
+  String newIdempotencyKey() => OrderRepository.newIdempotencyKey();
 }

@@ -27,14 +27,18 @@ class OnboardingView extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   stops: const [0.45, 0.62],
-                  colors: [AppColors.greyDarkActive.withValues(alpha: 0), AppColors.greyDarkActive],
+                  colors: [
+                    AppColors.greyDarkActive.withValues(alpha: 0),
+                    AppColors.greyDarkActive
+                  ],
                 ),
               ),
             ),
           ),
           SafeArea(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.lg),
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.lg),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
@@ -47,7 +51,8 @@ class OnboardingView extends StatelessWidget {
                   Text(
                     viewModel.message,
                     textAlign: TextAlign.center,
-                    style: AppTypography.body.copyWith(color: c.textSecondary, letterSpacing: 0.14),
+                    style: AppTypography.body
+                        .copyWith(color: c.textSecondary, letterSpacing: 0.14),
                   ),
                   const SizedBox(height: AppSpacing.xl),
                   ActionButtonComponent(viewModel: viewModel.startButton),

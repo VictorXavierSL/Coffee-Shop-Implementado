@@ -1,0 +1,178 @@
+import 'package:core/core.dart';
+import 'package:design_system/design_system.dart';
+import 'package:flutter/foundation.dart';
+
+import 'inter_screen_priority.dart';
+import 'inter_screen_texts.dart';
+
+/// Uma linha do catálogo (spec 004, data-model: InterScreenSpec).
+@immutable
+class InterScreenSpec {
+  const InterScreenSpec({
+    required this.code,
+    required this.kind,
+    required this.title,
+    this.message,
+    this.animationId,
+    this.action = InterScreenAction.none,
+  });
+
+  /// Código do contrato ou situação do app (`timeout`, `network_error`, `no_internet`).
+  final String code;
+  final InterScreenKind kind;
+  final StateAnimationId? animationId;
+  final String title;
+  final String? message;
+  final InterScreenAction action;
+
+  int get priority => kind.priority;
+
+  InterScreenSpec copyWith(
+          {String? title, String? message, InterScreenAction? action}) =>
+      InterScreenSpec(
+        code: code,
+        kind: kind,
+        animationId: animationId,
+        title: title ?? this.title,
+        message: message ?? this.message,
+        action: action ?? this.action,
+      );
+}
+
+/// Catálogo de erros previstos das ondas 1 e 2 (spec 004 FR-005, FR-006 e research B6).
+///
+/// As linhas das outras specs (005…030) entram nas ondas delas, com o mesmo mecanismo.
+abstract final class ErrorCatalog {
+  static const noInternet = InterScreenSpec(
+    code: 'no_internet',
+    kind: InterScreenKind.noInternet,
+    animationId: StateAnimationId.noInternet,
+    title: InterScreenTexts.noInternetTitle,
+    message: InterScreenTexts.noInternetMessage,
+    action: InterScreenAction.retry,
+  );
+
+  static InterScreenSpec _serverDown(String code) => InterScreenSpec(
+        code: code,
+        kind: InterScreenKind.serverDown,
+        animationId: StateAnimationId.serverDown,
+        title: InterScreenTexts.serverDownTitle,
+        message: InterScreenTexts.serverDownMessage,
+        action: InterScreenAction.retry,
+      );
+
+  static InterScreenSpec _unexpected(String code,
+          {InterScreenAction action = InterScreenAction.retry}) =>
+      InterScreenSpec(
+        code: code,
+        kind: InterScreenKind.unexpectedError,
+        animationId: StateAnimationId.coffeeSpilled,
+        title: InterScreenTexts.unexpectedTitle,
+        message: InterScreenTexts.unexpectedMessage,
+        action: action,
+      );
+
+  static InterScreenSpec _field(
+          String code, InterScreenKind kind, String title) =>
+      InterScreenSpec(code: code, kind: kind, title: title);
+
+  /// Erro não previsto → café derramado com "Tentar novamente".
+  static final unexpectedError = _unexpected('unexpected_error');
+
+  /// Código → linha. Todo código de erro do contrato 1.0.0 tem entrada (FR-006, testado).
+  static final Map<String, InterScreenSpec> entries = {
+    'no_internet': noInternet,
+    'network_error': _serverDown('network_error'),
+    'timeout': _serverDown('timeout'),
+    'service_unavailable': _serverDown('service_unavailable'),
+    'unauthorized': _field('unauthorized', InterScreenKind.sessionExpired,
+            InterScreenTexts.sessionExpired)
+        .copyWith(action: InterScreenAction.goLogin),
+    'invalid_credentials': _field('invalid_credentials',
+        InterScreenKind.fieldError, InterScreenTexts.invalidCredentials),
+    'account_locked': _field('account_locked', InterScreenKind.fieldError,
+        InterScreenTexts.accountLocked(null)),
+    'validation_error': _field('validation_error', InterScreenKind.fieldError,
+        InterScreenTexts.validation),
+    'product_not_found': const InterScreenSpec(
+      code: 'product_not_found',
+      kind: InterScreenKind.unavailable,
+      animationId: StateAnimationId.cupEmpty,
+      title: InterScreenTexts.productUnavailable,
+      message: InterScreenTexts.productUnavailableMessage,
+      action: InterScreenAction.goMenu,
+    ),
+    'product_unavailable': const InterScreenSpec(
+      code: 'product_unavailable',
+      kind: InterScreenKind.unavailable,
+      animationId: StateAnimationId.cupEmpty,
+      title: InterScreenTexts.productUnavailable,
+      message: InterScreenTexts.productUnavailableMessage,
+      action: InterScreenAction.goMenu,
+    ),
+    'not_found': const InterScreenSpec(
+      code: 'not_found',
+      kind: InterScreenKind.notFound,
+      animationId: StateAnimationId.cupEmpty,
+      title: InterScreenTexts.pageNotFound,
+      message: InterScreenTexts.notFoundMessage,
+      action: InterScreenAction.goHome,
+    ),
+    'order_not_found': const InterScreenSpec(
+      code: 'order_not_found',
+      kind: InterScreenKind.notFound,
+      animationId: StateAnimationId.cupEmpty,
+      title: InterScreenTexts.orderNotFound,
+      message: InterScreenTexts.notFoundMessage,
+      action: InterScreenAction.goHome,
+    ),
+    'empty_cart': _field('empty_cart', InterScreenKind.inlineMessage,
+            InterScreenTexts.emptyCart)
+        .copyWith(action: InterScreenAction.goMenu),
+    'invalid_item': _field('invalid_item', InterScreenKind.inlineMessage,
+        InterScreenTexts.invalidItem),
+    'invalid_size': _field('invalid_size', InterScreenKind.inlineMessage,
+        InterScreenTexts.invalidItem),
+    'address_required': _field('address_required',
+        InterScreenKind.inlineMessage, InterScreenTexts.addressRequired),
+    'invalid_payment_method': _field('invalid_payment_method',
+        InterScreenKind.inlineMessage, InterScreenTexts.invalidPaymentMethod),
+    'demo_disabled': _field('demo_disabled', InterScreenKind.inlineMessage,
+        InterScreenTexts.demoDisabled),
+    'internal_error': _unexpected('internal_error'),
+    'method_not_allowed': _unexpected('method_not_allowed'),
+    'payload_too_large': _unexpected('payload_too_large'),
+    'unsupported_media_type': _unexpected('unsupported_media_type'),
+    'idempotency_key_reused':
+        _unexpected('idempotency_key_reused', action: InterScreenAction.goCart),
+    // Onda 2 (005, 021-A, 014-A): erros de formulário ficam na cena; sessão e termos abrem a
+    // tela por cima (InterScreenEnvironment.reauthenticate / acceptTerms).
+    'too_many_attempts': _field('too_many_attempts', InterScreenKind.fieldError, InterScreenTexts.accountLocked(null)),
+    'email_taken': _field('email_taken', InterScreenKind.fieldError, InterScreenTexts.emailTaken),
+    'username_taken': _field('username_taken', InterScreenKind.fieldError, InterScreenTexts.usernameTaken),
+    'terms_outdated': _field('terms_outdated', InterScreenKind.inlineMessage, InterScreenTexts.termsOutdated),
+    'terms_acceptance_required': _field(
+            'terms_acceptance_required', InterScreenKind.sessionExpired, InterScreenTexts.termsRequired)
+        .copyWith(action: InterScreenAction.goLogin),
+    'invalid_grant': _field('invalid_grant', InterScreenKind.fieldError, InterScreenTexts.invalidGrant),
+    'remembered_not_found':
+        _field('remembered_not_found', InterScreenKind.inlineMessage, InterScreenTexts.rememberedNotFound),
+    'session_expired': _field('session_expired', InterScreenKind.fieldError, InterScreenTexts.sessionEnded),
+    'invalid_code': _field('invalid_code', InterScreenKind.fieldError, InterScreenTexts.invalidCode),
+    'cep_not_found': _field('cep_not_found', InterScreenKind.fieldError, InterScreenTexts.cepNotFound),
+    'invalid_cep': _field('invalid_cep', InterScreenKind.fieldError, InterScreenTexts.invalidCep),
+    'outside_service_area':
+        _field('outside_service_area', InterScreenKind.fieldError, InterScreenTexts.outsideServiceArea),
+  };
+
+  /// A linha do erro. `5xx` sem código conhecido → fora do ar; desconhecido → erro inesperado.
+  static InterScreenSpec resolve(ApiException error) {
+    if (error.code == 'account_locked' || error.code == 'too_many_attempts') {
+      return entries[error.code]!.copyWith(title: InterScreenTexts.accountLocked(error.retryAfterSeconds));
+    }
+    final entry = entries[error.code];
+    if (entry != null) return entry;
+    if (error.isServerDown) return _serverDown(error.code);
+    return unexpectedError;
+  }
+}

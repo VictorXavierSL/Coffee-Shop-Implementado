@@ -6,6 +6,10 @@
 
 **Status**: Draft
 
+**Onda**: 3 — ver [ONDAS.md](../ONDAS.md)
+
+**Padrão visual**: prévia 04, grupo 2 (catálogo) — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Tela de início com os produtos evidentes, semelhante ao modelo do
 Figma. Cada produto, ao clicar, terá os índices de amargor, tipo de grão e ml; o grão terá o nome
 e o desenho do saco de grão (mostrando índices como amargor e doçura, só a ideia). O método será
@@ -14,6 +18,16 @@ avaliação. No final da página haverá um índice de estrelas para reviews de 
 favoritos. Ao abrir o app, aparece um popup aleatório com uma indicação do dia baseada nos
 últimos pedidos e, caso não haja dados, exibe o mais consumido. Ml: manter os tamanhos padrão,
 apenas trocar de um para outro."
+
+## Clarifications
+
+### Session 2026-12-02 (spec 019)
+
+- Q: Quem pode avaliar um café? → A: **Só quem comprou** (recebeu o café em algum pedido), pela
+  tela de avaliação do pedido da 019. Substitui "qualquer cliente avalia qualquer café"
+  (2026-11-27).
+- Q: Qual o limite do comentário? → A: **250 caracteres** (antes, 500), igual ao da avaliação do
+  pedido (019).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -59,13 +73,17 @@ e lista.
    a média (0 a 5 estrelas, com uma casa decimal), o total de avaliações e as avaliações mais
    recentes com nome, nota, data e comentário.
 2. **Given** um café sem avaliações, **When** exibido, **Then** aparece "Ainda sem avaliações".
-3. **Given** o cliente logado, **When** ele envia uma nota de 1 a 5 estrelas (com comentário
-   opcional) para **qualquer café**, mesmo sem tê-lo pedido, **Then** a avaliação aparece na
-   lista e a média é recalculada.
+3. **Given** o cliente logado que **recebeu esse café em algum pedido**, **When** ele toca em
+   "Avaliar este café", **Then** vai à avaliação do café pela tela de avaliação do pedido (019),
+   e a avaliação enviada aparece na lista com o selo "Comprou este café" e a média é recalculada.
+   (~~qualquer café, mesmo sem tê-lo pedido~~, mudado em 2026-12-02 com a 019.)
 4. **Given** um cliente que já avaliou o café, **When** ele avalia de novo, **Then** a avaliação
    anterior é substituída (uma por cliente por café).
 5. **Given** um comentário vazio ou só com espaços, **When** ele envia, **Then** a avaliação é
-   salva só com a nota; um comentário acima de 500 caracteres é recusado com mensagem clara.
+   salva só com a nota; um comentário acima de **250** caracteres é recusado com mensagem clara
+   (~~500~~, mudado em 2026-12-02 com a 019).
+6. **Given** um cliente que nunca comprou o café, **When** ele abre os detalhes, **Then** vê as
+   avaliações e "Só quem comprou pode avaliar.", sem opção de avaliar.
 
 ---
 
@@ -129,19 +147,28 @@ ver a indicação baseada nos pedidos; com uma conta nova, ver o mais consumido.
 ### Functional Requirements
 
 - **FR-001**: A Home MUST seguir o layout do Figma (localização, busca, filtro, banner,
-  categorias, grade de produtos), com dados do servidor.
+  categorias, grade de produtos), com dados do servidor. (031) Tocar na barra de busca MUST abrir a
+  tela de busca da 031 (a grade da Home deixa de filtrar pelo texto); o botão de filtro e o "Ver
+  todos" das categorias MUST abrir o catálogo da 031; a barra inferior MUST ter a aba "Catálogo". (020) A barra superior MUST ter também o
+  **sino de notificações** com o contador de não lidas.
+  (022) Tocar no banner MUST abrir a tela de Promoções.
 - **FR-002**: Cada produto MUST ter um grão com nome, origem e ilustração do saco de grão.
 - **FR-003**: Cada produto MUST ter os índices de amargor, doçura, acidez e corpo, de 0 a 5, em
   passos de 0,5.
 - **FR-004**: Os índices MUST ser exibidos como 5 grãos que vão do claro (nulo) ao escuro
   (máximo), no mesmo modelo visual das estrelas, como componente reutilizável do Design System.
 - **FR-005**: Cada tamanho (P/M/G) MUST ter volume em ml e preço próprios; trocar o tamanho
-  atualiza os dois.
+  atualiza os dois. (023) Abaixo dos tamanhos, os detalhes MUST ter a personalização da 023
+  (açúcar, leite, adicionais e observação), e o preço mostrado MUST incluí-la.
 - **FR-006**: O fim da página de detalhes MUST mostrar a média em estrelas, o total de
-  avaliações e as avaliações mais recentes (até 5, com opção de ver mais).
-- **FR-006a**: Qualquer cliente logado MUST poder avaliar qualquer café (nota de 1 a 5 e
-  comentário opcional de até 500 caracteres), com uma avaliação por cliente por café,
-  editável. A média e o total MUST ser calculados pelo servidor.
+  avaliações e as avaliações mais recentes (até 5, com opção de ver mais). (026) Avaliações
+  bloqueadas pelo ADM MUST NOT aparecer nem contar na média e no total; a avaliação **em
+  destaque** (no máximo 1 por café) MUST aparecer no topo com "Em destaque".
+- **FR-006a**: ~~Qualquer cliente logado MUST poder avaliar qualquer café (até 500
+  caracteres)~~ → (019, 2026-12-02) **Só o cliente que recebeu o café em algum pedido** MUST
+  poder avaliá-lo, pela tela de avaliação do pedido (019), com nota de 1 a 5 e comentário opcional
+  de até **250 caracteres**, uma avaliação por cliente por café, editável, mostrada com o selo
+  "Comprou este café". A média e o total MUST ser calculados pelo servidor.
 - **FR-007**: Favoritos MUST ser salvos por conta no servidor e listados em uma caixa de
   favoritos.
 - **FR-008**: Ao abrir o app logado, o sistema MUST sortear se mostra o popup de indicação do
@@ -150,6 +177,16 @@ ver a indicação baseada nos pedidos; com uma conta nova, ver o mais consumido.
   ou, sem histórico, no café mais consumido.
 - **FR-010**: As ilustrações (saco de grão, grãos dos índices) MUST ficar em local separado e
   identificado, para poderem ser trocadas sem alterar as telas.
+- **FR-011** (segurança de texto — **verificar no `/speckit-plan`**, pedido do usuário em
+  2026-12-02): Todo texto digitado na busca e nos filtros da Home MUST ser tratado como **dado
+  não confiável**: validado no servidor (tamanho máximo, formato e caracteres permitidos; a
+  validação do app só ajuda o cliente e nunca substitui a do servidor) e MUST NOT ser
+  interpretado como comando em nenhuma camada. O plano MUST mostrar como a feature se protege de
+  **injeção de SQL** (consultas ao banco sempre parametrizadas, nunca montadas juntando texto),
+  além de: curingas de busca (ex.: `%` e `_`) tratados como texto comum, termo buscado exibido na
+  tela sempre como texto (nunca como marcação ou código) e limite de tamanho do termo, e quais
+  testes com textos maliciosos (ex.: `' OR '1'='1`, `<script>alert(1)</script>`, quebras de
+  linha, caracteres de controle e textos gigantes) entram na esteira (009).
 
 ### Key Entities
 

@@ -6,14 +6,22 @@ library;
 // Foundations (tokens + tema)
 export 'src/foundations/app_color_tokens.dart';
 export 'src/foundations/app_colors.dart';
+export 'src/foundations/app_scene_colors.dart';
 export 'src/foundations/app_spacing.dart';
 export 'src/foundations/app_theme.dart';
 export 'src/foundations/app_typography.dart';
 
 // Primitivas (peças visuais simples, sem ViewModel)
+export 'src/primitives/coffee_art.dart';
 export 'src/primitives/product_image.dart';
 export 'src/primitives/rating_label.dart';
 export 'src/primitives/section_title.dart';
+
+// Animações de estado (spec 003): linha do tempo, ids, registro e o widget que toca
+export 'src/animations/animation_timeline.dart';
+export 'src/animations/state_animation_id.dart';
+export 'src/animations/state_animation_registry.dart';
+export 'src/animations/state_animation_view.dart';
 
 // Componentes (Component / ViewModel / Factory)
 export 'src/components/action_button/action_button_component.dart';
@@ -22,6 +30,21 @@ export 'src/components/action_button/action_button_view_model.dart';
 export 'src/components/action_tile/action_tile_component.dart';
 export 'src/components/action_tile/action_tile_factory.dart';
 export 'src/components/action_tile/action_tile_view_model.dart';
+export 'src/components/avatar/avatar_component.dart';
+export 'src/components/avatar/avatar_factory.dart';
+export 'src/components/avatar/avatar_view_model.dart';
+export 'src/components/password_rules/password_rules_component.dart';
+export 'src/components/password_rules/password_rules_factory.dart';
+export 'src/components/password_rules/password_rules_view_model.dart';
+export 'src/components/provider_button/provider_button_component.dart';
+export 'src/components/provider_button/provider_button_factory.dart';
+export 'src/components/provider_button/provider_button_view_model.dart';
+export 'src/components/code_input/code_input_component.dart';
+export 'src/components/code_input/code_input_factory.dart';
+export 'src/components/code_input/code_input_view_model.dart';
+export 'src/components/study_footer/study_footer_component.dart';
+export 'src/components/study_footer/study_footer_factory.dart';
+export 'src/components/study_footer/study_footer_view_model.dart';
 export 'src/components/app_message/app_message.dart';
 export 'src/components/bottom_nav_bar/bottom_nav_bar_component.dart';
 export 'src/components/bottom_nav_bar/bottom_nav_bar_factory.dart';
@@ -32,9 +55,15 @@ export 'src/components/cart_item_tile/cart_item_tile_view_model.dart';
 export 'src/components/category_tabs/category_tabs_component.dart';
 export 'src/components/category_tabs/category_tabs_factory.dart';
 export 'src/components/category_tabs/category_tabs_view_model.dart';
+export 'src/components/coffee_pass/coffee_pass_component.dart';
+export 'src/components/coffee_pass/coffee_pass_factory.dart';
+export 'src/components/coffee_pass/coffee_pass_view_model.dart';
 export 'src/components/feature_badge/feature_badge_component.dart';
 export 'src/components/feature_badge/feature_badge_factory.dart';
 export 'src/components/feature_badge/feature_badge_view_model.dart';
+export 'src/components/payment_result/payment_result_component.dart';
+export 'src/components/payment_result/payment_result_factory.dart';
+export 'src/components/payment_result/payment_result_view_model.dart';
 export 'src/components/product_card/product_card_component.dart';
 export 'src/components/product_card/product_card_factory.dart';
 export 'src/components/product_card/product_card_view_model.dart';

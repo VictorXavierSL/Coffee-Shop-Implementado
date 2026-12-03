@@ -32,6 +32,14 @@ class AppColorTokens extends ThemeExtension<AppColorTokens> {
     required this.success,
     required this.star,
     required this.scrim,
+    required this.coffee,
+    required this.coffeeDeep,
+    required this.crema,
+    required this.milk,
+    required this.porcelain,
+    required this.porcelainLine,
+    required this.signGlow,
+    required this.smoke,
   });
 
   /// Cor de marca: botões principais, preço, item ativo.
@@ -93,6 +101,32 @@ class AppColorTokens extends ThemeExtension<AppColorTokens> {
   /// Véu escuro translúcido (selo de avaliação sobre a foto).
   final Color scrim;
 
+  // ---- Animações de estado (spec 003) ----
+
+  /// Café líquido (xícara, poça, café passando).
+  final Color coffee;
+
+  /// Café escuro (fundo do líquido, sombras, frente da onda).
+  final Color coffeeDeep;
+
+  /// Vapor e espuma.
+  final Color crema;
+
+  /// Leite: o "certo" e o X desenhados sobre o líquido/fumaça.
+  final Color milk;
+
+  /// Xícara de porcelana.
+  final Color porcelain;
+
+  /// Contorno da xícara e do pires.
+  final Color porcelainLine;
+
+  /// Luz do letreiro e do Wi-Fi de vapor.
+  final Color signGlow;
+
+  /// Fumaça vermelha do pagamento recusado.
+  final Color smoke;
+
   static const AppColorTokens light = AppColorTokens(
     primary: AppColors.brownNormal,
     onPrimary: AppColors.surfaceWhite,
@@ -112,10 +146,18 @@ class AppColorTokens extends ThemeExtension<AppColorTokens> {
     heroSurface: AppColors.greyNormalHover,
     onHero: AppColors.surfaceWhite,
     onHeroMuted: AppColors.surfaceNormalActive,
-    danger: AppColors.red,
+    danger: AppColors.danger,
     success: AppColors.green,
     star: AppColors.star,
     scrim: Color(0x4D111111),
+    coffee: AppColors.coffee,
+    coffeeDeep: AppColors.coffeeDeep,
+    crema: AppColors.crema,
+    milk: AppColors.milk,
+    porcelain: AppColors.porcelain,
+    porcelainLine: AppColors.porcelainLine,
+    signGlow: AppColors.signGlow,
+    smoke: AppColors.smoke,
   );
 
   static const AppColorTokens dark = AppColorTokens(
@@ -137,10 +179,18 @@ class AppColorTokens extends ThemeExtension<AppColorTokens> {
     heroSurface: AppColors.darkHeroSurface,
     onHero: AppColors.darkTextPrimary,
     onHeroMuted: AppColors.darkTextBody,
-    danger: AppColors.darkRed,
-    success: AppColors.darkGreen,
+    danger: AppColors.danger,
+    success: AppColors.green,
     star: AppColors.star,
     scrim: Color(0x66000000),
+    coffee: AppColors.coffee,
+    coffeeDeep: AppColors.coffeeDeepLight,
+    crema: AppColors.crema,
+    milk: AppColors.milk,
+    porcelain: AppColors.porcelainDim,
+    porcelainLine: AppColors.porcelainLineDark,
+    signGlow: AppColors.signGlow,
+    smoke: AppColors.smokeDark,
   );
 
   @override
@@ -167,6 +217,14 @@ class AppColorTokens extends ThemeExtension<AppColorTokens> {
     Color? success,
     Color? star,
     Color? scrim,
+    Color? coffee,
+    Color? coffeeDeep,
+    Color? crema,
+    Color? milk,
+    Color? porcelain,
+    Color? porcelainLine,
+    Color? signGlow,
+    Color? smoke,
   }) {
     return AppColorTokens(
       primary: primary ?? this.primary,
@@ -191,6 +249,14 @@ class AppColorTokens extends ThemeExtension<AppColorTokens> {
       success: success ?? this.success,
       star: star ?? this.star,
       scrim: scrim ?? this.scrim,
+      coffee: coffee ?? this.coffee,
+      coffeeDeep: coffeeDeep ?? this.coffeeDeep,
+      crema: crema ?? this.crema,
+      milk: milk ?? this.milk,
+      porcelain: porcelain ?? this.porcelain,
+      porcelainLine: porcelainLine ?? this.porcelainLine,
+      signGlow: signGlow ?? this.signGlow,
+      smoke: smoke ?? this.smoke,
     );
   }
 
@@ -221,6 +287,14 @@ class AppColorTokens extends ThemeExtension<AppColorTokens> {
       success: l(success, other.success),
       star: l(star, other.star),
       scrim: l(scrim, other.scrim),
+      coffee: l(coffee, other.coffee),
+      coffeeDeep: l(coffeeDeep, other.coffeeDeep),
+      crema: l(crema, other.crema),
+      milk: l(milk, other.milk),
+      porcelain: l(porcelain, other.porcelain),
+      porcelainLine: l(porcelainLine, other.porcelainLine),
+      signGlow: l(signGlow, other.signGlow),
+      smoke: l(smoke, other.smoke),
     );
   }
 }

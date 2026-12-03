@@ -5,10 +5,13 @@ abstract interface class LaunchServer {
   bool get hasSession;
 
   /// Confirma com a API que o token ainda vale (`GET /me`).
-  Future<void> validateSession();
+  Future<User> validateSession();
 
-  /// Apaga a sessão local inválida.
-  Future<void> discardSession();
+  /// Apaga a sessão local inválida (o lembrete do aparelho fica).
+  void discardSession();
+
+  /// `POST /auth/remembered` — a conta lembrada neste aparelho, ou `null` (005 US5).
+  Future<RememberedAccount?> remembered();
 }
 
 class DefaultLaunchServer implements LaunchServer {
@@ -20,8 +23,11 @@ class DefaultLaunchServer implements LaunchServer {
   bool get hasSession => _auth.hasSession;
 
   @override
-  Future<void> validateSession() => _auth.me();
+  Future<User> validateSession() => _auth.me();
 
   @override
-  Future<void> discardSession() => _auth.logout();
+  void discardSession() => _auth.clearSession();
+
+  @override
+  Future<RememberedAccount?> remembered() => _auth.remembered();
 }

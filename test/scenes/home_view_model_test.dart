@@ -48,6 +48,9 @@ class FakeHomeCoordinator implements HomeCoordinator {
   void goToLogin() => events.add('login');
 
   @override
+  void sessionExpired() => events.add('session_expired');
+
+  @override
   void goToOrder() => events.add('order');
 
   @override
@@ -82,10 +85,10 @@ void main() {
 
     expect(vm.status, HomeStatus.ready);
     expect(vm.productCards, hasLength(3));
-    expect(vm.productCards.first.priceLabel, r'$ 4.53');
+    expect(vm.productCards.first.priceLabel, 'R\$ 14,90');
     expect(vm.categoryTabs.labels, ['Todos', 'Latte', 'Americano']);
     expect(vm.promoBanner?.title, 'Leve 2, pague 1');
-    expect(vm.locationLabel, 'Rua A, 10');
+    expect(vm.locationLabel, 'Casa');
     expect(vm.contentState, isNull);
   });
 
@@ -94,10 +97,12 @@ void main() {
     expect(vm.productCards.last.isAddEnabled, isFalse);
   });
 
-  test('sessão expirada leva ao login', () async {
+  test('sessão expirada: apaga só a sessão e vai ao login; o carrinho fica (004 B5)', () async {
+    cart.add(testProduct());
     server.loadError = unauthorized;
     await vm.load();
-    expect(coordinator.events, ['login']);
+    expect(coordinator.events, ['session_expired']);
+    expect(cart.isEmpty, isFalse);
   });
 
   test('selecionar categoria recarrega os produtos filtrados', () async {

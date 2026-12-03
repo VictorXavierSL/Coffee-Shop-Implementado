@@ -3,11 +3,19 @@ import 'package:design_system/design_system.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../app/safe_change_notifier.dart';
+import '../../app/inter_screens/error_catalog.dart';
+import '../../app/inter_screens/inter_screen_controller.dart';
+import '../../app/inter_screens/inter_screen_priority.dart';
+import '../../app/inter_screens/inter_screen_texts.dart';
 import 'order_tracking_coordinator.dart';
 import 'order_tracking_server.dart';
 
+/// Área do loading compacto do status (atualizar, spec 004).
+const trackingStatusArea = 'status';
+
 /// Figma: "High-Fidelity (Delivery)".
-class OrderTrackingViewModel extends ChangeNotifier with SafeChangeNotifier {
+class OrderTrackingViewModel extends ChangeNotifier
+    with SafeChangeNotifier, InterScreenController {
   OrderTrackingViewModel({
     required this.orderId,
     required OrderTrackingServer server,
@@ -21,41 +29,70 @@ class OrderTrackingViewModel extends ChangeNotifier with SafeChangeNotifier {
 
   Order? _order;
   String? _errorMessage;
-  bool _isLoading = true;
-  bool _isRefreshing = false;
 
   Order? get order => _order;
-  bool get isRefreshing => _isRefreshing;
+  bool get isRefreshing => isCompactLoading(trackingStatusArea);
 
+  /// Primeira carga: "Localizando seu pedido…" em tela inteira; depois, compacto no status.
+  /// Pedido inexistente → copo vazio com "Ir para o início" (spec 004 FR-005).
   Future<void> load() async {
-    _isLoading = _order == null;
-    _isRefreshing = _order != null;
     _errorMessage = null;
-    notifyListeners();
-    try {
-      _order = await _server.order(orderId);
-    } on ApiException catch (e) {
-      if (_order == null) {
-        _errorMessage = e.message;
-      } else {
-        _coordinator.showMessage(AppMessageFactory.error(e.message));
-      }
-    } finally {
-      _isLoading = false;
-      _isRefreshing = false;
+    final ApiException? error;
+    if (_order == null) {
       notifyListeners();
+      error = await runBlocking(
+          InterScreenTexts.tracking, () => _server.order(orderId), _apply);
+    } else {
+      error = await runCompact(
+          trackingStatusArea, () => _server.order(orderId), _apply);
+    }
+    if (error != null) {
+      final text = ErrorCatalog.resolve(error).title;
+      if (_order == null) {
+        _errorMessage = text;
+      } else {
+        _coordinator.showMessage(AppMessageFactory.error(text));
+      }
+    }
+    notifyListeners();
+  }
+
+  void _apply(Order order) {
+    _order = order;
+    notifyListeners();
+  }
+
+  @override
+  void onInterScreenAction(InterScreenAction action) {
+    switch (action) {
+      case InterScreenAction.goLogin:
+        _coordinator.sessionExpired();
+      case InterScreenAction.goHome || InterScreenAction.goMenu:
+        _coordinator.goToHome();
+      case _:
+        break;
     }
   }
 
-  /// No servidor mockado, cada consulta avança o pedido uma etapa.
-  Future<void> refresh() => load();
+  /// "Atualizar status": na demonstração, avança uma etapa pelo
+  /// `POST /demo/orders/{id}/advance` (a consulta `GET` nunca muda o pedido).
+  Future<void> refresh() async {
+    if (isRefreshing || _order == null) return load();
+    final error = await runCompact(
+        trackingStatusArea, () => _server.advanceDemo(orderId), _apply);
+    if (error != null) {
+      _coordinator.showMessage(
+          AppMessageFactory.error(ErrorCatalog.resolve(error).title));
+    }
+  }
 
   void goToHome() => _coordinator.goToHome();
 
   void callCourier() {
     final courier = _order?.courier;
     if (courier == null) return;
-    _coordinator.showMessage(AppMessageFactory.info('Ligando para ${courier.name} (${courier.phone})...'));
+    _coordinator.showMessage(AppMessageFactory.info(
+        'Ligando para ${courier.name} (${courier.phone})...'));
   }
 
   // ---------------------------------------------------- textos derivados
@@ -66,7 +103,9 @@ class OrderTrackingViewModel extends ChangeNotifier with SafeChangeNotifier {
     final o = _order;
     if (o == null) return '';
     if (o.status == OrderStatus.delivered) {
-      return o.deliveryType == DeliveryType.deliver ? 'Pedido entregue!' : 'Pronto para retirar!';
+      return o.deliveryType == DeliveryType.deliver
+          ? 'Pedido entregue!'
+          : 'Pronto para retirar!';
     }
     return '${o.estimatedMinutes} minutos restantes';
   }
@@ -79,11 +118,24 @@ class OrderTrackingViewModel extends ChangeNotifier with SafeChangeNotifier {
         : 'Retirada na loja · Pedido ${o.id}';
   }
 
-  (String, String) get _statusTexts => switch (_order?.status ?? OrderStatus.placed) {
-        OrderStatus.placed => ('Pedido recebido', 'A loja confirmou o seu pedido.'),
-        OrderStatus.preparing => ('Preparando seu café', 'Nosso barista está preparando seu pedido.'),
-        OrderStatus.onTheWay => ('Saiu para entrega', 'Vamos entregar no menor tempo possível.'),
-        OrderStatus.delivered => ('Pedido concluído', 'Bom café! Obrigado pela preferência.'),
+  (String, String) get _statusTexts =>
+      switch (_order?.status ?? OrderStatus.placed) {
+        OrderStatus.placed => (
+            'Pedido recebido',
+            'A loja confirmou o seu pedido.'
+          ),
+        OrderStatus.preparing => (
+            'Preparando seu café',
+            'Nosso barista está preparando seu pedido.'
+          ),
+        OrderStatus.onTheWay => (
+            'Saiu para entrega',
+            'Vamos entregar no menor tempo possível.'
+          ),
+        OrderStatus.delivered => (
+            'Pedido concluído',
+            'Bom café! Obrigado pela preferência.'
+          ),
       };
 
   // ------------------------------------- ViewModels dos componentes do DS
@@ -93,14 +145,16 @@ class OrderTrackingViewModel extends ChangeNotifier with SafeChangeNotifier {
         leading: ActionButtonFactory.back(onPressed: goToHome),
       );
 
+  /// Só o erro que não é de tela inteira (o resto fica com o host das inter telas).
   StateViewViewModel? get contentState {
-    if (_isLoading) return StateViewFactory.loading;
-    if (_errorMessage != null) return StateViewFactory.error(message: _errorMessage!, onRetry: load);
+    if (_errorMessage != null) {
+      return StateViewFactory.error(message: _errorMessage!, onRetry: load);
+    }
     return null;
   }
 
-  StepProgressViewModel get progress =>
-      StepProgressFactory.orderStatus(completedSteps: _order?.status.completedSteps ?? 0);
+  StepProgressViewModel get progress => StepProgressFactory.orderStatus(
+      completedSteps: _order?.status.completedSteps ?? 0);
 
   StatusCardViewModel get statusCard {
     final (title, message) = _statusTexts;
@@ -118,10 +172,11 @@ class OrderTrackingViewModel extends ChangeNotifier with SafeChangeNotifier {
   }
 
   ActionButtonViewModel get mainButton => isDelivered
-      ? ActionButtonFactory.primary(label: 'Voltar ao início', onPressed: goToHome)
+      ? ActionButtonFactory.primary(
+          label: 'Voltar ao início', onPressed: goToHome)
       : ActionButtonFactory.secondary(
-          label: _isRefreshing ? 'Atualizando...' : 'Atualizar status',
-          isEnabled: !_isRefreshing,
+          label: isRefreshing ? 'Atualizando...' : 'Atualizar status',
+          isEnabled: !isRefreshing,
           onPressed: refresh,
         );
 }
