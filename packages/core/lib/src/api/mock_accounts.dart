@@ -286,6 +286,7 @@ class MockAccounts {
       'emailConfirmed': true,
     });
     acceptances.add({'userId': id, 'termsVersion': v.terms, 'privacyVersion': v.privacy});
+    _db.coupons.welcome(id); // 022-A (R8)
     return _signedIn(id, email, body['remember'] as String?, status: 201, extra: {'emailConfirmation': 'auto_approved'});
   }
 
@@ -323,6 +324,7 @@ class MockAccounts {
         'emailConfirmed': true,
       });
       externalIdentities['${g.$1}|${g.$2}'] = userId;
+      _db.coupons.welcome(userId); // 022-A (R8)
     }
     return _signedIn(userId, g.$3, body['remember'] as String?);
   }

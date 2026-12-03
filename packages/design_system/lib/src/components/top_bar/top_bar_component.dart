@@ -24,6 +24,8 @@ class TopBarComponent extends StatelessWidget implements PreferredSizeWidget {
         child: Row(
           children: [
             if (viewModel.leading != null) ActionButtonComponent(viewModel: viewModel.leading!) else slot,
+            // Com sacola e mais uma ação à direita, um espaço à esquerda mantém o título no centro.
+            if (viewModel.bag != null && viewModel.trailing != null) slot,
             Expanded(
               child: Text(
                 viewModel.title,
@@ -31,7 +33,11 @@ class TopBarComponent extends StatelessWidget implements PreferredSizeWidget {
                 style: AppTypography.title.copyWith(color: context.colors.textPrimary, height: 1.2),
               ),
             ),
-            if (viewModel.trailing != null) ActionButtonComponent(viewModel: viewModel.trailing!) else slot,
+            if (viewModel.bag != null) ActionButtonComponent(viewModel: viewModel.bag!),
+            if (viewModel.trailing != null)
+              ActionButtonComponent(viewModel: viewModel.trailing!)
+            else if (viewModel.bag == null)
+              slot,
           ],
         ),
       ),

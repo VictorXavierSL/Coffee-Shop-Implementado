@@ -302,14 +302,13 @@ class _FadeTabsState extends State<_FadeTabs> {
           ignoring: !active,
           child: ExcludeSemantics(
             excluding: !active,
-            child: TickerMode(
-              enabled: active,
-              child: AnimatedOpacity(
-                opacity: active ? 1 : 0,
-                duration: reduce ? Duration.zero : _FadeTabs.duration,
-                curve: Curves.easeInOut,
-                child: child,
-              ),
+            // O esmaecer fica FORA do TickerMode: dentro dele, a aba que sai tinha o relógio
+            // parado e ficava desenhada por cima da outra (opacidade presa em 1).
+            child: AnimatedOpacity(
+              opacity: active ? 1 : 0,
+              duration: reduce ? Duration.zero : _FadeTabs.duration,
+              curve: Curves.easeInOut,
+              child: TickerMode(enabled: active, child: child),
             ),
           ),
         ),

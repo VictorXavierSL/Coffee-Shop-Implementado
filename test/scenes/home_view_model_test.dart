@@ -17,6 +17,7 @@ class FakeHomeServer implements HomeServer {
     testProduct(id: 'p_2', name: 'Americano', categoryId: 'americano'),
     testProduct(id: 'p_3', name: 'Iced Latte', isAvailable: false),
   ];
+  List<Promotion> promotions = const [Promotion(id: 'p', tag: 'Promo', title: 'Leve 2, pague 1')];
   String? lastCategoryId;
   ApiException? loadError;
 
@@ -29,7 +30,7 @@ class FakeHomeServer implements HomeServer {
         ProductCategory(id: 'latte', name: 'Latte'),
         ProductCategory(id: 'americano', name: 'Americano'),
       ],
-      promotions: const [Promotion(id: 'p', tag: 'Promo', title: 'Leve 2, pague 1')],
+      promotions: promotions,
       products: catalog,
     );
   }
@@ -67,6 +68,12 @@ class FakeHomeCoordinator implements HomeCoordinator {
 
   @override
   void goToOrder() => events.add('order');
+
+  @override
+  void goToPromotions(String highlightId) => events.add('promotions:$highlightId');
+
+  @override
+  void openCartPanel() => events.add('cart_panel');
 
   @override
   void goToProductDetail(String productId) => events.add('detail:$productId');
@@ -137,6 +144,15 @@ void main() {
     expect(vm.contentState, isNull);
   });
 
+  test('022-A: banner abre Promoções com o destaque; sem promoção ativa, sem banner', () async {
+    await vm.load();
+    vm.promoBanner!.onTap!();
+    expect(coordinator.events, contains('promotions:p'));
+    server.promotions = const [];
+    await vm.load();
+    expect(vm.promoBanner, isNull);
+  });
+
   test('produto indisponível tem o botão + desabilitado', () async {
     await vm.load();
     expect(vm.productCards.last.isAddEnabled, isFalse);
@@ -161,18 +177,20 @@ void main() {
 
   test('"+" adiciona à sacola e atualiza o badge', () async {
     await vm.load();
-    vm.addToCart(server.catalog.first);
+    await vm.addToCart(server.catalog.first);
 
     expect(cart.count, 1);
     expect(vm.bottomNav.items[CoffeeTab.bag.index].badgeCount, 1);
+    expect(vm.bagButton.badgeCount, 1, reason: 'a sacola do topo mostra o mesmo número');
     expect(coordinator.messages.single.kind, AppMessageKind.success);
   });
 
-  test('aba Sacola abre o pedido e card abre o detalhe', () async {
+  test('aba Sacola abre o pedido; sacola do topo abre o painel (007 D-C); card abre o detalhe', () async {
     await vm.load();
     vm.selectTab(CoffeeTab.bag);
+    vm.bagButton.onPressed!();
     vm.openProduct(server.catalog.first);
-    expect(coordinator.events, ['order', 'detail:p_1']);
+    expect(coordinator.events, ['order', 'cart_panel', 'detail:p_1']);
   });
 
   // ------------------------------------------------------------ onda 3 (006, 031)

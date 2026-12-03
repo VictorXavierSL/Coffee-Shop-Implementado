@@ -1,4 +1,4 @@
-# Inter telas — loading e erros previstos (spec 004, ondas 1 a 3)
+# Inter telas — loading e erros previstos (spec 004, ondas 1 a 4)
 
 O **visual** (café fumegante, xícara derramada, letreiro, Wi-Fi de vapor, copo vazio, café
 passando) é do Design System (spec 003, [ASSETS.md](ASSETS.md)). Este documento é o **onde e
@@ -114,6 +114,42 @@ Os erros de formulário ficam na própria cena; só a sessão e os termos abrem 
 | `404 cep_not_found` | Mensagem no campo | "CEP não encontrado. Confira os números." | — |
 | `422 outside_service_area` | Mensagem no campo | "Entregamos apenas em Palmas - TO." | — |
 | CEP pelo plano B (`source: fallback`) | Aviso no formulário | "Não conseguimos buscar a rua agora. Digite a rua e o setor." | — |
+
+### Onda 4 (contrato 1.3.0, 007)
+
+| Fluxo ou código | Loading / inter tela | Texto | Ação |
+|---|---|---|---|
+| "+" e "Comprar" (adicionar ao carrinho) | nenhum loading; o número da sacola muda com a resposta | sucesso: "Caffe Mocha (M) adicionado à sacola." | — |
+| Painel lateral: abrir | compacto no painel; erro compacto | o texto do erro | "Tentar novamente" |
+| Painel ou pedido: mudar quantidade | barra fina no painel | erro: mensagem curta | — |
+| `422 quantity_limit` | Mensagem curta | "Cada item pode ter no máximo 20 unidades." | — |
+| `422 cart_full` | Mensagem curta | "Seu carrinho já tem 30 itens diferentes." | — |
+| `404 cart_line_not_found` | Mensagem curta; o carrinho é relido | "Este item não está mais no carrinho." | — |
+| `422 invalid_customization` | Mensagem curta | "Essa personalização não está disponível para este café. Confira as escolhas." | — |
+| Aviso `customization_removed` (carrinho, 023) | Mensagem curta no painel e no pedido | Texto do servidor, ex.: "O adicional Chantilly acabou e saiu do seu Caffe Mocha." | — |
+| "Fazer pedido" | Tela inteira, café fumegante | "Processando pagamento…" | — |
+| Resultado do banco | `PaymentResult` (003) em tela inteira | aprovado / recusado (motivo do banco) / estornado | ver a tabela da 003 |
+| `409 total_changed` | Aviso no resumo, com o total novo | "Os valores mudaram. Confira o total antes de pagar." | Tocar de novo em "Fazer pedido" |
+| `422 card_required` / CVV fora do formato | Mensagem no campo do CVV (antes de enviar) | "Digite os 3 ou 4 números do verso do cartão." | — |
+| `404 card_not_found` | Mensagem curta; a lista de cartões é relida | "Este cartão não está mais salvo. Escolha outro." | — |
+| `409 card_duplicate` (cadastro, 011-A) | Mensagem no campo do número | "Este cartão já está cadastrado." | — |
+| `422 card_limit` (cadastro, 011-A) | Mensagem curta; no pagamento, "Adicionar cartão" já vem desativado com a explicação | "Você já tem 5 cartões. Remova um para adicionar outro." | — |
+| `422 coupon_*` (cupom, 022-A) | Mensagem no campo da folha "Adicionar cupom"; o carrinho não muda | A do servidor (FR-007), ex.: "Este cupom expirou.", "Este cupom vale para pedidos a partir de R$ 20,00." | — |
+| `400 validation_error` (código do cupom, 022-A) | Mensagem no campo | "Código inválido. Use só letras e números." | — |
+| `429 too_many_attempts` (cupons, 022-A) | Mensagem no campo; os cupons de "Seus cupons" continuam funcionando | "Muitas tentativas. Tente de novo mais tarde." | — |
+| Aviso `coupon_removed` (022-A) | Mensagem curta no pedido; o desconto some do resumo | "O cupom CAFE10 saiu: o pedido ficou abaixo de R$ 20,00." | — |
+| `404 promotion_not_found` (022-A) | Mensagem na tela dos cafés da promoção | "Esta promoção não está mais valendo." | Voltar |
+| Promoções vazias (022-A) | Estado vazio com o café fumegante parado no quadro final | "Nenhuma promoção agora. Volte em breve!" | "Ver cardápio" |
+| `400 validation_error` (cadastro, 011-A) | Mensagem no campo (número, nome, validade, código) | Ex.: "Número de cartão inválido. Confira os dígitos.", "Cartão vencido." | — |
+| Sem endereço na entrega | Aviso no painel e no pedido; "Fazer pedido" desativado | "Cadastre um endereço de entrega para pedir com entrega." | "Cadastrar endereço" |
+| "Fazer pedido" com **Pix** (015) | **sem** loading de tela inteira nem os 15 s: o botão carrega e abre a tela do Pix, que é a própria espera (FR-012) | "Aguardando pagamento…", "Expira em 09:59", etiqueta "Demonstração" | — |
+| Consulta do Pix (a cada 2 s e ao voltar ao app) | compacta; sem internet e fora do ar seguem por cima (004) | — | — |
+| Pix pago / negado | `PaymentResult` aprovado / recusado (003) | os da 007 | os da 007 |
+| Pix expirado | `PaymentResult` recusado | "O Pix expirou. Nenhum valor foi cobrado." | "Gerar novo Pix" + "Voltar ao carrinho" |
+| "Escolher outra forma de pagamento" | Diálogo | "Escolher outra forma de pagamento? O Pix atual será cancelado." | "Escolher outra forma" / "Agora não" |
+| Falha ao copiar | Mensagem curta; o código vira texto selecionável | "Não foi possível copiar. Toque e segure o código para copiar." | — |
+| Pix valendo (`409 pending_payment` ou `Cart.pendingPayment`) | Aviso no painel e no pedido; "Fazer pedido" desativado | "Você tem um Pix aguardando pagamento" | "Ver Pix" |
+| `409 pix_already_paid` / `pix_not_renewable` / `pix_not_awaiting`, `404 pix_not_found` | Mensagem curta | "Este Pix já foi pago." / "Este Pix não pode ser gerado de novo. Volte ao carrinho." / "Este Pix não está mais aguardando pagamento." / "Não encontramos o Pix deste pedido." | — |
 
 Recuperação de senha: a resposta do pedido é sempre "Se existir uma conta, enviamos um código.",
 exista a conta ou não. O aviso "Caixa de demonstração" só aparece quando a rota `/demo/inbox`

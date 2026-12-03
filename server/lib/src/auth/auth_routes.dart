@@ -4,6 +4,7 @@ import 'package:shelf/shelf.dart';
 import '../app_context.dart';
 import '../http/auth.dart';
 import '../http/body_limit.dart';
+import '../coupons/coupon_service.dart';
 import '../http/responses.dart';
 import '../legal/legal_service.dart';
 import '../validation/validator.dart';
@@ -142,6 +143,8 @@ class AuthRoutes {
           VALUES (@aid, @id, @t, @p, @now, 'register')'''),
             parameters: {'aid': SessionService.randomToken(12), 'id': id, 't': versions.terms, 'p': versions.privacy, 'now': now});
         confirmation = await _confirmer.confirm(tx, id, now);
+        // 022-A (R8): cupom de boas-vindas na mesma transação da conta nova.
+        await CouponService.welcome((sql, [p = const {}]) => tx.execute(Sql.named(sql), parameters: p), id, now);
       });
     } on ServerException catch (e) {
       // Corrida entre dois cadastros iguais: o índice único decide.
@@ -205,6 +208,7 @@ class AuthRoutes {
         await tx.execute(Sql.named('''
           INSERT INTO external_identities (provider, subject, user_id, created_at) VALUES (@p, @s, @u, @now)'''),
             parameters: {'p': identity.provider, 's': identity.subject, 'u': userId, 'now': now});
+        await CouponService.welcome((sql, [p = const {}]) => tx.execute(Sql.named(sql), parameters: p), userId, now);
       });
     }
     return _signedIn(userId, loginHint: identity.email, rememberMode: body['remember'] as String?);

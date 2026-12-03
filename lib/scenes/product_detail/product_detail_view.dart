@@ -133,10 +133,52 @@ class _DetailBody extends StatelessWidget {
             ],
           ],
         ),
+        if (viewModel.options != null) _Customization(viewModel: viewModel),
         const SizedBox(height: AppSpacing.lg),
         const SectionTitle('Avaliações'),
         const SizedBox(height: AppSpacing.md),
         _Reviews(viewModel: viewModel),
+      ],
+    );
+  }
+}
+
+/// Açúcar, Leite (só nos cafés com leite), Adicionais e Observação (023).
+class _Customization extends StatelessWidget {
+  const _Customization({required this.viewModel});
+
+  final ProductDetailViewModel viewModel;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget chips(List<SelectableChipViewModel> list) => Wrap(
+          spacing: AppSpacing.xs,
+          runSpacing: AppSpacing.xs,
+          children: [for (final chip in list) SelectableChipComponent(viewModel: chip)],
+        );
+    final milk = viewModel.milkOptions;
+    final extras = viewModel.extraRows;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: AppSpacing.lg),
+        const SectionTitle('Açúcar'),
+        const SizedBox(height: AppSpacing.md),
+        chips(viewModel.sugarOptions),
+        if (milk.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.lg),
+          const SectionTitle('Leite'),
+          const SizedBox(height: AppSpacing.md),
+          chips(milk),
+        ],
+        if (extras.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.lg),
+          const SectionTitle('Adicionais'),
+          const SizedBox(height: AppSpacing.xs),
+          for (final row in extras) ExtraStepperRowComponent(viewModel: row),
+        ],
+        const SizedBox(height: AppSpacing.lg),
+        AppTextFieldComponent(viewModel: viewModel.noteField),
       ],
     );
   }

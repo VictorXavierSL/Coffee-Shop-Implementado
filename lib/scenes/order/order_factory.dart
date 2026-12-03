@@ -12,6 +12,8 @@ abstract final class OrderFactory {
     final server = DefaultOrderServer(
       orderRepository: deps.orderRepository,
       authRepository: deps.authRepository,
+      cardRepository: deps.cardRepository,
+      couponRepository: deps.couponRepository,
     );
     final coordinator = DefaultOrderCoordinator();
     final viewModel = OrderViewModel(

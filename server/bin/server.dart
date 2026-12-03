@@ -29,12 +29,15 @@ Future<void> main() async {
   }
   await ctx.db.cleanup(ctx.now());
 
+  // 015: liquida e expira o Pix a cada segundo (research R3).
+  final pixSettler = PixSettler(ctx)..start();
   final server = await io.serve(buildHandler(ctx), InternetAddress.anyIPv4, config.port);
   print('Coffee Shop API ${Config.contractVersion} em http://0.0.0.0:${server.port}/v1'
       '${config.demoMode ? ' (modo de demonstração ligado)' : ''}');
 
   // Ctrl+C: fecha o servidor e o pool.
   ProcessSignal.sigint.watch().first.then((_) async {
+    pixSettler.stop();
     await server.close();
     await ctx.db.close();
     exit(0);

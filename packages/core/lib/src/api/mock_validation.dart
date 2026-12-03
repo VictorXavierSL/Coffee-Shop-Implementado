@@ -132,4 +132,52 @@ abstract final class MockValidation {
     if (hasControl(value)) return [field(name, 'format')];
     return const [];
   }
+
+  // ------------------------------------------------------------------- onda 4 (007)
+
+  static final cvv = RegExp(r'^[0-9]{3,4}$');
+
+  /// Quantidade de uma linha do carrinho (1 a 20).
+  static List<Json> quantity(Object? value, [String name = 'quantity']) {
+    if (value == null) return [field(name, 'required')];
+    if (value is! int) return [field(name, 'type')];
+    if (value < 1 || value > 20) return [field(name, 'range')];
+    return const [];
+  }
+
+  /// `POST /me/cart/items`: `productId`, `size`, `quantity`.
+  static List<Json> cartItem(Json body) {
+    final out = <Json>[];
+    final productId = body['productId'];
+    if (productId is! String || !id.hasMatch(productId)) {
+      out.add(field('productId', productId == null ? 'required' : 'format'));
+    }
+    final size = body['size'];
+    if (size is! String || !sizes.contains(size)) out.add(field('size', size == null ? 'required' : 'enum'));
+    out.addAll(quantity(body['quantity']));
+    return out;
+  }
+
+  /// `card` e `expectedTotal` do `POST /orders` 1.3.0. O código de segurança nunca é ecoado.
+  static List<Json> orderPayment(Json body) {
+    final out = <Json>[];
+    final card = body['card'];
+    if (card != null) {
+      if (card is! Map) {
+        out.add(field('card', 'type'));
+      } else {
+        final savedCardId = card['savedCardId'];
+        if (savedCardId is! String || !id.hasMatch(savedCardId)) {
+          out.add(field('card.savedCardId', savedCardId == null ? 'required' : 'format'));
+        }
+        final code = card['cvv'];
+        if (code is! String || !cvv.hasMatch(code)) out.add(field('card.cvv', code == null ? 'required' : 'format'));
+      }
+    }
+    final expected = body['expectedTotal'];
+    if (expected != null && (expected is! num || expected < 0 || expected > 100000)) {
+      out.add(field('expectedTotal', expected is num ? 'range' : 'type'));
+    }
+    return out;
+  }
 }

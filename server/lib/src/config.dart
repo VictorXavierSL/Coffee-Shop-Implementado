@@ -22,6 +22,14 @@ class Config {
     this.externalAuth = 'simulated',
     this.cepProvider = 'viacep',
     this.recommendationChance = 0.25,
+    this.paymentApprovalRate = 0.8,
+    this.paymentSimulation = 'scenarios',
+    this.paymentDelayMin = const Duration(milliseconds: 1000),
+    this.paymentDelayMax = const Duration(milliseconds: 3000),
+    this.paymentTimeout = const Duration(milliseconds: 15000),
+    this.pixExpiry = const Duration(seconds: 600),
+    this.pixSettleMin = const Duration(seconds: 5),
+    this.pixSettleMax = const Duration(seconds: 15),
   });
 
   final int port;
@@ -56,8 +64,28 @@ class Config {
   /// Chance (0 a 1) de o app mostrar o popup da indicação do dia (`RECOMMENDATION_CHANCE`, 006 R7).
   final double recommendationChance;
 
-  static const contractVersion = '1.2.0';
-  static const serverVersion = '1.2.0';
+  /// Chance de aprovar os produtos comuns (`PAYMENT_APPROVAL_RATE`, 007 research R4).
+  final double paymentApprovalRate;
+
+  /// `scenarios` usa as marcas dos produtos; `random` as ignora (`PAYMENT_SIMULATION`, 007 FR-009).
+  final String paymentSimulation;
+
+  /// Espera simulada do banco (`PAYMENT_DELAY_MS`: `1000-3000` ou um número só).
+  final Duration paymentDelayMin;
+  final Duration paymentDelayMax;
+
+  /// Tempo limite do banco (`PAYMENT_TIMEOUT_MS`); estourou → estorno (007 research R5).
+  final Duration paymentTimeout;
+
+  /// Prazo do Pix (`PIX_EXPIRY_SECONDS`, 015 FR-007).
+  final Duration pixExpiry;
+
+  /// Quando o banco simulado responde ao Pix (`PIX_SETTLE_SECONDS`: `5-15` ou um número só).
+  final Duration pixSettleMin;
+  final Duration pixSettleMax;
+
+  static const contractVersion = '1.3.0';
+  static const serverVersion = '1.3.0';
 
   /// Lê o ambiente. [envFile] padrão: `.env` na pasta atual (rode dentro de `server/`).
   /// Valor inválido → [ConfigException] citando a variável, sem mostrar segredos.
@@ -107,6 +135,34 @@ class Config {
       return v;
     }
 
+    /// `1000-3000` ou `0`: espera de [min] a [max] ms (cada ponta de 0 a 10 000).
+    (Duration, Duration) delayRange(String name, int min, int max) {
+      final raw = values[name]?.trim();
+      if (raw == null || raw.isEmpty) return (Duration(milliseconds: min), Duration(milliseconds: max));
+      final parts = raw.split('-').map((p) => int.tryParse(p.trim())).toList();
+      final ok = parts.length <= 2 &&
+          parts.every((p) => p != null && p >= 0 && p <= 10000) &&
+          (parts.length == 1 || parts[0]! <= parts[1]!);
+      if (!ok) {
+        throw ConfigException('$name deve ser um número de 0 a 10000 ou uma faixa como 1000-3000 (veio "$raw").');
+      }
+      return (Duration(milliseconds: parts.first!), Duration(milliseconds: parts.last!));
+    }
+
+    /// `5-15` ou `10`: de [min] a [max] segundos (cada ponta de 0 a 600).
+    (Duration, Duration) secondsRange(String name, int min, int max) {
+      final raw = values[name]?.trim();
+      if (raw == null || raw.isEmpty) return (Duration(seconds: min), Duration(seconds: max));
+      final parts = raw.split('-').map((p) => int.tryParse(p.trim())).toList();
+      final ok = parts.length <= 2 &&
+          parts.every((p) => p != null && p >= 0 && p <= 600) &&
+          (parts.length == 1 || parts[0]! <= parts[1]!);
+      if (!ok) {
+        throw ConfigException('$name deve ser um número de 0 a 600 ou uma faixa como 5-15 (veio "$raw").');
+      }
+      return (Duration(seconds: parts.first!), Duration(seconds: parts.last!));
+    }
+
     final password = values['DATABASE_PASSWORD'] ?? '';
     if (password.trim().isEmpty) {
       throw ConfigException('DATABASE_PASSWORD não foi definida. Copie server/.env.example para server/.env.');
@@ -116,6 +172,8 @@ class Config {
     // sessão e ver a tela de senha (005 quickstart).
     final hours = number('SESSION_TTL_HOURS', 24, 1, 720);
     final seconds = number('SESSION_TTL_SECONDS', hours * 3600, 30, 720 * 3600);
+    final paymentDelay = delayRange('PAYMENT_DELAY_MS', 1000, 3000);
+    final pixSettle = secondsRange('PIX_SETTLE_SECONDS', 5, 15);
 
     return Config(
       port: number('PORT', 8080, 1, 65535),
@@ -135,6 +193,14 @@ class Config {
       externalAuth: choice('EXTERNAL_AUTH', 'simulated', {'simulated', 'real'}),
       cepProvider: choice('CEP_PROVIDER', 'viacep', {'viacep', 'simulated'}),
       recommendationChance: chance('RECOMMENDATION_CHANCE', 0.25),
+      paymentApprovalRate: chance('PAYMENT_APPROVAL_RATE', 0.8),
+      paymentSimulation: choice('PAYMENT_SIMULATION', 'scenarios', {'scenarios', 'random'}),
+      paymentDelayMin: paymentDelay.$1,
+      paymentDelayMax: paymentDelay.$2,
+      paymentTimeout: Duration(milliseconds: number('PAYMENT_TIMEOUT_MS', 15000, 1000, 60000)),
+      pixExpiry: Duration(seconds: number('PIX_EXPIRY_SECONDS', 600, 1, 3600)),
+      pixSettleMin: pixSettle.$1,
+      pixSettleMax: pixSettle.$2,
     );
   }
 
@@ -150,6 +216,14 @@ class Config {
     String? externalAuth,
     String? cepProvider,
     double? recommendationChance,
+    double? paymentApprovalRate,
+    String? paymentSimulation,
+    Duration? paymentDelayMin,
+    Duration? paymentDelayMax,
+    Duration? paymentTimeout,
+    Duration? pixExpiry,
+    Duration? pixSettleMin,
+    Duration? pixSettleMax,
   }) =>
       Config(
         port: port,
@@ -169,6 +243,14 @@ class Config {
         externalAuth: externalAuth ?? this.externalAuth,
         cepProvider: cepProvider ?? this.cepProvider,
         recommendationChance: recommendationChance ?? this.recommendationChance,
+        paymentApprovalRate: paymentApprovalRate ?? this.paymentApprovalRate,
+        paymentSimulation: paymentSimulation ?? this.paymentSimulation,
+        paymentDelayMin: paymentDelayMin ?? this.paymentDelayMin,
+        paymentDelayMax: paymentDelayMax ?? this.paymentDelayMax,
+        paymentTimeout: paymentTimeout ?? this.paymentTimeout,
+        pixExpiry: pixExpiry ?? this.pixExpiry,
+        pixSettleMin: pixSettleMin ?? this.pixSettleMin,
+        pixSettleMax: pixSettleMax ?? this.pixSettleMax,
       );
 
   /// Carregador simples de `.env` (sem pacote): `CHAVE=valor`, linhas `#` ignoradas.

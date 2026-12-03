@@ -60,7 +60,7 @@ PK `(user_id, coupon_id)`. "Expirado" é calculado (`now > validade`), não grav
 |---|---|---|
 | `CAFE10` | 10% nos produtos, a partir de R$ 20,00 | percentual + mínimo (US1) |
 | `MENOS5` | R$ 5,00 de desconto | valor fixo |
-| `LEVE2` | 50% nos cafés da promoção "Leve 2, pague 1" (Caffe Mocha e Flat White) | cafés específicos (banner atual) |
+| `LEVE2` | 50% nos cafés da promoção "Leve 2, pague 1" (Caffe Mocha e Flat White), também com 1 unidade (confirmado pelo dono, 2026-12-03) | cafés específicos (banner atual) |
 | `VENCIDO` | 15%, terminou ontem | expirado |
 | `EMBREVE` | 15%, começa daqui a 7 dias | ainda não começou |
 | `BEMVINDO10` | 10% no primeiro pedido, 30 dias, só da conta | boas-vindas (Bia, Caio, Davi e toda conta nova) |

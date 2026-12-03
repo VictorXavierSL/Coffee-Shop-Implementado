@@ -46,7 +46,8 @@ Instruções para o Claude Code neste repositório. Valem em qualquer máquina.
   - Onda 5 Pedido e entrega: 008, 014-B, 016, 017, 018, 019, 020
   - Onda 6 Perfil: 010, 011-B, 014-C, 021-B, 022-B
   - Onda 7 ADM e entregador: 024, 025, 026, 027, 028, 029, 030
-  - Onda 8 Acabamento: 012 (sons), 009 (esteira completa), 013 (bônus)
+  - Onda 8 Acabamento: 012 (sons), 013 (bônus)
+  - A esteira (009) fica no fim da onda 7 (decisão de 2026-12-03).
 - Para reanalisar as ondas, encaixar uma spec nova ou procurar incompatibilidades entre specs,
   rode **`/ondas-specs`**.
 - Painel de ADM: 024 base (acesso, início, auditoria), 025 operação (cardápio, promoções e

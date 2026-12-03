@@ -4,15 +4,23 @@ import 'package:flutter/material.dart';
 import '../../app/app_navigator.dart';
 import '../../app/session_expired.dart';
 import '../../app/transitions/search_bar_rise_route.dart';
+import '../cart_panel/cart_panel_factory.dart';
 import '../login/login_factory.dart';
 import '../order/order_factory.dart';
 import '../product_detail/product_detail_factory.dart';
+import '../promotions/promotions_factory.dart';
 import '../search/search_factory.dart';
 
 abstract interface class HomeCoordinator {
   void goToProductDetail(String productId);
   void goToOrder();
+
+  /// Banner (022-A R9): Promoções com a do banner em destaque.
+  void goToPromotions(String highlightId);
   void goToLogin();
+
+  /// Ícone da sacola no topo (007 D-C): painel lateral do carrinho.
+  void openCartPanel();
 
   /// Busca (031): a barra sobe ao topo ([barRect] = posição da barra na Home). Devolve `true`
   /// quando a pessoa tocou em "Ver catálogo" (a Home abre a aba Catálogo).
@@ -35,7 +43,14 @@ class DefaultHomeCoordinator implements HomeCoordinator {
   void goToOrder() => AppNavigator.push<void>(OrderFactory.make());
 
   @override
+  void goToPromotions(String highlightId) =>
+      AppNavigator.push<void>(PromotionsFactory.make(highlightId: highlightId));
+
+  @override
   void goToLogin() => AppNavigator.resetTo(LoginFactory.make());
+
+  @override
+  void openCartPanel() => CartPanelSceneFactory.show();
 
   @override
   Future<bool> goToSearch({Rect? barRect}) async =>

@@ -11,11 +11,15 @@ abstract final class CartItemTileFactory {
     String? imageSource,
     VoidCallback? onIncrement,
     VoidCallback? onDecrement,
+    String? customizationSummary,
+    VoidCallback? onEdit,
   }) {
     return CartItemTileViewModel(
       title: title,
       subtitle: subtitle,
       imageSource: imageSource,
+      customizationSummary: customizationSummary,
+      onEdit: onEdit,
       stepper: QuantityStepperFactory.cartItem(
         quantity: quantity,
         onIncrement: onIncrement,

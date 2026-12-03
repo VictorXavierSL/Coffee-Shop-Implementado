@@ -2,6 +2,7 @@ import 'package:design_system/design_system.dart';
 
 import '../../app/app_navigator.dart';
 import '../../app/session_expired.dart';
+import '../cart_panel/cart_panel_factory.dart';
 import '../product_detail/product_detail_factory.dart';
 
 abstract interface class SearchCoordinator {
@@ -12,6 +13,9 @@ abstract interface class SearchCoordinator {
   void goToCatalog();
   void showMessage(AppMessageViewModel message);
   void sessionExpired();
+
+  /// Ícone da sacola no topo (007 D-C): painel lateral do carrinho.
+  void openCartPanel();
 }
 
 class DefaultSearchCoordinator implements SearchCoordinator {
@@ -29,4 +33,7 @@ class DefaultSearchCoordinator implements SearchCoordinator {
 
   @override
   void sessionExpired() => goToLoginAfterSessionExpired();
+
+  @override
+  void openCartPanel() => CartPanelSceneFactory.show();
 }

@@ -29,6 +29,7 @@ class ActionButtonViewModel {
     this.expand = false,
     this.onPressed,
     this.semanticLabel,
+    this.badgeCount = 0,
   }) : assert(label != null || icon != null, 'Informe label e/ou icon.');
 
   final String? label;
@@ -45,6 +46,9 @@ class ActionButtonViewModel {
   /// Texto para leitores de tela (obrigatório na prática para botões só de ícone).
   final String? semanticLabel;
 
+  /// Número no canto do ícone (sacola, 007 D-C); 0 esconde.
+  final int badgeCount;
+
   bool get isIconOnly => label == null;
 
   bool get isInteractive => isEnabled && !isLoading && onPressed != null;
@@ -59,6 +63,7 @@ class ActionButtonViewModel {
     bool? expand,
     VoidCallback? onPressed,
     String? semanticLabel,
+    int? badgeCount,
   }) {
     return ActionButtonViewModel(
       label: label ?? this.label,
@@ -70,6 +75,7 @@ class ActionButtonViewModel {
       expand: expand ?? this.expand,
       onPressed: onPressed ?? this.onPressed,
       semanticLabel: semanticLabel ?? this.semanticLabel,
+      badgeCount: badgeCount ?? this.badgeCount,
     );
   }
 }

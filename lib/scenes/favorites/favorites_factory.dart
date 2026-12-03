@@ -15,6 +15,7 @@ abstract final class FavoritesFactory {
       coordinator: DefaultFavoritesCoordinator(exitTab: exitTab),
       isTab: exitTab != null,
       favoritesStore: deps.favoritesStore,
+      cartStore: deps.cartStore,
     );
     return FavoritesView(key: key, viewModel: viewModel);
   }

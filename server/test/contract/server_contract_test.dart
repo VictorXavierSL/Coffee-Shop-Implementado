@@ -20,6 +20,7 @@ Future<void> main() async {
     prepare: server.reset,
     makeClient: () => handlerCaller(handler),
     advanceClock: server.clock.advance,
+    runJobs: () => PixSettler(server.ctx).tick(),
     demoKey: TestServer.demoKey,
     makeDemoOffClient: () => handlerCaller(demoOff),
     otherUserToken: () async {

@@ -25,7 +25,9 @@ class HomeViewModel extends ChangeNotifier
     required FavoritesStore favoritesStore,
     required ThemeController themeController,
     RecommendationLottery? lottery,
+    Listenable? menuRequests,
   })  : _server = server,
+        _menuRequests = menuRequests,
         _coordinator = coordinator,
         _cart = cartStore,
         _favorites = favoritesStore,
@@ -34,7 +36,12 @@ class HomeViewModel extends ChangeNotifier
     _cart.addListener(notifyListeners);
     _favorites.addListener(notifyListeners);
     _theme.addListener(notifyListeners);
+    _menuRequests?.addListener(_showMenu);
   }
+
+  /// "Voltar ao cardápio": a Home volta na aba Início.
+  final Listenable? _menuRequests;
+  void _showMenu() => selectTab(CoffeeTab.home);
 
   final HomeServer _server;
   final HomeCoordinator _coordinator;
@@ -111,6 +118,8 @@ class HomeViewModel extends ChangeNotifier
   /// (006 R7). Falhas aqui são silenciosas (a Home já está na tela).
   void _afterReady() {
     _favorites.load().catchError((Object _) {});
+    // Carrinho da conta (007 D-A): o número da sacola vem do servidor.
+    _cart.refresh().catchError((Object _) => _cart.cart);
     _drawRecommendation();
   }
 
@@ -170,16 +179,21 @@ class HomeViewModel extends ChangeNotifier
   void openProduct(Product product) =>
       _coordinator.goToProductDetail(product.id);
 
-  void addToCart(Product product) {
+  /// "+" do card: grava no carrinho da conta (007); erro → mensagem curta (research R11).
+  Future<void> addToCart(Product product) async {
     if (!product.isAvailable) {
       _coordinator.showMessage(
           AppMessageFactory.error('${product.name} está indisponível.'));
       return;
     }
-    _cart.add(product);
-    _coordinator.showMessage(
-        AppMessageFactory.success('${product.name} (M) adicionado à sacola.'));
+    final error = await _cart.add(product);
+    _coordinator.showMessage(error == null
+        ? AppMessageFactory.success('${product.name} (M) adicionado à sacola.')
+        : AppMessageFactory.error(error));
   }
+
+  /// Ícone da sacola no topo (007 D-C).
+  void openCartPanel() => _coordinator.openCartPanel();
 
   void selectTab(CoffeeTab tab) {
     switch (tab) {
@@ -233,6 +247,10 @@ class HomeViewModel extends ChangeNotifier
   ActionButtonViewModel get filterButton =>
       ActionButtonFactory.filter(onPressed: openCatalog);
 
+  /// Sacola com o número de unidades (007 D-C): abre o painel lateral.
+  ActionButtonViewModel get bagButton =>
+      ActionButtonFactory.bag(count: _cart.count, onPressed: openCartPanel, onHero: true);
+
   ActionButtonViewModel get themeButton => ActionButtonFactory.heroIcon(
         icon: _theme.isDark
             ? Icons.light_mode_outlined
@@ -253,7 +271,14 @@ class HomeViewModel extends ChangeNotifier
           tag: _promotion!.tag,
           title: _promotion!.title,
           imageSource: _promotion!.imageUrl,
+          onTap: openPromotions,
         );
+
+  /// Banner → Promoções com a do banner no topo (022-A). Sem promoção ativa, sem banner.
+  void openPromotions() {
+    final p = _promotion;
+    if (p != null) _coordinator.goToPromotions(p.id);
+  }
 
   CategoryTabsViewModel get categoryTabs => CategoryTabsFactory.make(
         labels: ['Todos', ..._categories.map((c) => c.name)],
@@ -315,6 +340,7 @@ class HomeViewModel extends ChangeNotifier
     _cart.removeListener(notifyListeners);
     _favorites.removeListener(notifyListeners);
     _theme.removeListener(notifyListeners);
+    _menuRequests?.removeListener(_showMenu);
     super.dispose();
   }
 }

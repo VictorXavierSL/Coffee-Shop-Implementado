@@ -8,6 +8,7 @@ abstract final class InterScreenTexts {
   static const homeFirstLoad = 'Preparando seu cardápio…';
   static const productDetail = 'Moendo os grãos…';
   static const placeOrder = 'Enviando seu pedido…';
+  static const processingPayment = 'Processando pagamento…';
   static const tracking = 'Localizando seu pedido…';
 
   // ------------------------------------------------------------- telas inteiras (FR-005)
@@ -72,8 +73,43 @@ abstract final class InterScreenTexts {
   static const outsideServiceArea = 'Entregamos apenas em Palmas - TO.';
   static const cepFallback = 'Não conseguimos buscar a rua agora. Digite a rua e o setor.';
 
+  // ----------------------------------------------------------------- onda 4 (007)
+  static const addToCartFailed = 'Não foi possível adicionar ao carrinho.';
+  static const totalChanged = 'Os valores mudaram. Confira o total antes de pagar.';
+  static const cardRequired = 'Escolha um cartão e informe o código de segurança.';
+  static const cardNotFound = 'Este cartão não está mais salvo. Escolha outro.';
+  static const cartFull = 'Seu carrinho já tem 30 itens diferentes.';
+  static const quantityLimit = 'Cada item pode ter no máximo 20 unidades.';
+  static const invalidCustomization = 'Essa personalização não está disponível para este café. Confira as escolhas.';
+  static const cartLineNotFound = 'Este item não está mais no carrinho.';
+  static const cvvInvalid = 'Digite os 3 ou 4 números do verso do cartão.';
+  static const chooseCard = 'Escolha um cartão salvo.';
+  static const noSavedCard = 'Nenhum cartão salvo. Pague com Pix ou cadastre um cartão.';
+  static const cardLimit = 'Você já tem 5 cartões. Remova um para adicionar outro.';
+  static const cardDuplicate = 'Este cartão já está cadastrado.';
+  static const unavailableInCart = 'Tire do carrinho o que está indisponível para continuar.';
+
+  // ----------------------------------------------------------------- onda 4 (015, Pix)
+  static const pixResult = 'Conferindo o pagamento…';
+  static const pixAwaiting = 'Aguardando pagamento…';
+  static const pixCopied = 'Código copiado!';
+  static const pixCopyFailed = 'Não foi possível copiar. Toque e segure o código para copiar.';
+  static const pixDemoUnavailable = 'O atalho de demonstração está desligado neste servidor.';
+  static const pixPending = 'Você tem um Pix aguardando pagamento';
+  static const pixPendingMessage = 'Pague ou desista dele antes de fazer outro pedido.';
+  static const pixExpired = 'O Pix expirou. Nenhum valor foi cobrado.';
+  static const pixAlreadyPaid = 'Este Pix já foi pago.';
+  static const pixNotFound = 'Não encontramos o Pix deste pedido.';
+
   // ----------------------------------------------------------------- onda 3 (006, 031)
   static const favoritesLoad = 'Buscando seus favoritos…';
+  static const promotionsLoad = 'Buscando as promoções…';
+  static const promotionProductsLoad = 'Separando os cafés da promoção…';
+  static const couponSaveFailed = 'Não foi possível salvar o cupom. Tente de novo.';
+  static const couponInvalid = 'Código inválido. Use só letras e números.';
+  static const couponLocked = 'Muitas tentativas. Tente de novo mais tarde.';
+  static const couponFailed = 'Não foi possível aplicar o cupom. Tente de novo.';
+  static const couponNotFound = 'Cupom não encontrado.';
   static const favoriteFailed = 'Não foi possível salvar o favorito.';
   static const reviewsFailed = 'Não foi possível carregar as avaliações.';
   static const catalogLoad = 'Abrindo o catálogo…';

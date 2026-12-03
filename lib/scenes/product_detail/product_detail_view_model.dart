@@ -21,14 +21,20 @@ class ProductDetailViewModel extends ChangeNotifier
     required ProductDetailCoordinator coordinator,
     required CartStore cartStore,
     required FavoritesStore favoritesStore,
+    this.editing,
   })  : _server = server,
         _coordinator = coordinator,
         _cart = cartStore,
         _favorites = favoritesStore {
     _favorites.addListener(notifyListeners);
+    _cart.addListener(notifyListeners);
   }
 
   final String productId;
+
+  /// Linha do carrinho em edição (023, "Editar"): o botão vira "Salvar alterações".
+  final CartLine? editing;
+  bool get isEditing => editing != null;
   final ProductDetailServer _server;
   final ProductDetailCoordinator _coordinator;
   final CartStore _cart;
@@ -46,6 +52,12 @@ class ProductDetailViewModel extends ChangeNotifier
   bool _reviewsLoaded = false;
   bool _reviewsFailed = false;
 
+  // Personalização (023): escolhas locais até "Adicionar"; o preço que vale é o do servidor.
+  String? _sugar;
+  String? _milk;
+  final Map<String, int> _extras = {};
+  String _note = '';
+
   Product? get product => _product;
   bool get isLoading => _isLoading;
   String get selectedSize => _selectedSize;
@@ -55,7 +67,22 @@ class ProductDetailViewModel extends ChangeNotifier
   bool get reviewsFailed => _reviewsFailed;
   bool get canLoadMoreReviews => _nextReviews != null && !isReviewsLoading;
 
-  double get price => _product?.priceFor(_selectedSize) ?? 0;
+  CustomizationOptions? get options => _product?.customization;
+
+  /// Escolhas atuais, no formato do contrato.
+  Customization get customization => Customization(
+        sugar: _sugar,
+        milk: _milk,
+        extras: {for (final e in _extras.entries) if (e.value > 0) e.key: e.value},
+        note: _note.trim().isEmpty ? null : _note,
+      );
+
+  /// Prévia: tamanho + leite + adicionais, com os preços que o servidor mandou (research R4).
+  double get price {
+    final base = _product?.priceFor(_selectedSize) ?? 0;
+    final extra = options?.extrasPrice(customization) ?? 0;
+    return ((base * 100).round() + (extra * 100).round()) / 100;
+  }
   String get priceLabel => Formatters.money(price);
 
   // ------------------------------------------------------------- ações
@@ -98,8 +125,18 @@ class ProductDetailViewModel extends ChangeNotifier
 
   void _apply(Product product) {
     _product = product;
+    final line = editing;
+    if (line != null) _selectedSize = line.size;
     final sizes = product.sizes.map((s) => s.code);
     if (!sizes.contains(_selectedSize)) _selectedSize = sizes.first;
+    final o = product.customization;
+    final start = line?.customization ?? o?.defaults ?? const Customization();
+    _sugar = start.sugar ?? o?.sugar.defaultId;
+    _milk = o?.milk == null ? null : (start.milk ?? o!.milk!.defaultId);
+    _extras
+      ..clear()
+      ..addAll(start.extras);
+    _note = start.note ?? '';
     notifyListeners();
   }
 
@@ -120,6 +157,32 @@ class ProductDetailViewModel extends ChangeNotifier
     notifyListeners();
   }
 
+  void selectSugar(String id) {
+    _sugar = id;
+    notifyListeners();
+  }
+
+  void selectMilk(String id) {
+    _milk = id;
+    notifyListeners();
+  }
+
+  /// "+" e "−" de um adicional, sempre entre 0 e o limite.
+  void changeExtra(String id, int delta) {
+    final extra = options?.extra(id);
+    if (extra == null) return;
+    final next = (_extras[id] ?? 0) + delta;
+    if (next < 0 || next > extra.maxQuantity) return;
+    _extras[id] = next;
+    notifyListeners();
+  }
+
+  /// Observação (o campo já corta no limite; o servidor limpa de novo).
+  void changeNote(String value) {
+    _note = value;
+    notifyListeners();
+  }
+
   void toggleDescription() {
     _isDescriptionExpanded = !_isDescriptionExpanded;
     notifyListeners();
@@ -134,12 +197,37 @@ class ProductDetailViewModel extends ChangeNotifier
         : AppMessageFactory.error(InterScreenTexts.favoriteFailed));
   }
 
-  void buyNow() {
+  bool _adding = false;
+
+  /// "Comprar": grava no carrinho da conta (007) com a personalização (023) e abre o pedido; erro →
+  /// mensagem curta. No modo edição, "Salvar alterações" troca a linha e volta ao carrinho.
+  Future<void> buyNow() async {
     final p = _product;
-    if (p == null || !p.isAvailable) return;
-    _cart.add(p, sizeCode: _selectedSize);
+    if (p == null || !p.isAvailable || _adding) return;
+    final line = editing;
+    if (line != null) return _save(line);
+    _adding = true;
+    final error = await _cart.add(p, sizeCode: _selectedSize, customization: p.customization == null ? null : customization);
+    _adding = false;
+    if (error != null) {
+      _coordinator.showMessage(AppMessageFactory.error(error));
+      return;
+    }
     _coordinator.goToOrder();
   }
+
+  Future<void> _save(CartLine line) async {
+    _adding = true;
+    final error = await _cart.edit(line.lineId, sizeCode: _selectedSize, quantity: line.quantity, customization: customization);
+    _adding = false;
+    if (error != null) {
+      _coordinator.showMessage(AppMessageFactory.error(error));
+      return;
+    }
+    _coordinator.back();
+  }
+
+  void openCartPanel() => _coordinator.openCartPanel();
 
   void back() => _coordinator.back();
 
@@ -150,7 +238,7 @@ class ProductDetailViewModel extends ChangeNotifier
         isFavorite: isFavorite,
         onBack: back,
         onFavorite: toggleFavorite,
-      );
+      ).withBag(ActionButtonFactory.bag(count: _cart.count, onPressed: openCartPanel));
 
   /// Só o erro que não é de tela inteira (o resto fica com o host das inter telas).
   StateViewViewModel? get contentState {
@@ -221,6 +309,45 @@ class ProductDetailViewModel extends ChangeNotifier
           ),
       ];
 
+  /// Açúcar: escolha única, sem custo.
+  List<SelectableChipViewModel> get sugarOptions => [
+        for (final o in options?.sugar.options ?? const <OptionItem>[])
+          SelectableChipFactory.category(label: o.label, isSelected: o.id == _sugar, onSelected: () => selectSugar(o.id)),
+      ];
+
+  /// Leite: some no café sem leite; vegetal com a legenda "+ R$ 2,00".
+  List<SelectableChipViewModel> get milkOptions => [
+        for (final o in options?.milk?.options ?? const <OptionItem>[])
+          SelectableChipFactory.size(
+            label: o.label,
+            caption: o.price > 0 ? '+ ${Formatters.money(o.price)}' : null,
+            isSelected: o.id == _milk,
+            onSelected: () => selectMilk(o.id),
+          ),
+      ];
+
+  List<ExtraStepperRowViewModel> get extraRows => [
+        for (final e in options?.extras ?? const <ExtraOption>[])
+          ExtraStepperRowFactory.make(
+            name: e.name,
+            priceLabel: '+ ${Formatters.money(e.price)}',
+            quantity: _extras[e.id] ?? 0,
+            max: e.maxQuantity,
+            isAvailable: e.isAvailable,
+            onIncrement: () => changeExtra(e.id, 1),
+            onDecrement: () => changeExtra(e.id, -1),
+          ),
+      ];
+
+  /// Observação de até 100 caracteres, com o contador "N/100".
+  AppTextFieldViewModel get noteField => AppTextFieldFactory.text(
+        label: 'Observação',
+        hint: 'Ex.: bem quente',
+        initialValue: _note,
+        maxLength: options?.noteMaxLength ?? 100,
+        onChanged: changeNote,
+      );
+
   ActionButtonViewModel get moreReviewsButton => ActionButtonFactory.outline(
         label: 'Ver mais',
         onPressed: canLoadMoreReviews ? () => loadReviews(more: true) : null,
@@ -234,7 +361,7 @@ class ProductDetailViewModel extends ChangeNotifier
   ActionButtonViewModel get buyButton {
     final available = _product?.isAvailable ?? false;
     return ActionButtonFactory.primary(
-      label: available ? 'Comprar agora' : 'Indisponível',
+      label: !available ? 'Indisponível' : (isEditing ? 'Salvar alterações' : 'Comprar agora'),
       isEnabled: available,
       onPressed: buyNow,
     );
@@ -243,6 +370,7 @@ class ProductDetailViewModel extends ChangeNotifier
   @override
   void dispose() {
     _favorites.removeListener(notifyListeners);
+    _cart.removeListener(notifyListeners);
     super.dispose();
   }
 }

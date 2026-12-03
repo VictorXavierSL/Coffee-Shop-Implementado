@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Onda**: 8 (esteira completa) — ver [ONDAS.md](../ONDAS.md)
+**Onda**: 7 (esteira completa, no fim da onda, depois da 024–030; ~~onda 8~~, decisão do dono em 2026-12-03) — ver [ONDAS.md](../ONDAS.md)
 
 **Padrão visual**: não se aplica (sem tela própria); os testes visuais seguem a prévia 04 — ver [ONDAS.md](../ONDAS.md), regra 8
 
@@ -103,7 +103,9 @@ ou reprovado.
 
 ## Assumptions
 
-- Fica na onda 8 (ver `specs/ONDAS.md`); seu `/speckit-plan` só deve ser executado depois das
-  ondas 1 a 7. Os testes de cada spec são entregues na onda dela.
+- Fica na onda 7, no fim dela (ver `specs/ONDAS.md`; ~~onda 8~~, decisão do dono em
+  2026-12-03), junto dos testes robustos adiados das ondas 3 a 6; seu `/speckit-plan` só deve ser
+  executado depois das ondas 1 a 6 e das specs 024–030. O teste de sincronia de som (FR-006) entra
+  na onda 8, com a 012. Os testes de cada spec são entregues na onda dela.
 - Os testes de ViewModel e de contrato continuam sendo entregues por cada feature (constitution,
   princípio IX); esta esteira os integra e acrescenta os testes de ponta a ponta.

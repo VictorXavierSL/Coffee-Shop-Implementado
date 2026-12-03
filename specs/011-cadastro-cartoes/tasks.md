@@ -20,13 +20,13 @@ na onda 6.
 
 ## Phase 1: Setup
 
-- [ ] T001 Fatia dos cartões em `packages/api_contract/openapi.yaml` ([contracts/cards-1.3.0.md](contracts/cards-1.3.0.md)): `CardCreateRequest`, `POST /me/cards`, `409 card_duplicate`, `422 card_limit`; `docs/API.md` e `API_CHANGELOG.md`
+- [X] T001 Fatia dos cartões em `packages/api_contract/openapi.yaml` ([contracts/cards-1.3.0.md](contracts/cards-1.3.0.md)): `CardCreateRequest`, `POST /me/cards`, `409 card_duplicate`, `422 card_limit`; `docs/API.md` e `API_CHANGELOG.md`
 
 ## Phase 2: Foundational
 
-- [ ] T002 Casos das regras 1–8 do contrato no grupo "cartões 1.3.0" de `contract_suite.dart` (falhando)
-- [ ] T003 [P] `CardBrand` (limpeza, Luhn, bandeira pela lista fechada, validade com relógio injetado) puro em `server/lib/src/payments/card_brand.dart`, com teste em `server/test/unit/card_brand_test.dart`
-- [ ] T004 [P] `CardFormat` no `core` (`packages/core/lib/src/utils/card_format.dart`) com os **mesmos casos** do T003 em `packages/core/test/card_format_test.dart` (agrupar de 4 em 4, mensagem por campo)
+- [X] T002 Casos das regras 1–8 do contrato no grupo "cartões 1.3.0" de `contract_suite.dart` (falhando)
+- [X] T003 [P] `CardBrand` (limpeza, Luhn, bandeira pela lista fechada, validade com relógio injetado) puro em `server/lib/src/payments/card_brand.dart`, com teste em `server/test/unit/card_brand_test.dart`
+- [X] T004 [P] `CardFormat` no `core` (`packages/core/lib/src/utils/card_format.dart`) com os **mesmos casos** do T003 em `packages/core/test/card_format_test.dart` (agrupar de 4 em 4, mensagem por campo)
 
 ---
 
@@ -34,10 +34,10 @@ na onda 6.
 
 **Independent Test**: quickstart, cenários 3 a 6.
 
-- [ ] T005 [US1] `CardVault` + `SimulatedCardVault` (grava só o mascarado) e `POST /me/cards` em `server/lib/src/payments/card_routes.dart` (ordem de validação do data-model, limite com trava, repetido pelo índice único); simulador; bateria verde
-- [ ] T006 [US1] `CardRepository.create` no `core`
-- [ ] T007 [P] [US1] Testes da `CardFormViewModel` em `test/scenes/card_form_view_model_test.dart`: erro no campo certo (Luhn, validade, CVV), `card_duplicate` e `card_limit` com as mensagens, sucesso devolve o `SavedCard`, CVV e número nunca saem da ViewModel
-- [ ] T008 [US1] Cena nova `lib/scenes/card_form/` (cinco papéis), com `AppTextField` (número numérico com agrupamento, nome, validade `MM/AA`, CVV oculto) e "Salvar cartão"
+- [X] T005 [US1] `CardVault` + `SimulatedCardVault` (grava só o mascarado) e `POST /me/cards` em `server/lib/src/payments/card_routes.dart` (ordem de validação do data-model, limite com trava, repetido pelo índice único); simulador; bateria verde — feito: o repetido é conferido com a conta travada (`SELECT ... FOR UPDATE` em `users`), sem índice único novo (a 007 não criou o índice e a migração 010 é da 022)
+- [X] T006 [US1] `CardRepository.create` no `core`
+- [X] T007 [P] [US1] Testes da `CardFormViewModel` em `test/scenes/card_form_view_model_test.dart`: erro no campo certo (Luhn, validade, CVV), `card_duplicate` e `card_limit` com as mensagens, sucesso devolve o `SavedCard`, CVV e número nunca saem da ViewModel
+- [X] T008 [US1] Cena nova `lib/scenes/card_form/` (cinco papéis), com `AppTextField` (número numérico com agrupamento, nome, validade `MM/AA`, CVV oculto) e "Salvar cartão" — feito: `AppTextField` ganhou os tipos `cardNumber`, `cardExpiry` e `cardCvv`
 
 ---
 
@@ -45,8 +45,8 @@ na onda 6.
 
 **Independent Test**: quickstart, cenários 1 e 2.
 
-- [ ] T009 [P] [US2] Componente `CardPreview` (VM + Factory + Component; bandeira, número agrupado com "•", nome, validade, cores por bandeira em tokens, dois temas) em `packages/design_system/lib/src/components/card_preview/`; exportado e no Sample App
-- [ ] T010 [US2] Imagem no topo do `card_form`, atualizada a cada tecla; casos de bandeira na ViewModel
+- [X] T009 [P] [US2] Componente `CardPreview` (VM + Factory + Component; bandeira, número agrupado com "•", nome, validade, cores por bandeira em tokens, dois temas) em `packages/design_system/lib/src/components/card_preview/`; exportado e no Sample App
+- [X] T010 [US2] Imagem no topo do `card_form`, atualizada a cada tecla; casos de bandeira na ViewModel
 
 ---
 
@@ -54,17 +54,17 @@ na onda 6.
 
 **Independent Test**: quickstart, cenários 3, 6 e 9.
 
-- [ ] T011 [US4] Tela do pedido: "Adicionar cartão" com crédito/débito abre `card_form` (`Future<SavedCard?>`) e volta com o cartão escolhido; no limite, o botão fica desativado com a explicação
-- [ ] T012 [US4] Sair com dados preenchidos → "Descartar o cadastro do cartão?" ("Descartar" / "Continuar editando")
-- [ ] T013 [US4] Casos de volta com o cartão escolhido e de limite em `test/scenes/order_view_model_test.dart`
+- [X] T011 [US4] Tela do pedido: "Adicionar cartão" com crédito/débito abre `card_form` (`Future<SavedCard?>`) e volta com o cartão escolhido; no limite, o botão fica desativado com a explicação
+- [X] T012 [US4] Sair com dados preenchidos → "Descartar o cadastro do cartão?" ("Descartar" / "Continuar editando")
+- [X] T013 [US4] Casos de volta com o cartão escolhido e de limite em `test/scenes/order_view_model_test.dart`
 
 ---
 
 ## Phase 6: Polish
 
-- [ ] T014 [P] `docs/SIMULACOES.md` (cartões de teste, sem confirmação, lista de prefixos Elo, como trocar por tokenização real), `docs/DESIGN_SYSTEM.md`, `docs/INTER_TELAS.md`
-- [ ] T015 README: cadastro de cartão de demonstração e os números de teste
-- [ ] T016 Suítes e analisador verdes
+- [X] T014 [P] `docs/SIMULACOES.md` (cartões de teste, sem confirmação, lista de prefixos Elo, como trocar por tokenização real), `docs/DESIGN_SYSTEM.md`, `docs/INTER_TELAS.md`
+- [X] T015 README: cadastro de cartão de demonstração e os números de teste
+- [X] T016 Suítes e analisador verdes
 - [ ] ~~T017~~ (adiada para a onda 7) Textos maliciosos (research R5) e busca do número completo/CVV no banco e nos logs (SC-002); acesso sem token
 - [ ] ~~T018~~ (parte B, onda 6) "Meus cartões" no perfil, remover com confirmação, estado vazio (US3, FR-006)
 

@@ -16,6 +16,8 @@ void main() {
     prepare: () async {
       clock = DateTime.now().toUtc();
       db = MockDatabase(now: () => clock);
+      // 015: o banco do Pix só responde pelo atalho (o prazo vence antes, contrato regra 7).
+      db.cart.pixSettleAfter = null;
     },
     makeClient: () => wrap(MockApiClient(
       database: db,
@@ -24,6 +26,7 @@ void main() {
       demoKey: demoKey,
     )),
     advanceClock: (d) => clock = clock.add(d),
+    runJobs: () async => db.cart.tickPix(),
     demoKey: demoKey,
     makeDemoOffClient: () => wrap(MockApiClient(database: db, latency: Duration.zero)),
     otherUserToken: () async {

@@ -9,7 +9,7 @@ import 'mock_validation.dart';
 
 /// Simulador em memória que implementa o protocolo [ApiClient] — **só para testes**.
 ///
-/// Responde como o contrato 1.0.0 (`packages/api_contract/openapi.yaml`): mesmos caminhos,
+/// Responde como o contrato 1.3.0 (`packages/api_contract/openapi.yaml`): mesmos caminhos,
 /// códigos HTTP e corpos JSON. Cada resposta passa por `jsonEncode`/`jsonDecode` para
 /// simular a serialização da rede. Os testes de contrato (`test/contract/`) rodam a mesma
 /// bateria contra ele e contra o servidor real da 002.
@@ -34,7 +34,7 @@ class MockApiClient implements ApiClient {
   /// `DEMO_RESET_KEY` do servidor.
   final String? demoKey;
 
-  static const contractVersion = '1.2.0';
+  static const contractVersion = '1.3.0';
 
   MockDatabase get database => _db;
   MockAccounts get _accounts => _db.accounts;
@@ -114,6 +114,9 @@ class MockApiClient implements ApiClient {
     final gate = _accounts.termsGate(userId, m, segments);
     if (gate != null) return gate;
 
+    // 015: o simulador não tem tarefa de fundo; o que o PixSettler faria a cada segundo vem aqui.
+    _db.cart.tickPix();
+
     return switch ((m, segments)) {
       (HttpMethod.post, ['auth', 'logout']) => _accounts.logout(token!),
       (HttpMethod.put, ['me', 'avatar']) => _accounts.uploadAvatar(userId, r.bytes),
@@ -132,10 +135,28 @@ class MockApiClient implements ApiClient {
       (HttpMethod.get, ['me', 'recommendation']) => _catalog.recommendation(userId),
       (HttpMethod.get, ['catalog', 'products']) => _catalog.search(r.query),
       (HttpMethod.get, ['catalog', 'popular']) => _catalog.popular(),
-      (HttpMethod.get, ['promotions']) => ApiResponse(200, {'items': _db.promotions}),
+      (HttpMethod.get, ['promotions']) => _db.coupons.promotionsOf(userId),
+      (HttpMethod.get, ['promotions', final id, 'products']) => _promotionProducts(id),
+      (HttpMethod.get, ['me', 'coupons']) => _db.coupons.wallet(userId),
+      (HttpMethod.put, ['me', 'coupons', final code]) => _db.coupons.save(userId, code),
+      (HttpMethod.put, ['me', 'cart', 'coupon']) =>
+        _db.coupons.apply(userId, body, r.query['deliveryType'] ?? 'deliver'),
+      (HttpMethod.delete, ['me', 'cart', 'coupon']) => _db.coupons.remove(userId, r.query['deliveryType'] ?? 'deliver'),
       (HttpMethod.post, ['orders', 'quote']) => _quote(body),
+      (HttpMethod.get, ['me', 'cart']) => _db.cart.get(userId, r.query),
+      (HttpMethod.post, ['me', 'cart', 'items']) => _db.cart.add(userId, body),
+      (HttpMethod.put, ['me', 'cart', 'items', final id]) => _db.cart.edit(userId, id, body),
+      (HttpMethod.patch, ['me', 'cart', 'items', final id]) => _db.cart.update(userId, id, body),
+      (HttpMethod.delete, ['me', 'cart', 'items', final id]) => _db.cart.remove(userId, id),
+      (HttpMethod.get, ['me', 'cards']) => _db.cart.cards(userId),
+      (HttpMethod.post, ['me', 'cards']) => _db.cart.createCard(userId, body),
       (HttpMethod.post, ['orders']) => _createOrder(userId, body, headers['idempotency-key']),
       (HttpMethod.get, ['orders', final id]) => _getOrder(userId, id),
+      (HttpMethod.get, ['orders', final id, 'pix']) => _db.cart.getPix(userId, id),
+      (HttpMethod.post, ['orders', final id, 'pix', 'renew']) => _db.cart.renewPix(userId, id),
+      (HttpMethod.post, ['orders', final id, 'pix', 'cancel']) => _db.cart.cancelPix(userId, id),
+      (HttpMethod.post, ['demo', 'orders', final id, 'pix', 'settle']) =>
+        _db.cart.settlePix(userId, id, demoMode: demoMode),
       (HttpMethod.post, ['demo', 'orders', final id, 'advance']) => _advance(userId, id),
       _ => _error(405, 'method_not_allowed', 'Método não permitido nesta rota.'),
     };
@@ -152,6 +173,10 @@ class MockApiClient implements ApiClient {
         ['legal'] || ['legal', _] || ['cep', _] => true,
         ['products', _, 'reviews'] || ['me', 'favorites'] || ['me', 'favorites', _] => true,
         ['me', 'recommendation'] || ['catalog', 'products'] || ['catalog', 'popular'] => true,
+        ['me', 'cart'] || ['me', 'cart', 'items'] || ['me', 'cart', 'items', _] || ['me', 'cards'] => true,
+        ['orders', _, 'pix'] || ['orders', _, 'pix', 'renew' || 'cancel'] => true,
+        ['demo', 'orders', _, 'pix', 'settle'] => true,
+        ['promotions', _, 'products'] || ['me', 'coupons'] || ['me', 'coupons', _] || ['me', 'cart', 'coupon'] => true,
         _ => false,
       };
 
@@ -164,6 +189,20 @@ class MockApiClient implements ApiClient {
   }
 
   // ------------------------------------------------------------- catálogo
+
+  /// Cafés da promoção (022-A): participantes do cupom; sem lista, todos os disponíveis.
+  ApiResponse _promotionProducts(String id) {
+    final problems = MockValidation.pathId(id);
+    if (problems.isNotEmpty) return _validation(problems);
+    final ids = _db.coupons.promotionProductIds(id);
+    if (ids == null) return _error(404, 'promotion_not_found', 'Esta promoção não está mais valendo.');
+    return ApiResponse(200, {
+      'items': [
+        for (final p in _db.products)
+          if (p['isAvailable'] == true && (ids.isEmpty || ids.contains(p['id']))) _catalog.productJson(p),
+      ],
+    });
+  }
 
   ApiResponse _products(Map<String, String> query) {
     final problems = MockValidation.productQuery(query);
@@ -189,7 +228,7 @@ class MockApiClient implements ApiClient {
     final product = _db.findProduct(id);
     return product == null
         ? _error(404, 'product_not_found', 'Produto não encontrado.')
-        : ApiResponse(200, _catalog.productJson(product));
+        : ApiResponse(200, {..._catalog.productJson(product), 'customization': _db.cart.customization.optionsJson(id)});
   }
 
   // --------------------------------------------------------------- pedidos
@@ -270,6 +309,8 @@ class MockApiClient implements ApiClient {
         MockValidation.field('Idempotency-Key', key == null ? 'required' : 'format'),
       ]);
     }
+    // 1.3.0 (007 R8): sem items o pedido é o carrinho; com items, o corpo obsoleto da 1.2.0.
+    if (!body.containsKey('items')) return _db.cart.checkout(userId, body, key, _canonical(body));
     final invalid = _checkOrderBody(body, order: true);
     if (invalid != null) return invalid;
 
@@ -312,14 +353,14 @@ class MockApiClient implements ApiClient {
   /// Consulta sem efeito colateral: confere o dono antes e nunca muda o pedido (FR-007).
   ApiResponse _getOrder(String userId, String id) {
     final order = _ownedOrder(userId, id);
-    return order is ApiResponse ? order : ApiResponse(200, order as Json);
+    return order is ApiResponse ? order : ApiResponse(200, _db.cart.withPix(order as Json));
   }
 
   ApiResponse _advance(String userId, String id) {
     if (!demoMode) return _error(403, 'demo_disabled', 'Operação de demonstração indisponível.');
     final order = _ownedOrder(userId, id);
     if (order is ApiResponse) return order;
-    return ApiResponse(200, _db.advanceOrder(order as Json));
+    return ApiResponse(200, _db.cart.withPix(_db.advanceOrder(order as Json)));
   }
 
   /// O pedido do cliente, ou a resposta de erro (`400` id inválido, `404` inexistente ou de outro).

@@ -24,7 +24,17 @@ class TestServer {
     } on ConfigException {
       return null;
     }
-    final config = base.copyWith(databaseName: 'coffee_test', demoMode: demoMode, demoResetKey: demoKey, bcryptCost: 4);
+    // Banco do pagamento sem espera nos testes (PAYMENT_DELAY_MS=0, 007 plan).
+    final config = base.copyWith(
+        databaseName: 'coffee_test',
+        demoMode: demoMode,
+        demoResetKey: demoKey,
+        bcryptCost: 4,
+        paymentDelayMin: Duration.zero,
+        paymentDelayMax: Duration.zero,
+        // 015: o banco do Pix só responde pelo atalho (o prazo de 10 min vence antes).
+        pixSettleMin: const Duration(hours: 1),
+        pixSettleMax: const Duration(hours: 1));
     final clock = TestClock();
     final lines = <String>[];
     final db = Database(config);

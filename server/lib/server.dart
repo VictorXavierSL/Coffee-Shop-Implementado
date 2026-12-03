@@ -1,4 +1,4 @@
-/// Servidor de demonstração do Coffee Shop (spec 002). Contrato 1.2.0 (onda 3: 006 e 031).
+/// Servidor de demonstração do Coffee Shop (spec 002). Contrato 1.3.0 (onda 4: 007, 015).
 library;
 
 import 'package:shelf/shelf.dart';
@@ -10,6 +10,8 @@ import 'src/auth/auth_routes.dart';
 import 'src/auth/password_hasher.dart';
 import 'src/auth/session_service.dart';
 import 'src/avatars/avatar_routes.dart';
+import 'src/cart/cart_routes.dart';
+import 'src/coupons/coupon_routes.dart';
 import 'src/catalog/catalog_routes.dart';
 import 'src/config.dart';
 import 'src/db/database.dart';
@@ -27,9 +29,13 @@ import 'src/http/responses.dart';
 import 'src/legal/legal_routes.dart';
 import 'src/legal/terms_gate.dart';
 import 'src/orders/order_routes.dart';
+import 'src/payments/pix_routes.dart';
 import 'src/seed/seed_base.dart';
 
 export 'src/address/cep_provider.dart';
+export 'src/cart/customization.dart';
+export 'src/coupons/coupon_pricing.dart';
+export 'src/coupons/coupon_service.dart';
 export 'src/app_context.dart';
 export 'src/auth/external_identity.dart';
 export 'src/auth/password_hasher.dart';
@@ -37,6 +43,12 @@ export 'src/auth/session_service.dart';
 export 'src/config.dart';
 export 'src/db/database.dart';
 export 'src/legal/legal_texts.dart';
+export 'src/payments/br_code.dart';
+export 'src/payments/card_brand.dart';
+export 'src/payments/card_vault.dart';
+export 'src/payments/payment_gateway.dart';
+export 'src/payments/pix_gateway.dart';
+export 'src/payments/pix_settler.dart';
 export 'src/seed/seed_base.dart';
 
 /// Caminhos conhecidos da API (sem `/v1`), para separar `404` de `405` e saber quem pede sessão.
@@ -68,10 +80,21 @@ final _known = <RegExp>[
     r'me/recommendation',
     r'catalog/products',
     r'catalog/popular',
+    r'me/cart',
+    r'me/cart/items',
+    r'me/cart/items/[^/]+',
+    r'me/cards',
     r'promotions',
+    r'promotions/[^/]+/products',
+    r'me/coupons',
+    r'me/coupons/[^/]+',
+    r'me/cart/coupon',
     r'orders',
     r'orders/quote',
     r'orders/[^/]+',
+    r'orders/[^/]+/pix',
+    r'orders/[^/]+/pix/(renew|cancel)',
+    r'demo/orders/[^/]+/pix/settle',
     r'demo/orders/[^/]+/advance',
     r'demo/reset',
     r'demo/inbox',
@@ -118,6 +141,10 @@ Handler buildHandler(AppContext ctx) {
   final avatars = AvatarRoutes(ctx);
   final legal = LegalRoutes(ctx);
   final address = AddressRoutes(ctx);
+  final cart = CartRoutes(ctx);
+  final coupons = CouponRoutes(ctx);
+  final pix = PixRoutes(ctx);
+  final cards = CardRoutes(ctx);
 
   final router = Router(notFoundHandler: (Request request) {
     return _isKnown(request.url.path)
@@ -153,9 +180,25 @@ Handler buildHandler(AppContext ctx) {
     ..get('/v1/catalog/products', catalog.search)
     ..get('/v1/catalog/popular', catalog.popular)
     ..get('/v1/promotions', catalog.promotions)
+    ..get('/v1/promotions/<id>/products', catalog.promotionProducts)
+    ..get('/v1/me/coupons', coupons.wallet)
+    ..put('/v1/me/coupons/<code>', coupons.save)
+    ..put('/v1/me/cart/coupon', coupons.apply)
+    ..delete('/v1/me/cart/coupon', coupons.remove)
+    ..get('/v1/me/cart', cart.get)
+    ..post('/v1/me/cart/items', cart.add)
+    ..put('/v1/me/cart/items/<lineId>', cart.edit)
+    ..patch('/v1/me/cart/items/<lineId>', cart.update)
+    ..delete('/v1/me/cart/items/<lineId>', cart.remove)
+    ..get('/v1/me/cards', cards.list)
+    ..post('/v1/me/cards', cards.create)
     ..post('/v1/orders/quote', orders.quote)
     ..post('/v1/orders', orders.create)
     ..get('/v1/orders/<id>', orders.get)
+    ..get('/v1/orders/<id>/pix', pix.get)
+    ..post('/v1/orders/<id>/pix/renew', pix.renew)
+    ..post('/v1/orders/<id>/pix/cancel', pix.cancel)
+    ..post('/v1/demo/orders/<id>/pix/settle', pix.settle)
     ..post('/v1/demo/orders/<id>/advance', orders.advance)
     ..post('/v1/demo/reset', demo.reset)
     ..get('/v1/demo/inbox', demo.inbox)

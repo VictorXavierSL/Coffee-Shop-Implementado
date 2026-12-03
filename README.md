@@ -60,12 +60,15 @@ O repositório é dividido em três partes independentes:
 | **Aceite dos termos** | Aparece quando há versão nova dos Termos ou da Política, ou no primeiro acesso pelo Google/Apple. "Aceitar" segue; "Sair" / "Agora não" sai da conta |
 | **Documento legal** | Termos de Uso, Política de Privacidade e Créditos, em texto puro, com a versão e a data de vigência |
 | **Endereço** | Obrigatório no primeiro acesso: CEP (busca rua e setor), quadra, lote, complemento e referência. Só Palmas-TO |
-| **Home** | Localização, barra de busca (abre a tela de busca), filtro e "Ver todos" (abrem o catálogo), banner promocional, abas de categoria, grade de produtos, botão "+" que adiciona ao carrinho, barra inferior com 5 abas (Início, Catálogo, Favoritos, Sacola com contador, Notificações), fixa na tela: entre Início, Catálogo e Favoritos só o conteúdo troca, com esmaecer, popup "Indicação do dia", tema claro/escuro e sair |
+| **Home** | Localização, barra de busca (abre a tela de busca), filtro e "Ver todos" (abrem o catálogo), banner promocional (abre **Promoções**; sem promoção ativa, o banner some), abas de categoria, grade de produtos, botão "+" que adiciona ao carrinho, barra inferior com 5 abas (Início, Catálogo, Favoritos, Sacola com contador, Notificações), fixa na tela: entre Início, Catálogo e Favoritos só o conteúdo troca, com esmaecer, popup "Indicação do dia", tema claro/escuro e sair |
 | **Busca** | A barra sobe ao topo (380 ms); busca por nome, descrição, grão e origem, sem diferenciar acentos, depois de 300 ms sem digitar e com 2 a 50 caracteres; últimas 5 buscas guardadas só no aparelho; "Mais pedidos" com o campo vazio; sem resultado, "Ver catálogo" |
 | **Catálogo** | Todos os cafés, com as categorias do servidor, o total ("7 cafés") e a lista paginada; aberto já filtrado pelo "Ver todos" |
 | **Favoritos** | Os favoritos da conta, guardados no servidor (o mesmo em qualquer aparelho); o coração muda na hora e volta se a gravação falhar |
-| **Detalhes** | Foto, avaliação, diferenciais, descrição com "Ler mais", cartão do **grão** (nome, origem e torra), índices de amargor, doçura, acidez e corpo em grãos (o índice ausente some), tamanhos com o volume em ml e preço por tamanho, **avaliações** (média, total, as 5 mais recentes e "Ver mais", só leitura nesta onda), favoritar, "Comprar agora" |
-| **Pedido** | Entregar ou retirar, endereço, itens com controle de quantidade, desconto, resumo recalculado pela API a cada mudança, forma de pagamento, "Fazer pedido" |
+| **Detalhes** | Foto, avaliação, diferenciais, descrição com "Ler mais", cartão do **grão** (nome, origem e torra), índices de amargor, doçura, acidez e corpo em grãos (o índice ausente some), tamanhos com o volume em ml e preço por tamanho, **personalização** (açúcar; leite nos cafés com leite, vegetais + R$ 2,00; adicionais com limite, como dose extra + R$ 3,00 até 2; observação de até 100 caracteres) com a prévia do preço, **avaliações** (média, total, as 5 mais recentes e "Ver mais", só leitura nesta onda), favoritar, "Comprar agora" |
+| **Sacola** | O carrinho fica **guardado na conta** (o mesmo em qualquer aparelho e depois de sair e entrar). A **aba Sacola** abre o pedido completo; o **ícone de sacola com o número** no topo da Home, dos Detalhes, da Busca e do Catálogo e dos Favoritos (fora da aba) abre o **painel lateral**, que desliza da direita com os itens, o subtotal e "Ver carrinho completo". Cada item mostra o **resumo da personalização** ("Aveia · Pouco açúcar · +2 doses") e "Editar", que abre os detalhes com as escolhas e "Salvar alterações"; personalizações diferentes do mesmo café viram linhas separadas |
+| **Pedido** | Entregar ou retirar, endereço (sem endereço, "Cadastrar endereço" e o pedido com entrega fica bloqueado), itens com controle de quantidade, desconto, **cupom** ("Adicionar cupom" com o código ou "Seus cupons"; "Desconto (CAFE10) − R$ 2,98" no resumo; um por pedido), resumo do servidor, forma de pagamento (**Pix, cartão de crédito ou débito**, sem dinheiro; no cartão, o cartão salvo e o código de segurança, nunca guardado; "Adicionar cartão" abre o **cadastro de cartão de demonstração**, com a imagem do cartão tomando forma enquanto se digita), "Fazer pedido" com "Processando pagamento…" e o **resultado do pagamento** em tela inteira (aprovado, recusado ou estornado) |
+| **Promoções** | Promoções ativas com a do banner em destaque, regra, validade e cupom; "Salvar cupom" ("Salvo") e "Ver cafés" com os cafés participantes; sem promoção, "Nenhuma promoção agora. Volte em breve!" |
+| **Pix** | Tela própria (sem o loading de tela inteira): valor, **QR Code** e **código copia e cola** do servidor, "Copiar código" ("Código copiado!"), "Aguardando pagamento…", tempo restante (10 min) e a etiqueta "Demonstração". Vai sozinha ao resultado; expirado oferece "Gerar novo Pix"; "Escolher outra forma de pagamento" cancela; sair e voltar não perde o Pix ("Ver Pix" no pedido e no painel). O código **não pode ser pago** em banco nenhum |
 | **Acompanhamento** | Tempo restante, barra de 4 etapas, status do pedido e card do entregador. "Atualizar status" avança o pedido pela rota de demonstração (`POST /demo/orders/{id}/advance`) |
 
 **Contas de demonstração** (detalhes em [docs/SIMULACOES.md](docs/SIMULACOES.md)):
@@ -200,9 +203,18 @@ flowchart LR
   Etapas -->|sem endereço| Endereco[Endereço]
   Etapas --> Home
   Home -->|card| Detalhes
-  Home -->|sacola| Pedido
+  Home -->|aba Sacola| Pedido
+  Home -->|banner| Promocoes[Promoções]
+  Promocoes -->|Ver cafés| CafesPromo[Cafés da promoção]
+  CafesPromo -->|toque| Detalhes
+  Home & Detalhes -.->|ícone da sacola| Painel[Painel lateral]
+  Painel -->|Ver carrinho completo| Pedido
   Detalhes -->|Comprar agora| Pedido
-  Pedido -->|Fazer pedido| Acompanhamento
+  Pedido -->|Fazer pedido| Resultado[Resultado do pagamento]
+  Resultado -->|Acompanhar pedido| Acompanhamento
+  Resultado -->|Tentar outra forma| Pedido
+  Pedido -->|Fazer pedido com Pix| Pix[Tela do Pix]
+  Pix -->|pago, negado ou expirado| Resultado
   Acompanhamento --> Home
   Home -->|Sair| Login
 ```
@@ -233,7 +245,7 @@ em memória (`MockApiClient`) fica só para os testes, e os dois passam pela mes
 testes de contrato.
 
 - **Fonte única:** [`packages/api_contract/openapi.yaml`](packages/api_contract/openapi.yaml)
-  (OpenAPI 3.0.3) · **versão 1.2.0** (onda 3: grão, avaliações, favoritos, indicação do dia, busca e catálogo) · histórico em
+  (OpenAPI 3.0.3) · **versão 1.3.0** (onda 4: carrinho na conta, Pix, personalização, cadastro de cartão, promoções e cupons) · histórico em
   [docs/API_CHANGELOG.md](docs/API_CHANGELOG.md).
 - **Endereço base:** `http://localhost:8080/v1` (web e iOS) · `http://10.0.2.2:8080/v1` (emulador Android).
 - **Autenticação:** `Authorization: Bearer <token>` em todas as rotas, menos as marcadas "não";
@@ -277,9 +289,23 @@ testes de contrato.
 | GET | `/me/recommendation` | sim | Home (popup "Indicação do dia"; `204` sem indicação) | [ver](docs/API.md#get-merecommendation) |
 | GET | `/catalog/products?q=&categoryId=&offset=` | sim | Busca e Catálogo | [ver](docs/API.md#get-catalogproducts) |
 | GET | `/catalog/popular` | sim | Busca ("Mais pedidos") | [ver](docs/API.md#get-catalogpopular) |
-| GET | `/promotions` | sim | Home (banner) | [ver](docs/API.md#get-promotions) |
-| POST | `/orders/quote` | sim | Pedido (resumo) | [ver](docs/API.md#post-ordersquote) |
-| POST | `/orders` | sim | Pedido ("Fazer pedido"; exige `Idempotency-Key`) | [ver](docs/API.md#post-orders) |
+| GET | `/promotions` | sim | Home (banner) e Promoções (022-A) | [ver](docs/API.md#get-promotions) |
+| GET | `/promotions/{id}/products` | sim | "Ver cafés" da promoção (022-A) | [ver](docs/API.md#cupons-022-a) |
+| GET | `/me/coupons` | sim | "Seus cupons" no pedido (022-A) | [ver](docs/API.md#cupons-022-a) |
+| PUT | `/me/coupons/{code}` | sim | "Salvar cupom" (022-A) | [ver](docs/API.md#cupons-022-a) |
+| PUT, DELETE | `/me/cart/coupon` | sim | Aplicar, trocar e remover o cupom (022-A) | [ver](docs/API.md#cupons-022-a) |
+| GET | `/me/cart?deliveryType=` | sim | Painel lateral e Pedido (carrinho da conta) | [ver](docs/API.md#get-mecart) |
+| POST | `/me/cart/items` | sim | "+" e "Comprar agora" | [ver](docs/API.md#post-mecartitems) |
+| PUT | `/me/cart/items/{lineId}` | sim | "Salvar alterações" da personalização (023) | [ver](docs/API.md#put-mecartitemslineid) |
+| PATCH, DELETE | `/me/cart/items/{lineId}` | sim | Quantidade no painel e no pedido | [ver](docs/API.md#patch-mecartitemslineid) |
+| GET | `/me/cards` | sim | Pedido (cartão salvo, mascarado) | [ver](docs/API.md#get-mecards) |
+| POST | `/me/cards` | sim | "Adicionar cartão" (011-A, só demonstração) | [ver](docs/API.md#post-mecards) |
+| GET | `/orders/{id}/pix` | sim | Tela do Pix (consulta; só lê) | [ver](docs/API.md#pix-015) |
+| POST | `/orders/{id}/pix/renew` | sim | "Gerar novo Pix" | [ver](docs/API.md#pix-015) |
+| POST | `/orders/{id}/pix/cancel` | sim | "Escolher outra forma de pagamento" | [ver](docs/API.md#pix-015) |
+| POST | `/demo/orders/{id}/pix/settle` | sim | "Simular pagamento agora" — **Simulado** | [ver](docs/API.md#pix-015) |
+| POST | `/orders/quote` | sim | **Obsoleta desde a 1.3.0** (o resumo vem do carrinho) | [ver](docs/API.md#post-ordersquote) |
+| POST | `/orders` | sim | Pedido ("Fazer pedido": o carrinho, pago no banco simulado; exige `Idempotency-Key`) | [ver](docs/API.md#post-orders) |
 | GET | `/orders/{id}` | sim | Acompanhamento (só leitura) | [ver](docs/API.md#get-ordersid) |
 | POST | `/demo/orders/{id}/advance` | sim | Acompanhamento ("Atualizar status") — **Simulado** | [ver](docs/API.md#post-demoordersidadvance) |
 | POST | `/demo/reset` | chave | **Não utilizada pelo app** — só demonstração, **Simulado** | [ver](docs/API.md#post-demoreset) |
@@ -359,8 +385,10 @@ flutter run
 ## 8. Servidor de demonstração
 
 O servidor (`server/`, spec 002) é um programa **separado do app**: Dart + `shelf` + **Postgres**,
-atendendo o contrato 1.2.0 (seção 5). Os dados de demonstração ficam em Palmas-TO, com preços em
-R$ e a loja na Praça dos Girassóis. Nada pede administrador.
+atendendo o contrato 1.3.0 (seção 5). Os dados de demonstração ficam em Palmas-TO, com preços em
+R$ e a loja na Praça dos Girassóis. Nada pede administrador. Pacotes do servidor: `shelf`,
+`shelf_router`, `postgres`, `bcrypt`, `crypto`, `http` (ViaCEP, 014-A) e `qr` (o QR Code do Pix,
+015; constitution 2.2.0). O app não ganhou pacote para o Pix.
 
 **Pré-requisitos:** Flutter/Dart (o mesmo do app) e o **PostgreSQL 16+**. Sugestão sem
 administrador: o zip de binários do PostgreSQL extraído em `%USERPROFILE%\tools\pgsql`
@@ -379,7 +407,7 @@ powershell -ExecutionPolicy Bypass -File tool/pg_local.ps1 start    # start | st
 dart run bin/server.dart        # migra, aplica o seed se o banco estiver vazio e sobe em :8080
 ```
 
-Ao subir, o terminal mostra `Coffee Shop API 1.2.0 em http://0.0.0.0:8080/v1`. Sem banco, o
+Ao subir, o terminal mostra `Coffee Shop API 1.3.0 em http://0.0.0.0:8080/v1`. Sem banco, o
 servidor sai com código 1 e a mensagem "Banco de dados indisponível em HOST:PORTA".
 
 | Ação | Comando |
@@ -404,6 +432,37 @@ do git. Variáveis da onda 2:
 | `EXTERNAL_AUTH` | `simulated` | Google/Apple simulados; `real` fica para a implementação real |
 | `CEP_PROVIDER` | `viacep` | `viacep`: consulta real e gratuita, com cache de 30 dias; `simulated`: sem internet |
 | `RECOMMENDATION_CHANCE` | `0.25` | Onda 3: chance (0 a 1) de o app mostrar o popup da indicação do dia; `1` mostra sempre, `0` nunca. Fora da faixa, o servidor não sobe |
+| `PAYMENT_SIMULATION` | `scenarios` | Onda 4: `scenarios` usa os produtos de demonstração do pagamento; `random` sorteia tudo |
+| `PAYMENT_APPROVAL_RATE` | `0.8` | Onda 4: chance (0 a 1) de o banco simulado aprovar um café comum |
+| `PAYMENT_DELAY_MS` | `1000-3000` | Onda 4: espera do banco simulado (faixa ou número, 0 a 10000 ms) |
+| `PAYMENT_TIMEOUT_MS` | `15000` | Onda 4: tempo limite do banco; sem resposta, o valor é estornado |
+| `PIX_EXPIRY_SECONDS` | `600` | Onda 4 (015): prazo do Pix; use `30` para ver a expiração |
+| `PIX_SETTLE_SECONDS` | `5-15` | Onda 4 (015): quando o banco simulado responde ao Pix (faixa ou número, 0 a 600 s) |
+
+**Cupons de demonstração (022-A):** toda conta nova (e Bia, Caio e Davi) recebe o `BEMVINDO10`
+(10% no primeiro pedido, 30 dias). Os outros, um por caso:
+
+| Código | Regra | Caso |
+|---|---|---|
+| `CAFE10` | 10% nos produtos, em pedidos a partir de R$ 20,00 | percentual com mínimo |
+| `MENOS5` | R$ 5,00 de desconto nos produtos | valor fixo |
+| `LEVE2` | 50% no Caffe Mocha e no Flat White (promoção "Leve 2, pague 1", banner) | cafés específicos |
+| `VENCIDO` | 15%, terminou ontem | expirado |
+| `EMBREVE` | 15%, começa daqui a 7 dias | ainda não começou |
+| `BEMVINDO10` | 10% no primeiro pedido, 30 dias, só da conta | boas-vindas (Bia, Caio, Davi e toda conta nova) |
+
+Dez códigos inválidos em 1 hora bloqueiam novas tentativas por 15 minutos (os cupons salvos
+continuam funcionando). Detalhes em [docs/SIMULACOES.md](docs/SIMULACOES.md#cupons-022-a).
+
+**Pagamento de demonstração (Simulado):** **Caffe Mocha** e **Americano** sempre aprovam,
+**Mocha Fusi** sempre recusa e **Caffe Panna** aprova e é estornado; os demais aprovam em 80% das
+vezes. A Ana tem o cartão **Visa final 4242** salvo; qualquer código de 3 ou 4 dígitos serve. Para
+cadastrar outro (011-A, só demonstração, sem banco): "Adicionar cartão" no pagamento, com os números
+de teste `4242 4242 4242 4242` (Visa), `5555 5555 5555 4444` (Mastercard), `6362 9700 0045 7013`
+(Elo) ou `3782 822463 10005` (outra), qualquer nome, validade futura e código; até 5 por conta
+(detalhes em [docs/SIMULACOES.md](docs/SIMULACOES.md)). O número completo e o código nunca são
+gravados.
+Nada é cobrado. Detalhes e como trocar por um banco real: [docs/SIMULACOES.md](docs/SIMULACOES.md#pagamento-007).
 
 **CEP (ViaCEP e plano B):** o app nunca chama o serviço de CEP; o servidor consulta o ViaCEP e
 guarda o resultado por 30 dias. Se o ViaCEP não responder em 5 s, o servidor aceita o CEP pela
@@ -476,6 +535,24 @@ A versão anterior deste repositório era só um catálogo de componentes (`lib/
   servidor com tela própria, popup da indicação do dia, busca com histórico no aparelho
   (`flutter_secure_storage`, decisão D-A; memória na web), catálogo e a barra inferior com 5 abas.
   Testes de ponta a ponta e os mais robustos ficam para depois (ver a nota em "Testes").
+- 2026-12-03: **onda 4, spec 007**, contrato 1.3.0: carrinho guardado na conta, painel lateral
+  pelo ícone de sacola no topo (a aba Sacola segue no pedido), Pix/crédito/débito com cartão
+  salvo + código de segurança, banco simulado com cenários por produto, estorno e o resultado do
+  pagamento em tela inteira. A esteira de testes (009) passou para o fim da onda 7.
+- 2026-12-03: **onda 4, spec 015**, contrato 1.3.0 (segunda fatia): tela do Pix com QR Code
+  (pacote `qr` só no servidor, constitution 2.2.0) e código copia e cola impagável, prazo de
+  10 minutos, "Gerar novo Pix", desistir e voltar ao Pix depois de sair do app.
+- 2026-12-03: **onda 4, spec 023**, contrato 1.3.0 (terceira fatia): personalização da bebida
+  (açúcar, leite, adicionais e observação) nos detalhes, preço e resumo calculados pelo servidor,
+  linhas separadas por personalização e "Editar" no carrinho; migração `009_customization`.
+- 2026-12-03: **onda 4, spec 011-A**, contrato 1.3.0 (quarta fatia): cadastro de cartão de
+  demonstração pelo pagamento (`POST /me/cards`, só o mascarado é gravado), imagem do cartão e
+  validação de Luhn, bandeira e validade no servidor e como ajuda no app.
+- 2026-12-03: **onda 4, spec 022-A**, contrato 1.3.0 (quinta e última fatia): banner abre
+  Promoções (salvar cupom, ver cafés), cupom no pedido ("Adicionar cupom" com "Seus cupons", um
+  por pedido, revalidado em toda resposta, reservado no pedido e consumido só na aprovação),
+  `BEMVINDO10` na conta nova e bloqueio de 15 min após 10 códigos inválidos; migração
+  `010_coupons`. **Onda 4 concluída.**
 
 ## Créditos
 

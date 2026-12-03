@@ -905,6 +905,63 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
   sem push. Nada foi implementado.
 - Os itens "a confirmar" do ponto 62 continuam aguardando o dono, antes do implement.
 
+### 2026-12-03 — 64. Volta a esta máquina e respostas do dono para a onda 4
+- Máquina: `C:\Users\joaov\Downloads\projecto` (Postgres portátil por `server/tool/pg_local.ps1`).
+  A `dev` foi atualizada até `5404ee2` (planos da onda 4).
+- **Respostas do dono aos itens "a confirmar" do ponto 62:**
+  - Cartão **só pelo cartão salvo** + código de segurança (D-B da 007).
+  - Tempo limite de **20 s só no envio do pedido com cartão** (R12 da 007).
+  - **Aba Sacola abre o pedido completo**; o painel lateral abre pelo **ícone da sacola no topo**
+    (inclusive na Home) (D-C da 007).
+  - Folha de cupom com o **campo + "Seus cupons"** (R2 da 022-A).
+  - `LEVE2` = **50% nos cafés da promoção** (Caffe Mocha e Flat White), também com 1 unidade.
+  - A esteira (009) vai para o **fim da onda 7**.
+- O dono aprovou o implement da onda inteira (007 → 015 → 023 → 011-A → 022-A), parando no fim
+  para conferir, sem commit.
+
+### 2026-12-03 — 65. Onda 4 implementada (007, 015, 023, 011-A, 022-A), sem commit
+- Contrato **1.3.0** completo nas cinco fatias (52 operações no `openapi.yaml`); servidor e
+  simulador passam na mesma bateria (175 casos cada).
+- Migrações `007` a `010`; o pacote `qr` só no servidor.
+- 007: carrinho na conta, painel lateral, pagamento no banco simulado com cartão salvo + CVV,
+  `expectedTotal`/`409 total_changed`. 015: tela do Pix com QR, copia e cola, prazo e
+  `PixSettler`. 023: personalização (açúcar, leite, adicionais, observação), "Editar" no carrinho.
+  011-A: "Adicionar cartão" com a imagem do cartão tomando forma (Luhn, bandeira, validade; só o
+  mascarado é gravado; repetido conferido com a conta travada, sem índice único novo). 022-A:
+  banner → Promoções (salvar cupom, ver cafés), "Adicionar cupom" no pedido (um por pedido,
+  revalidado em toda resposta, reservado no pedido e consumido só na aprovação), `BEMVINDO10` na
+  conta nova, bloqueio de 15 min após 10 códigos inválidos.
+- Design System: `ExtraStepperRow`, `CardPreview`, `PromotionCard`, `CouponSheet`; tipos de cartão
+  no `AppTextField`; `couponLabel` no painel lateral; `StateViewFactory.empty` aceita a animação.
+- Suítes verdes: app 212, `core` 235, `design_system` 58, `api_contract` 23, servidor 318;
+  analisador sem avisos.
+- Docs: README (telas, rotas, cupons e cartões de teste, diagrama, histórico), `docs/API.md`,
+  `API_CHANGELOG.md`, `INTER_TELAS.md`, `DESIGN_SYSTEM.md`, `ARQUITETURA.md`, `SIMULACOES.md`.
+- Adiado como previsto nas tarefas: textos maliciosos e corrida real de pedidos (onda 7), código do
+  cupom no detalhamento e nos documentos (onda 5), "Meus cupons" e "Meus cartões" (onda 6).
+
+### 2026-12-03 — 66. Teste no celular da onda 4, correções da navegação e commit
+- O dono testou a onda 4 no celular (servidor em `:8080` e app web em `:5000` pela rede local).
+  Ao subir, o servidor aplicou as migrações `005` a `010` e restaurou a base ao seed atual.
+- **Erros achados pelo dono e corrigidos:**
+  - **Barra inferior não voltava**: Home → Catálogo → Início deixava o Catálogo na tela. As abas
+    ficam empilhadas e o esmaecer da aba que saía estava dentro do `TickerMode` desligado, então a
+    opacidade ficava presa em 1 por cima da outra (os toques passavam, a imagem não). O esmaecer
+    saiu de dentro do `TickerMode` (`home_view.dart`).
+  - **"Voltar ao cardápio" voltava em Favoritos**: voltava à Home mantendo a aba aberta antes.
+    Agora `AppNavigator.backToMenu()` volta à raiz e avisa a Home (`menuRequests`), que mostra a
+    aba Início. Vale também para o "Ver cardápio" da sacola vazia e o "Voltar ao cardápio" das
+    telas de erro do pedido.
+- Criar e fechar telas conferido: cada aba é criada na primeira visita e mantida; Favoritos é
+  recriado a cada visita e o Catálogo a cada filtro novo (a versão antiga é descartada); as telas
+  abertas por cima são fechadas ao voltar.
+- Novo teste de fluxo `test/flows/navegacao_abas_test.dart` (app real sobre o simulador, tela de
+  celular): troca de abas medindo a opacidade real, "Ver cardápio" dos Favoritos e "Voltar ao
+  cardápio" com a pilha só com a Home. Sem a correção, falha com "CatalogView continua desenhada
+  por cima". Para isso, `AppDependencies.simulate` liga o simulador nos testes.
+- Testes do app: **215**; analisador sem avisos.
+- A pedido do dono, a onda 4 (pontos 64 a 66) foi commitada na `dev`.
+
 ---
 
 ## Decisões vigentes
@@ -922,7 +979,7 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Mock em memória | `MockApiClient` só para testes |
 | Testes nas ondas | Só os que mostram que o app não quebrou; ponta a ponta e robustos na onda 7 (pedido do dono, ponto 60) |
 | Histórico de buscas | Só no aparelho, `flutter_secure_storage` (D-A, ponto 60); memória na web |
-| Contrato | Primeiro o contrato; evidente no README; detalhe em `docs/API.md`; ~~OpenAPI a confirmar~~ → **OpenAPI 3.0.3**, ~~versão 1.0.0~~ → ~~1.1.0 (onda 2, ponto 58)~~ → **1.2.0** (onda 3, ponto 60; **1.3.0** planejada na onda 4, ponto 62), em `packages/api_contract`, prefixo `/v1`, dinheiro em reais com 2 casas (ponto 46) |
+| Contrato | Primeiro o contrato; evidente no README; detalhe em `docs/API.md`; ~~OpenAPI a confirmar~~ → **OpenAPI 3.0.3**, ~~versão 1.0.0~~ → ~~1.1.0 (onda 2, ponto 58)~~ → ~~1.2.0 (onda 3, ponto 60)~~ → **1.3.0** (onda 4, ponto 65), em `packages/api_contract`, prefixo `/v1`, dinheiro em reais com 2 casas (ponto 46) |
 | Login | E-mail **ou** nome de usuário; bloqueio após 5 erros por 15 min (`429 account_locked`), somando e-mail e usuário da mesma conta, exista a conta ou não; limite por IP (login 20/15 min, recuperação 10/15 min, cadastro 10/h, `429 too_many_attempts`); sessão de 24 h; hash; conta lembrada no aparelho com boas-vindas (pontos 48, 57 e 58) |
 | Pedido | `POST /orders` idempotente por `Idempotency-Key` (ponto 48) |
 | Tempo limite | ~~15 s~~ → **10 s** para virar "fora do ar" (ponto 47) |
@@ -936,6 +993,10 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Cancelamento pelo cliente | Até antes de sair (entrega) ou de ficar pronto (retirada); reembolso só dos produtos: 100% antes do preparo, 90% depois; taxa de entrega não volta (017) |
 | Cenários de pagamento | Produtos "sempre aprova", "sempre recusa" e "sempre estorna" (este último no plano da 007, ponto 62); demais com 80% de aprovação |
 | Carrinho | **No servidor, por conta** (`/me/cart`); o `CartStore` do app é espelho (decisão do dono, ponto 62) |
+| Cartão no pedido | Só o cartão salvo + código de segurança (nunca guardado); "Adicionar cartão" cadastra um cartão de demonstração (011-A); 20 s só no envio do pedido com cartão (pontos 64 e 65) |
+| Sacola | Aba Sacola = pedido completo; ícone da sacola no topo (Home inclusa) = painel lateral (ponto 64) |
+| Cupons | Um por pedido; folha com o campo + "Seus cupons"; `LEVE2` = 50% no Caffe Mocha e no Flat White; desconto só nos produtos, total nunca abaixo de R$ 1,00; reservado no pedido e consumido na aprovação (pontos 64 e 65) |
+| Esteira (009) | No fim da onda 7 (ponto 64) |
 | QR do Pix | Pacote `qr` só no servidor; o app desenha a matriz (constitution 2.2.0, ponto 62) |
 | Moeda | Real (R$), obrigatório |
 | Dados de demonstração | Palmas-TO; loja na Praça dos Girassóis |
@@ -1000,11 +1061,11 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 ## Estado atual (em 2026-12-03)
 
 - Branch de trabalho: `dev`. ~~PR `dev` → `main` pendente~~ → PR #1 mesclado (`5a2b5b3`).
-- Máquina atual: ~~`C:\Users\joaov\Downloads\projecto`~~ → `C:\Users\07115605106\project\meu-app`,
-  com Flutter 3.50.1, PostgreSQL 18.7 e specify-cli 1.4.5 em `%USERPROFILE%\tools` (ponto 58).
-- Feature ativa: `specs/007-carrinho-pagamento` (onda 4) (`.specify/feature.json`, fora do git).
-- **Onda 4 planejada** (pontos 62 e 63): planos e tarefas commitados na `dev`; **implement
-  aguardando aprovação** e as respostas dos itens "a confirmar".
+- Máquinas: `C:\Users\07115605106\project\meu-app` (ponto 58) e `C:\Users\joaov\Downloads\projecto`
+  (ponto 64), com Flutter, PostgreSQL e specify-cli em `%USERPROFILE%\tools`.
+- Feature ativa: `specs/022-promocoes-cupons` (última da onda 4) (`.specify/feature.json`, fora do git).
+- **Onda 4 implementada** (ponto 65), testada no celular pelo dono e corrigida (ponto 66);
+  commitada na `dev`.
 - **Onda 3 implementada** (ponto 60) e commitada (`109bff8`, `33530ff`, enviados).
 - **Onda 2 implementada** (pontos 57 e 58): código, testes, docs e README
   prontos; faltam a conferência na tela com o dono e a bateria por HTTP repetida.
@@ -1025,6 +1086,6 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 5. ~~Onda 3 (006 e 031): ciclo plan → tasks → analyze → aprovação → implement~~ → feito (ponto
    60). Falta: o dono conferir na tela e pedir o commit; confirmar se a esteira (009) vai para a
    onda 7.
-6. ~~Onda 4: plan → tasks → analyze~~ → feito (ponto 62). Falta: o dono responder os itens "a
-   confirmar" do ponto 62 e aprovar o implement (007 → 015 → 023 → 011-A → 022-A).
+6. ~~Onda 4: plan → tasks → analyze~~ → feito (ponto 62) → ~~implement~~ → feito (ponto 65).
+   Commitada (ponto 66). Próxima: onda 5 (008, 014-B, 016–020).
 7. **No final do projeto** (depois da onda 8): GIFs das animações no README (ponto 59).

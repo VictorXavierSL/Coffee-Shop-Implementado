@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:test/test.dart';
@@ -59,6 +60,7 @@ class ContractTarget {
     this.makeDemoOffClient,
     this.otherUserToken,
     this.prepare,
+    this.runJobs,
   });
 
   /// Cliente "cru" (sem sessão salva): a bateria manda o `Authorization` ela mesma.
@@ -78,6 +80,10 @@ class ContractTarget {
 
   /// Roda antes de cada teste (ex.: restaurar o seed do servidor).
   final Future<void> Function()? prepare;
+
+  /// Roda uma vez as tarefas de fundo do alvo (015: o `PixSettler`, que liquida e expira o Pix).
+  /// `null` = pula os casos que dependem delas.
+  final Future<void> Function()? runJobs;
 }
 
 /// Textos maliciosos do portão de segurança de texto (constitution 1.5.0; 001 research R8).
@@ -97,7 +103,7 @@ final _leak = RegExp(
   caseSensitive: false,
 );
 
-/// A bateria única do contrato (1.2.0; spec 001, FR-009): chama as rotas, casos de
+/// A bateria única do contrato (1.3.0; spec 001, FR-009): chama as rotas, casos de
 /// sucesso e cada erro previsto, e confere cada resposta com o [ResponseValidator].
 void runContractSuite(ContractTarget target) {
   final contract = ContractDocument.locate();
@@ -1057,4 +1063,762 @@ void runContractSuite(ContractTarget target) {
       expect(after.body, before.body);
     });
   });
+
+  // ================================================================ onda 4 (contrato 1.3.0)
+
+  /// Esvazia o carrinho da conta (a bateria por HTTP roda num servidor sem reset entre testes) e
+  /// desiste de um Pix que tenha ficado aguardando (015), para não travar o próximo pedido.
+  Future<void> clearCart(String token) async {
+    final r = await call('GET', '/me/cart', token: token);
+    final pending = r.body!['pendingPayment'] as Map?;
+    if (pending != null) await call('POST', '/orders/${pending['orderId']}/pix/cancel', token: token);
+    for (final line in (r.body!['lines'] as List).cast<Map>()) {
+      await call('DELETE', '/me/cart/items/${line['lineId']}', token: token);
+    }
+  }
+
+  Future<ContractResponse> addToCart(String token, String product, {String size = 'M', int quantity = 1}) =>
+      call('POST', '/me/cart/items', token: token, body: {'productId': product, 'size': size, 'quantity': quantity});
+
+  Future<Map<String, dynamic>> cartOf(String token) async =>
+      (await call('GET', '/me/cart', token: token)).body!;
+
+  Future<String> firstCardId(String token) async =>
+      (((await call('GET', '/me/cards', token: token)).body!['items'] as List).first as Map)['id'] as String;
+
+  /// Pedido do carrinho (1.3.0, sem `items`): retirada, para não depender do endereço.
+  Map<String, dynamic> cartOrder({String payment = 'credit', String? cardId, String cvv = '123', num? expectedTotal}) => {
+        'deliveryType': 'pick_up',
+        'paymentMethod': payment,
+        if (cardId != null) 'card': {'savedCardId': cardId, 'cvv': cvv},
+        if (expectedTotal != null) 'expectedTotal': expectedTotal,
+      };
+
+  group('carrinho 1.3.0 (007)', () {
+    late String token;
+    setUp(() async {
+      token = await login();
+      await clearCart(token);
+    });
+
+    test('regra 1: carrinho vazio → sem linhas, count 0 e total = taxa de entrega', () async {
+      final cart = await cartOf(token);
+      expect(cart['lines'], isEmpty);
+      expect(cart['count'], 0);
+      expect(cart['deliveryType'], 'deliver');
+      expect((cart['summary'] as Map)['total'], 5.00);
+      final pick = await call('GET', '/me/cart', token: token, query: {'deliveryType': 'pick_up'});
+      expect((pick.body!['summary'] as Map)['total'], 0);
+      final bad = await call('GET', '/me/cart', token: token, query: {'deliveryType': 'drone'});
+      expect((bad.statusCode, code(bad)), (400, 'validation_error'));
+    });
+
+    test('regra 2: mesmo café e tamanho soma; outro tamanho é outra linha', () async {
+      await addToCart(token, 'p_caffe_mocha');
+      final twice = await addToCart(token, 'p_caffe_mocha');
+      expect(twice.statusCode, 200);
+      expect(twice.body!['lines'], hasLength(1));
+      expect(((twice.body!['lines'] as List).first as Map)['quantity'], 2);
+      expect(((twice.body!['lines'] as List).first as Map)['lineTotal'], 29.80);
+      final large = await addToCart(token, 'p_caffe_mocha', size: 'L');
+      expect(large.body!['lines'], hasLength(2));
+      expect(large.body!['count'], 3);
+    });
+
+    test('regra 3: PATCH muda a quantidade e o resumo; DELETE duas vezes → 200 nas duas', () async {
+      final added = await addToCart(token, 'p_americano');
+      final lineId = ((added.body!['lines'] as List).first as Map)['lineId'] as String;
+      final patched = await call('PATCH', '/me/cart/items/$lineId', token: token, body: {'quantity': 3});
+      expect(patched.statusCode, 200);
+      expect((patched.body!['summary'] as Map)['subtotal'], 29.70);
+      final zero = await call('PATCH', '/me/cart/items/$lineId', token: token, body: {'quantity': 0});
+      expect((zero.statusCode, code(zero)), (400, 'validation_error'));
+      final first = await call('DELETE', '/me/cart/items/$lineId', token: token);
+      final second = await call('DELETE', '/me/cart/items/$lineId', token: token);
+      expect((first.statusCode, second.statusCode), (200, 200));
+      expect(second.body!['lines'], isEmpty);
+      final missing = await call('PATCH', '/me/cart/items/$lineId', token: token, body: {'quantity': 2});
+      expect((missing.statusCode, code(missing)), (404, 'cart_line_not_found'));
+    });
+
+    test('incluir: limite de 20 unidades, indisponível, inexistente e tamanho inválido', () async {
+      await addToCart(token, 'p_flat_white', quantity: 20);
+      final over = await addToCart(token, 'p_flat_white');
+      expect((over.statusCode, code(over)), (422, 'quantity_limit'));
+      final iced = await addToCart(token, 'p_iced_latte');
+      expect((iced.statusCode, code(iced)), (422, 'product_unavailable'));
+      final ghost = await addToCart(token, 'p_nao_existe');
+      expect((ghost.statusCode, code(ghost)), (404, 'product_not_found'));
+      final size = await addToCart(token, 'p_caffe_mocha', size: 'XL');
+      expect((size.statusCode, code(size)), (400, 'validation_error'));
+    });
+
+    test('regra 4: linha de outra conta → 404 cart_line_not_found', () async {
+      final added = await addToCart(token, 'p_caffe_mocha');
+      final lineId = ((added.body!['lines'] as List).first as Map)['lineId'] as String;
+      final other = await target.otherUserToken!();
+      final r = await call('PATCH', '/me/cart/items/$lineId', token: other, body: {'quantity': 2});
+      expect((r.statusCode, code(r)), (404, 'cart_line_not_found'));
+      expect(((await cartOf(token))['lines'] as List).first['quantity'], 1);
+    }, skip: target.otherUserToken == null ? 'sem segundo cliente' : false);
+
+    test('regra 5: "sempre aprova" + cartão salvo → approved, placed e carrinho vazio', () async {
+      await addToCart(token, 'p_caffe_mocha');
+      final r = await placeOrder(token, cartOrder(cardId: await firstCardId(token)));
+      expect(r.statusCode, 201);
+      expect(r.body!['status'], 'placed');
+      final payment = r.body!['payment'] as Map;
+      expect(payment['status'], 'approved');
+      expect((payment['cardBrand'], payment['cardLast4']), ('visa', '4242'));
+      expect((r.body!['items'] as List), hasLength(1));
+      expect((await cartOf(token))['lines'], isEmpty);
+      final read = await call('GET', '/orders/${r.body!['id']}', token: token);
+      expect((read.body!['payment'] as Map)['status'], 'approved');
+    });
+
+    test('regra 6: "sempre recusa" → declined, not_paid e carrinho intacto', () async {
+      await addToCart(token, 'p_mocha_fusi');
+      final r = await placeOrder(token, cartOrder(payment: 'debit', cardId: await firstCardId(token)));
+      expect(r.statusCode, 201);
+      expect(r.body!['status'], 'not_paid');
+      expect((r.body!['payment'] as Map)['status'], 'declined');
+      expect((r.body!['payment'] as Map)['reason'], isA<String>());
+      expect((await cartOf(token))['count'], 1);
+    });
+
+    test('regra 7: "sempre estorna" → refunded com o motivo e carrinho intacto', () async {
+      await addToCart(token, 'p_caffe_panna');
+      final r = await placeOrder(token, cartOrder(cardId: await firstCardId(token)));
+      expect(r.body!['status'], 'not_paid');
+      expect((r.body!['payment'] as Map)['status'], 'refunded');
+      expect((r.body!['payment'] as Map)['reason'], 'Não foi possível concluir o pedido. O valor foi estornado.');
+      expect((await cartOf(token))['count'], 1);
+    });
+
+    test('regra 8: a mesma chave 3 vezes → um pedido só', () async {
+      await addToCart(token, 'p_americano');
+      final body = cartOrder(cardId: await firstCardId(token));
+      final k = key();
+      final ids = <Object?>{};
+      for (var i = 0; i < 3; i++) {
+        final r = await placeOrder(token, body, k);
+        expect(r.statusCode, 201);
+        ids.add(r.body!['id']);
+      }
+      expect(ids, hasLength(1));
+    });
+
+    test('regra 9: cartão obrigatório, cvv só com dígitos, cartão alheio, carrinho vazio', () async {
+      final empty = await placeOrder(token, cartOrder(cardId: await firstCardId(token)));
+      expect((empty.statusCode, code(empty)), (400, 'empty_cart'));
+      await addToCart(token, 'p_caffe_mocha');
+      final none = await placeOrder(token, cartOrder());
+      expect((none.statusCode, code(none)), (422, 'card_required'));
+      final cvv = await placeOrder(token, cartOrder(cardId: await firstCardId(token), cvv: '12a'));
+      expect((cvv.statusCode, code(cvv)), (400, 'validation_error'));
+      final ghost = await placeOrder(token, cartOrder(cardId: 'card_nao_existe'));
+      expect((ghost.statusCode, code(ghost)), (404, 'card_not_found'));
+      expect((await cartOf(token))['count'], 1);
+    });
+
+    test('regra 10: corpo antigo com items continua aceito e sai pago', () async {
+      final r = await placeOrder(token, deliverOrder());
+      expect(r.statusCode, 201);
+      expect(r.body!['status'], 'placed');
+      expect((r.body!['payment'] as Map)['status'], 'approved');
+    });
+
+    test('regra 11: cartão do seed mascarado, sem número completo nem código de segurança', () async {
+      final r = await call('GET', '/me/cards', token: token);
+      expect(r.body!['limit'], 5);
+      final card = (r.body!['items'] as List).single as Map;
+      expect((card['brand'], card['last4']), ('visa', '4242'));
+      final text = jsonEncode(r.body);
+      expect(text, isNot(contains('4242424242424242')));
+      expect(text.toLowerCase(), isNot(contains('cvv')));
+    });
+
+    test('regra 12: expectedTotal diferente → 409 total_changed com o carrinho, sem pedido', () async {
+      await addToCart(token, 'p_caffe_mocha');
+      final card = await firstCardId(token);
+      final r = await placeOrder(token, cartOrder(cardId: card, expectedTotal: 1.00));
+      expect((r.statusCode, code(r)), (409, 'total_changed'));
+      final cart = ((r.body!['error'] as Map)['details'] as Map)['cart'] as Map;
+      expect((cart['summary'] as Map)['total'], 14.90);
+      expect((await cartOf(token))['count'], 1);
+      final ok = await placeOrder(token, cartOrder(cardId: card, expectedTotal: 14.90));
+      expect(ok.statusCode, 201);
+    });
+  });
+
+  // ------------------------------------------------------------- 015: Pix
+
+  group('personalização 1.3.0 (023)', () {
+    late String token;
+    setUp(() async {
+      token = await login();
+      await clearCart(token);
+    });
+
+    Future<ContractResponse> addCustom(String product, Map<String, Object?> customization,
+            {String size = 'M', int quantity = 1}) =>
+        call('POST', '/me/cart/items',
+            token: token,
+            body: {'productId': product, 'size': size, 'quantity': quantity, 'customization': customization});
+
+    List<String> rulesOf(ContractResponse r) => [
+          for (final f in ((r.body!['error'] as Map)['details'] as Map)['fields'] as List) (f as Map)['rule'] as String,
+        ];
+
+    Map<String, dynamic> onlyLine(ContractResponse r) => (r.body!['lines'] as List).single as Map<String, dynamic>;
+
+    test('regra 1: detalhe traz as opções; café sem leite → milk null', () async {
+      final americano = await call('GET', '/products/p_americano', token: token);
+      expect(americano.statusCode, 200);
+      final a = americano.body!['customization'] as Map;
+      expect(a['milk'], isNull);
+      expect(a['noteMaxLength'], 100);
+      expect(((a['sugar'] as Map)['options'] as List), hasLength(5));
+      expect((a['sugar'] as Map)['defaultId'], 'sugar_normal');
+      final mocha = (await call('GET', '/products/p_caffe_mocha', token: token)).body!['customization'] as Map;
+      final milk = mocha['milk'] as Map;
+      expect(milk['options'], hasLength(5));
+      expect(milk['defaultId'], 'milk_whole');
+      final oat = (milk['options'] as List).cast<Map>().firstWhere((o) => o['id'] == 'milk_oat');
+      expect(oat['price'], 2.00);
+      final shot = (mocha['extras'] as List).cast<Map>().firstWhere((e) => e['id'] == 'extra_shot');
+      expect((shot['price'], shot['maxQuantity']), (3.00, 2));
+    });
+
+    test('regra 2: aveia + 2 doses → preço do tamanho + 2,00 + 6,00', () async {
+      final r = await addCustom('p_caffe_mocha', {
+        'milk': 'milk_oat',
+        'extras': [
+          {'id': 'extra_shot', 'quantity': 2},
+        ],
+      });
+      expect(r.statusCode, 200);
+      final line = onlyLine(r);
+      expect(line['unitPrice'], 22.90);
+      expect(line['lineTotal'], 22.90);
+      final c = line['customization'] as Map;
+      expect((c['sugar'], c['milk']), ('sugar_normal', 'milk_oat'));
+      expect(c['extras'], [
+        {'id': 'extra_shot', 'quantity': 2},
+      ]);
+    });
+
+    test('regra 3: mesma personalização soma; observação diferente vira linha nova', () async {
+      final custom = {'sugar': 'sugar_less', 'note': 'bem quente'};
+      await addCustom('p_caffe_mocha', custom);
+      final twice = await addCustom('p_caffe_mocha', {...custom, 'extras': <Object>[]});
+      expect(onlyLine(twice)['quantity'], 2);
+      final other = await addCustom('p_caffe_mocha', {'sugar': 'sugar_less', 'note': 'morno'});
+      expect(other.body!['lines'], hasLength(2));
+      final plain = await addToCart(token, 'p_caffe_mocha');
+      expect(plain.body!['lines'], hasLength(3));
+      final defaults = await addCustom('p_caffe_mocha', {'sugar': 'sugar_normal', 'milk': 'milk_whole'});
+      expect(defaults.body!['lines'], hasLength(3));
+    });
+
+    test('regra 4: acima do limite → 422 invalid_customization (max_quantity)', () async {
+      final r = await addCustom('p_caffe_mocha', {
+        'extras': [
+          {'id': 'extra_shot', 'quantity': 3},
+        ],
+      });
+      expect((r.statusCode, code(r)), (422, 'invalid_customization'));
+      expect(rulesOf(r), contains('max_quantity'));
+      expect((await cartOf(token))['lines'], isEmpty);
+    });
+
+    test('regra 5: leite em café sem leite → not_allowed; extra que o café não aceita → not_offered', () async {
+      final milk = await addCustom('p_americano', {'milk': 'milk_whole'});
+      expect((milk.statusCode, code(milk)), (422, 'invalid_customization'));
+      expect(rulesOf(milk), contains('not_allowed'));
+      final extra = await addCustom('p_americano', {
+        'extras': [
+          {'id': 'extra_whipped', 'quantity': 1},
+        ],
+      });
+      expect((extra.statusCode, code(extra)), (422, 'invalid_customization'));
+      expect(rulesOf(extra), contains('not_offered'));
+      final unknown = await addCustom('p_caffe_mocha', {'sugar': 'sugar_xyz'});
+      expect(rulesOf(unknown), contains('not_offered'));
+    });
+
+    test('regra 6: observação limpa; 101 caracteres → too_long; só espaços → null', () async {
+      final long = await addCustom('p_caffe_mocha', {'note': 'a' * 101});
+      expect((long.statusCode, code(long)), (422, 'invalid_customization'));
+      expect(rulesOf(long), contains('too_long'));
+      final blank = await addCustom('p_caffe_mocha', {'note': '   '});
+      expect((onlyLine(blank)['customization'] as Map)['note'], isNull);
+      await clearCart(token);
+      final clean = await addCustom('p_caffe_mocha', {'note': '  bem\nquente  '});
+      expect((onlyLine(clean)['customization'] as Map)['note'], 'bem quente');
+    });
+
+    test('regra 7: PUT deixa a linha igual a outra → uma linha com a soma; outro carrinho → 404', () async {
+      await addCustom('p_caffe_mocha', {'milk': 'milk_oat'});
+      final both = await addToCart(token, 'p_caffe_mocha', quantity: 2);
+      final lines = (both.body!['lines'] as List).cast<Map>();
+      final plain = lines.firstWhere((l) => (l['customization'] as Map)['milk'] == 'milk_whole');
+      final edited = await call('PUT', '/me/cart/items/${plain['lineId']}', token: token, body: {
+        'size': 'M',
+        'quantity': 2,
+        'customization': {'milk': 'milk_oat'},
+      });
+      expect(edited.statusCode, 200);
+      final line = onlyLine(edited);
+      expect(line['quantity'], 3);
+      expect(line['unitPrice'], 16.90);
+      final missing = await call('PUT', '/me/cart/items/cl_inexistente', token: token, body: {
+        'size': 'M',
+        'quantity': 1,
+        'customization': <String, Object?>{},
+      });
+      expect((missing.statusCode, code(missing)), (404, 'cart_line_not_found'));
+      final bad = await call('PUT', '/me/cart/items/${line['lineId']}', token: token, body: {
+        'size': 'M',
+        'quantity': 1,
+        'customization': {
+          'extras': [
+            {'id': 'extra_shot', 'quantity': 5},
+          ],
+        },
+      });
+      expect((bad.statusCode, code(bad)), (422, 'invalid_customization'));
+    });
+
+    test('regra 8: resumo na ordem leite · açúcar · extras · observação; tudo padrão → null', () async {
+      final r = await addCustom('p_caffe_mocha', {
+        'milk': 'milk_oat',
+        'sugar': 'sugar_less',
+        'extras': [
+          {'id': 'extra_shot', 'quantity': 2},
+        ],
+        'note': 'bem quente',
+      });
+      expect(onlyLine(r)['customizationSummary'], 'Aveia · Pouco açúcar · +2 doses · Obs.: bem quente');
+      await clearCart(token);
+      final plain = await addToCart(token, 'p_caffe_mocha');
+      expect(onlyLine(plain)['customizationSummary'], isNull);
+    });
+  });
+
+  group('cartões 1.3.0 (011-A)', () {
+    late String token;
+    setUp(() async {
+      final r = await call('POST', '/auth/register', body: newAccount());
+      expect(r.statusCode, 201);
+      token = r.body!['token'] as String;
+    });
+
+    /// Mês de Palmas (UTC−3), que é o relógio da validade.
+    DateTime palmas() => DateTime.now().toUtc().subtract(const Duration(hours: 3));
+    String expiry(DateTime d) => '${d.month.toString().padLeft(2, '0')}/${(d.year % 100).toString().padLeft(2, '0')}';
+    final future = expiry(DateTime.utc(DateTime.now().year + 4, 12));
+
+    Future<ContractResponse> create(String number, {String holder = 'Ana Souza', String? exp, String cvv = '123'}) =>
+        call('POST', '/me/cards',
+            token: token, body: {'number': number, 'holderName': holder, 'expiry': exp ?? future, 'cvv': cvv});
+
+    List<(String, String)> fieldsOf(ContractResponse r) => [
+          for (final f in ((r.body!['error'] as Map)['details'] as Map)['fields'] as List)
+            ((f as Map)['field'] as String, f['rule'] as String),
+        ];
+
+    test('regra 1: Visa → 201 só mascarado, nome em maiúsculas; número e CVV não voltam', () async {
+      final r = await create('4242 4242 4242 4242');
+      expect(r.statusCode, 201);
+      expect((r.body!['brand'], r.body!['last4'], r.body!['holderName']), ('visa', '4242', 'ANA SOUZA'));
+      final raw = r.body.toString();
+      expect(raw, isNot(contains('4242424242424242')));
+      expect(raw, isNot(contains('123')));
+    });
+
+    test('regra 2: bandeiras Mastercard, Elo e outra', () async {
+      expect((await create('5555-5555-5555-4444')).body!['brand'], 'mastercard');
+      expect((await create('6362 9700 0045 7013')).body!['brand'], 'elo');
+      expect((await create('3782 822463 10005')).body!['brand'], 'other');
+    });
+
+    test('regra 3: Luhn errado → 400 number/luhn', () async {
+      final r = await create('4242 4242 4242 4241');
+      expect((r.statusCode, code(r)), (400, 'validation_error'));
+      expect(fieldsOf(r), contains(('number', 'luhn')));
+    });
+
+    test('regra 4: validade do mês atual vale; do mês anterior → 400 expiry/expired', () async {
+      final now = palmas();
+      expect((await create('4242 4242 4242 4242', exp: expiry(now))).statusCode, 201);
+      final last = await create('5555 5555 5555 4444', exp: expiry(DateTime.utc(now.year, now.month - 1)));
+      expect(last.statusCode, 400);
+      expect(fieldsOf(last), contains(('expiry', 'expired')));
+    });
+
+    test('regra 5: CVV com 2 dígitos → 400 cvv', () async {
+      final r = await create('4242 4242 4242 4242', cvv: '12');
+      expect(r.statusCode, 400);
+      expect(fieldsOf(r).map((f) => f.$1), contains('cvv'));
+    });
+
+    test('regra 6: mesmo cartão duas vezes → 409 card_duplicate; a lista fica com um', () async {
+      expect((await create('4242 4242 4242 4242')).statusCode, 201);
+      final again = await create('4242-4242-4242-4242', holder: 'Outra Pessoa');
+      expect((again.statusCode, code(again)), (409, 'card_duplicate'));
+      final list = await call('GET', '/me/cards', token: token);
+      expect(list.body!['items'], hasLength(1));
+    });
+
+    test('regra 7: sexto cartão → 422 card_limit', () async {
+      for (var i = 0; i < 5; i++) {
+        final r = await create('4242 4242 4242 4242', exp: expiry(DateTime.utc(DateTime.now().year + 1 + i, 6)));
+        expect(r.statusCode, 201);
+      }
+      final sixth = await create('5555 5555 5555 4444');
+      expect((sixth.statusCode, code(sixth)), (422, 'card_limit'));
+    });
+
+    test('regra 8: o cartão de uma conta não aparece na outra', () async {
+      await create('5555 5555 5555 4444');
+      final ana = await login();
+      final items = ((await call('GET', '/me/cards', token: ana)).body!['items'] as List).cast<Map>();
+      expect(items.any((c) => c['last4'] == '4444'), isFalse);
+    });
+  });
+
+  group('cupons 1.3.0 (022-A)', () {
+    late String token;
+    setUp(() async {
+      token = await login();
+      await clearCart(token);
+      await call('DELETE', '/me/cart/coupon', token: token);
+    });
+
+    Future<ContractResponse> apply(String code, {String? as, String? deliveryType}) => call('PUT', '/me/cart/coupon',
+        token: as ?? token, query: {if (deliveryType != null) 'deliveryType': deliveryType}, body: {'code': code});
+
+    Map<String, dynamic> couponOf(ContractResponse r) => r.body!['coupon'] as Map<String, dynamic>;
+    num totalOf(ContractResponse r) => (r.body!['summary'] as Map)['total'] as num;
+
+    Future<String> newToken() async {
+      final r = await call('POST', '/auth/register', body: newAccount());
+      expect(r.statusCode, 201);
+      return r.body!['token'] as String;
+    }
+
+    Future<String> cardFor(String t) async {
+      final r = await call('POST', '/me/cards',
+          token: t, body: {'number': '4242 4242 4242 4242', 'holderName': 'Joana Prado', 'expiry': '12/40', 'cvv': '123'});
+      expect(r.statusCode, 201);
+      return r.body!['id'] as String;
+    }
+
+    List<String> walletCodes(ContractResponse r) => [for (final c in r.body!['items'] as List) (c as Map)['code'] as String];
+
+    test('regra 1: 2 Caffe Mocha M + CAFE10 → 2,98 de desconto e total recalculado', () async {
+      await addToCart(token, 'p_caffe_mocha', quantity: 2);
+      final r = await apply('CAFE10');
+      expect(r.statusCode, 200);
+      expect(couponOf(r), {'code': 'CAFE10', 'amount': 2.98, 'label': 'Desconto (CAFE10)'});
+      expect((r.body!['summary'] as Map)['coupon'], couponOf(r));
+      final s = r.body!['summary'] as Map;
+      expect(totalOf(r), closeTo(29.80 + (s['deliveryFee'] as num) - 2.98, 0.001));
+    });
+
+    test('regra 2: " cafe10 " é aplicado como CAFE10', () async {
+      await addToCart(token, 'p_caffe_mocha', quantity: 2);
+      expect(couponOf(await apply(' cafe10 '))['code'], 'CAFE10');
+    });
+
+    test('regra 3: abaixo do mínimo, o cupom sai com o aviso coupon_removed', () async {
+      await addToCart(token, 'p_caffe_mocha', quantity: 2);
+      final applied = await apply('CAFE10');
+      final lineId = ((applied.body!['lines'] as List).single as Map)['lineId'];
+      final r = await call('PATCH', '/me/cart/items/$lineId', token: token, body: {'quantity': 1});
+      expect(r.statusCode, 200);
+      expect(r.body!['coupon'], isNull);
+      final notices = (r.body!['notices'] as List).cast<Map>();
+      expect(notices.map((n) => n['code']), contains('coupon_removed'));
+      expect(notices.firstWhere((n) => n['code'] == 'coupon_removed')['message'],
+          'O cupom CAFE10 saiu: o pedido ficou abaixo de R\$ 20,00.');
+    });
+
+    test('regra 4: VENCIDO, EMBREVE, NAOEXISTE e BEMVINDO10 de outra conta', () async {
+      await addToCart(token, 'p_caffe_mocha', quantity: 2);
+      final expired = await apply('VENCIDO');
+      expect((expired.statusCode, code(expired)), (422, 'coupon_expired'));
+      final soon = await apply('EMBREVE');
+      expect((soon.statusCode, code(soon)), (422, 'coupon_not_started'));
+      expect((soon.body!['error'] as Map)['message'], matches(RegExp(r'^Este cupom vale a partir de \d\d/\d\d\.$')));
+      expect(code(await apply('NAOEXISTE')), 'coupon_not_found');
+      expect(code(await apply('BEMVINDO10')), 'coupon_not_found');
+      expect((await cartOf(token))['coupon'], isNull);
+    });
+
+    test('regra 5: LEVE2 só com Americano → coupon_no_products; com Caffe Mocha, 50% só nele', () async {
+      await addToCart(token, 'p_americano');
+      expect(code(await apply('LEVE2')), 'coupon_no_products');
+      await addToCart(token, 'p_caffe_mocha');
+      expect(couponOf(await apply('LEVE2'))['amount'], 7.45);
+    });
+
+    test('regra 6: MENOS5 com entrega → a taxa não é reduzida', () async {
+      await addToCart(token, 'p_caffe_mocha', quantity: 2);
+      final r = await apply('MENOS5', deliveryType: 'deliver');
+      final s = r.body!['summary'] as Map;
+      expect(couponOf(r)['amount'], 5.0);
+      expect(s['total'], closeTo((s['subtotal'] as num) + (s['deliveryFee'] as num) - 5, 0.001));
+    });
+
+    test('regra 7: aplicar outro cupom troca o atual', () async {
+      await addToCart(token, 'p_caffe_mocha', quantity: 2);
+      await apply('CAFE10');
+      expect(couponOf(await apply('MENOS5'))['code'], 'MENOS5');
+    });
+
+    test('regra 8: recusado mantém o cupom; aprovado o consome', () async {
+      final t = await newToken();
+      final card = await cardFor(t);
+      await addToCart(t, 'p_mocha_fusi', quantity: 3);
+      expect((await apply('CAFE10', as: t)).statusCode, 200);
+      final declined = await placeOrder(t, cartOrder(cardId: card));
+      expect(declined.statusCode, 201);
+      expect(((await cartOf(t))['coupon'] as Map)['code'], 'CAFE10');
+      expect(walletCodes(await call('GET', '/me/coupons', token: t)), contains('CAFE10'));
+
+      await clearCart(t);
+      await addToCart(t, 'p_caffe_mocha', quantity: 2);
+      expect((await apply('CAFE10', as: t)).statusCode, 200);
+      final paid = await placeOrder(t, cartOrder(cardId: card));
+      expect(paid.statusCode, 201);
+      expect(((paid.body!['summary'] as Map)['coupon'] as Map)['code'], 'CAFE10');
+      expect(walletCodes(await call('GET', '/me/coupons', token: t)), isNot(contains('CAFE10')));
+      await addToCart(t, 'p_caffe_mocha', quantity: 2);
+      expect(code(await apply('CAFE10', as: t)), 'coupon_already_used');
+    });
+
+    test('regra 9: dois pedidos ao mesmo tempo com o mesmo cupom → só um é criado', () async {
+      final t = await newToken();
+      final card = await cardFor(t);
+      await addToCart(t, 'p_caffe_mocha', quantity: 2);
+      expect((await apply('MENOS5', as: t)).statusCode, 200);
+      final both = await Future.wait([
+        placeOrder(t, cartOrder(cardId: card)),
+        placeOrder(t, cartOrder(cardId: card)),
+      ]);
+      expect(both.where((r) => r.statusCode == 201), hasLength(1));
+      final other = both.firstWhere((r) => r.statusCode != 201);
+      expect(['coupon_already_used', 'empty_cart', 'total_changed', 'pending_payment'], contains(code(other)));
+    });
+
+    test('regra 10 e 11: conta nova tem BEMVINDO10; 10 códigos inválidos bloqueiam, a carteira ainda vale', () async {
+      final t = await newToken();
+      final wallet = await call('GET', '/me/coupons', token: t);
+      expect(wallet.statusCode, 200);
+      final welcome = (wallet.body!['items'] as List).cast<Map>().singleWhere((c) => c['code'] == 'BEMVINDO10');
+      expect((welcome['origin'], welcome['status']), ('welcome', 'available'));
+      final days = DateTime.parse(welcome['expiresAt'] as String).difference(DateTime.now().toUtc()).inHours / 24;
+      expect(days, inInclusiveRange(29, 30.1));
+
+      await addToCart(t, 'p_caffe_mocha', quantity: 2);
+      for (var i = 0; i < 10; i++) {
+        expect(code(await apply('NAOEXISTE$i', as: t)), 'coupon_not_found');
+      }
+      final locked = await apply('NAOEXISTE', as: t);
+      expect((locked.statusCode, code(locked)), (429, 'too_many_attempts'));
+      expect(couponOf(await apply('BEMVINDO10', as: t))['code'], 'BEMVINDO10');
+    });
+
+    test('regra 12: promoções ativas com cupom; salvar duas vezes → 200 e isSaved', () async {
+      final t = await newToken();
+      final list = await call('GET', '/promotions', token: t);
+      expect(list.statusCode, 200);
+      final items = (list.body!['items'] as List).cast<Map>();
+      expect(items.first['couponCode'], 'LEVE2');
+      expect(items.every((p) => (p['couponCode'] as String).isNotEmpty), isTrue);
+      expect(items.map((p) => p['couponCode']), isNot(contains('VENCIDO')));
+      final products = await call('GET', '/promotions/${items.first['id']}/products', token: t);
+      expect([for (final p in products.body!['items'] as List) (p as Map)['id']], ['p_caffe_mocha', 'p_flat_white']);
+      expect((await call('PUT', '/me/coupons/LEVE2', token: t)).statusCode, 200);
+      final again = await call('PUT', '/me/coupons/LEVE2', token: t);
+      expect((again.statusCode, again.body!['origin']), (200, 'promotion'));
+      final after = (await call('GET', '/promotions', token: t)).body!['items'] as List;
+      expect((after.first as Map)['isSaved'], isTrue);
+      expect(code(await call('GET', '/promotions/promo_nada/products', token: t)), 'promotion_not_found');
+    });
+  });
+
+  group('pix 1.3.0 (015)', () {
+    late String token;
+    setUp(() async {
+      token = await login();
+      await clearCart(token);
+    });
+
+    Future<ContractResponse> pixOrder([String product = 'p_caffe_mocha', String? idempotencyKey]) async {
+      await addToCart(token, product);
+      return placeOrder(token, cartOrder(payment: 'pix'), idempotencyKey);
+    }
+
+    Future<Map<String, dynamic>> pixOf(String orderId, [String? as]) async {
+      final r = await call('GET', '/orders/$orderId/pix', token: as ?? token);
+      expect(r.statusCode, 200);
+      return r.body!;
+    }
+
+    /// Espera a cobrança sair de `awaiting` (até 2 s; o atalho já responde decidido).
+    Future<Map<String, dynamic>> settled(String orderId) async {
+      final settle = await call('POST', '/demo/orders/$orderId/pix/settle', token: token);
+      expect(settle.statusCode, 200);
+      var pix = settle.body!;
+      for (var i = 0; i < 20 && pix['status'] == 'awaiting'; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        await target.runJobs?.call();
+        pix = await pixOf(orderId);
+      }
+      return pix;
+    }
+
+    test('regra 1: Pix → 201 aguardando, BR Code com CRC certo e QR quadrado', () async {
+      final r = await pixOrder();
+      expect(r.statusCode, 201);
+      expect(r.body!['status'], 'awaiting_payment');
+      expect((r.body!['payment'] as Map)['status'], 'pending');
+      final pix = r.body!['pix'] as Map;
+      final code = pix['code'] as String;
+      expect(code, startsWith('000201'));
+      expect(RegExp(r'6304[0-9A-F]{4}$').hasMatch(code), isTrue, reason: code);
+      expect(code.substring(code.length - 4), pixCrc16(code.substring(0, code.length - 4)));
+      expect(code, contains('.invalid'));
+      final qr = pix['qr'] as Map;
+      expect((qr['rows'] as List).length, qr['size']);
+      expect(((qr['rows'] as List).first as String).length, qr['size']);
+      expect((pix['status'], pix['isDemo'], pix['amount']), ('awaiting', true, 14.90));
+    });
+
+    test('regra 2: a mesma chave duas vezes → o mesmo pedido e o mesmo código', () async {
+      final k = key();
+      final first = await pixOrder('p_caffe_mocha', k);
+      final second = await placeOrder(token, cartOrder(payment: 'pix'), k);
+      expect(second.body!['id'], first.body!['id']);
+      expect((second.body!['pix'] as Map)['code'], (first.body!['pix'] as Map)['code']);
+    });
+
+    test('regra 3: GET duas vezes não muda nada e o tempo não aumenta', () async {
+      final id = (await pixOrder()).body!['id'] as String;
+      final a = await pixOf(id);
+      final b = await pixOf(id);
+      expect((b['status'], b['code']), (a['status'], a['code']));
+      expect(b['secondsLeft'] as int, lessThanOrEqualTo(a['secondsLeft'] as int));
+      final order = await call('GET', '/orders/$id', token: token);
+      expect(order.body!['status'], 'awaiting_payment');
+    });
+
+    test('regra 4: "sempre aprova" + atalho → paid, placed e carrinho vazio', () async {
+      final id = (await pixOrder('p_caffe_mocha')).body!['id'] as String;
+      final pix = await settled(id);
+      expect(pix['status'], 'paid');
+      expect(pix['secondsLeft'], 0);
+      final order = await call('GET', '/orders/$id', token: token);
+      expect(order.body!['status'], 'placed');
+      expect((order.body!['payment'] as Map)['status'], 'approved');
+      expect((await cartOf(token))['lines'], isEmpty);
+    });
+
+    test('regra 5: "sempre recusa" + atalho → declined, not_paid e carrinho intacto', () async {
+      final id = (await pixOrder('p_mocha_fusi')).body!['id'] as String;
+      final pix = await settled(id);
+      expect(pix['status'], 'declined');
+      final order = await call('GET', '/orders/$id', token: token);
+      expect(order.body!['status'], 'not_paid');
+      expect((order.body!['payment'] as Map)['status'], 'declined');
+      expect((await cartOf(token))['count'], 1);
+      final again = await call('POST', '/demo/orders/$id/pix/settle', token: token);
+      expect((again.statusCode, code(again)), (409, 'pix_not_awaiting'));
+    });
+
+    test('regra 6: cancelar → cancelled; repetir → o mesmo; gerar novo → 409 pix_not_renewable', () async {
+      final id = (await pixOrder()).body!['id'] as String;
+      final first = await call('POST', '/orders/$id/pix/cancel', token: token);
+      expect((first.statusCode, first.body!['status']), (200, 'cancelled'));
+      final second = await call('POST', '/orders/$id/pix/cancel', token: token);
+      expect((second.statusCode, second.body!['status']), (200, 'cancelled'));
+      final order = await call('GET', '/orders/$id', token: token);
+      expect((order.body!['status'], (order.body!['payment'] as Map)['status']), ('not_paid', 'cancelled'));
+      final renew = await call('POST', '/orders/$id/pix/renew', token: token);
+      expect((renew.statusCode, code(renew)), (409, 'pix_not_renewable'));
+      expect((await cartOf(token))['pendingPayment'], isNull);
+    });
+
+    test('regra 7: prazo vencido → expired; gerar novo → outro código, aguardando e prazo cheio', () async {
+      final created = await pixOrder();
+      final id = created.body!['id'] as String;
+      final before = created.body!['pix'] as Map;
+      target.advanceClock!(Duration(seconds: (before['secondsLeft'] as int) + 1));
+      await target.runJobs!();
+      final expired = await pixOf(id);
+      expect((expired['status'], expired['secondsLeft']), ('expired', 0));
+      final order = await call('GET', '/orders/$id', token: token);
+      expect((order.body!['payment'] as Map)['status'], 'expired');
+      final renew = await call('POST', '/orders/$id/pix/renew', token: token);
+      expect(renew.statusCode, 201);
+      expect(renew.body!['status'], 'awaiting');
+      expect(renew.body!['code'], isNot(before['code']));
+      expect(renew.body!['secondsLeft'], greaterThanOrEqualTo((before['secondsLeft'] as int) - 1));
+      final reread = await call('GET', '/orders/$id', token: token);
+      expect(reread.body!['status'], 'awaiting_payment');
+    }, skip: target.advanceClock == null || target.runJobs == null ? 'sem relógio nem tarefas do alvo' : false);
+
+    test('regra 8: pedido de outra conta → 404 order_not_found em todas as rotas', () async {
+      final id = (await pixOrder()).body!['id'] as String;
+      final other = await target.otherUserToken!();
+      for (final (method, path) in [
+        ('GET', '/orders/$id/pix'),
+        ('POST', '/orders/$id/pix/renew'),
+        ('POST', '/orders/$id/pix/cancel'),
+        ('POST', '/demo/orders/$id/pix/settle'),
+      ]) {
+        final r = await call(method, path, token: other);
+        expect((r.statusCode, code(r)), (404, 'order_not_found'), reason: '$method $path');
+      }
+      expect((await pixOf(id))['status'], 'awaiting');
+    }, skip: target.otherUserToken == null ? 'sem segundo cliente' : false);
+
+    test('regra 9: Pix valendo aparece no carrinho e bloqueia outro pedido (409 pending_payment)', () async {
+      final id = (await pixOrder()).body!['id'] as String;
+      final cart = await cartOf(token);
+      expect((cart['pendingPayment'] as Map)['orderId'], id);
+      expect((cart['pendingPayment'] as Map)['method'], 'pix');
+      final again = await placeOrder(token, cartOrder(cardId: await firstCardId(token)));
+      expect((again.statusCode, code(again)), (409, 'pending_payment'));
+      expect(((again.body!['error'] as Map)['details'] as Map)['orderId'], id);
+    });
+
+    test('pedido sem Pix → 404 pix_not_found', () async {
+      final r = await placeOrder(token, deliverOrder());
+      final pix = await call('GET', '/orders/${r.body!['id']}/pix', token: token);
+      expect((pix.statusCode, code(pix)), (404, 'pix_not_found'));
+    });
+
+    test('atalho com o modo de demonstração desligado → 403 demo_disabled', () async {
+      final id = (await pixOrder()).body!['id'] as String;
+      final r = await call('POST', '/demo/orders/$id/pix/settle', token: token, client: target.makeDemoOffClient!());
+      expect((r.statusCode, code(r)), (403, 'demo_disabled'));
+    }, skip: target.makeDemoOffClient == null ? 'sem cliente com o demo desligado' : false);
+  });
+}
+
+/// CRC16-CCITT (polinômio 0x1021, início 0xFFFF) em 4 hexadecimais maiúsculos: o campo 63 do BR
+/// Code (015 research R2). Conferido com o vetor "123456789" → 29B1.
+String pixCrc16(String payload) {
+  var crc = 0xFFFF;
+  for (final byte in utf8.encode(payload)) {
+    crc ^= byte << 8;
+    for (var i = 0; i < 8; i++) {
+      crc = (crc & 0x8000) != 0 ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF;
+    }
+  }
+  return crc.toRadixString(16).toUpperCase().padLeft(4, '0');
 }

@@ -1,4 +1,4 @@
-# API — Coffee Shop (contrato 1.2.0)
+# API — Coffee Shop (contrato 1.3.0)
 
 Referência legível do contrato. A **fonte única** é o arquivo OpenAPI 3.0.3
 [`packages/api_contract/openapi.yaml`](../packages/api_contract/openapi.yaml): este documento e
@@ -20,7 +20,7 @@ Os dois passam pela **mesma bateria de testes**
 |---|---|
 | Endereço base | `http://localhost:8080/v1` (web e simulador iOS) · `http://10.0.2.2:8080/v1` (emulador Android) |
 | Formato | JSON (`Content-Type: application/json`); corpo até **64 KB** (`413` acima disso). Exceção: a foto (`PUT /me/avatar`) vai em binário, até **5 MB** |
-| Versão | `1.2.0`, no cabeçalho `X-Contract-Version` de toda resposta e em `GET /health` |
+| Versão | `1.3.0`, no cabeçalho `X-Contract-Version` de toda resposta e em `GET /health` |
 | Autenticação | `Authorization: Bearer <token>` em todas as rotas, menos as marcadas "não" no sumário abaixo |
 | Token | Opaco e aleatório; vale **24 h** (`expiresAt`, configurável por `SESSION_TTL_SECONDS`). Depois disso, ou depois do logout → `401 unauthorized` |
 | Conta lembrada | Lembrete do aparelho de **30 dias** (`REMEMBER_TTL_DAYS`), girado a cada uso. Na web vai no cookie `cs_remember` (`HttpOnly; SameSite=Strict; Path=/v1/auth`); no Android/iOS, no corpo (`"remember": "body"` → `rememberToken`) |
@@ -64,9 +64,23 @@ Os dois passam pela **mesma bateria de testes**
 | GET | [`/me/recommendation`](#get-merecommendation) | sim | Home (indicação do dia, 006) |
 | GET | [`/catalog/products`](#get-catalogproducts) | sim | Busca e Catálogo (031) |
 | GET | [`/catalog/popular`](#get-catalogpopular) | sim | Busca ("Mais pedidos", 031) |
-| GET | [`/promotions`](#get-promotions) | sim | Home (banner) |
-| POST | [`/orders/quote`](#post-ordersquote) | sim | Pedido (resumo) |
-| POST | [`/orders`](#post-orders) | sim | Pedido ("Fazer pedido") |
+| GET | [`/promotions`](#get-promotions) | sim | Home (banner) e Promoções (022-A) |
+| GET | [`/promotions/{id}/products`](#cupons-022-a) | sim | "Ver cafés" da promoção (022-A) |
+| GET | [`/me/coupons`](#cupons-022-a) | sim | "Seus cupons" na folha do pedido (022-A) |
+| PUT | [`/me/coupons/{code}`](#cupons-022-a) | sim | "Salvar cupom" (022-A) |
+| PUT, DELETE | [`/me/cart/coupon`](#cupons-022-a) | sim | Aplicar, trocar e remover o cupom do pedido (022-A) |
+| GET | [`/me/cart`](#get-mecart) | sim | Painel lateral, Pedido (007) |
+| POST | [`/me/cart/items`](#post-mecartitems) | sim | "+" e "Comprar" (007) |
+| PUT | [`/me/cart/items/{lineId}`](#put-mecartitemslineid) | sim | "Salvar alterações" da personalização (023) |
+| PATCH · DELETE | [`/me/cart/items/{lineId}`](#patch-mecartitemslineid) | sim | Quantidade no painel e no pedido (007) |
+| GET | [`/me/cards`](#get-mecards) | sim | Pedido (cartão salvo, 007) |
+| POST | [`/me/cards`](#post-mecards) | sim | "Adicionar cartão" no pagamento (011-A) |
+| GET | [`/orders/{id}/pix`](#pix-015) | sim | Tela do Pix (consulta a cada 2 s, 015) |
+| POST | [`/orders/{id}/pix/renew`](#pix-015) | sim | "Gerar novo Pix" (015) |
+| POST | [`/orders/{id}/pix/cancel`](#pix-015) | sim | "Escolher outra forma de pagamento" (015) |
+| POST | [`/demo/orders/{id}/pix/settle`](#pix-015) | sim | "Simular pagamento agora" — **Simulado** (015) |
+| POST | [`/orders/quote`](#post-ordersquote) | sim | Obsoleta desde a 1.3.0 (o resumo vem do carrinho) |
+| POST | [`/orders`](#post-orders) | sim | Pedido ("Fazer pedido", paga no banco simulado) |
 | GET | [`/orders/{id}`](#get-ordersid) | sim | Acompanhamento |
 | POST | [`/demo/orders/{id}/advance`](#post-demoordersidadvance) | sim | Acompanhamento ("Atualizar status") — **Simulado** |
 | POST | [`/demo/reset`](#post-demoreset) | chave | Só demonstração — **Simulado** |
@@ -90,7 +104,7 @@ Todo erro segue o mesmo envelope. `details` é opcional:
 | HTTP | `code` | Quando | Inter tela no app ([INTER_TELAS.md](INTER_TELAS.md)) |
 |---|---|---|---|
 | 400 | `validation_error` | Campo ausente, tipo errado ou fora do formato; `details.fields` diz qual e a regra | Mensagem no campo |
-| 400 | `empty_cart` | Cotação ou pedido sem itens | Estado vazio do carrinho |
+| 400 | `empty_cart` | Cotação ou pedido sem itens (na 1.3.0: carrinho da conta vazio) | Estado vazio do carrinho |
 | 400 | `invalid_code` | Código de recuperação errado, vencido, já usado ou com as 5 tentativas esgotadas (sempre a mesma resposta) | Mensagem no campo do código |
 | 401 | `invalid_credentials` | Login com usuário/e-mail ou senha errados: "Usuário ou senha incorretos." (mensagem genérica) | Mensagem no formulário |
 | 401 | `unauthorized` | Token ausente, inválido, vencido ou depois do logout | Sessão expirada → tela de senha por cima (conta lembrada) ou login (o carrinho fica) |
@@ -102,6 +116,16 @@ Todo erro segue o mesmo envelope. `details` é opcional:
 | 404 | `cep_not_found` | "CEP não encontrado. Confira os números." | Mensagem no campo CEP |
 | 404 | `product_not_found` | Produto inexistente | Copo vazio, "Voltar ao cardápio" |
 | 404 | `order_not_found` | Pedido inexistente **ou de outro cliente** (não confirma que existe) | Copo vazio, "Ir para o início" |
+| 404 | `cart_line_not_found` | Linha que não está no carrinho da conta (ou é de outra conta) | Mensagem curta; relê o carrinho |
+| 404 | `card_not_found` | Cartão salvo inexistente ou de outra conta | Mensagem no pagamento |
+| 409 | `card_duplicate` | Cartão já cadastrado na conta (011-A) | Mensagem no campo do número |
+| 422 | `card_limit` | A conta já tem 5 cartões (011-A) | Mensagem curta |
+| 409 | `total_changed` | `expectedTotal` diferente do total de agora; `details.cart` traz o carrinho novo | Aviso "Os valores mudaram…" e o total novo |
+| 409 | `pending_payment` | Já há um Pix valendo para a conta (`details.orderId`) | Aviso "Você tem um Pix aguardando pagamento" e "Ver Pix" |
+| 404 | `pix_not_found` | Pedido sem Pix | Mensagem curta |
+| 409 | `pix_already_paid` | Gerar novo ou desistir de um Pix já pago | Mostra o resultado aprovado |
+| 409 | `pix_not_renewable` | Gerar novo de um Pix recusado ou cancelado | Mensagem curta; volta ao carrinho |
+| 409 | `pix_not_awaiting` | Atalho de demonstração num Pix que não está aguardando | Relê o Pix |
 | 404 | `not_found` | Rota inexistente | Copo vazio, "Ir para o início" |
 | 405 | `method_not_allowed` | Rota existe, mas não com esse método | Algo deu errado (café derramado) |
 | 409 | `email_taken` | Cadastro com e-mail que já tem conta | Mensagem no campo e-mail |
@@ -115,6 +139,10 @@ Todo erro segue o mesmo envelope. `details` é opcional:
 | 422 | `address_required` | Entrega sem endereço | Mensagem no endereço |
 | 422 | `invalid_payment_method` | Forma de pagamento fora de `pix`, `credit`, `debit` | Mensagem no pagamento |
 | 422 | `idempotency_key_reused` | A mesma `Idempotency-Key` com outro conteúdo de pedido | Algo deu errado, "Voltar ao carrinho" |
+| 422 | `card_required` | Crédito ou débito sem `card` | Mensagem no pagamento |
+| 422 | `quantity_limit` | Mais de 20 unidades na mesma linha do carrinho | Mensagem curta |
+| 422 | `invalid_customization` | Personalização que o café não aceita, acima do limite, esgotada ou observação longa (023) | Mensagem curta |
+| 422 | `cart_full` | Carrinho já com 30 itens diferentes | Mensagem curta |
 | 422 | `invalid_cep` | "Informe um CEP com 8 dígitos." | Mensagem no campo CEP |
 | 422 | `outside_service_area` | CEP fora do município de Palmas: "Entregamos apenas em Palmas - TO." | Mensagem no campo CEP |
 | 429 | `account_locked` | 5 senhas erradas seguidas para a mesma conta (e-mail e usuário somam) → bloqueio de 15 min; `details.retryAfterSeconds` | Mensagem no formulário, com os minutos |
@@ -577,8 +605,57 @@ Até 5 cafés disponíveis, do mais pedido ao menos pedido (empate: ordem do car
 ### `GET /promotions`
 
 ```json
-{ "items": [{ "id": "promo_bogo", "tag": "Promo", "title": "Leve 2, pague 1", "imageUrl": "assets/images/banner.png" }] }
+{ "items": [{ "id": "promo_bogo", "tag": "Promo", "title": "Leve 2, pague 1", "imageUrl": "assets/images/banner.png",
+              "rule": "50% no Caffe Mocha e no Flat White com o cupom LEVE2",
+              "startsAt": "2026-11-03T12:00:00Z", "endsAt": "2027-12-03T12:00:00Z",
+              "couponCode": "LEVE2", "hasProducts": true, "isSaved": false }] }
 ```
+
+Desde a 1.3.0 (022-A): só as promoções **ativas**, em ordem de destaque (a primeira é o banner da
+Home; sem nenhuma, a Home não mostra banner). Toda promoção tem um cupom: não há desconto
+automático.
+
+### Cupons (022-A)
+
+- `GET /promotions/{id}/products`: os cafés participantes (sem lista própria, todos os
+  disponíveis); promoção que não está valendo → `404 promotion_not_found`.
+- `GET /me/coupons`: a carteira da conta, só disponíveis e reservados, os que vencem antes
+  primeiro: `{ "items": [{ "code": "BEMVINDO10", "rule": "10% no primeiro pedido", "expiresAt": "…",
+  "status": "available", "origin": "welcome" }] }`.
+- `PUT /me/coupons/{code}`: salva o cupom de uma promoção (repetir devolve o mesmo, `200`).
+- `PUT /me/cart/coupon` com `{ "code": " cafe10 " }` (aparado, sem espaços e em maiúsculas pelo
+  servidor): `200 Cart` com `coupon` e `summary.coupon` (`{ "code": "CAFE10", "amount": 2.98,
+  "label": "Desconto (CAFE10)" }`). Um cupom por pedido: aplicar outro troca o atual.
+- `DELETE /me/cart/coupon`: `200 Cart` sem cupom (idempotente).
+
+Cálculo: o desconto vale só sobre os **produtos** participantes (com os adicionais da 023), nunca
+sobre a taxa de entrega; `total = subtotal + deliveryFee − coupon.amount`, nunca abaixo de
+R$ 1,00. `discount` e `discountLabel` continuam sendo o desconto da taxa de entrega.
+
+Recusas (todas `422`, com a mensagem pronta para a tela), na ordem: `coupon_not_found` (também o
+cupom de outra conta), `coupon_not_started` ("Este cupom vale a partir de DD/MM."),
+`coupon_expired`, `coupon_already_used`, `coupon_no_products`, `coupon_min_not_met` ("Este cupom
+vale para pedidos a partir de R$ X."). Formato inválido → `400 validation_error`. Dez códigos
+inválidos em 1 hora → `429 too_many_attempts` por 15 minutos; os cupons da carteira continuam
+funcionando.
+
+Toda resposta `Cart` revalida o cupom: se deixou de valer, ele sai e vem o aviso `coupon_removed`
+("O cupom CAFE10 saiu: o pedido ficou abaixo de R$ 20,00."). No `POST /orders`, o cupom é
+revalidado e **reservado** na mesma transação (se saiu, `409 total_changed` com o carrinho e o
+aviso; reservado em outro pedido que ainda espera pagamento, `422 coupon_already_used`). Só vira
+**usado** quando o pagamento é aprovado; recusado, estornado, Pix expirado ou cancelado devolvem o
+cupom. O pedido guarda o código e o valor em `summary.coupon`.
+
+Cupons de demonstração:
+
+| Código | Regra | Caso |
+|---|---|---|
+| `CAFE10` | 10% nos produtos, em pedidos a partir de R$ 20,00 | percentual com mínimo |
+| `MENOS5` | R$ 5,00 de desconto nos produtos | valor fixo |
+| `LEVE2` | 50% no Caffe Mocha e no Flat White (promoção "Leve 2, pague 1", banner) | cafés específicos |
+| `VENCIDO` | 15%, terminou ontem | expirado |
+| `EMBREVE` | 15%, começa daqui a 7 dias | ainda não começou |
+| `BEMVINDO10` | 10% no primeiro pedido, 30 dias, só da conta | boas-vindas (Bia, Caio, Davi e toda conta nova) |
 
 ### Dados de demonstração
 
@@ -594,11 +671,133 @@ Até 5 cafés disponíveis, do mais pedido ao menos pedido (empate: ordem do car
 
 Loja: Praça dos Girassóis, Palmas-TO. Entregador fictício: Carlos Lima, (63) 90000-0000.
 
+Pagamento simulado (007, **Simulado**): Caffe Mocha e Americano sempre aprovam, Mocha Fusi sempre
+recusa, Caffe Panna aprova e é estornado; os demais aprovam em 80% das vezes. Detalhes em
+[SIMULACOES.md](SIMULACOES.md#pagamento-007).
+
+## Carrinho e cartões (007)
+
+O carrinho mora **na conta**, no servidor: o mesmo em qualquer aparelho e depois de sair e
+entrar. O preço é sempre lido do cardápio na hora (o app não calcula valores).
+
+### `GET /me/cart`
+
+Parâmetro opcional `deliveryType` (`deliver`, padrão, ou `pick_up`): muda só o resumo.
+
+**`200 OK`** — `Cart`:
+
+```json
+{
+  "lines": [
+    { "lineId": "cl_1", "productId": "p_caffe_mocha", "name": "Caffe Mocha", "imageUrl": "assets/images/coffee_1.png",
+      "size": "M", "quantity": 2, "unitPrice": 14.90, "lineTotal": 29.80, "isAvailable": true }
+  ],
+  "count": 2,
+  "deliveryType": "deliver",
+  "summary": { "subtotal": 29.80, "deliveryFeeOriginal": 7.00, "deliveryFee": 5.00, "discount": 2.00,
+               "discountLabel": "1 desconto aplicado", "total": 34.80 },
+  "notices": []
+}
+```
+
+`count` é o número de unidades (o número da sacola). Um café que ficou indisponível continua na
+lista com `isAvailable: false` e impede o pedido até sair.
+
+### `POST /me/cart/items`
+
+`{ "productId": "p_caffe_mocha", "size": "M", "quantity": 1, "customization": {...} }` (`quantity`
+1–20; `customization` opcional, 023). O mesmo café no mesmo tamanho e com a mesma personalização
+**soma** na linha que já existe. **`200 OK`** — o `Cart`.
+
+Erros: `400 validation_error`, `404 product_not_found`, `422 invalid_size`,
+`422 product_unavailable`, `422 quantity_limit` (mais de 20 na linha), `422 cart_full` (30 linhas).
+`422 invalid_customization` (023).
+
+### Personalização (023)
+
+O detalhe do produto traz `customization`:
+
+```json
+{
+  "sugar": { "options": [{ "id": "sugar_normal", "label": "Normal", "price": 0 }], "defaultId": "sugar_normal" },
+  "milk": { "options": [{ "id": "milk_oat", "label": "Aveia", "price": 2.00 }], "defaultId": "milk_whole" },
+  "extras": [{ "id": "extra_shot", "name": "Dose extra de espresso", "price": 3.00, "maxQuantity": 2, "isAvailable": true }],
+  "noteMaxLength": 100
+}
+```
+
+`milk: null` = café sem leite. O corpo `customization` do carrinho é
+`{ "sugar": "sugar_less", "milk": "milk_oat", "extras": [{ "id": "extra_shot", "quantity": 2 }], "note": "bem quente" }`;
+campo ausente = padrão. O servidor:
+
+- confere cada id contra as opções do café (`422 invalid_customization` com `details.fields`:
+  `not_offered`, `not_allowed` para leite em café sem leite, `unavailable`, `max_quantity`,
+  `too_long`);
+- limpa a observação (tira controles, quebras viram espaço, só espaços = `null`; até 100
+  caracteres depois de limpar);
+- calcula `unitPrice` = tamanho + leite + adicionais × quantidade;
+- devolve na linha a forma canônica e o `customizationSummary` ("Aveia · Pouco açúcar · +2 doses ·
+  Obs.: bem quente"; `null` quando tudo é padrão);
+- ao ler o carrinho, tira o que acabou, recalcula e manda o aviso `customization_removed`.
+
+O pedido pago grava a personalização, o resumo e o total dos adicionais em cada item (exibidos na
+onda 5).
+
+### `PUT /me/cart/items/{lineId}`
+
+`{ "size": "M", "quantity": 1, "customization": {...} }` (023). Edita a linha; se ela ficar igual
+a outra, as duas viram uma só com a soma (até 20, senão `422 quantity_limit`). **`200 OK`** — o
+`Cart`. Erros: `400`, `404 cart_line_not_found`, `422 invalid_customization`, `invalid_size`,
+`quantity_limit`.
+
+### `PATCH /me/cart/items/{lineId}`
+
+`{ "quantity": 3 }` (1–20). **`200 OK`** — o `Cart`. Linha que não existe ou de outra conta →
+`404 cart_line_not_found`.
+
+### `DELETE /me/cart/items/{lineId}`
+
+Tira a linha. Idempotente: linha que já saiu também devolve **`200 OK`** com o `Cart`.
+
+### `GET /me/cards`
+
+Cartões salvos da conta, **só mascarados** (sem número completo nem código de segurança):
+
+```json
+{ "items": [{ "id": "card_ana", "brand": "visa", "last4": "4242", "holderName": "ANA SOUZA",
+              "expiryMonth": 12, "expiryYear": 2030 }], "limit": 5 }
+```
+
+Na demonstração, a Ana já tem o Visa final 4242.
+
+### `POST /me/cards`
+
+Cadastro de cartão de **demonstração** (011-A): só o formato é conferido, sem banco nenhum.
+
+```json
+{ "number": "4242 4242 4242 4242", "holderName": "Ana Souza", "expiry": "12/30", "cvv": "123" }
+```
+
+**`201 Created`** — o `SavedCard` (só bandeira, 4 últimos, nome em maiúsculas e validade). O
+número e o código de segurança são conferidos e descartados: nunca gravados, devolvidos nem
+registrados. Ordem das recusas:
+
+1. `400 validation_error` com todos os campos errados: `number` (`format`: 13 a 19 dígitos depois de
+   tirar espaços e traços; `luhn`), `holderName` (letras, espaço, ponto, apóstrofo e hífen, 2 a 26),
+   `expiry` (`MM/AA`), `cvv` (3 ou 4 dígitos);
+2. `400` com `expiry`/`expired` (mês anterior ao atual em Palmas) ou `too_far` (mais de 20 anos);
+3. `422 card_limit` (5 por conta);
+4. `409 card_duplicate` (mesma bandeira, 4 últimos e validade na conta).
+
+Bandeira pelo número: Elo por uma lista curta de prefixos (ver docs/SIMULACOES.md), Visa (`4`),
+Mastercard (`51`–`55`, `2221`–`2720`); o resto é `other` ("Cartão").
+
 ## Pedidos
 
 ### `POST /orders/quote`
 
-Calcula os valores sem criar o pedido.
+**Obsoleta desde a 1.3.0** (sai na 2.0.0): o resumo vem do `GET /me/cart`. Calcula os valores
+sem criar o pedido.
 
 ```json
 {
@@ -634,7 +833,81 @@ Erros: `400 validation_error`, `400 empty_cart`, `401`, `422 invalid_item`, `422
 
 ### `POST /orders`
 
-Cria o pedido. Exige o cabeçalho **`Idempotency-Key`** (`^[A-Za-z0-9_-]{16,64}$`): o app gera
+**1.3.0 (007): o pedido é o carrinho da conta.** Sem `items` no corpo, o servidor usa o carrinho,
+cobra no **banco simulado** e só então responde:
+
+```json
+{
+  "deliveryType": "pick_up",
+  "paymentMethod": "credit",
+  "card": { "savedCardId": "card_ana", "cvv": "123" },
+  "expectedTotal": 14.90
+}
+```
+
+| Campo | Regra |
+|---|---|
+| `card` | obrigatório no crédito e no débito (`422 card_required`); proibido no Pix. `cvv` só dígitos, 3 ou 4; **nunca é gravado, devolvido nem registrado em log** |
+| `expectedTotal` | opcional: o total que o cliente viu. Diferente do total de agora → `409 total_changed` com `details.cart` (o carrinho novo), sem criar pedido |
+
+Passos no servidor: (1) transação curta cria o pedido `awaiting_payment` e a tentativa
+`pending`; (2) o banco é chamado **fora** da transação, com tempo limite (`PAYMENT_TIMEOUT_MS`,
+15 s); (3) outra transação aplica o resultado. A resposta traz `payment`:
+
+```json
+"payment": { "attemptId": "pay_3", "method": "credit", "status": "approved", "reason": null,
+             "cardBrand": "visa", "cardLast4": "4242" }
+```
+
+| `payment.status` | Pedido | Carrinho |
+|---|---|---|
+| `approved` | `placed` (segue a entrega) | esvaziado (só as linhas compradas) |
+| `declined` | `not_paid`; `reason` "Pagamento recusado pelo banco. Tente outra forma de pagamento." | intacto |
+| `refunded` | `not_paid`; aprovado e estornado porque o pedido não pôde ser confirmado (ou o banco não respondeu a tempo) | intacto |
+
+Repetir a mesma chave devolve o pedido **no estado atual** (pode estar `pending` se o banco ainda
+não respondeu; o app consulta `GET /orders/{id}` até sair). Novos erros:
+`404 card_not_found`, `409 total_changed`, `422 card_required`.
+
+**Corpo antigo (1.2.0, obsoleto):** com `items`, o pedido é criado como antes, pago na hora (sem
+banco), e já sai com `payment.status: approved`.
+
+**Pix (015):** com `paymentMethod: pix`, a resposta vem **na hora**, sem esperar o banco:
+`status: awaiting_payment`, `payment.status: pending` e a cobrança em `pix` (ver
+[Pix](#pix-015)). Já existindo um Pix valendo para a conta → `409 pending_payment` com
+`details.orderId`.
+
+### Pix (015)
+
+`PixCharge` (o mesmo em `Order.pix` e nas rotas abaixo):
+
+```json
+{
+  "orderId": "ord_1003", "status": "awaiting", "amount": 14.90,
+  "code": "00020101021226440014br.gov.bcb.pix0122pix@coffeeshop.invalid...6304A1B2",
+  "qr": { "size": 33, "rows": ["111111100...", "..."] },
+  "expiresAt": "2026-12-03T10:10:00.000Z", "secondsLeft": 600, "isDemo": true
+}
+```
+
+| Campo | Regra |
+|---|---|
+| `status` | `awaiting` → `paid` (pedido `placed`, carrinho sem as linhas pagas), `declined` (pedido `not_paid`), `expired` (prazo vencido, nada cobrado) ou `cancelled` (desistiu) |
+| `code` | BR Code (EMV) com a chave `pix@coffeeshop.invalid`: tem cara de Pix, mas **nenhum banco consegue pagar** (domínio `.invalid`, RFC 2606) |
+| `qr` | matriz do QR gerada no servidor **do mesmo texto** de `code` (pacote `qr`); `1` = módulo escuro |
+| `secondsLeft` | calculado pelo relógio do servidor; o app recomeça a contagem dele a cada resposta |
+
+| Rota | Resposta | Erros |
+|---|---|---|
+| `GET /orders/{id}/pix` | `200` `PixCharge` (**só lê**) | `404 order_not_found` (inclui outra conta), `404 pix_not_found` |
+| `POST /orders/{id}/pix/renew` | `201` `PixCharge` novo (código e prazo novos, mesmo pedido) | `409 pix_already_paid`, `409 pix_not_renewable` |
+| `POST /orders/{id}/pix/cancel` | `200` `PixCharge` `cancelled` (repetir → o mesmo) | `409 pix_already_paid` |
+| `POST /demo/orders/{id}/pix/settle` | `200` `PixCharge` já respondido (o resultado continua o sorteado) — **Simulado** | `403 demo_disabled`, `409 pix_not_awaiting` |
+
+`Cart.pendingPayment` (`orderId`, `method: pix`, `expiresAt`): o Pix da conta que ainda vale;
+`null` sem Pix pendente. `PaymentInfo.status` ganhou `expired` e `cancelled`.
+
+Exige o cabeçalho **`Idempotency-Key`** (`^[A-Za-z0-9_-]{16,64}$`): o app gera
 uma chave por tentativa de compra e a **reutiliza** se precisar repetir (ex.: a resposta se
 perdeu no tempo limite).
 
@@ -697,6 +970,8 @@ Consulta o pedido **do próprio cliente**. **Não altera nada**: chamar várias 
 mesmo status. Pedido de outro cliente → `404 order_not_found`.
 
 Status: `placed` → `preparing` → `on_the_way` → `delivered` (retirada pula `on_the_way`).
+Desde a 1.3.0 também `awaiting_payment` (esperando o banco) e `not_paid` (recusado ou estornado),
+que ficam fora da sequência e fora dos "mais pedidos"; o avanço de demonstração não os muda.
 
 Erros: `400`, `401`, `404 order_not_found`.
 

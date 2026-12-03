@@ -58,6 +58,9 @@ class FakeDetailCoordinator implements ProductDetailCoordinator {
   void goToOrder() => events.add('order');
 
   @override
+  void openCartPanel() => events.add('cart_panel');
+
+  @override
   void showMessage(AppMessageViewModel message) => events.add('message:${message.text}');
 
   @override
@@ -289,12 +292,16 @@ void main() {
       final cart = CartStore()..add(testProduct());
       final vm = OrderViewModel(server: server, coordinator: coordinator, cartStore: cart);
       await vm.start();
+      vm.selectPayment(PaymentMethod.credit); // o Pix (015) não usa o loading de tela inteira
+      vm.changeCvv('123');
       server.failNext = networkDown;
       await vm.placeOrder();
       expect(await vm.retry(), isTrue);
       expect(coordinator.events, isNot(contains('tracking:ord_1')));
       expect(cart.isEmpty, isFalse);
       vm.recovered();
+      await Future<void>.delayed(Duration.zero); // o resultado do pagamento abre e devolve o destino
+      expect(coordinator.events, contains('result:approved'));
       expect(coordinator.events, contains('tracking:ord_1'));
       expect(cart.isEmpty, isTrue);
     });

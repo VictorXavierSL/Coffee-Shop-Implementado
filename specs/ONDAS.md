@@ -25,8 +25,11 @@ Para reanalisar, encaixar uma spec nova ou procurar incompatibilidades, use **`/
    (em ms) da 012 (FR-014). O **som** de todas as telas entra de uma vez na onda 8, com a 012 e
    o teste de sincronia.
 6. **Testes.** Cada spec entrega os próprios testes na sua onda (constitution, princípio IX),
-   incluindo os textos maliciosos do portão de segurança de texto (constitution 1.5.0). A 009,
-   na onda 8, junta tudo na esteira e acrescenta os testes de ponta a ponta.
+   incluindo os textos maliciosos do portão de segurança de texto (constitution 1.5.0). Nas ondas
+   3 a 6, só os testes que mostram que nada quebrou; os robustos (integração, textos maliciosos,
+   acesso negado, ponta a ponta) ficam para a onda 7 (decisão do dono, 2026-12-03). A 009, no fim
+   da onda 7, junta tudo na esteira e acrescenta os testes de ponta a ponta; o teste de sincronia
+   de som entra nela na onda 8, com a 012.
 7. **Divergências.** Se uma spec pedir algo de uma onda que ainda não chegou, a parte que falta
    fica para aquela onda e o plano registra isso. Nada de implementar antes da hora.
 8. **Padrão visual: prévia 04** (decisão do dono, 2026-12-02). O visual, as animações e os sons
@@ -47,8 +50,8 @@ Para reanalisar, encaixar uma spec nova ou procurar incompatibilidades, use **`/
 | 4 | Compra | 007, 015, 023, 011-A, 022-A |
 | 5 | Pedido e entrega | 008, 014-B, 016, 017, 018, 019, 020 |
 | 6 | Perfil | 010, 011-B, 014-C, 021-B, 022-B |
-| 7 | ADM e entregador | 024, 025, 026, 027, 028, 029, 030 |
-| 8 | Acabamento | 012, 009 (esteira completa), 013 (bônus, opcional) |
+| 7 | ADM, entregador e esteira | 024, 025, 026, 027, 028, 029, 030, 009 (esteira completa) |
+| 8 | Acabamento | 012, 013 (bônus, opcional) |
 
 ## Partes
 
@@ -94,3 +97,6 @@ Para reanalisar, encaixar uma spec nova ou procurar incompatibilidades, use **`/
 - 2026-12-02: Busca de produtos e catálogo filtrado por categoria (**031**) entraram na **onda 3**,
   depois da 006 (usam a Home, os produtos e as categorias dela). A aba "Catálogo" muda a barra
   inferior (Home, Catálogo, Favoritos, Sacola, Notificações); o sino da 020 continua na onda 5.
+- 2026-12-03: a esteira (**009**) passou da onda 8 para o **fim da onda 7**, depois da 024–030,
+  junto dos testes robustos adiados das ondas 3 a 6 (decisão do dono). O teste de sincronia de som
+  (009 FR-006) entra na onda 8, com a 012.

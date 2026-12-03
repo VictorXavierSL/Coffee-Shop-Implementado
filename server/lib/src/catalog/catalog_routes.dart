@@ -1,6 +1,7 @@
 import 'package:shelf/shelf.dart';
 
 import '../app_context.dart';
+import '../cart/customization_store.dart';
 import '../http/auth.dart';
 import '../http/responses.dart';
 import '../validation/validator.dart';
@@ -36,13 +37,49 @@ class CatalogRoutes {
     });
   }
 
+  /// 1.3.0 (022-A R9): só as ativas, em ordem de destaque, cada uma com o cupom e se já está salvo.
   Future<Response> promotions(Request request) async {
-    final r = await ctx.db.query('SELECT id, tag, title, image_url FROM promotions ORDER BY position, id');
+    final r = await ctx.db.query('''
+      SELECT p.id, p.tag, p.title, p.image_url, p.rule_text, p.starts_at, p.ends_at, c.code,
+             EXISTS (SELECT 1 FROM coupon_products cp WHERE cp.coupon_id = c.id) AS has_products,
+             EXISTS (SELECT 1 FROM account_coupons ac WHERE ac.coupon_id = c.id AND ac.user_id = @user) AS saved
+        FROM promotions p JOIN coupons c ON c.id = p.coupon_id
+       WHERE p.starts_at <= @now AND p.ends_at > @now
+       ORDER BY p.position, p.id''', {'user': request.userId, 'now': ctx.now().toUtc()});
     return jsonOk({
       'items': [
-        for (final row in r) {'id': row[0], 'tag': row[1], 'title': row[2], 'imageUrl': row[3]},
+        for (final row in r)
+          {
+            'id': row[0],
+            'tag': row[1],
+            'title': row[2],
+            'imageUrl': row[3],
+            'rule': row[4],
+            'startsAt': utc(row[5] as DateTime),
+            'endsAt': utc(row[6] as DateTime),
+            'couponCode': row[7],
+            'hasProducts': row[8],
+            'isSaved': row[9],
+          },
       ],
     });
+  }
+
+  /// Cafés da promoção (022-A): os participantes do cupom; sem lista, todos os disponíveis.
+  Future<Response> promotionProducts(Request request, String id) async {
+    final problems = Validator.pathId(id);
+    if (problems.isNotEmpty) return validationError(problems);
+    final promo = await ctx.db.query('''
+      SELECT coupon_id FROM promotions WHERE id = @id AND starts_at <= @now AND ends_at > @now''',
+        {'id': id, 'now': ctx.now().toUtc()});
+    if (promo.isEmpty) return apiError(404, 'promotion_not_found', 'Esta promoção não está mais valendo.');
+    final r = await ctx.db.query('''
+      $_productSelect
+       WHERE p.is_available
+         AND (NOT EXISTS (SELECT 1 FROM coupon_products cp WHERE cp.coupon_id = @coupon)
+              OR p.id IN (SELECT product_id FROM coupon_products WHERE coupon_id = @coupon))
+       ORDER BY p.position, p.id''', {'coupon': promo.first[0]});
+    return jsonOk({'items': [for (final row in r) _product(row.toColumnMap())]});
   }
 
   Future<Response> products(Request request) async {
@@ -69,7 +106,9 @@ class CatalogRoutes {
     if (problems.isNotEmpty) return validationError(problems);
     final p = await _findProduct(id);
     if (p == null) return _productNotFound();
-    return jsonOk(p);
+    // 023: opções de personalização só no detalhe.
+    final options = await CustomizationStore.forProduct((sql, [params = const {}]) => ctx.db.query(sql, params), id);
+    return jsonOk({...p, 'customization': options?.toJson()});
   }
 
   Future<Map<String, Object?>?> _findProduct(String id) async {
@@ -165,12 +204,13 @@ class CatalogRoutes {
     final recent = await ctx.db.query('''
       SELECT oi.product_id
         FROM order_items oi
-        JOIN (SELECT id, created_at FROM orders WHERE user_id = @user ORDER BY created_at DESC, id DESC LIMIT 5) o
+        JOIN (SELECT id, created_at FROM orders WHERE user_id = @user AND status NOT IN ('awaiting_payment', 'not_paid')
+               ORDER BY created_at DESC, id DESC LIMIT 5) o
           ON o.id = oi.order_id
        ORDER BY o.created_at DESC, o.id DESC, oi.line''', {'user': user});
     final ever = await ctx.db.query('''
       SELECT DISTINCT oi.product_id FROM order_items oi JOIN orders o ON o.id = oi.order_id
-       WHERE o.user_id = @user''', {'user': user});
+       WHERE o.user_id = @user AND o.status NOT IN ('awaiting_payment', 'not_paid')''', {'user': user});
     final pick = Recommender.pick(
       products: [
         for (final row in products)
@@ -202,7 +242,8 @@ class CatalogRoutes {
   }
 
   Future<Map<String, int>> _sold() async {
-    final r = await ctx.db.query('SELECT product_id, sum(quantity)::int FROM order_items GROUP BY product_id');
+    final r = await ctx.db.query('SELECT oi.product_id, sum(oi.quantity)::int FROM order_items oi JOIN orders o ON o.id = oi.order_id '
+        "WHERE o.status NOT IN ('awaiting_payment', 'not_paid') GROUP BY oi.product_id");
     return {for (final row in r) row[0] as String: row[1] as int};
   }
 
@@ -261,7 +302,8 @@ class CatalogRoutes {
   Future<Response> popular(Request request) async {
     final rows = await ctx.db.query('''
       $_productSelect
-      JOIN (SELECT product_id, sum(quantity) AS sold FROM order_items GROUP BY product_id) s
+      JOIN (SELECT oi.product_id, sum(oi.quantity) AS sold FROM order_items oi JOIN orders o ON o.id = oi.order_id
+             WHERE o.status NOT IN ('awaiting_payment', 'not_paid') GROUP BY oi.product_id) s
         ON s.product_id = p.id
       WHERE p.is_available
       ORDER BY s.sold DESC, p.position, p.id

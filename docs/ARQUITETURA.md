@@ -95,8 +95,16 @@ flowchart LR
   Search & Catalog & Favorites -->|item| Detail
   Search -->|Ver catálogo: volta e abre a aba| Catalog
   Home -->|aba Sacola| Order
+  Home & Detail & Search & Catalog & Favorites -.->|ícone da sacola no topo| Panel[Painel lateral]
+  Panel -->|Ver carrinho completo| Order
   Detail -->|Comprar agora| Order
-  Order -->|Fazer pedido| Tracking[Order Tracking]
+  Order -->|Fazer pedido| Result[Resultado do pagamento]
+  Order -->|Fazer pedido com Pix / Ver Pix| Pix[Tela do Pix]
+  Panel -->|Ver Pix| Pix
+  Pix -->|pago, negado ou expirado| Result
+  Result -->|Acompanhar pedido| Tracking[Order Tracking]
+  Result -->|Voltar ao cardápio| Home
+  Result -->|Tentar outra forma / Voltar ao carrinho| Order
   Tracking -->|Voltar ao início| Home
   Home -->|Sair| Login
 ```
@@ -114,11 +122,17 @@ flowchart LR
 | Documento legal | `GET /legal/{type}` | ← voltar |
 | Endereço | `GET /cep/{cep}`, `PUT /me/address`, `POST /auth/logout` | → `PostLoginRouter`, Login |
 | Home | `GET /me`, `/categories`, `/promotions`, `/products`, `/me/favorites`, `/me/recommendation`, `POST /auth/logout` | → Detail, Busca, Catálogo, Favoritos, Order, Login, popup da indicação |
-| Product Detail | `GET /products/{id}`, `/products/{id}/reviews`, `PUT`/`DELETE /me/favorites/{id}` | ← voltar, → Order |
+| Product Detail | `GET /products/{id}`, `/products/{id}/reviews`, `PUT`/`DELETE /me/favorites/{id}`, `POST /me/cart/items` com `customization`, `PUT /me/cart/items/{lineId}` (modo edição, 023) | ← voltar, → Order |
 | Busca (031) | `GET /catalog/products?q=`, `/catalog/popular`; histórico no aparelho | ← voltar, → Detail, Catálogo |
 | Catálogo (031) | `GET /categories`, `/catalog/products?categoryId=` | ← voltar, → Detail |
 | Favoritos (006) | `GET /me/favorites`, `DELETE /me/favorites/{id}` | ← voltar ("Ver cardápio"), → Detail |
-| Order | `POST /orders/quote`, `POST /orders` | ← voltar, → Tracking |
+| Painel lateral (007) | `GET /me/cart`, `PATCH`/`DELETE /me/cart/items/{lineId}` (pelo `CartStore`) | → Order, Endereço, fechar |
+| Order | `GET /me/cart`, `PATCH`/`DELETE /me/cart/items/{lineId}`, `GET /me/cards`, `POST /orders` (1.3.0) | ← voltar, → Resultado do pagamento, Endereço |
+| Resultado do pagamento (007) | — (o pedido veio na resposta do `POST /orders`) | → Tracking, Home, Order |
+| Tela do Pix (015) | `GET /orders/{id}/pix`, `POST .../renew`, `POST .../cancel`, `POST /demo/orders/{id}/pix/settle` (Simulado), `GET /orders/{id}` | → Resultado do pagamento, ← Order (com o destino) |
+| Cadastro de cartão (011-A) | `POST /me/cards` | ← Order (com o cartão novo escolhido) |
+| Promoções (022-A) | `GET /promotions`, `PUT /me/coupons/{code}` | → Cafés da promoção |
+| Cafés da promoção (022-A) | `GET /promotions/{id}/products`, `POST /me/cart/items` | → Detalhes |
 | Order Tracking | `GET /orders/{id}`, `POST /demo/orders/{id}/advance` (Simulado) | → Home |
 
 ## Contrato da API — `packages/api_contract`
@@ -263,6 +277,52 @@ LoginStep` e em `stepsFor`.
   `keyboard`). A `SearchViewModel` espera 300 ms, busca com 2 ou mais caracteres e a resposta mais
   nova vence (`runCompact`). O histórico (`SearchHistoryStore`) fica no aparelho:
   `SecureSearchHistory` no celular, `MemorySearchHistory` na web e nos testes.
+
+## Onda 4: carrinho na conta e pagamento (007)
+
+- **Carrinho no servidor** (D-A): o `CartStore` deixou de guardar itens; com o `CartRepository`
+  ele só **espelha a última resposta** do servidor (`Cart`). Os "+" de Home, Catálogo, Busca e o
+  "Comprar" dos Detalhes chamam `CartStore.add`, que grava no servidor e devolve a mensagem do erro
+  (ou `null`). Sem repositório (testes antigos), o store funciona em memória.
+- **Sacola** (D-C): a aba Sacola continua abrindo o pedido completo; o ícone de sacola com o número
+  no topo da Home, dos Detalhes, da Busca e do Catálogo e Favoritos fora da aba abre o **painel
+  lateral** (`AppNavigator.showCartPanel`, desliza da direita; sem animação com "reduzir
+  movimento").
+- **Pedido**: Pix, crédito ou débito; com cartão, o cartão salvo + CVV (que vive só na ViewModel e
+  é apagado depois do envio). "Fazer pedido" manda o `expectedTotal`; `409 total_changed` mostra o
+  aviso e o carrinho novo. O envio com cartão espera até 20 s e repete uma vez com a mesma chave.
+- **Checkout em 3 passos no servidor** (`order_routes.dart`): transação curta cria o pedido
+  `awaiting_payment` e a tentativa `pending`; o banco (`PaymentGateway`) é chamado fora da
+  transação, com tempo limite; outra transação aplica o resultado (aprovado → `placed` e o
+  carrinho sai; recusado ou estornado → `not_paid`, carrinho intacto, `refunds`).
+- **Resultado** (`payment_result`): `PaymentResult` do DS em tela inteira; o botão escolhido volta
+  como destino para a tela do pedido, que navega.
+- **Promoções e cupons (022-A)**: o banner da Home abre a cena `promotions` com a promoção do
+  banner em destaque; "Ver cafés" abre `promotion_products`. No pedido, "Adicionar cupom" abre a
+  folha `CouponSheet` (o coordinator a refaz a cada mudança da ViewModel). O desconto vem sempre
+  do servidor (`summary.coupon`): o app só mostra. O servidor reserva o cupom na criação do pedido
+  e só o consome na aprovação (`CouponService`).
+- **Cadastro de cartão (011-A)**: "Adicionar cartão" no pagamento abre a cena `card_form`
+  (`Future<SavedCard?>`). Número, nome, validade e código vivem só na ViewModel; o `CardPreview`
+  desenha o cartão a cada tecla, o `CardFormat` do `core` aponta o campo errado antes de enviar
+  (as mesmas regras do `CardBrand` do servidor, que decide). Sair com algo digitado pergunta
+  "Descartar o cadastro do cartão?".
+- **Personalização (023)**: os detalhes do café têm Açúcar, Leite (só nos cafés com leite),
+  Adicionais (`ExtraStepperRow`) e Observação. A ViewModel guarda as escolhas e mostra uma
+  **prévia** do preço com os preços que vieram em `Product.customization`; o preço que vale é o
+  da linha devolvida pelo servidor, que valida, monta a forma canônica, o resumo e soma só linhas
+  iguais. "Editar" no painel e no pedido abre os detalhes em **modo edição**
+  (`ProductDetailFactory.edit(line)`): o botão vira "Salvar alterações" (`PUT`) e a tela volta ao
+  carrinho. Adicional ou leite que acabou sai da linha na leitura do carrinho, com o aviso
+  `customization_removed` mostrado como mensagem curta.
+- **Pix (015)**: o `POST /orders` com Pix cria o pedido `awaiting_payment` e a cobrança
+  (`pix_charges`) e responde na hora. O **`PixSettler`** (`server/lib/src/payments/pix_settler.dart`,
+  `Timer` de 1 s ligado no `bin/server.dart`) aplica a resposta do banco simulado e a expiração,
+  uma cobrança por transação com `FOR UPDATE SKIP LOCKED`; as rotas `POST` travam a mesma linha,
+  então quem chegar primeiro decide. A cena `pix_payment` consulta a cada 2 s e ao voltar ao app
+  (`AppLifecycleListener`), recomeça a contagem pelo `secondsLeft` do servidor e, quando o Pix sai
+  de "aguardando", abre o resultado e devolve o destino à tela do pedido. Relógio, consulta e área
+  de transferência ficam atrás de interfaces (testes sem esperar).
 
 ## Padrões de projeto usados
 

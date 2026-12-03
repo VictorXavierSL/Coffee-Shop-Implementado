@@ -1,11 +1,27 @@
 /// Preço do pedido em centavos (002 data-model: Regras de negócio da base — Preço).
 class PricedLine {
-  PricedLine({required this.productId, required this.name, required this.size, required this.quantity, required this.unitCents});
+  PricedLine({
+    required this.productId,
+    required this.name,
+    required this.size,
+    required this.quantity,
+    required this.unitCents,
+    this.customization,
+    this.customizationSummary,
+    this.extraCents = 0,
+  });
   final String productId;
   final String name;
   final String size;
   final int quantity;
   final int unitCents;
+
+  /// Personalização canônica e resumo (023), gravados no pedido para a onda 5.
+  final Map<String, Object?>? customization;
+  final String? customizationSummary;
+
+  /// Leite e adicionais por unidade, já somados em [unitCents].
+  final int extraCents;
 
   int get totalCents => unitCents * quantity;
 }
@@ -15,14 +31,31 @@ class PriceSummary {
     required this.subtotalCents,
     required this.feeOriginalCents,
     required this.feeCents,
+    this.couponCode,
+    this.couponCents = 0,
   });
 
   final int subtotalCents;
   final int feeOriginalCents;
   final int feeCents;
 
+  /// Cupom aplicado (022-A): só sobre os produtos; a taxa de entrega nunca é descontada.
+  final String? couponCode;
+  final int couponCents;
+
+  PriceSummary withCoupon(String code, int cents) => PriceSummary(
+        subtotalCents: subtotalCents,
+        feeOriginalCents: feeOriginalCents,
+        feeCents: feeCents,
+        couponCode: code,
+        couponCents: cents,
+      );
+
+  Map<String, Object?>? get couponJson =>
+      couponCode == null ? null : {'code': couponCode, 'amount': couponCents / 100, 'label': 'Desconto ($couponCode)'};
+
   int get discountCents => feeOriginalCents - feeCents;
-  int get totalCents => subtotalCents + feeCents;
+  int get totalCents => subtotalCents + feeCents - couponCents;
   String? get discountLabel => discountCents > 0 ? '1 desconto aplicado' : null;
 
   /// Retirada: taxas zeradas e sem rótulo.
@@ -40,6 +73,7 @@ class PriceSummary {
         'discount': discountCents / 100,
         'discountLabel': discountLabel,
         'total': totalCents / 100,
+        if (couponCode != null) 'coupon': couponJson,
       };
 }
 

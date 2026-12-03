@@ -26,7 +26,9 @@ class SearchViewModel extends ChangeNotifier with SafeChangeNotifier, InterScree
     this.debounce = const Duration(milliseconds: 300),
   })  : _server = server,
         _coordinator = coordinator,
-        _cart = cartStore;
+        _cart = cartStore {
+    _cart.addListener(notifyListeners);
+  }
 
   final SearchServer _server;
   final SearchCoordinator _coordinator;
@@ -142,11 +144,19 @@ class SearchViewModel extends ChangeNotifier with SafeChangeNotifier, InterScree
 
   void openProduct(Product product) => _coordinator.goToProductDetail(product.id);
 
-  void addToCart(Product product) {
+  /// "+": grava no carrinho da conta (007); erro → mensagem curta (research R11).
+  Future<void> addToCart(Product product) async {
     if (!product.isAvailable) return;
-    _cart.add(product);
-    _coordinator.showMessage(AppMessageFactory.success('${product.name} (M) adicionado à sacola.'));
+    final error = await _cart.add(product);
+    _coordinator.showMessage(error == null
+        ? AppMessageFactory.success('${product.name} (M) adicionado à sacola.')
+        : AppMessageFactory.error(error));
   }
+
+  void openCartPanel() => _coordinator.openCartPanel();
+
+  /// Sacola com o número de unidades, ao lado da barra de busca (007 D-C).
+  ActionButtonViewModel get bagButton => ActionButtonFactory.bag(count: _cart.count, onPressed: openCartPanel);
 
   // ------------------------------------- ViewModels dos componentes do DS
 
@@ -196,6 +206,7 @@ class SearchViewModel extends ChangeNotifier with SafeChangeNotifier, InterScree
   @override
   void dispose() {
     _timer?.cancel();
+    _cart.removeListener(notifyListeners);
     super.dispose();
   }
 }

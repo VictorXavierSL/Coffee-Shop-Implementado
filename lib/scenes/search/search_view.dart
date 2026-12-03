@@ -78,10 +78,18 @@ class _SearchViewState extends State<SearchView> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.sm),
-                    child: SearchBarComponent(
-                      key: ValueKey(vm.fieldVersion),
-                      viewModel: vm.searchBar,
-                      focusNode: _focus,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: SearchBarComponent(
+                            key: ValueKey(vm.fieldVersion),
+                            viewModel: vm.searchBar,
+                            focusNode: _focus,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        ActionButtonComponent(viewModel: vm.bagButton),
+                      ],
                     ),
                   ),
                   if (vm.isLoading)

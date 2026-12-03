@@ -37,6 +37,26 @@ class CartItemTileComponent extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.xxs),
               Text(viewModel.subtitle, style: AppTypography.caption.copyWith(color: c.textSecondary)),
+              if (viewModel.customizationSummary case final summary?) ...[
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  summary,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption.copyWith(color: c.textSecondary),
+                ),
+              ],
+              if (viewModel.onEdit != null)
+                TextButton(
+                  onPressed: viewModel.onEdit,
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    foregroundColor: c.primary,
+                  ),
+                  child: Text('Editar', style: AppTypography.captionStrong),
+                ),
             ],
           ),
         ),

@@ -25,6 +25,15 @@ class SeedBase {
 
   /// Tabelas de dados (o reset as esvazia; `schema_migrations` fica).
   static const dataTables = [
+    'pix_charges',
+    'product_extras',
+    'extras',
+    'customization_options',
+    'refunds',
+    'payment_attempts',
+    'cart_lines',
+    'carts',
+    'saved_cards',
     'cep_lookups',
     'addresses',
     'legal_acceptances',
@@ -45,6 +54,10 @@ class SeedBase {
     'product_sizes',
     'products',
     'beans',
+    'coupon_attempts',
+    'account_coupons',
+    'coupon_products',
+    'coupons',
     'promotions',
     'categories',
     'settings',
@@ -69,7 +82,16 @@ class SeedBase {
     final docs = await _db.query('SELECT count(*) FROM legal_documents');
     // Onda 3 (006 research R13): base sem grãos (ondas 1 e 2) também é restaurada.
     final beans = await _db.query('SELECT count(*) FROM beans');
-    if ((docs.first[0] as int) > 0 && (beans.first[0] as int) > 0) return false;
+    // Onda 4 (007 data-model): base sem a marca de cenário do Mocha Fusi também é restaurada.
+    final scenario = await _db.query("SELECT count(*) FROM products WHERE id = 'p_mocha_fusi' AND payment_scenario IS NOT NULL");
+    // 022-A: base sem os cupons de demonstração também é restaurada.
+    final coupons = await _db.query('SELECT count(*) FROM coupons');
+    if ((docs.first[0] as int) > 0 &&
+        (beans.first[0] as int) > 0 &&
+        (scenario.first[0] as int) > 0 &&
+        (coupons.first[0] as int) > 0) {
+      return false;
+    }
     await reset();
     return true;
   }
@@ -216,6 +238,58 @@ class SeedBase {
       }
     }
 
+    // Cenários do pagamento simulado (007 research R4; docs/SIMULACOES.md). Os demais são comuns.
+    for (final s in const {
+      'p_caffe_mocha': 'always_approve',
+      'p_americano': 'always_approve',
+      'p_mocha_fusi': 'always_decline',
+      'p_caffe_panna': 'refund_after_approval',
+    }.entries) {
+      await run('UPDATE products SET payment_scenario = @s WHERE id = @id', {'s': s.value, 'id': s.key});
+    }
+
+    // Personalização (023 data-model): açúcar e leite, adicionais e quais cafés aceitam cada um.
+    for (var i = 0; i < customizationOptions.length; i++) {
+      final o = customizationOptions[i];
+      await run('''
+        INSERT INTO customization_options (id, group_code, label, summary_label, price, is_default, position)
+        VALUES (@id, @group, @label, @summary, @price, @default, @pos)''', {
+        'id': o.id,
+        'group': o.group,
+        'label': o.label,
+        'summary': o.summary,
+        'price': TypedValue(Type.numeric, centsText(o.cents)),
+        'default': o.isDefault,
+        'pos': i,
+      });
+    }
+    for (var i = 0; i < extras.length; i++) {
+      final e = extras[i];
+      await run('''
+        INSERT INTO extras (id, name, short_singular, short_plural, price, max_quantity, position)
+        VALUES (@id, @name, @one, @many, @price, @max, @pos)''', {
+        'id': e.id,
+        'name': e.name,
+        'one': e.one,
+        'many': e.many,
+        'price': TypedValue(Type.numeric, centsText(e.cents)),
+        'max': e.max,
+        'pos': i,
+      });
+    }
+    for (final p in _products) {
+      await run('UPDATE products SET has_milk = @milk WHERE id = @id', {'milk': withMilk.contains(p.id), 'id': p.id});
+      for (final e in extras) {
+        if (extrasLeftOut[p.id]?.contains(e.id) ?? false) continue;
+        await run('INSERT INTO product_extras (product_id, extra_id) VALUES (@p, @e)', {'p': p.id, 'e': e.id});
+      }
+    }
+
+    // Cartão salvo da Ana (007 D-B): só bandeira, 4 últimos, nome e validade.
+    await run('''
+      INSERT INTO saved_cards (id, user_id, brand, last4, holder_name, expiry_month, expiry_year, created_at)
+      VALUES ('card_ana', 'u_1', 'visa', '4242', 'ANA SOUZA', 12, 2030, '2026-11-01T10:00:00Z')''', {});
+
     await _applyReviewers(run, passwordHash);
 
     // Histórico da Ana: ord_1001 (entrega) e ord_1002 (retirada), ambos entregues.
@@ -240,11 +314,111 @@ class SeedBase {
       INSERT INTO order_items (order_id, line, product_id, name, size, quantity, unit_price)
       VALUES ('ord_1002', 1, 'p_americano', 'Americano', 'M', 1, 9.90)''', {});
 
+    // Pedidos do seed já pagos: uma tentativa aprovada para cada (007 data-model, "Seed").
+    await run('''
+      INSERT INTO payment_attempts (id, order_id, method, amount, status, reason, card_brand, card_last4,
+                                    created_at, decided_at)
+      SELECT 'pay_' || id, id, payment_method, total, 'approved', NULL, NULL, NULL, created_at, created_at
+        FROM orders''', {});
+    await run("UPDATE orders SET payment_attempt_id = 'pay_' || id", {});
+
     // O próximo pedido continua depois do histórico do seed: ord_1003.
     await run("SELECT setval('order_seq', 1002, true)", {});
+
+    await _applyCoupons(run);
+  }
+
+  /// Cupons de demonstração (022-A FR-013), um por caso; datas relativas ao momento do seed.
+  static const coupons = [
+    // (id, código, tipo, valor, mínimo, início, fim, público, primeiro pedido, regra)
+    ('cp_cafe10', 'CAFE10', 'percent', 10, 20, "now() - interval '30 days'", "now() + interval '365 days'", true, false,
+        '10% nos produtos em pedidos a partir de R\$ 20,00'),
+    ('cp_menos5', 'MENOS5', 'fixed', 5, null, "now() - interval '30 days'", "now() + interval '365 days'", true, false,
+        'R\$ 5,00 de desconto nos produtos'),
+    ('cp_leve2', 'LEVE2', 'percent', 50, null, "now() - interval '30 days'", "now() + interval '365 days'", true, false,
+        '50% no Caffe Mocha e no Flat White'),
+    ('cp_vencido', 'VENCIDO', 'percent', 15, null, "now() - interval '30 days'", "now() - interval '1 day'", true, false,
+        '15% nos produtos (terminou ontem)'),
+    ('cp_embreve', 'EMBREVE', 'percent', 15, null, "now() + interval '7 days'", "now() + interval '60 days'", true, false,
+        '15% nos produtos (começa daqui a 7 dias)'),
+    ('cp_bemvindo10', 'BEMVINDO10', 'percent', 10, null, "now() - interval '30 days'", "'2099-12-31T23:59:59Z'", false, true,
+        '10% no primeiro pedido'),
+  ];
+
+  /// Cafés da promoção "Leve 2, pague 1" (confirmado pelo dono, 2026-12-03).
+  static const leve2Products = ['p_caffe_mocha', 'p_flat_white'];
+
+  /// Contas sem pedidos que recebem o `BEMVINDO10` (R8); a Ana não (já tem pedidos).
+  static const welcomeUsers = ['u_bia', 'u_caio', 'u_davi'];
+
+  Future<void> _applyCoupons(Future<void> Function(String sql, Map<String, Object?> params) run) async {
+    for (final c in coupons) {
+      await run('''
+        INSERT INTO coupons (id, code, kind, value, min_products_total, starts_at, ends_at, is_public, first_order_only, rule_text)
+        VALUES (@id, @code, @kind, @value, @min, ${c.$6}, ${c.$7}, @public, @first, @rule)''', {
+        'id': c.$1,
+        'code': c.$2,
+        'kind': c.$3,
+        'value': '${c.$4}',
+        'min': c.$5 == null ? null : '${c.$5}',
+        'public': c.$8,
+        'first': c.$9,
+        'rule': c.$10,
+      });
+    }
+    for (final p in leve2Products) {
+      await run("INSERT INTO coupon_products (coupon_id, product_id) VALUES ('cp_leve2', @p)", {'p': p});
+    }
+    // Promoções ativas: a do banner (destaque 0) e a do CAFE10.
+    await run('''
+      UPDATE promotions SET coupon_id = 'cp_leve2', rule_text = '50% no Caffe Mocha e no Flat White com o cupom LEVE2',
+             starts_at = now() - interval '30 days', ends_at = now() + interval '365 days'
+       WHERE id = 'promo_bogo' ''', {});
+    await run('''
+      INSERT INTO promotions (id, tag, title, image_url, position, coupon_id, rule_text, starts_at, ends_at)
+      VALUES ('promo_cafe10', 'Cupom', '10% para o seu café', NULL, 1, 'cp_cafe10',
+              '10% nos produtos em pedidos a partir de R\$ 20,00 com o cupom CAFE10',
+              now() - interval '30 days', now() + interval '365 days')''', {});
+    for (final u in welcomeUsers) {
+      await run('''
+        INSERT INTO account_coupons (user_id, coupon_id, origin, status, expires_at, created_at)
+        VALUES (@u, 'cp_bemvindo10', 'welcome', 'available', now() + interval '30 days', now())''', {'u': u});
+    }
   }
 
   /// 1490 → "14.90".
+  /// Açúcar e leite (023): id, grupo, rótulo, rótulo no resumo, preço em centavos, padrão.
+  static const customizationOptions = <({String id, String group, String label, String summary, int cents, bool isDefault})>[
+    (id: 'sugar_none', group: 'sugar', label: 'Sem açúcar', summary: 'Sem açúcar', cents: 0, isDefault: false),
+    (id: 'sugar_less', group: 'sugar', label: 'Pouco', summary: 'Pouco açúcar', cents: 0, isDefault: false),
+    (id: 'sugar_normal', group: 'sugar', label: 'Normal', summary: 'Açúcar normal', cents: 0, isDefault: true),
+    (id: 'sugar_more', group: 'sugar', label: 'Muito', summary: 'Muito açúcar', cents: 0, isDefault: false),
+    (id: 'sugar_sweetener', group: 'sugar', label: 'Adoçante', summary: 'Adoçante', cents: 0, isDefault: false),
+    (id: 'milk_whole', group: 'milk', label: 'Integral', summary: 'Leite integral', cents: 0, isDefault: true),
+    (id: 'milk_skim', group: 'milk', label: 'Desnatado', summary: 'Desnatado', cents: 0, isDefault: false),
+    (id: 'milk_lactose_free', group: 'milk', label: 'Sem lactose', summary: 'Sem lactose', cents: 0, isDefault: false),
+    (id: 'milk_oat', group: 'milk', label: 'Aveia', summary: 'Aveia', cents: 200, isDefault: false),
+    (id: 'milk_almond', group: 'milk', label: 'Amêndoa', summary: 'Amêndoa', cents: 200, isDefault: false),
+  ];
+
+  /// Adicionais (023): id, nome, resumo no singular e no plural, preço em centavos e limite.
+  static const extras = <({String id, String name, String one, String many, int cents, int max})>[
+    (id: 'extra_shot', name: 'Dose extra de espresso', one: '+1 dose', many: '+{n} doses', cents: 300, max: 2),
+    (id: 'extra_whipped', name: 'Chantilly', one: '+1 chantilly', many: '+{n} chantilly', cents: 250, max: 1),
+    (id: 'extra_caramel', name: 'Calda de caramelo', one: '+1 caramelo', many: '+{n} caramelo', cents: 200, max: 2),
+    (id: 'extra_chocolate', name: 'Calda de chocolate', one: '+1 chocolate', many: '+{n} chocolate', cents: 200, max: 2),
+    (id: 'extra_cinnamon', name: 'Canela', one: '+1 canela', many: '+{n} canela', cents: 50, max: 1),
+  ];
+
+  /// Cafés com leite (023); os demais não têm a seção Leite.
+  static const withMilk = {'p_caffe_mocha', 'p_flat_white', 'p_caramel_machiato', 'p_iced_latte', 'p_mocha_fusi'};
+
+  /// Adicionais que um café não aceita (Americano: só dose e canela; Caffe Panna já vem com chantilly).
+  static const extrasLeftOut = {
+    'p_americano': {'extra_whipped', 'extra_caramel', 'extra_chocolate'},
+    'p_caffe_panna': {'extra_whipped'},
+  };
+
   static String centsText(int cents) => '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';
 
   static const _beans = [

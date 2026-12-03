@@ -28,7 +28,7 @@ Decisões do `/speckit-plan` da 007. "D-x" = decisão do dono; "R-x" = decisão 
 | Painel lateral fora do mapa (008) | 5 | o mapa ainda não existe; a regra fica registrada para a 008 |
 | Testes de textos maliciosos na esteira (FR-015) | 7 | testes robustos ficam para a onda 7 (decisão do dono, 2026-12-03) |
 
-## D-B. Cartão sempre por cartão salvo (decisão deste plano, a confirmar pelo dono)
+## D-B. Cartão sempre por cartão salvo (confirmado pelo dono, 2026-12-03)
 
 - **Decision**: o pagamento com crédito ou débito usa **um cartão salvo** da conta
   (`savedCardId`) + o código de segurança daquela compra (011 FR-004). A 007 traz a leitura
@@ -93,11 +93,13 @@ tempo. O valor foi estornado.".
   desliza da direita sobre um véu escuro, aberto por `AppNavigator.showCartPanel(...)`
   (`showGeneralDialog`), para funcionar em qualquer cena sem depender de `Scaffold`. Uma cena
   pequena `cart_panel` (cinco papéis) liga o painel ao servidor.
-- Aberto pela aba **Sacola** da barra inferior (antes ia direto à tela completa; a prévia 04 manda
-  abrir o painel) e pelo ícone de sacola nos topos de Detalhes, Catálogo, Favoritos e Busca. "Ver
-  carrinho completo" fecha o painel e abre a cena `order`.
+- **D-C (dono, 2026-12-03)**: o painel abre por um **botão**: o ícone de sacola com contador no
+  topo da **Home**, de Detalhes, Catálogo, Favoritos e Busca. A aba **Sacola** da barra inferior
+  continua abrindo o **carrinho completo** (cena `order`), como hoje e como o README descreve
+  ("Home → sacola → Pedido"). ~~A aba Sacola abre o painel (prévia 04)~~: aqui a prévia 04 não vale,
+  por decisão do dono. "Ver carrinho completo" fecha o painel e abre a cena `order`.
 - **Alternatives considered**: `endDrawer` de cada `Scaffold` (exige o painel em cada tela e não
-  serve para telas empilhadas); manter a aba Sacola indo direto ao pedido (contraria a prévia 04).
+  serve para telas empilhadas); a aba Sacola abrindo o painel (prévia 04, recusada pelo dono).
 
 ## R7. Endereço obrigatório (FR-013, nota da 014)
 
@@ -143,12 +145,12 @@ do servidor com os mesmos itens. O servidor também recusa: `422 address_require
 Nenhuma rota de ADM; nada vai ao registro de ações. Testes de acesso negado (onda 7): linha e
 pedido de outra conta → 404; sem token → 401.
 
-## R12. Tempo limite do app no envio do pedido (a confirmar pelo dono)
+## R12. Tempo limite do app no envio do pedido (aprovado pelo dono, 2026-12-03)
 
 - **Conflito**: o app troca qualquer requisição pelo "fora do ar" depois de **10 s** (ponto 47 da
   linha do tempo), mas a 007 dá ao banco até **15 s**. Um banco lento entre 10 e 15 s viraria
   "fora do ar" com o pagamento ainda em andamento.
-- **Decision proposta**: só o `POST /orders` com cartão usa tempo limite de **20 s** no app
+- **Decision**: só o `POST /orders` com cartão usa tempo limite de **20 s** no app
   (15 s do banco + margem); se estourar, o app repete o `POST /orders` com a **mesma chave**
   (devolve o pedido no estado atual, R2) antes de mostrar qualquer erro. As demais rotas
   continuam com 10 s.

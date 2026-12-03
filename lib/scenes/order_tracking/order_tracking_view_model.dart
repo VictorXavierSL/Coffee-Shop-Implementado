@@ -136,6 +136,15 @@ class OrderTrackingViewModel extends ChangeNotifier
             'Pedido concluído',
             'Bom café! Obrigado pela preferência.'
           ),
+        // 1.3.0 (007): o acompanhamento só abre depois de aprovado; estes ficam por segurança.
+        OrderStatus.awaitingPayment => (
+            'Aguardando o pagamento',
+            'Assim que o banco confirmar, a loja começa o preparo.'
+          ),
+        OrderStatus.notPaid => (
+            'Pedido não pago',
+            'Nada foi cobrado. Seu carrinho continua salvo.'
+          ),
       };
 
   // ------------------------------------- ViewModels dos componentes do DS

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -5,9 +6,14 @@ import 'package:postgres/postgres.dart';
 import 'package:shelf/shelf.dart';
 
 import '../app_context.dart';
+import '../cart/cart_service.dart';
+import '../coupons/coupon_service.dart';
 import '../http/auth.dart';
 import '../http/body_limit.dart';
 import '../http/responses.dart';
+import '../payments/payment_gateway.dart';
+import '../payments/payment_scenario.dart';
+import '../payments/pix_service.dart';
 import '../validation/validator.dart';
 import 'order_status.dart';
 import 'pricing.dart';
@@ -16,6 +22,9 @@ import 'pricing.dart';
 class OrderRoutes {
   OrderRoutes(this.ctx);
   final AppContext ctx;
+
+  static const refundedReason = 'Não foi possível concluir o pedido. O valor foi estornado.';
+  static const timeoutReason = 'O banco não respondeu a tempo. O valor foi estornado.';
 
   Future<Response> quote(Request request) async {
     final parsed = jsonBody(request);
@@ -35,6 +44,196 @@ class OrderRoutes {
     final parsed = jsonBody(request);
     if (parsed.error != null) return parsed.error!;
     final body = parsed.json!;
+    // 1.3.0 (007 R8): sem items o pedido é o carrinho; com items, o corpo obsoleto da 1.2.0.
+    return body.containsKey('items') ? _createLegacy(request, key, body) : _createFromCart(request, key, body);
+  }
+
+  // ---------------------------------------------------------- 1.3.0: carrinho
+
+  /// Checkout em 3 passos (007 research R2): transação curta cria o pedido `awaiting_payment` e a
+  /// tentativa `pending`; o banco é chamado **fora** da transação; outra transação curta aplica.
+  Future<Response> _createFromCart(Request request, String key, Map<String, dynamic> body) async {
+    final problems = [...Validator.orderBody(body, order: true), ...Validator.orderPayment(body)];
+    if (problems.isNotEmpty) return validationError(problems);
+    final payment = body['paymentMethod'] as String;
+    if (!Validator.paymentMethods.contains(payment)) {
+      return apiError(422, 'invalid_payment_method', 'Forma de pagamento inválida. Use Pix, crédito ou débito.');
+    }
+    final isCard = payment != 'pix';
+    if (!isCard && body['card'] != null) return validationError([Validator.field('card', 'not_allowed')]);
+    final delivery = body['deliveryType'] == 'deliver';
+    final address = body['address'] as Map?;
+
+    final userId = request.userId;
+    final requestHash = sha256.convert(utf8.encode(canonicalJson(body))).toString();
+    final now = ctx.now().toUtc();
+
+    final outcome = await ctx.db.transaction<_CreateOutcome>((tx) async {
+      Future<Result> q(String sql, [Map<String, Object?> p = const {}]) => tx.execute(Sql.named(sql), parameters: p);
+
+      final previous = await _previousKey(q, userId, key, requestHash, now);
+      if (previous != null) return previous;
+
+      await CartService.lock(tx, userId, now);
+      // 023 (R6): o que ficou indisponível sai antes do preço; o total esperado acusa a mudança.
+      await CartService.refresh(q, userId);
+      // 015 (regra 9): com um Pix valendo, o carrinho está no meio de um pagamento.
+      final pending = await PixService.pendingPayment(q, userId, now);
+      if (pending != null) {
+        return _CreateOutcome.failed(apiError(409, 'pending_payment',
+            'Você tem um Pix aguardando pagamento. Pague ou desista dele antes de outro pedido.',
+            details: {'orderId': pending['orderId']}));
+      }
+      final lines = await CartService.rows(q, userId);
+      if (lines.isEmpty) return _CreateOutcome.failed(apiError(400, 'empty_cart', 'Adicione ao menos um item.'));
+      if (delivery && address == null) {
+        return _CreateOutcome.failed(apiError(422, 'address_required', 'Informe o endereço de entrega.'));
+      }
+      ({String brand, String last4})? card;
+      if (isCard) {
+        final cardBody = body['card'] as Map?;
+        if (cardBody == null) {
+          return _CreateOutcome.failed(
+              apiError(422, 'card_required', 'Escolha um cartão e informe o código de segurança.'));
+        }
+        final r = await q('SELECT brand, last4 FROM saved_cards WHERE id = @id AND user_id = @user',
+            {'id': cardBody['savedCardId'], 'user': userId});
+        if (r.isEmpty) return _CreateOutcome.failed(apiError(404, 'card_not_found', 'Cartão não encontrado.'));
+        card = (brand: r.first[0] as String, last4: r.first[1] as String);
+      }
+      for (final l in lines) {
+        if (!l.isAvailable) {
+          return _CreateOutcome.failed(apiError(422, 'product_unavailable', '${l.name} está indisponível no momento.'));
+        }
+      }
+      final base = await CartService.summaryOf(q, lines, delivery: delivery);
+      // 022-A (R6): o cupom é revalidado na transação; se saiu, o total mudou.
+      final coupon = await CouponService.revalidate(q, userId, [for (final l in lines) l.priced], base, now);
+      if (coupon.notice != null) {
+        final cart = await CartService.cartJson(q, userId,
+            deliveryType: body['deliveryType'] as String, notices: [coupon.notice!], now: now);
+        return _CreateOutcome.failed(apiError(
+            409, 'total_changed', 'Os valores mudaram. Confira o total antes de pagar.',
+            details: {'cart': cart}));
+      }
+      // R7: o mesmo cupom num pedido ainda esperando pagamento.
+      if (coupon.coupon != null && await CouponService.reservedElsewhere(q, userId, coupon.coupon!)) {
+        return _CreateOutcome.failed(CouponService.rejection('coupon_already_used', coupon.coupon));
+      }
+      final summary = coupon.summary;
+      final expected = body['expectedTotal'] as num?;
+      if (expected != null && (expected * 100).round() != summary.totalCents) {
+        final cart = await CartService.cartJson(q, userId, deliveryType: body['deliveryType'] as String, now: now);
+        return _CreateOutcome.failed(apiError(
+            409, 'total_changed', 'Os valores mudaram. Confira o total antes de pagar.',
+            details: {'cart': cart}));
+      }
+
+      final orderId = await _insertOrder(q,
+          userId: userId,
+          body: body,
+          status: 'awaiting_payment',
+          summary: summary,
+          lines: [for (final l in lines) l.priced],
+          now: now);
+      if (coupon.coupon != null) await CouponService.reserve(q, userId, coupon.coupon!, orderId);
+      final attemptId = await insertAttempt(q,
+          orderId: orderId, method: payment, amountCents: summary.totalCents, status: 'pending', card: card, now: now);
+      await _saveKey(q, userId, key, requestHash, orderId, now);
+      if (!isCard) {
+        // 015: o Pix não espera o banco; a cobrança sai na resposta e o PixSettler decide depois.
+        await PixService.create(q,
+            gateway: ctx.pixGateway,
+            orderId: orderId,
+            attemptId: attemptId,
+            amountCents: summary.totalCents,
+            scenarios: [for (final l in lines) l.scenario],
+            cartLineIds: [for (final l in lines) l.lineId],
+            expiry: ctx.config.pixExpiry,
+            now: now);
+        return _CreateOutcome.created(orderId);
+      }
+      return _CreateOutcome.created(orderId,
+          charge: ChargeRequest(
+            attemptId: attemptId,
+            amountCents: summary.totalCents,
+            method: payment,
+            scenarios: [for (final l in lines) l.scenario],
+            cardBrand: card?.brand,
+            cardLast4: card?.last4,
+          ),
+          lineIds: [for (final l in lines) l.lineId]);
+    });
+
+    final early = outcome.response;
+    if (early != null) return early;
+    final charge = outcome.charge;
+    if (charge != null) await _settle(outcome.orderId!, charge, userId, outcome.lineIds);
+    final order = await orderJson(ctx.db.query, outcome.orderId!, now: ctx.now().toUtc());
+    return jsonCreated(order!, headers: outcome.replayed ? const {'idempotent-replayed': 'true'} : const {});
+  }
+
+  /// Passos 2 e 3: chama o banco (fora da transação, com tempo limite) e aplica o resultado.
+  Future<void> _settle(String orderId, ChargeRequest charge, String userId, List<String> lineIds) async {
+    GatewayResult result;
+    var timedOut = false;
+    try {
+      result = await ctx.paymentGateway.charge(charge).timeout(ctx.config.paymentTimeout);
+    } on TimeoutException {
+      // Sem resposta a tempo: pede o estorno do que tiver sido aprovado (research R5).
+      timedOut = true;
+      result = const GatewayResult(GatewayStatus.approved);
+      await ctx.paymentGateway.refund(charge.attemptId, 'timeout');
+    }
+    final approved = result.status == GatewayStatus.approved;
+    final refund = timedOut ||
+        (approved && PaymentScenario.confirmationFails(charge.scenarios, mode: ctx.config.paymentSimulation));
+    if (refund && !timedOut) await ctx.paymentGateway.refund(charge.attemptId, 'confirmation_failed');
+    final now = ctx.now().toUtc();
+
+    await ctx.db.transaction((tx) async {
+      Future<Result> q(String sql, [Map<String, Object?> p = const {}]) => tx.execute(Sql.named(sql), parameters: p);
+      final String status;
+      final String? reason;
+      if (refund) {
+        status = 'refunded';
+        reason = timedOut ? timeoutReason : refundedReason;
+        await q('''
+          INSERT INTO refunds (attempt_id, amount, reason, created_at) VALUES (@id, @amount, @why, @now)
+          ON CONFLICT (attempt_id) DO NOTHING''', {
+          'id': charge.attemptId,
+          'amount': numeric(charge.amountCents),
+          'why': timedOut ? 'timeout' : 'confirmation_failed',
+          'now': now
+        });
+      } else if (approved) {
+        status = 'approved';
+        reason = null;
+      } else {
+        status = 'declined';
+        reason = result.reason ?? SimulatedPaymentGateway.declinedReason;
+      }
+      await q('''
+        UPDATE payment_attempts SET status = @status, reason = @reason, decided_at = @now
+         WHERE id = @id AND status = 'pending' ''',
+          {'status': status, 'reason': reason, 'now': now, 'id': charge.attemptId});
+      await q("UPDATE orders SET status = @status WHERE id = @id AND status = 'awaiting_payment'",
+          {'status': status == 'approved' ? 'placed' : 'not_paid', 'id': orderId});
+      // 022-A (R6): o cupom só vira usado na aprovação; senão volta a ficar disponível.
+      status == 'approved' ? await CouponService.consume(q, orderId, now) : await CouponService.release(q, orderId);
+      if (status == 'approved') {
+        // Aprovado: o carrinho sai na mesma transação (só as linhas que viraram o pedido).
+        await q('DELETE FROM cart_lines WHERE user_id = @user AND id = ANY(@ids)',
+            {'user': userId, 'ids': TypedValue(Type.textArray, lineIds)});
+      }
+    });
+    ctx.log('${utc(now)} pagamento $orderId: ${refund ? 'estornado' : approved ? 'aprovado' : 'recusado'}');
+  }
+
+  // ------------------------------------------------------- 1.2.0: corpo obsoleto
+
+  /// Corpo com `items` (1.2.0, obsoleto; some na 2.0.0): pago na hora, sem banco nem cartão.
+  Future<Response> _createLegacy(Request request, String key, Map<String, dynamic> body) async {
     final invalid = _checkBody(body, order: true);
     if (invalid != null) return invalid;
 
@@ -52,90 +251,36 @@ class OrderRoutes {
     final requestHash = sha256.convert(utf8.encode(canonicalJson(body))).toString();
     final now = ctx.now().toUtc();
 
-    // Tudo numa transação: a trava da chave (índice único) faz a 2ª requisição simultânea esperar.
+    // Tudo numa transação: a trava da chave faz a 2ª requisição simultânea esperar.
     final outcome = await ctx.db.transaction<_CreateOutcome>((tx) async {
-      Future<Result> q(String sql, [Map<String, Object?> p = const {}]) =>
-          tx.execute(Sql.named(sql), parameters: p);
+      Future<Result> q(String sql, [Map<String, Object?> p = const {}]) => tx.execute(Sql.named(sql), parameters: p);
 
-      // Trava a chave antes de olhar: requisições simultâneas com a mesma chave ficam em fila.
-      await q('SELECT pg_advisory_xact_lock(hashtext(@lock))', {'lock': '$userId|$key'});
-      final previous = await q('''
-        SELECT request_hash, order_id FROM idempotency_keys
-         WHERE user_id = @user AND key = @key AND created_at > @since''',
-          {'user': userId, 'key': key, 'since': now.subtract(const Duration(hours: 24))});
-      if (previous.isNotEmpty) {
-        if (previous.first[0] != requestHash) return _CreateOutcome.reused();
-        return _CreateOutcome.replay(previous.first[1] as String);
-      }
-      // Chave vencida (mais de 24 h): sai para ser gravada de novo.
-      await q('DELETE FROM idempotency_keys WHERE user_id = @user AND key = @key', {'user': userId, 'key': key});
+      final previous = await _previousKey(q, userId, key, requestHash, now);
+      if (previous != null) return previous;
 
       final priced = await _price(q, body);
       if (priced.error != null) return _CreateOutcome.failed(priced.error!);
-      final summary = priced.summary!;
-      final settings = await _settings(q);
-
-      final seq = await q("SELECT nextval('order_seq')");
-      final id = 'ord_${seq.first[0]}';
-      await q('''
-        INSERT INTO orders (id, user_id, status, delivery_type, address_title, address_line, payment_method,
-                            subtotal, delivery_fee_original, delivery_fee, discount, discount_label, total,
-                            estimated_minutes, courier_name, courier_phone, created_at)
-        VALUES (@id, @user, 'placed', @type, @atitle, @aline, @payment,
-                @subtotal, @feeOriginal, @fee, @discount, @label, @total,
-                @minutes, @courierName, @courierPhone, @now)''', {
-        'id': id,
-        'user': userId,
-        'type': body['deliveryType'],
-        'atitle': delivery ? (address!['title'] as String).trim() : null,
-        'aline': delivery ? (address!['line'] as String).trim() : null,
-        'payment': payment,
-        'subtotal': _numeric(summary.subtotalCents),
-        'feeOriginal': _numeric(summary.feeOriginalCents),
-        'fee': _numeric(summary.feeCents),
-        'discount': _numeric(summary.discountCents),
-        'label': summary.discountLabel,
-        'total': _numeric(summary.totalCents),
-        'minutes': OrderStatusMachine.initialMinutes(delivery: delivery),
-        'courierName': delivery ? settings['courier_name'] : null,
-        'courierPhone': delivery ? settings['courier_phone'] : null,
-        'now': now,
-      });
-      for (var i = 0; i < priced.lines.length; i++) {
-        final l = priced.lines[i];
-        await q('''
-          INSERT INTO order_items (order_id, line, product_id, name, size, quantity, unit_price)
-          VALUES (@id, @line, @product, @name, @size, @qty, @price)''', {
-          'id': id,
-          'line': i + 1,
-          'product': l.productId,
-          'name': l.name,
-          'size': l.size,
-          'qty': l.quantity,
-          'price': _numeric(l.unitCents),
-        });
-      }
-      await q('''
-        INSERT INTO idempotency_keys (user_id, key, request_hash, order_id, created_at)
-        VALUES (@user, @key, @hash, @order, @now)''',
-          {'user': userId, 'key': key, 'hash': requestHash, 'order': id, 'now': now});
+      final id = await _insertOrder(q,
+          userId: userId, body: body, status: 'placed', summary: priced.summary!, lines: priced.lines, now: now);
+      await insertAttempt(q,
+          orderId: id, method: payment, amountCents: priced.summary!.totalCents, status: 'approved', now: now);
+      await _saveKey(q, userId, key, requestHash, id, now);
       return _CreateOutcome.created(id);
     });
 
-    if (outcome.error != null) return outcome.error!;
-    if (outcome.reusedKey) {
-      return apiError(422, 'idempotency_key_reused',
-          'Esta tentativa de compra já foi usada com outro pedido. Revise o carrinho e tente de novo.');
-    }
-    final order = await orderJson(ctx.db.query, outcome.orderId!);
+    final early = outcome.response;
+    if (early != null) return early;
+    final order = await orderJson(ctx.db.query, outcome.orderId!, now: ctx.now().toUtc());
     return jsonCreated(order!, headers: outcome.replayed ? const {'idempotent-replayed': 'true'} : const {});
   }
+
+  // ---------------------------------------------------------------- consultas
 
   /// Consulta sem efeito colateral: só do dono, nunca muda o pedido.
   Future<Response> get(Request request, String id) async {
     final problems = Validator.pathId(id);
     if (problems.isNotEmpty) return validationError(problems);
-    final order = await orderJson(ctx.db.query, id, ownerId: request.userId);
+    final order = await orderJson(ctx.db.query, id, ownerId: request.userId, now: ctx.now().toUtc());
     if (order == null) return apiError(404, 'order_not_found', 'Pedido não encontrado.');
     return jsonOk(order);
   }
@@ -171,14 +316,128 @@ class OrderRoutes {
           },
         );
       }
-      return orderJson(
-          (sql, [params = const {}]) => tx.execute(Sql.named(sql), parameters: params), id);
+      return orderJson((sql, [params = const {}]) => tx.execute(Sql.named(sql), parameters: params), id,
+          now: ctx.now().toUtc());
     });
     if (order == null) return apiError(404, 'order_not_found', 'Pedido não encontrado.');
     return jsonOk(order);
   }
 
   // ------------------------------------------------------------------ apoio
+
+  /// Repetição da chave (24 h): mesmo corpo → o pedido já criado; outro corpo → `422`. Trava a
+  /// chave antes de olhar, para requisições simultâneas com a mesma chave ficarem em fila.
+  Future<_CreateOutcome?> _previousKey(QueryFn q, String userId, String key, String hash, DateTime now) async {
+    await q('SELECT pg_advisory_xact_lock(hashtext(@lock))', {'lock': '$userId|$key'});
+    final previous = await q('''
+      SELECT request_hash, order_id FROM idempotency_keys
+       WHERE user_id = @user AND key = @key AND created_at > @since''',
+        {'user': userId, 'key': key, 'since': now.subtract(const Duration(hours: 24))});
+    if (previous.isNotEmpty) {
+      if (previous.first[0] != hash) return _CreateOutcome.reused();
+      return _CreateOutcome.replay(previous.first[1] as String);
+    }
+    // Chave vencida (mais de 24 h): sai para ser gravada de novo.
+    await q('DELETE FROM idempotency_keys WHERE user_id = @user AND key = @key', {'user': userId, 'key': key});
+    return null;
+  }
+
+  Future<void> _saveKey(QueryFn q, String userId, String key, String hash, String orderId, DateTime now) => q('''
+        INSERT INTO idempotency_keys (user_id, key, request_hash, order_id, created_at)
+        VALUES (@user, @key, @hash, @order, @now)''',
+      {'user': userId, 'key': key, 'hash': hash, 'order': orderId, 'now': now});
+
+  Future<String> _insertOrder(
+    QueryFn q, {
+    required String userId,
+    required Map<String, dynamic> body,
+    required String status,
+    required PriceSummary summary,
+    required List<PricedLine> lines,
+    required DateTime now,
+  }) async {
+    final delivery = body['deliveryType'] == 'deliver';
+    final address = body['address'] as Map?;
+    final settings = await _settings(q);
+    final seq = await q("SELECT nextval('order_seq')");
+    final id = 'ord_${seq.first[0]}';
+    await q('''
+      INSERT INTO orders (id, user_id, status, delivery_type, address_title, address_line, payment_method,
+                          subtotal, delivery_fee_original, delivery_fee, discount, discount_label, total,
+                          estimated_minutes, courier_name, courier_phone, created_at, coupon_code, coupon_discount)
+      VALUES (@id, @user, @status, @type, @atitle, @aline, @payment,
+              @subtotal, @feeOriginal, @fee, @discount, @label, @total,
+              @minutes, @courierName, @courierPhone, @now, @couponCode, @couponDiscount)''', {
+      'couponCode': summary.couponCode,
+      'couponDiscount': numeric(summary.couponCents),
+      'id': id,
+      'user': userId,
+      'status': status,
+      'type': body['deliveryType'],
+      'atitle': delivery ? (address!['title'] as String).trim() : null,
+      'aline': delivery ? (address!['line'] as String).trim() : null,
+      'payment': body['paymentMethod'],
+      'subtotal': numeric(summary.subtotalCents),
+      'feeOriginal': numeric(summary.feeOriginalCents),
+      'fee': numeric(summary.feeCents),
+      'discount': numeric(summary.discountCents),
+      'label': summary.discountLabel,
+      'total': numeric(summary.totalCents),
+      'minutes': OrderStatusMachine.initialMinutes(delivery: delivery),
+      'courierName': delivery ? settings['courier_name'] : null,
+      'courierPhone': delivery ? settings['courier_phone'] : null,
+      'now': now,
+    });
+    for (var i = 0; i < lines.length; i++) {
+      final l = lines[i];
+      await q('''
+        INSERT INTO order_items (order_id, line, product_id, name, size, quantity, unit_price,
+                                 customization, customization_summary, extras_total)
+        VALUES (@id, @line, @product, @name, @size, @qty, @price, @custom, @customSummary, @extras)''', {
+        'id': id,
+        'line': i + 1,
+        'product': l.productId,
+        'name': l.name,
+        'size': l.size,
+        'qty': l.quantity,
+        'price': numeric(l.unitCents),
+        'custom': TypedValue(Type.jsonb, l.customization),
+        'customSummary': l.customizationSummary,
+        'extras': numeric(l.extraCents * l.quantity),
+      });
+    }
+    return id;
+  }
+
+  /// Tentativa de pagamento ligada ao pedido (`orders.payment_attempt_id`).
+  static Future<String> insertAttempt(
+    QueryFn q, {
+    required String orderId,
+    required String method,
+    required int amountCents,
+    required String status,
+    ({String brand, String last4})? card,
+    required DateTime now,
+  }) async {
+    final seq = await q("SELECT nextval('payment_attempt_seq')");
+    final id = 'pay_${seq.first[0]}';
+    await q('''
+      INSERT INTO payment_attempts (id, order_id, method, amount, status, reason, card_brand, card_last4,
+                                    created_at, decided_at)
+      VALUES (@id, @order, @method, @amount, @status, NULL, @brand, @last4, @now, @decided)''', {
+      'id': id,
+      'order': orderId,
+      'method': method,
+      'amount': numeric(amountCents),
+      'status': status,
+      'brand': card?.brand,
+      'last4': card?.last4,
+      'now': now,
+      'decided': status == 'pending' ? null : now,
+    });
+    await q('UPDATE orders SET payment_attempt_id = @attempt WHERE id = @order', {'attempt': id, 'order': orderId});
+    return id;
+  }
 
   Response? _checkBody(Map<String, dynamic> body, {required bool order}) {
     final problems = Validator.orderBody(body, order: order);
@@ -195,7 +454,7 @@ class OrderRoutes {
     return {for (final row in r) row[0] as String: row[1] as String};
   }
 
-  /// Calcula os valores em centavos com os preços do banco.
+  /// Calcula os valores em centavos com os preços do banco (corpo com `items`).
   Future<({Response? error, PriceSummary? summary, List<PricedLine> lines})> _price(
       QueryFn q, Map<String, dynamic> body) async {
     final items = (body['items'] as List).cast<Map>();
@@ -232,12 +491,12 @@ class OrderRoutes {
         unitCents: cents,
       ));
     }
-    final settings = await _settings(q);
+    final fees = await CartService.fees(q);
     final summary = PriceSummary.of(
       lines,
       delivery: body['deliveryType'] == 'deliver',
-      feeOriginalCents: parseCents(settings['delivery_fee_original'] ?? '0'),
-      feeCents: parseCents(settings['delivery_fee'] ?? '0'),
+      feeOriginalCents: fees.original,
+      feeCents: fees.charged,
     );
     return (error: null, summary: summary, lines: lines);
   }
@@ -246,13 +505,17 @@ class OrderRoutes {
       (error: r, summary: null, lines: const <PricedLine>[]);
 
   /// Pedido no formato do contrato. Com [ownerId], só se for desse cliente.
-  static Future<Map<String, Object?>?> orderJson(QueryFn q, String id, {String? ownerId}) async {
+  static Future<Map<String, Object?>?> orderJson(QueryFn q, String id, {String? ownerId, DateTime? now}) async {
     final r = await q('''
-      SELECT id, user_id, status, delivery_type, address_title, address_line, payment_method,
-             (subtotal * 100)::int AS subtotal, (delivery_fee_original * 100)::int AS fee_original,
-             (delivery_fee * 100)::int AS fee, (discount * 100)::int AS discount, discount_label,
-             (total * 100)::int AS total, estimated_minutes, courier_name, courier_phone, created_at
-        FROM orders WHERE id = @id''', {'id': id});
+      SELECT o.id, o.user_id, o.status, o.delivery_type, o.address_title, o.address_line, o.payment_method,
+             (o.subtotal * 100)::int AS subtotal, (o.delivery_fee_original * 100)::int AS fee_original,
+             (o.delivery_fee * 100)::int AS fee, (o.discount * 100)::int AS discount, o.discount_label,
+             (o.total * 100)::int AS total, o.estimated_minutes, o.courier_name, o.courier_phone, o.created_at,
+             o.coupon_code, (o.coupon_discount * 100)::int AS coupon_discount,
+             pa.id AS attempt_id, pa.method AS attempt_method, pa.status AS attempt_status, pa.reason AS attempt_reason,
+             pa.card_brand, pa.card_last4
+        FROM orders o LEFT JOIN payment_attempts pa ON pa.id = o.payment_attempt_id
+       WHERE o.id = @id''', {'id': id});
     if (r.isEmpty) return null;
     final o = r.first.toColumnMap();
     if (ownerId != null && o['user_id'] != ownerId) return null;
@@ -277,14 +540,30 @@ class OrderRoutes {
         'discount': (o['discount'] as int) / 100,
         'discountLabel': o['discount_label'],
         'total': (o['total'] as int) / 100,
+        if (o['coupon_code'] != null)
+          'coupon': {
+            'code': o['coupon_code'],
+            'amount': (o['coupon_discount'] as int) / 100,
+            'label': 'Desconto (${o['coupon_code']})',
+          },
       },
       'createdAt': utc(o['created_at'] as DateTime),
       'estimatedMinutes': o['estimated_minutes'],
       'courier': o['courier_name'] == null ? null : {'name': o['courier_name'], 'phone': o['courier_phone']},
+      'payment': {
+        'attemptId': o['attempt_id'] ?? 'pay_${o['id']}',
+        'method': o['attempt_method'] ?? o['payment_method'],
+        'status': o['attempt_status'] ?? 'approved',
+        'reason': o['attempt_reason'],
+        'cardBrand': o['card_brand'],
+        'cardLast4': o['card_last4'],
+      },
+      // 015: a cobrança Pix mais recente (null fora do Pix e no corpo antigo).
+      'pix': o['payment_method'] == 'pix' ? await PixService.latestJson(q, id, now ?? DateTime.now().toUtc()) : null,
     };
   }
 
-  static TypedValue<Object> _numeric(int cents) =>
+  static TypedValue<Object> numeric(int cents) =>
       TypedValue(Type.numeric, '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}');
 
   /// Corpo normalizado (chaves em ordem) para comparar repetições com a mesma chave.
@@ -301,8 +580,10 @@ class OrderRoutes {
 typedef QueryFn = Future<Result> Function(String sql, [Map<String, Object?> params]);
 
 class _CreateOutcome {
-  _CreateOutcome._({this.orderId, this.replayed = false, this.reusedKey = false, this.error});
-  factory _CreateOutcome.created(String id) => _CreateOutcome._(orderId: id);
+  _CreateOutcome._(
+      {this.orderId, this.replayed = false, this.reusedKey = false, this.error, this.charge, this.lineIds = const []});
+  factory _CreateOutcome.created(String id, {ChargeRequest? charge, List<String> lineIds = const []}) =>
+      _CreateOutcome._(orderId: id, charge: charge, lineIds: lineIds);
   factory _CreateOutcome.replay(String id) => _CreateOutcome._(orderId: id, replayed: true);
   factory _CreateOutcome.reused() => _CreateOutcome._(reusedKey: true);
   factory _CreateOutcome.failed(Response error) => _CreateOutcome._(error: error);
@@ -311,4 +592,18 @@ class _CreateOutcome {
   final bool replayed;
   final bool reusedKey;
   final Response? error;
+
+  /// Cobrança a fazer fora da transação (só no pedido novo do carrinho).
+  final ChargeRequest? charge;
+  final List<String> lineIds;
+
+  /// Resposta antecipada: erro ou chave reutilizada com outro corpo.
+  Response? get response {
+    if (error != null) return error;
+    if (reusedKey) {
+      return apiError(422, 'idempotency_key_reused',
+          'Esta tentativa de compra já foi usada com outro pedido. Revise o carrinho e tente de novo.');
+    }
+    return null;
+  }
 }

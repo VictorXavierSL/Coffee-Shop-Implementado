@@ -3,6 +3,7 @@ import 'dart:math';
 
 import '../api/api_client.dart';
 import '../models/models.dart';
+import '../utils/card_format.dart';
 import '../session/remember_vault.dart';
 import '../session/session_store.dart';
 
@@ -260,11 +261,15 @@ class CatalogRepository {
     return Product.fromJson(json!);
   }
 
-  /// `GET /promotions`
+  /// `GET /promotions` — só as ativas, a do banner primeiro (022-A).
   Future<List<Promotion>> promotions() async {
     final json = await _api.get('/promotions');
     return _items(json).map(Promotion.fromJson).toList();
   }
+
+  /// `GET /promotions/{id}/products` (022-A) — os cafés da promoção.
+  Future<List<Product>> promotionProducts(String promotionId) async =>
+      _items(await _api.get('/promotions/$promotionId/products')).map(Product.fromJson).toList();
 
   /// `GET /products/{id}/reviews` — avaliações só de leitura (006 US2), 5 por vez.
   Future<ReviewPage> reviews(String productId, {int offset = 0, int limit = 5}) async {
@@ -350,6 +355,37 @@ class OrderRepository {
     return Order.fromJson(json!);
   }
 
+  /// `POST /orders` 1.3.0 — o pedido é o carrinho da conta (007). Cartão: cartão salvo + CVV, com
+  /// tempo limite de 20 s (research R12); ao repetir, a **mesma** [idempotencyKey].
+  /// [expectedTotal] é o total que o cliente viu: se mudou, `409 total_changed`.
+  Future<Order> checkout({
+    required DeliveryType deliveryType,
+    required PaymentMethod paymentMethod,
+    required String idempotencyKey,
+    Address? address,
+    String? savedCardId,
+    String? cvv,
+    double? expectedTotal,
+  }) async {
+    final isCard = paymentMethod != PaymentMethod.pix;
+    final json = await _api.post(
+      '/orders',
+      {
+        'deliveryType': deliveryType.apiValue,
+        'paymentMethod': paymentMethod.apiValue,
+        if (address != null) 'address': {'title': address.title, 'line': address.line},
+        if (isCard && savedCardId != null) 'card': {'savedCardId': savedCardId, 'cvv': cvv ?? ''},
+        if (expectedTotal != null) 'expectedTotal': expectedTotal,
+      },
+      {'Idempotency-Key': idempotencyKey},
+      isCard ? cardTimeout : null,
+    );
+    return Order.fromJson(json!);
+  }
+
+  /// Tempo limite do envio com cartão (o banco tem até 15 s no servidor).
+  static const cardTimeout = Duration(seconds: 20);
+
   /// `GET /orders/{id}` — só consulta; nunca muda o pedido.
   Future<Order> order(String id) async {
     final json = await _api.get('/orders/$id');
@@ -363,6 +399,21 @@ class OrderRepository {
     return Order.fromJson(json!);
   }
 
+  /// `GET /orders/{id}/pix` (015) — só consulta a cobrança Pix do pedido.
+  Future<PixCharge> pix(String orderId) async => PixCharge.fromJson((await _api.get('/orders/$orderId/pix'))!);
+
+  /// `POST /orders/{id}/pix/renew` — "Gerar novo Pix": código e prazo novos, mesmo pedido.
+  Future<PixCharge> renewPix(String orderId) async =>
+      PixCharge.fromJson((await _api.post('/orders/$orderId/pix/renew'))!);
+
+  /// `POST /orders/{id}/pix/cancel` — desiste do Pix (repetir devolve o mesmo estado).
+  Future<PixCharge> cancelPix(String orderId) async =>
+      PixCharge.fromJson((await _api.post('/orders/$orderId/pix/cancel'))!);
+
+  /// `POST /demo/orders/{id}/pix/settle` — **Simulado**: "Simular pagamento agora".
+  Future<PixCharge> settlePixDemo(String orderId) async =>
+      PixCharge.fromJson((await _api.post('/demo/orders/$orderId/pix/settle'))!);
+
   /// Chave aleatória de 24 bytes em base64url (32 caracteres), sem pacote extra.
   static String newIdempotencyKey() {
     final bytes = List<int>.generate(24, (_) => _random.nextInt(256));
@@ -370,6 +421,78 @@ class OrderRepository {
   }
 
   static final _random = Random.secure();
+}
+
+/// Carrinho guardado na conta (007 D-A). O app nunca calcula preço: mostra a última resposta.
+class CartRepository {
+  CartRepository({required ApiClient api}) : _api = api;
+
+  final ApiClient _api;
+
+  /// `GET /me/cart?deliveryType=`
+  Future<Cart> get({DeliveryType deliveryType = DeliveryType.deliver}) async =>
+      Cart.fromJson((await _api.get('/me/cart', query: {'deliveryType': deliveryType.apiValue}))!);
+
+  /// `POST /me/cart/items` — o mesmo café, tamanho e personalização (023) soma na mesma linha.
+  Future<Cart> add(String productId, {String size = 'M', int quantity = 1, Customization? customization}) async =>
+      Cart.fromJson((await _api.post('/me/cart/items', {
+        'productId': productId,
+        'size': size,
+        'quantity': quantity,
+        if (customization != null) 'customization': customization.toJson(),
+      }))!);
+
+  /// `PUT /me/cart/items/{lineId}` (023) — edita tamanho, quantidade e personalização; se ficar
+  /// igual a outra linha, o servidor junta as duas.
+  Future<Cart> edit(String lineId, {required String size, required int quantity, required Customization customization}) async =>
+      Cart.fromJson((await _api.put('/me/cart/items/$lineId', {
+        'size': size,
+        'quantity': quantity,
+        'customization': customization.toJson(),
+      }))!);
+
+  /// `PATCH /me/cart/items/{lineId}` — quantidade de 1 a 20.
+  Future<Cart> update(String lineId, int quantity) async =>
+      Cart.fromJson((await _api.patch('/me/cart/items/$lineId', {'quantity': quantity}))!);
+
+  /// `DELETE /me/cart/items/{lineId}` (idempotente).
+  Future<Cart> remove(String lineId) async => Cart.fromJson((await _api.delete('/me/cart/items/$lineId'))!);
+}
+
+/// Carteira de cupons e cupom do carrinho (022-A).
+class CouponRepository {
+  CouponRepository({required ApiClient api}) : _api = api;
+
+  final ApiClient _api;
+
+  /// `GET /me/coupons` — disponíveis e reservados, os que vencem antes primeiro.
+  Future<List<AccountCoupon>> wallet() async =>
+      _items(await _api.get('/me/coupons')).map(AccountCoupon.fromJson).toList();
+
+  /// `PUT /me/coupons/{code}` — salva o cupom de uma promoção (idempotente).
+  Future<AccountCoupon> save(String code) async =>
+      AccountCoupon.fromJson((await _api.put('/me/coupons/${Uri.encodeComponent(code)}'))!);
+
+  /// `PUT /me/cart/coupon` — aplica (ou troca) o cupom do carrinho.
+  Future<Cart> apply(String code, {DeliveryType deliveryType = DeliveryType.deliver}) async => Cart.fromJson(
+      (await _api.put('/me/cart/coupon', {'code': code}, {'deliveryType': deliveryType.apiValue}))!);
+
+  /// `DELETE /me/cart/coupon` (idempotente).
+  Future<Cart> remove({DeliveryType deliveryType = DeliveryType.deliver}) async =>
+      Cart.fromJson((await _api.delete('/me/cart/coupon', query: {'deliveryType': deliveryType.apiValue}))!);
+}
+
+/// Cartões salvos (007 D-B: só a lista; cadastrar é a 011-A).
+class CardRepository {
+  CardRepository({required ApiClient api}) : _api = api;
+
+  final ApiClient _api;
+
+  /// `GET /me/cards` — até 5, sem número completo nem CVV.
+  Future<List<SavedCard>> list() async => _items(await _api.get('/me/cards')).map(SavedCard.fromJson).toList();
+
+  /// `POST /me/cards` (011-A) — devolve só o mascarado; o rascunho não é guardado.
+  Future<SavedCard> create(CardDraft draft) async => SavedCard.fromJson((await _api.post('/me/cards', draft.toJson()))!);
 }
 
 List<Json> _items(Json? json) => ((json?['items'] as List?) ?? const []).cast<Json>();

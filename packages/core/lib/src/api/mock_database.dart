@@ -3,6 +3,8 @@ import 'dart:math';
 
 import '../models/models.dart';
 import 'mock_accounts.dart';
+import 'mock_cart.dart';
+import 'mock_coupons.dart';
 import 'mock_catalog.dart';
 
 /// "Banco de dados" em memória do simulador ([MockApiClient]), usado **só nos testes**.
@@ -34,6 +36,12 @@ class MockDatabase {
 
   /// Grãos, avaliações, favoritos, indicação e busca da onda 3 (006 e 031).
   late final MockCatalog catalog = MockCatalog(this);
+
+  /// Carrinho, cartões e checkout da onda 4 (007).
+  late final MockCart cart = MockCart(this);
+
+  /// Promoções e cupons (022-A).
+  late final MockCoupons coupons = MockCoupons(this);
 
   /// Taxa de entrega em centavos: cheia R$ 7,00, cobrada R$ 5,00.
   static const deliveryFeeOriginalCents = 700;
@@ -70,15 +78,6 @@ class MockDatabase {
     {'id': 'americano', 'name': 'Americano'},
   ];
 
-  final List<Json> promotions = const [
-    {
-      'id': 'promo_bogo',
-      'tag': 'Promo',
-      'title': 'Leve 2, pague 1',
-      'imageUrl': 'assets/images/banner.png',
-    },
-  ];
-
   /// Volta tudo ao seed (o `POST /demo/reset` usa isto).
   void reset() {
     // Contas do seed (005, 021-A, 014-A), as mesmas do servidor: Ana por senha; Bia (Google) e
@@ -110,7 +109,9 @@ class MockDatabase {
     accounts.reset();
     products = _seedProducts();
     catalog.reset();
+    cart.reset();
     _orders = {for (final o in _seedOrders()) o['id'] as String: o};
+    coupons.reset();
     _sessions = {};
     _attempts = {};
     _idempotency = {};
@@ -221,8 +222,9 @@ class MockDatabase {
 
   Json? findOrder(String id) => _orders[id];
 
-  /// Todos os pedidos (contagem dos mais pedidos e indicação do dia).
-  Iterable<Json> get allOrders => _orders.values;
+  /// Pedidos pagos (contagem dos mais pedidos e indicação do dia): os não pagos da 1.3.0 ficam fora.
+  Iterable<Json> get allOrders =>
+      _orders.values.where((o) => OrderStatus.fromApi(o['status'] as String).isConfirmed);
 
   /// Pedidos do cliente (usado pelos testes de idempotência).
   List<Json> ordersOf(String userId) =>
@@ -247,13 +249,15 @@ class MockDatabase {
     required String idempotencyKey,
     required String requestHash,
     Json? address,
+    String? status,
+    Json? payment,
   }) {
     final id = 'ord_${++_orderSeq}';
     final isDelivery = deliveryType == DeliveryType.deliver.apiValue;
     final order = <String, dynamic>{
       'id': id,
       'userId': userId,
-      'status': OrderStatus.placed.apiValue,
+      'status': status ?? OrderStatus.placed.apiValue,
       'deliveryType': deliveryType,
       'address': isDelivery ? address : null,
       'paymentMethod': paymentMethod,
@@ -262,6 +266,16 @@ class MockDatabase {
       'createdAt': now().toUtc().toIso8601String(),
       'estimatedMinutes': isDelivery ? 10 : 5,
       'courier': isDelivery ? courier : null,
+      // Corpo antigo (1.2.0): pago na hora, sem banco (007 R8).
+      'payment': payment ??
+          {
+            'attemptId': 'pay_$id',
+            'method': paymentMethod,
+            'status': 'approved',
+            'reason': null,
+            'cardBrand': null,
+            'cardLast4': null,
+          },
     };
     // Pedido e chave gravados juntos (no servidor, na mesma transação — research R11 L1).
     _orders[id] = order;
@@ -275,7 +289,8 @@ class MockDatabase {
   /// Em delivered, devolve o pedido igual (idempotente).
   Json advanceOrder(Json order) {
     final current = OrderStatus.fromApi(order['status'] as String);
-    if (current == OrderStatus.delivered) return order;
+    // Não pagos (1.3.0) ficam fora da máquina de status.
+    if (current == OrderStatus.delivered || !current.isConfirmed) return order;
     final isPickUp = order['deliveryType'] == DeliveryType.pickUp.apiValue;
     var next = OrderStatus.values[current.index + 1];
     if (isPickUp && next == OrderStatus.onTheWay) next = OrderStatus.delivered;
@@ -323,6 +338,14 @@ class MockDatabase {
         'createdAt': at,
         'estimatedMinutes': 0,
         'courier': deliver ? courier : null,
+        'payment': {
+          'attemptId': 'pay_$id',
+          'method': deliver ? 'pix' : 'debit',
+          'status': 'approved',
+          'reason': null,
+          'cardBrand': null,
+          'cardLast4': null,
+        },
       };
     }
 

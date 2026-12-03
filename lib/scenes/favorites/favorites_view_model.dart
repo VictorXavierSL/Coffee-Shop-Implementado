@@ -20,15 +20,21 @@ class FavoritesViewModel extends ChangeNotifier with SafeChangeNotifier, InterSc
     required FavoritesCoordinator coordinator,
     this.isTab = false,
     required FavoritesStore favoritesStore,
+    CartStore? cartStore,
   })  : _server = server,
         _coordinator = coordinator,
-        _store = favoritesStore {
+        _store = favoritesStore,
+        _cart = cartStore {
     _store.addListener(notifyListeners);
+    _cart?.addListener(notifyListeners);
   }
 
   final FavoritesServer _server;
   final FavoritesCoordinator _coordinator;
   final FavoritesStore _store;
+
+  /// Para o número da sacola no topo (fora da aba, 007 D-C).
+  final CartStore? _cart;
 
   FavoritesStatus _status = FavoritesStatus.loading;
   String _errorMessage = '';
@@ -77,7 +83,13 @@ class FavoritesViewModel extends ChangeNotifier with SafeChangeNotifier, InterSc
   /// Aba da barra inferior: só o título (a barra faz a navegação).
   final bool isTab;
 
-  TopBarViewModel get topBar => isTab ? TopBarFactory.title(title: 'Favoritos') : TopBarFactory.back(title: 'Favoritos', onBack: back);
+  void openCartPanel() => _coordinator.openCartPanel();
+
+  /// Fora da aba, a sacola no topo abre o painel (007 D-C).
+  TopBarViewModel get topBar => isTab
+      ? TopBarFactory.title(title: 'Favoritos')
+      : TopBarFactory.back(title: 'Favoritos', onBack: back)
+          .withBag(ActionButtonFactory.bag(count: _cart?.count ?? 0, onPressed: openCartPanel));
 
   List<ProductListTileViewModel> get tiles => [
         for (final p in visible)
@@ -118,6 +130,7 @@ class FavoritesViewModel extends ChangeNotifier with SafeChangeNotifier, InterSc
   @override
   void dispose() {
     _store.removeListener(notifyListeners);
+    _cart?.removeListener(notifyListeners);
     super.dispose();
   }
 }

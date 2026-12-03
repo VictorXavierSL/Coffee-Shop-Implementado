@@ -13,6 +13,73 @@ Fonte única: [`packages/api_contract/openapi.yaml`](../packages/api_contract/op
 O app **ignora campos desconhecidos**, então uma mudança MINOR não quebra versões antigas do
 app. A versão vai em `info.version`, em `GET /v1/health` e no cabeçalho `X-Contract-Version`.
 
+## 1.3.0 — 2026-12-03 (onda 4: 007)
+
+MINOR: rotas, campos, status e códigos novos; o corpo antigo do pedido continua aceito.
+
+- **Carrinho na conta**: `GET /me/cart?deliveryType=`, `POST /me/cart/items`,
+  `PATCH` e `DELETE /me/cart/items/{lineId}` (método `PATCH` novo no contrato). Esquemas `Cart`,
+  `CartLine`, `CartNotice`, `CartItemRequest`.
+- **Cartões salvos**: `GET /me/cards` (só mascarados: bandeira, 4 últimos, nome, validade;
+  `limit: 5`). Esquemas `SavedCard`, `CardBrand`.
+- **`POST /orders`**: sem `items`, usa o carrinho e paga no banco simulado; `card`
+  (`savedCardId` + `cvv`) no crédito/débito e `expectedTotal`. `items` fica **obsoleto** (sai na
+  2.0.0), assim como `POST /orders/quote`.
+- **`Order.payment`** (`PaymentInfo`: `attemptId`, `method`, `status` pending/approved/declined/
+  refunded, `reason`, `cardBrand`, `cardLast4`). **`OrderStatus`** ganha `awaiting_payment` e
+  `not_paid`. Um app antigo trata status desconhecido como quiser; o app da 1.3.0 trata
+  desconhecido como `not_paid`.
+- **Erros novos**: `404 cart_line_not_found`, `404 card_not_found`, `409 total_changed`,
+  `422 card_required`, `422 quantity_limit`, `422 cart_full`.
+- Variáveis novas do servidor: `PAYMENT_APPROVAL_RATE`, `PAYMENT_SIMULATION`,
+  `PAYMENT_DELAY_MS`, `PAYMENT_TIMEOUT_MS`.
+
+Segunda fatia, mesma versão (015, Pix):
+
+- **`POST /orders` com Pix** responde na hora: `awaiting_payment`, `payment.status: pending` e
+  `Order.pix` (`PixCharge`: código copia e cola, matriz do QR, prazo, `secondsLeft`, `isDemo`).
+- Rotas `GET /orders/{id}/pix`, `POST /orders/{id}/pix/renew`, `POST /orders/{id}/pix/cancel` e
+  `POST /demo/orders/{id}/pix/settle` (**Simulado**). Esquemas `PixCharge`, `QrMatrix`,
+  `PendingPayment`.
+- `Cart.pendingPayment`; `PaymentInfo.status` + `expired`, `cancelled`.
+- **Erros novos**: `409 pending_payment`, `404 pix_not_found`, `409 pix_already_paid`,
+  `409 pix_not_renewable`, `409 pix_not_awaiting`.
+- Variáveis novas do servidor: `PIX_EXPIRY_SECONDS`, `PIX_SETTLE_SECONDS`. Dependência nova do
+  servidor: `qr` (constitution 2.2.0).
+
+Terceira fatia, mesma versão (023, personalização):
+
+- `Product.customization` (`CustomizationOptions`: açúcar, leite ou `null`, adicionais com preço e
+  limite, `noteMaxLength`), só no `GET /products/{id}`.
+- `POST /me/cart/items` aceita `customization` (ausente = tudo padrão). `CartLine` +
+  `customization` (forma canônica) e `customizationSummary`. Linhas só somam com a mesma
+  personalização; `unitPrice` já soma leite e adicionais.
+- Rota nova `PUT /me/cart/items/{lineId}` (`{size, quantity, customization}`): edita a linha e
+  junta com outra igual.
+- **Erro novo**: `422 invalid_customization` (`details.fields[].rule`: `not_offered`,
+  `unavailable`, `max_quantity`, `too_long`, `not_allowed`). Aviso novo no carrinho:
+  `customization_removed`.
+
+Quarta fatia, mesma versão (011-A, cadastro de cartão):
+
+- Rota nova `POST /me/cards` (`CardCreateRequest`: `number`, `holderName`, `expiry` MM/AA, `cvv`)
+  → `201 SavedCard`, só mascarado.
+- **Erros novos**: `409 card_duplicate`, `422 card_limit`; `400 validation_error` com `rule`
+  `luhn`, `expired` e `too_far`.
+
+Quinta e última fatia, mesma versão (022-A, promoções e cupons):
+
+- `Promotion` ganha `rule`, `startsAt`, `endsAt`, `couponCode`, `hasProducts` e `isSaved`;
+  `GET /promotions` passa a devolver só as ativas, em ordem de destaque.
+- `PriceSummary.coupon` e `Cart.coupon` (`AppliedCoupon`: `code`, `amount`, `label`), opcionais;
+  `total = subtotal + deliveryFee − coupon.amount`. Aviso novo no carrinho: `coupon_removed`.
+- Rotas novas: `GET /promotions/{id}/products`, `GET /me/coupons`, `PUT /me/coupons/{code}`,
+  `PUT` e `DELETE /me/cart/coupon`.
+- **Erros novos**: `404 promotion_not_found`, `404 coupon_not_found` (salvar), `422 coupon_not_found`,
+  `coupon_not_started`, `coupon_expired`, `coupon_already_used`, `coupon_no_products`,
+  `coupon_min_not_met`; `429 too_many_attempts` nos cupons.
+- A conta nova recebe o `BEMVINDO10` na criação (cadastro, Google e Apple).
+
 ## 1.2.0 — 2026-12-03 (onda 3: 006, 031)
 
 MINOR: só campos e rotas novos; um app da 1.1.0 continua funcionando.

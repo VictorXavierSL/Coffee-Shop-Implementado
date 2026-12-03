@@ -28,7 +28,15 @@ class CatalogViewModel extends ChangeNotifier with SafeChangeNotifier, InterScre
   })  : _server = server,
         _coordinator = coordinator,
         _cart = cartStore,
-        _initialCategoryId = initialCategoryId;
+        _initialCategoryId = initialCategoryId {
+    _cart.addListener(notifyListeners);
+  }
+
+  @override
+  void dispose() {
+    _cart.removeListener(notifyListeners);
+    super.dispose();
+  }
 
   final CatalogServer _server;
   final CatalogCoordinator _coordinator;
@@ -118,18 +126,27 @@ class CatalogViewModel extends ChangeNotifier with SafeChangeNotifier, InterScre
 
   void openProduct(Product p) => _coordinator.goToProductDetail(p.id);
 
-  void addToCart(Product p) {
+  /// "+": grava no carrinho da conta (007); erro → mensagem curta (research R11).
+  Future<void> addToCart(Product p) async {
     if (!p.isAvailable) return;
-    _cart.add(p);
-    _coordinator.showMessage(AppMessageFactory.success('${p.name} (M) adicionado à sacola.'));
+    final error = await _cart.add(p);
+    _coordinator.showMessage(error == null
+        ? AppMessageFactory.success('${p.name} (M) adicionado à sacola.')
+        : AppMessageFactory.error(error));
   }
+
+  void openCartPanel() => _coordinator.openCartPanel();
 
   // ------------------------------------- ViewModels dos componentes do DS
 
   /// Aba da barra inferior: só o título (a barra faz a navegação).
   final bool isTab;
 
-  TopBarViewModel get topBar => isTab ? TopBarFactory.title(title: 'Catálogo') : TopBarFactory.back(title: 'Catálogo', onBack: back);
+  /// Fora da aba, a sacola no topo abre o painel (007 D-C); na aba, a barra inferior já mostra a sacola.
+  TopBarViewModel get topBar => isTab
+      ? TopBarFactory.title(title: 'Catálogo')
+      : TopBarFactory.back(title: 'Catálogo', onBack: back)
+          .withBag(ActionButtonFactory.bag(count: _cart.count, onPressed: openCartPanel));
 
   CategoryTabsViewModel get categoryTabs => CategoryTabsFactory.make(
         labels: ['Todos', ..._categories.map((c) => c.name)],

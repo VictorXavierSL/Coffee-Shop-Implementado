@@ -32,6 +32,8 @@ class _Coordinator
   @override
   void goToCatalog() => events.add('catalog');
   @override
+  void openCartPanel() => events.add('cart_panel');
+  @override
   void showMessage(AppMessageViewModel message) => messages.add(message);
   @override
   void sessionExpired() => events.add('session_expired');

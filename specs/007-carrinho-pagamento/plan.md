@@ -17,9 +17,9 @@ antes de qualquer `/speckit-implement`.
 ## Summary
 
 O carrinho passa a ser **guardado no servidor, por conta** (decisão D-A do dono), e o `CartStore`
-do app vira o espelho da última resposta. Um **painel lateral** (prévia 04, grupo 2) abre pela aba
-Sacola e pelo ícone de sacola das telas de compra, com quantidades, subtotal e "Ver carrinho
-completo". A tela completa do pedido ganha a **escolha da forma** (Pix, crédito, débito; sem
+do app vira o espelho da última resposta. Um **painel lateral** (prévia 04, grupo 2) abre pelo
+ícone de sacola no topo das telas de compra (Home inclusa), com quantidades, subtotal e "Ver
+carrinho completo"; a aba Sacola continua abrindo o carrinho completo (D-C do dono). A tela completa do pedido ganha a **escolha da forma** (Pix, crédito, débito; sem
 dinheiro), o **cartão salvo** com o código de segurança da compra (D-B) e a **exigência de
 endereço**. "Fazer pedido" cria o pedido `awaiting_payment`, espera o **banco simulado** (1–3 s,
 limite de 15 s) e mostra a **tela de resultado** da 003 (aprovado, recusado ou estornado). Os
@@ -75,7 +75,7 @@ existente ligado a uma cena.
 | IX. Testabilidade | OK. `PaymentScenario.decide` puro; gateway, `Random`, relógio e espera injetados; fakes dos `*Server` novos. |
 | X. Dependências mínimas | OK. Nenhuma dependência nova. |
 | Moeda, Palmas, dados de demonstração | OK. Valores em R$; cartão, cenários e produtos listados no README e em `docs/SIMULACOES.md`. |
-| README prevalece | **Mudanças a refletir no README** na entrega: aba Sacola abre o painel lateral (antes abria a tela do pedido); carrinho guardado na conta; formas de pagamento; tabela do contrato 1.3.0; variáveis novas do `.env`. Nenhuma divergência com o que o README já decide. |
+| README prevalece | **Mudanças a refletir no README** na entrega: ícone de sacola no topo abre o painel lateral (a aba Sacola segue no pedido, D-C); carrinho guardado na conta; formas de pagamento; tabela do contrato 1.3.0; variáveis novas do `.env`. Nenhuma divergência com o que o README já decide. |
 
 **Resultado**: aprovado, sem exceções.
 

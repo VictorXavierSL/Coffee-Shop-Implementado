@@ -163,6 +163,40 @@ abstract final class ErrorCatalog {
     'invalid_cep': _field('invalid_cep', InterScreenKind.fieldError, InterScreenTexts.invalidCep),
     'outside_service_area':
         _field('outside_service_area', InterScreenKind.fieldError, InterScreenTexts.outsideServiceArea),
+    // Onda 4 (007): avisos na própria tela do pedido ou do painel (research R11).
+    'total_changed': _field('total_changed', InterScreenKind.inlineMessage, InterScreenTexts.totalChanged),
+    'card_required': _field('card_required', InterScreenKind.fieldError, InterScreenTexts.cardRequired),
+    'card_not_found': _field('card_not_found', InterScreenKind.inlineMessage, InterScreenTexts.cardNotFound),
+    'cart_full': _field('cart_full', InterScreenKind.inlineMessage, InterScreenTexts.cartFull),
+    'quantity_limit': _field('quantity_limit', InterScreenKind.inlineMessage, InterScreenTexts.quantityLimit),
+    'cart_line_not_found':
+        _field('cart_line_not_found', InterScreenKind.inlineMessage, InterScreenTexts.cartLineNotFound),
+    // Onda 4 (011-A, cadastro de cartão).
+    'card_duplicate': _field('card_duplicate', InterScreenKind.inlineMessage, InterScreenTexts.cardDuplicate),
+    'card_limit': _field('card_limit', InterScreenKind.inlineMessage, InterScreenTexts.cardLimit),
+    // Onda 4 (022-A, cupons): a mensagem de cada recusa vem do servidor (FR-007), no campo da folha.
+    'coupon_not_found': _field('coupon_not_found', InterScreenKind.fieldError, InterScreenTexts.couponNotFound),
+    'coupon_expired': _field('coupon_expired', InterScreenKind.fieldError, 'Este cupom expirou.'),
+    'coupon_already_used': _field('coupon_already_used', InterScreenKind.fieldError, 'Você já usou este cupom.'),
+    'coupon_not_started':
+        _field('coupon_not_started', InterScreenKind.fieldError, 'Este cupom ainda não começou a valer.'),
+    'coupon_min_not_met':
+        _field('coupon_min_not_met', InterScreenKind.fieldError, 'O pedido não chegou ao valor mínimo do cupom.'),
+    'coupon_no_products':
+        _field('coupon_no_products', InterScreenKind.fieldError, 'Nenhum café do carrinho participa deste cupom.'),
+    'promotion_not_found':
+        _field('promotion_not_found', InterScreenKind.inlineMessage, 'Esta promoção não está mais valendo.'),
+    // Onda 4 (023, personalização).
+    'invalid_customization':
+        _field('invalid_customization', InterScreenKind.inlineMessage, InterScreenTexts.invalidCustomization),
+    // Onda 4 (015, Pix).
+    'pending_payment': _field('pending_payment', InterScreenKind.inlineMessage, InterScreenTexts.pixPending),
+    'pix_expired': _field('pix_expired', InterScreenKind.inlineMessage, InterScreenTexts.pixExpired),
+    'pix_already_paid': _field('pix_already_paid', InterScreenKind.inlineMessage, InterScreenTexts.pixAlreadyPaid),
+    'pix_not_found': _field('pix_not_found', InterScreenKind.inlineMessage, InterScreenTexts.pixNotFound),
+    'pix_not_awaiting': _field('pix_not_awaiting', InterScreenKind.inlineMessage, 'Este Pix não está mais aguardando pagamento.'),
+    'pix_not_renewable':
+        _field('pix_not_renewable', InterScreenKind.inlineMessage, 'Este Pix não pode ser gerado de novo. Volte ao carrinho.'),
   };
 
   /// A linha do erro. `5xx` sem código conhecido → fora do ar; desconhecido → erro inesperado.

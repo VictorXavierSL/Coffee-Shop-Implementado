@@ -170,4 +170,134 @@ void main() {
     expect(o.summary.total, 7.90);
     expect(o.items.single.name, 'Americano');
   });
+
+  group('onda 4 (1.3.0, 007)', () {
+    Map<String, dynamic> summary() => {
+          'subtotal': 14.9,
+          'deliveryFeeOriginal': 7.0,
+          'deliveryFee': 5.0,
+          'discount': 2.0,
+          'discountLabel': '1 desconto aplicado',
+          'total': 19.9,
+        };
+
+    test('Cart: linhas, número da sacola, avisos e campos novos ignorados', () {
+      final cart = Cart.fromJson({
+        'lines': [
+          {
+            'lineId': 'cl_1',
+            'productId': 'p_caffe_mocha',
+            'name': 'Caffe Mocha',
+            'imageUrl': null,
+            'size': 'M',
+            'quantity': 1,
+            'unitPrice': 14.9,
+            'lineTotal': 14.9,
+            'isAvailable': false,
+            'customization': {'extras': []},
+          },
+        ],
+        'count': 1,
+        'deliveryType': 'pick_up',
+        'summary': summary(),
+        'notices': [
+          {'code': 'coupon_removed', 'message': 'O cupom saiu.'},
+        ],
+        'coupon': null,
+      });
+      expect(cart.count, 1);
+      expect(cart.deliveryType, DeliveryType.pickUp);
+      expect(cart.hasUnavailable, isTrue);
+      expect(cart.notices.single.code, 'coupon_removed');
+    });
+
+    test('SavedCard mascarado e bandeira desconhecida vira "Cartão"', () {
+      final card = SavedCard.fromJson({
+        'id': 'card_ana',
+        'brand': 'amex',
+        'last4': '4242',
+        'holderName': 'ANA SOUZA',
+        'expiryMonth': 3,
+        'expiryYear': 2030,
+      });
+      expect(card.brand, CardBrand.other);
+      expect(card.label, 'Cartão •••• 4242');
+      expect(card.expiry, '03/30');
+    });
+
+    test('status desconhecido vira not_paid; payment desconhecido nunca parece pago', () {
+      expect(OrderStatus.fromApi('awaiting_pix'), OrderStatus.notPaid);
+      expect(OrderStatus.notPaid.isConfirmed, isFalse);
+      expect(OrderStatus.awaitingPayment.completedSteps, 0);
+      expect(OrderStatus.delivered.completedSteps, 4);
+      expect(PaymentStatus.fromApi('chargeback'), PaymentStatus.declined);
+    });
+
+    test('Order com payment; sem payment (dado antigo) fica null', () {
+      Map<String, dynamic> order({Object? payment}) => {
+            'id': 'ord_1',
+            'status': 'not_paid',
+            'deliveryType': 'pick_up',
+            'address': null,
+            'paymentMethod': 'credit',
+            'items': const [],
+            'summary': summary(),
+            'createdAt': '2026-12-03T10:00:00Z',
+            'estimatedMinutes': 5,
+            'courier': null,
+            if (payment != null) 'payment': payment,
+          };
+      final paid = Order.fromJson(order(payment: {
+        'attemptId': 'pay_1',
+        'method': 'credit',
+        'status': 'declined',
+        'reason': 'Pagamento recusado pelo banco. Tente outra forma de pagamento.',
+        'cardBrand': 'visa',
+        'cardLast4': '4242',
+      }));
+      expect(paid.status, OrderStatus.notPaid);
+      expect(paid.payment!.status, PaymentStatus.declined);
+      expect(paid.payment!.cardLast4, '4242');
+      expect(Order.fromJson(order()).payment, isNull);
+    });
+  });
+
+  group('onda 4 (1.3.0, 015)', () {
+    Map<String, dynamic> pix({String status = 'awaiting'}) => {
+          'orderId': 'ord_3',
+          'status': status,
+          'amount': 14.9,
+          'code': '00020101...6304ABCD',
+          'qr': {
+            'size': 2,
+            'rows': ['10', '01'],
+          },
+          'expiresAt': '2026-12-03T10:10:00Z',
+          'secondsLeft': 600,
+          'isDemo': true,
+          'campoNovo': 1,
+        };
+
+    test('PixCharge, QrMatrix e status desconhecido vira recusado', () {
+      final charge = PixCharge.fromJson(pix());
+      expect((charge.status, charge.secondsLeft, charge.amount), (PixStatus.awaiting, 600, 14.9));
+      expect((charge.qr.isDark(0, 0), charge.qr.isDark(1, 0), charge.qr.isDark(1, 1)), (true, false, true));
+      expect(PixCharge.fromJson(pix(status: 'novo')).status, PixStatus.declined);
+      expect(PixStatus.awaiting.isFinal, isFalse);
+      expect(PaymentStatus.fromApi('expired'), PaymentStatus.expired);
+    });
+
+    test('Cart.pendingPayment presente e ausente', () {
+      final cart = Cart.fromJson({
+        'lines': const [],
+        'count': 0,
+        'deliveryType': 'pick_up',
+        'summary': {'subtotal': 0, 'deliveryFeeOriginal': 0, 'deliveryFee': 0, 'discount': 0, 'discountLabel': null, 'total': 0},
+        'notices': const [],
+        'pendingPayment': {'orderId': 'ord_3', 'method': 'pix', 'expiresAt': '2026-12-03T10:10:00Z'},
+      });
+      expect(cart.pendingPayment!.orderId, 'ord_3');
+      expect(Cart.fromJson({...{'summary': {'subtotal': 0, 'deliveryFeeOriginal': 0, 'deliveryFee': 0, 'discount': 0, 'total': 0}}}).pendingPayment, isNull);
+    });
+  });
 }

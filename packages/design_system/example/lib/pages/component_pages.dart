@@ -493,6 +493,9 @@ class CheckoutPage extends StatefulWidget {
 
 class _CheckoutPageState extends State<CheckoutPage> {
   int _quantity = 1;
+  bool _couponSaved = false;
+  int _extra = 0;
+  int _method = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -519,11 +522,226 @@ class _CheckoutPageState extends State<CheckoutPage> {
           ],
         ),
         ShowcaseSection(
+          title: 'Card preview (011-A)',
+          description: 'Cartão que toma forma enquanto se digita; cores por bandeira, iguais nos dois temas; sem o código de segurança.',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Vazio',
+              child: CardPreviewComponent(
+                viewModel: CardPreviewFactory.make(brand: 'other', brandLabel: 'Cartão', digits: '', holder: '', expiry: ''),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Visa digitando',
+              child: CardPreviewComponent(
+                viewModel: CardPreviewFactory.make(brand: 'visa', brandLabel: 'Visa', digits: '424242', holder: 'Ana Souza', expiry: '12/3'),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Elo completo',
+              child: CardPreviewComponent(
+                viewModel: CardPreviewFactory.make(brand: 'elo', brandLabel: 'Elo', digits: '6362970000457013', holder: 'Caio Lima', expiry: '08/29'),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Promoções e cupons (022-A)',
+          description: 'Card de promoção (destaque do banner e comum) e a folha "Adicionar cupom" com "Seus cupons".',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Destaque (banner)',
+              child: PromotionCardComponent(
+                viewModel: PromotionCardFactory.make(
+                  tag: 'Promo',
+                  title: 'Leve 2, pague 1',
+                  rule: '50% no Caffe Mocha e no Flat White com o cupom LEVE2',
+                  endsAt: DateTime.utc(2027, 12, 31, 12),
+                  couponCode: 'LEVE2',
+                  isSaved: _couponSaved,
+                  hasProducts: true,
+                  isHighlighted: true,
+                  onSave: () => setState(() => _couponSaved = true),
+                  onSeeProducts: () {},
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Comum, já salvo',
+              child: PromotionCardComponent(
+                viewModel: PromotionCardFactory.make(
+                  tag: 'Cupom',
+                  title: '10% para o seu café',
+                  rule: r'10% nos produtos em pedidos a partir de R$ 20,00',
+                  endsAt: DateTime.utc(2027, 12, 31, 12),
+                  couponCode: 'CAFE10',
+                  isSaved: true,
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Folha "Adicionar cupom"',
+              child: CouponSheetComponent(
+                viewModel: CouponSheetFactory.make(
+                  now: DateTime.utc(2026, 12, 3, 15),
+                  coupons: [
+                    (code: 'BEMVINDO10', rule: '10% no primeiro pedido', expiresAt: DateTime.utc(2026, 12, 4, 2)),
+                    (code: 'LEVE2', rule: '50% no Caffe Mocha e no Flat White', expiresAt: DateTime.utc(2027, 12, 31, 12)),
+                  ],
+                  code: 'cafe1',
+                  errorText: 'Cupom não encontrado.',
+                  appliedCode: 'LEVE2',
+                  onCodeChanged: (_) {},
+                  onApply: () {},
+                  onUse: (_) {},
+                ),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Personalização (023)',
+          description: 'Item com resumo e "Editar"; adicional com limite ("Máximo 2" e o "+" desativado) e esgotado.',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Cart item tile com resumo',
+              child: CartItemTileComponent(
+                viewModel: CartItemTileFactory.make(
+                  title: 'Caffe Mocha',
+                  subtitle: r'M · R$ 22,90',
+                  quantity: 1,
+                  customizationSummary: 'Aveia · Pouco açúcar · +2 doses · Obs.: bem quente',
+                  onEdit: _noop,
+                  onIncrement: _noop,
+                  onDecrement: _noop,
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Extra stepper row ($_extra de 2)',
+              child: ExtraStepperRowComponent(
+                viewModel: ExtraStepperRowFactory.make(
+                  name: 'Dose extra de espresso',
+                  priceLabel: r'+ R$ 3,00',
+                  quantity: _extra,
+                  max: 2,
+                  onIncrement: () => setState(() => _extra++),
+                  onDecrement: () => setState(() => _extra--),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Esgotado',
+              child: ExtraStepperRowComponent(
+                viewModel: ExtraStepperRowFactory.make(
+                  name: 'Chantilly',
+                  priceLabel: r'+ R$ 2,50',
+                  quantity: 0,
+                  max: 1,
+                  isAvailable: false,
+                  onIncrement: _noop,
+                  onDecrement: _noop,
+                ),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
           title: 'Action tile',
           wrap: false,
           items: [
             ShowcaseItem(caption: 'Desconto (com borda)', child: ActionTileComponent(viewModel: ActionTileFactory.discount(text: '1 desconto aplicado', onTap: _noop))),
             ShowcaseItem(caption: 'Forma de pagamento', child: ActionTileComponent(viewModel: ActionTileFactory.paymentMethod(method: 'Dinheiro/Carteira', amountLabel: r'$ 5.53', onTap: _noop))),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Payment method tile (007)',
+          description: 'Pix, crédito ou débito; com cartão, o cartão salvo mascarado.',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Formas',
+              child: Column(children: [
+                for (final (i, vm) in [
+                  PaymentMethodTileFactory.pix(isSelected: _method == 0, onTap: () => setState(() => _method = 0)),
+                  PaymentMethodTileFactory.credit(isSelected: _method == 1, onTap: () => setState(() => _method = 1)),
+                  PaymentMethodTileFactory.debit(isSelected: _method == 2, onTap: () => setState(() => _method = 2)),
+                ].indexed) ...[
+                  if (i > 0) const SizedBox(height: 8),
+                  PaymentMethodTileComponent(viewModel: vm),
+                ],
+              ]),
+            ),
+            ShowcaseItem(
+              caption: 'Cartão salvo',
+              child: PaymentMethodTileComponent(
+                viewModel: PaymentMethodTileFactory.savedCard(
+                    label: 'Visa •••• 4242', holderAndExpiry: 'ANA SOUZA · 12/30', isSelected: true, onTap: _noop),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Pix QR code (015)',
+          description: 'Matriz pronta do servidor, preto no branco nos dois temas, com margem; esmaecido quando não vale mais.',
+          items: [
+            ShowcaseItem(
+              caption: 'Aguardando',
+              child: PixQrCodeComponent(viewModel: PixQrCodeFactory.awaiting(rows: _sampleQrRows, size: 160)),
+            ),
+            ShowcaseItem(
+              caption: 'Expirado',
+              child: PixQrCodeComponent(viewModel: PixQrCodeFactory.inactive(rows: _sampleQrRows, size: 160)),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Cart panel (007)',
+          description: 'Painel lateral da sacola: linhas, subtotal e "Ver carrinho completo".',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Com itens · badge da sacola',
+              child: Column(children: [
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: ActionButtonComponent(viewModel: ActionButtonFactory.bag(count: _quantity, onPressed: _noop)),
+                ),
+                SizedBox(
+                  height: 360,
+                  child: CartPanelComponent(
+                    viewModel: CartPanelFactory.make(
+                      count: _quantity,
+                      lines: [
+                        CartItemTileFactory.make(
+                          title: 'Caffe Mocha',
+                          subtitle: 'M · R\$ 14,90',
+                          quantity: _quantity,
+                          onIncrement: () => setState(() => _quantity++),
+                          onDecrement: () => setState(() => _quantity = _quantity > 0 ? _quantity - 1 : 0),
+                        ),
+                      ],
+                      subtotalLabel: 'R\$ ${(_quantity * 14.9).toStringAsFixed(2).replaceAll('.', ',')}',
+                      onOpenCart: _noop,
+                      onClose: _noop,
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+            ShowcaseItem(
+              caption: 'Vazio',
+              child: SizedBox(
+                height: 300,
+                child: CartPanelComponent(
+                  viewModel: CartPanelFactory.make(
+                      count: 0, lines: const [], subtotalLabel: 'R\$ 0,00', onOpenCart: _noop, onClose: _noop),
+                ),
+              ),
+            ),
           ],
         ),
         ShowcaseSection(
@@ -676,3 +894,21 @@ class _AccountPageState extends State<AccountPage> {
     );
   }
 }
+
+/// Matriz de exemplo (25 × 25) com os três quadrados de posição, só para o Sample App: o app
+/// recebe a matriz real do servidor.
+final List<String> _sampleQrRows = [
+  for (var y = 0; y < 25; y++)
+    [
+      for (var x = 0; x < 25; x++)
+        () {
+          for (final (ox, oy) in const [(0, 0), (18, 0), (0, 18)]) {
+            final dx = x - ox, dy = y - oy;
+            if (dx >= 0 && dx < 7 && dy >= 0 && dy < 7) {
+              return dx == 0 || dx == 6 || dy == 0 || dy == 6 || (dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4) ? '1' : '0';
+            }
+          }
+          return (x * 7 + y * 13) % 5 < 2 ? '1' : '0';
+        }(),
+    ].join(),
+];

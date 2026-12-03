@@ -144,24 +144,34 @@ ActionButtonComponent(viewModel: vm.buyButton)
 
 | Componente | Factory → variantes | Origem (Figma / prévia 04) |
 |---|---|---|
-| **ActionButton** | `primary`, `secondary`, `outline`, `addItem`, `filter`, `back`, `favorite`, `ghostIcon`, `heroIcon`, `milk` (leite; `onSmoke` sobre a fumaça), `glass` (vidro sobre o palco) · estados: habilitado, desabilitado, carregando | Get Started, Buy Now, Order, "+", Filter, Back, Favourite, Edit Address |
-| **AppTextField** | `email`, `password` (mostrar/ocultar), `text`, `identifier` ("E-mail ou usuário", 005), `number` (só dígitos e hífen, CEP da 014-A), `search` · estado de erro | Search coffee (+ Login, criado com o DS) |
+| **ActionButton** | `primary`, `secondary`, `outline`, `addItem`, `filter`, `back`, `favorite`, `ghostIcon`, `heroIcon`, `bag` (sacola com o número, `badgeCount`; `onHero` sobre o cabeçalho da Home, 007), `milk` (leite; `onSmoke` sobre a fumaça), `glass` (vidro sobre o palco) · estados: habilitado, desabilitado, carregando | Get Started, Buy Now, Order, "+", Filter, Back, Favourite, Edit Address |
+| **AppTextField** | `email`, `password` (mostrar/ocultar), `text`, `identifier` ("E-mail ou usuário", 005), `number` (só dígitos e hífen, CEP da 014-A), `search`, `card(kind: cardNumber / cardExpiry / cardCvv)` (cadastro de cartão, 011-A: só dígitos, sem sugestões; CVV oculto) · `maxLength` com contador (observação da 023) · estado de erro | Search coffee (+ Login, criado com o DS) |
 | **SelectableChip** | `category`, `size` (com a legenda do volume, "250 ml", 006) · selecionado / normal / desabilitado | All Coffee · Machiato…, S/M/L |
 | **CategoryTabs** | `make` (composto de SelectableChip) | Category |
 | **SegmentedControl** | `deliveryType`, `options` | Deliver / Pick Up |
 | **BottomNavBar** | `coffeeShop` (5 abas desde a 031: Início, Catálogo, Favoritos, Sacola com contador, Notificações) | Button Icon |
-| **TopBar** | `back`, `detail` | Detail / Order header |
+| **TopBar** | `back`, `title`, `detail` · `withBag(...)` põe a sacola à direita (007 D-C) | Detail / Order header |
 | **ProductCard** | `make`, `unavailable` | Product |
 | **PromoBanner** | `make` | Banner |
 | **FeatureBadge** | `fastDelivery`, `qualityBean`, `extraMilk`, `fromCode` | Superiority |
 | **QuantityStepper** | `cartItem` | Add Item (− 1 +) |
-| **CartItemTile** | `make` (contém um QuantityStepper) | Checkout Product |
+| **CartItemTile** | `make` (contém um QuantityStepper); com `customizationSummary` mostra o resumo da personalização e, com `onEdit`, o botão "Editar" (023) | Checkout Product |
 | **ActionTile** | `discount`, `paymentMethod` | Discount, Payment Method |
 | **SummaryRow** | `line`, `discounted`, `total` | Payment Summary |
 | **StepProgress** | `orderStatus` | Barra de 4 etapas (Delivery) |
 | **StatusCard** | `orderStatus`, `courier` | Delivered your order, Driver |
 | **StateView** | `loading`, `loadingCompact`, `empty`, `error`, `notFound`, `unavailable`, `serverDown`, `noInternet` · recuperação animada (`onAnimatedRetry`) e volta da rede (`networkRestored`) | (estados não felizes, spec 003) |
 | **PaymentResult** | `approved`, `declined`, `refunded` (tela inteira; não avança sozinho; saída contínua) | (resultado do pagamento, spec 003) |
+| **CartPanel** | `make(count, lines, subtotalLabel, ...)`: título "Sua sacola (n)", linhas com `CartItemTile`, subtotal, "Ver carrinho completo" · estados carregando, vazio, erro com "Tentar novamente", aviso (sem endereço) e barra fina de "salvando" | Carrinho lateral (007, prévia 04) |
+| **PaymentMethodTile** | `pix`, `credit`, `debit`, `savedCard(label, holderAndExpiry)` · selecionado / normal | Forma de pagamento e cartão salvo (007) |
+| **PixQrCode** | `awaiting(rows)`, `inactive(rows)` (esmaecido): desenha a matriz do servidor com `CustomPainter`, **preto no branco nos dois temas**, com a margem de 4 módulos | QR Code do Pix (015) |
+| **CardPreview** | `make(brand, brandLabel, digits, holder, expiry)`: frente do cartão com o número em grupos de 4 (o que falta em "•"), "NOME IMPRESSO" e "MM/AA" quando vazios, cores por bandeira (`sceneColors.cardGradient`, iguais nos dois temas); nunca o código de segurança | Cadastro de cartão (011-A) |
+| **PromotionCard** | `make(tag, title, rule, endsAt, couponCode, isSaved, hasProducts, isHighlighted)`: selo, título, regra, "Válido até DD/MM" e o código; "Salvar cupom" vira "Salvo"; "Ver cafés" só com participantes; o destaque usa o gradiente do banner | Promoções (022-A) |
+| **CouponSheet** | `make(coupons, code, errorText, appliedCode, applyingCode, now)`: folha "Adicionar cupom" com o campo, "Aplicar" e "Seus cupons" (regra, "Vence em DD/MM" ou "Vence hoje", "Usar"; o aplicado aparece como "Aplicado") | Pedido (022-A) |
+| **ExtraStepperRow** | `make(name, priceLabel, quantity, max, isAvailable)`: nome, "+ R$ 3,00" e `QuantityStepper` de 0 ao limite; no limite o "+" para e aparece "Máximo 2"; indisponível mostra "Esgotado" | Adicionais nos detalhes do café (023) |
+
+`PaymentResult` ganhou `pixExpired` ("O Pix expirou. Nenhum valor foi cobrado.", "Gerar novo
+Pix" + "Voltar ao carrinho"; destino `PaymentDestination.renewPix`), 015.
 | **CoffeePass** | `recovery` → `CoffeePassTransition.play` (café passando por cima de tudo) | (spec 003) |
 | **AppMessage** | `info`, `success`, `error` → `AppMessageComponent.show` | (SnackBar) |
 | **Avatar** | `make(name, image, size)` · tamanhos `small` (40), `medium` (64), `large` (96); sem foto, as iniciais (`initialsOf`) | Boas-vindas, tela de senha e cadastro (005, grupo 1 da prévia 04) |

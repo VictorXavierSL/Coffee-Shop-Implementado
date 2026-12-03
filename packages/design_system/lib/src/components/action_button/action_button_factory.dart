@@ -116,6 +116,19 @@ abstract final class ActionButtonFactory {
     );
   }
 
+  /// Sacola com o número de unidades (007 D-C): abre o painel lateral do carrinho. [onHero] = sobre
+  /// o cabeçalho escuro da Home.
+  static ActionButtonViewModel bag({required int count, VoidCallback? onPressed, bool onHero = false}) {
+    return ActionButtonViewModel(
+      icon: Icons.shopping_bag_outlined,
+      style: onHero ? ActionButtonStyle.hero : ActionButtonStyle.ghost,
+      size: ActionButtonSize.medium,
+      onPressed: onPressed,
+      badgeCount: count,
+      semanticLabel: count == 0 ? 'Sacola vazia' : 'Sacola com $count ${count == 1 ? 'item' : 'itens'}',
+    );
+  }
+
   /// Ícone sobre o cabeçalho escuro da Home (tema, sair).
   static ActionButtonViewModel heroIcon({
     required IconData icon,

@@ -220,7 +220,11 @@ class Product {
     this.isAvailable = true,
     this.bean,
     this.profile,
+    this.customization,
   });
+
+  /// Opções de personalização (023); só no detalhe (`GET /products/{id}`).
+  final CustomizationOptions? customization;
 
   /// Grão e índices (1.2.0); `null` → o app oculta o cartão ou os índices.
   final Bean? bean;
@@ -261,6 +265,8 @@ class Product {
         isAvailable: json['isAvailable'] as bool? ?? true,
         bean: json['bean'] is Map && (json['bean'] as Map)['name'] is String ? Bean.fromJson(json['bean'] as Json) : null,
         profile: json['profile'] is Map ? SensoryProfile.fromJson(json['profile'] as Json) : null,
+        customization:
+            json['customization'] is Map ? CustomizationOptions.fromJson(json['customization'] as Json) : null,
       );
 
   /// Preço "a partir de": o do menor tamanho.
@@ -354,18 +360,107 @@ class Recommendation {
 
 @immutable
 class Promotion {
-  const Promotion({required this.id, required this.tag, required this.title, this.imageUrl});
+  const Promotion({
+    required this.id,
+    required this.tag,
+    required this.title,
+    this.imageUrl,
+    this.rule = '',
+    this.startsAt,
+    this.endsAt,
+    this.couponCode,
+    this.hasProducts = false,
+    this.isSaved = false,
+  });
 
   final String id;
   final String tag;
   final String title;
   final String? imageUrl;
 
+  /// 1.3.0 (022-A): regra em linguagem simples, validade e o cupom da promoção.
+  final String rule;
+  final DateTime? startsAt;
+  final DateTime? endsAt;
+  final String? couponCode;
+
+  /// Só alguns cafés participam ("Ver cafés").
+  final bool hasProducts;
+
+  /// O cupom já está na carteira ("Salvo").
+  final bool isSaved;
+
+  Promotion copyWith({bool? isSaved}) => Promotion(
+        id: id,
+        tag: tag,
+        title: title,
+        imageUrl: imageUrl,
+        rule: rule,
+        startsAt: startsAt,
+        endsAt: endsAt,
+        couponCode: couponCode,
+        hasProducts: hasProducts,
+        isSaved: isSaved ?? this.isSaved,
+      );
+
   factory Promotion.fromJson(Json json) => Promotion(
         id: json['id'] as String,
         tag: json['tag'] as String,
         title: json['title'] as String,
         imageUrl: json['imageUrl'] as String?,
+        rule: json['rule'] as String? ?? '',
+        startsAt: json['startsAt'] == null ? null : DateTime.parse(json['startsAt'] as String),
+        endsAt: json['endsAt'] == null ? null : DateTime.parse(json['endsAt'] as String),
+        couponCode: json['couponCode'] as String?,
+        hasProducts: json['hasProducts'] as bool? ?? false,
+        isSaved: json['isSaved'] as bool? ?? false,
+      );
+}
+
+/// Cupom aplicado (022-A): em `Cart.coupon` e `PriceSummary.coupon`.
+@immutable
+class AppliedCoupon {
+  const AppliedCoupon({required this.code, required this.amount, required this.label});
+  final String code;
+  final double amount;
+
+  /// "Desconto (CAFE10)".
+  final String label;
+
+  factory AppliedCoupon.fromJson(Json json) => AppliedCoupon(
+        code: json['code'] as String,
+        amount: (json['amount'] as num).toDouble(),
+        label: json['label'] as String,
+      );
+}
+
+enum CouponStatus { available, reserved }
+
+enum CouponOrigin { welcome, promotion, applied }
+
+/// Cupom da carteira da conta (022-A, `GET /me/coupons`).
+@immutable
+class AccountCoupon {
+  const AccountCoupon({
+    required this.code,
+    required this.rule,
+    required this.expiresAt,
+    this.status = CouponStatus.available,
+    this.origin = CouponOrigin.applied,
+  });
+
+  final String code;
+  final String rule;
+  final DateTime expiresAt;
+  final CouponStatus status;
+  final CouponOrigin origin;
+
+  factory AccountCoupon.fromJson(Json json) => AccountCoupon(
+        code: json['code'] as String,
+        rule: json['rule'] as String,
+        expiresAt: DateTime.parse(json['expiresAt'] as String),
+        status: CouponStatus.values.firstWhere((s) => s.name == json['status'], orElse: () => CouponStatus.available),
+        origin: CouponOrigin.values.firstWhere((o) => o.name == json['origin'], orElse: () => CouponOrigin.applied),
       );
 }
 
@@ -400,16 +495,26 @@ enum OrderStatus {
   placed('placed'),
   preparing('preparing'),
   onTheWay('on_the_way'),
-  delivered('delivered');
+  delivered('delivered'),
+
+  /// Esperando o banco ou o Pix (1.3.0, 007).
+  awaitingPayment('awaiting_payment'),
+
+  /// Recusado, estornado, expirado ou cancelado antes de confirmar (1.3.0): fora do histórico.
+  notPaid('not_paid');
 
   const OrderStatus(this.apiValue);
   final String apiValue;
 
-  /// Quantas das 4 etapas já foram concluídas.
-  int get completedSteps => index + 1;
+  /// Quantas das 4 etapas já foram concluídas (0 enquanto não pago).
+  int get completedSteps => isConfirmed ? index + 1 : 0;
 
+  /// Pedido pago e confirmado (as 4 etapas da entrega).
+  bool get isConfirmed => index <= delivered.index;
+
+  /// Desconhecido → [notPaid] (007 data-model: o app o ignora na lista).
   static OrderStatus fromApi(String value) =>
-      values.firstWhere((s) => s.apiValue == value, orElse: () => placed);
+      values.firstWhere((s) => s.apiValue == value, orElse: () => notPaid);
 }
 
 /// Item do carrinho (estado local do app, ainda não enviado à API).
@@ -442,6 +547,7 @@ class PriceSummary {
     required this.discount,
     required this.total,
     this.discountLabel,
+    this.coupon,
   });
 
   final double subtotal;
@@ -450,6 +556,9 @@ class PriceSummary {
   final double discount;
   final double total;
   final String? discountLabel;
+
+  /// 022-A: cupom aplicado (só sobre os produtos; a taxa nunca é descontada).
+  final AppliedCoupon? coupon;
 
   bool get hasDeliveryDiscount => deliveryFeeOriginal > deliveryFee;
 
@@ -460,6 +569,7 @@ class PriceSummary {
         discount: (json['discount'] as num).toDouble(),
         total: (json['total'] as num).toDouble(),
         discountLabel: json['discountLabel'] as String?,
+        coupon: json['coupon'] is Json ? AppliedCoupon.fromJson(json['coupon'] as Json) : null,
       );
 }
 
@@ -512,7 +622,15 @@ class Order {
     required this.estimatedMinutes,
     this.address,
     this.courier,
+    this.payment,
+    this.pix,
   });
+
+  /// Resultado do pagamento (1.3.0); `null` em dados antigos.
+  final PaymentInfo? payment;
+
+  /// Cobrança Pix mais recente (015); `null` fora do Pix.
+  final PixCharge? pix;
 
   final String id;
   final OrderStatus status;
@@ -536,6 +654,422 @@ class Order {
         createdAt: DateTime.parse(json['createdAt'] as String),
         estimatedMinutes: json['estimatedMinutes'] as int,
         courier: json['courier'] == null ? null : Courier.fromJson(json['courier'] as Json),
+        payment: json['payment'] is Json ? PaymentInfo.fromJson(json['payment'] as Json) : null,
+        pix: json['pix'] is Json ? PixCharge.fromJson(json['pix'] as Json) : null,
+      );
+}
+
+// ---------------------------------------------------------------------------------- onda 4
+
+/// Estado do pagamento (007): `pending → approved | declined`; `approved → refunded`.
+enum PaymentStatus {
+  pending('pending'),
+  approved('approved'),
+  declined('declined'),
+  refunded('refunded'),
+
+  /// Pix (015): o prazo venceu ou o cliente desistiu. Nada foi cobrado.
+  expired('expired'),
+  cancelled('cancelled');
+
+  const PaymentStatus(this.apiValue);
+  final String apiValue;
+
+  /// Desconhecido (ex.: estados novos de outra versão) → [declined]: nunca parece pago.
+  static PaymentStatus fromApi(String? value) =>
+      values.firstWhere((s) => s.apiValue == value, orElse: () => declined);
+}
+
+/// Resultado do pagamento do pedido (1.3.0). Nunca traz o número do cartão nem o código.
+@immutable
+class PaymentInfo {
+  const PaymentInfo({
+    required this.attemptId,
+    required this.method,
+    required this.status,
+    this.reason,
+    this.cardBrand,
+    this.cardLast4,
+  });
+
+  final String attemptId;
+  final PaymentMethod method;
+  final PaymentStatus status;
+
+  /// Texto para o cliente quando não aprova.
+  final String? reason;
+  final String? cardBrand;
+  final String? cardLast4;
+
+  factory PaymentInfo.fromJson(Json json) => PaymentInfo(
+        attemptId: json['attemptId'] as String,
+        method: PaymentMethod.fromApi(json['method'] as String?),
+        status: PaymentStatus.fromApi(json['status'] as String?),
+        reason: json['reason'] as String?,
+        cardBrand: json['cardBrand'] as String?,
+        cardLast4: json['cardLast4'] as String?,
+      );
+}
+
+/// Linha do carrinho guardado no servidor (007 D-A): preço sempre do servidor.
+@immutable
+class CartLine {
+  const CartLine({
+    required this.lineId,
+    required this.productId,
+    required this.name,
+    required this.size,
+    required this.quantity,
+    required this.unitPrice,
+    required this.lineTotal,
+    this.imageUrl,
+    this.isAvailable = true,
+    this.customization = const Customization(),
+    this.customizationSummary,
+  });
+
+  /// Personalização canônica (023) e o resumo pronto do servidor.
+  final Customization customization;
+  final String? customizationSummary;
+
+  final String lineId;
+  final String productId;
+  final String name;
+  final String? imageUrl;
+
+  /// Código do tamanho (`S`, `M`, `L`); a tela mostra P/M/G.
+  final String size;
+  final int quantity;
+  final double unitPrice;
+  final double lineTotal;
+  final bool isAvailable;
+
+  /// Tamanho na tela: P, M ou G.
+  String get sizeLabel => switch (size) { 'S' => 'P', 'L' => 'G', _ => size };
+
+  factory CartLine.fromJson(Json json) => CartLine(
+        lineId: json['lineId'] as String,
+        productId: json['productId'] as String,
+        name: json['name'] as String,
+        imageUrl: json['imageUrl'] as String?,
+        size: json['size'] as String,
+        quantity: json['quantity'] as int,
+        unitPrice: (json['unitPrice'] as num).toDouble(),
+        lineTotal: (json['lineTotal'] as num).toDouble(),
+        isAvailable: json['isAvailable'] as bool? ?? true,
+        customization:
+            json['customization'] is Map ? Customization.fromJson(json['customization'] as Json) : const Customization(),
+        customizationSummary: json['customizationSummary'] as String?,
+      );
+}
+
+// ------------------------------------------------------------------ personalização (023)
+
+/// Opção de açúcar ou leite.
+@immutable
+class OptionItem {
+  const OptionItem({required this.id, required this.label, this.price = 0});
+  final String id;
+  final String label;
+  final double price;
+
+  factory OptionItem.fromJson(Json json) => OptionItem(
+        id: json['id'] as String,
+        label: json['label'] as String,
+        price: (json['price'] as num? ?? 0).toDouble(),
+      );
+}
+
+/// Grupo de escolha única (Açúcar ou Leite) com a opção padrão.
+@immutable
+class OptionGroup {
+  const OptionGroup({required this.options, required this.defaultId});
+  final List<OptionItem> options;
+  final String defaultId;
+
+  OptionItem? byId(String? id) => options.where((o) => o.id == id).firstOrNull;
+
+  factory OptionGroup.fromJson(Json json) => OptionGroup(
+        options: (json['options'] as List).cast<Json>().map(OptionItem.fromJson).toList(),
+        defaultId: json['defaultId'] as String,
+      );
+}
+
+/// Adicional com preço por unidade e limite.
+@immutable
+class ExtraOption {
+  const ExtraOption({
+    required this.id,
+    required this.name,
+    required this.price,
+    required this.maxQuantity,
+    this.isAvailable = true,
+  });
+  final String id;
+  final String name;
+  final double price;
+  final int maxQuantity;
+  final bool isAvailable;
+
+  factory ExtraOption.fromJson(Json json) => ExtraOption(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        price: (json['price'] as num).toDouble(),
+        maxQuantity: json['maxQuantity'] as int,
+        isAvailable: json['isAvailable'] as bool? ?? true,
+      );
+}
+
+/// O que um café aceita (só no detalhe do produto).
+@immutable
+class CustomizationOptions {
+  const CustomizationOptions({required this.sugar, this.milk, this.extras = const [], this.noteMaxLength = 100});
+  final OptionGroup sugar;
+
+  /// `null` = café sem leite (a seção some).
+  final OptionGroup? milk;
+  final List<ExtraOption> extras;
+  final int noteMaxLength;
+
+  ExtraOption? extra(String id) => extras.where((e) => e.id == id).firstOrNull;
+
+  /// Escolhas padrão deste café.
+  Customization get defaults => Customization(sugar: sugar.defaultId, milk: milk?.defaultId);
+
+  /// Prévia do que soma ao preço do tamanho (leite + adicionais); o valor que vale é o do servidor.
+  double extrasPrice(Customization c) {
+    var cents = ((milk?.byId(c.milk)?.price ?? 0) * 100).round();
+    for (final e in c.extras.entries) {
+      cents += ((extra(e.key)?.price ?? 0) * 100).round() * e.value;
+    }
+    return cents / 100;
+  }
+
+  factory CustomizationOptions.fromJson(Json json) => CustomizationOptions(
+        sugar: OptionGroup.fromJson(json['sugar'] as Json),
+        milk: json['milk'] is Map ? OptionGroup.fromJson(json['milk'] as Json) : null,
+        extras: (json['extras'] as List? ?? const []).cast<Json>().map(ExtraOption.fromJson).toList(),
+        noteMaxLength: json['noteMaxLength'] as int? ?? 100,
+      );
+}
+
+/// Escolhas do cliente para um item. Campo ausente = padrão do café.
+@immutable
+class Customization {
+  const Customization({this.sugar, this.milk, this.extras = const {}, this.note});
+  final String? sugar;
+  final String? milk;
+
+  /// id do adicional → quantidade (> 0).
+  final Map<String, int> extras;
+  final String? note;
+
+  Customization copyWith({String? sugar, String? milk, Map<String, int>? extras, String? note, bool clearNote = false}) =>
+      Customization(
+        sugar: sugar ?? this.sugar,
+        milk: milk ?? this.milk,
+        extras: extras ?? this.extras,
+        note: clearNote ? null : (note ?? this.note),
+      );
+
+  Json toJson() => {
+        if (sugar != null) 'sugar': sugar,
+        if (milk != null) 'milk': milk,
+        'extras': [
+          for (final e in extras.entries)
+            if (e.value > 0) {'id': e.key, 'quantity': e.value},
+        ],
+        if (note != null && note!.trim().isNotEmpty) 'note': note,
+      };
+
+  factory Customization.fromJson(Json json) => Customization(
+        sugar: json['sugar'] as String?,
+        milk: json['milk'] as String?,
+        extras: {
+          for (final e in (json['extras'] as List? ?? const []).cast<Json>()) e['id'] as String: e['quantity'] as int,
+        },
+        note: json['note'] as String?,
+      );
+}
+
+/// Aviso que veio com o carrinho (ex.: cupom que saiu, 022; adicional removido, 023).
+@immutable
+class CartNotice {
+  const CartNotice({required this.code, required this.message});
+  final String code;
+  final String message;
+
+  factory CartNotice.fromJson(Json json) =>
+      CartNotice(code: json['code'] as String, message: json['message'] as String);
+}
+
+/// Carrinho da conta (`GET /me/cart`): o app só espelha a última resposta.
+@immutable
+class Cart {
+  const Cart({
+    required this.lines,
+    required this.count,
+    required this.deliveryType,
+    required this.summary,
+    this.notices = const [],
+    this.pendingPayment,
+  });
+
+  /// Cupom aplicado (022-A), o mesmo de `summary.coupon`.
+  AppliedCoupon? get coupon => summary.coupon;
+
+  /// Pix da conta ainda aguardando (015 US3): "Ver Pix" e "Fazer pedido" desativado.
+  final PendingPayment? pendingPayment;
+
+  final List<CartLine> lines;
+
+  /// Unidades no carrinho (o número da sacola).
+  final int count;
+  final DeliveryType deliveryType;
+  final PriceSummary summary;
+  final List<CartNotice> notices;
+
+  bool get isEmpty => lines.isEmpty;
+
+  /// Alguma linha ficou indisponível (o pedido não sai até ela sair).
+  bool get hasUnavailable => lines.any((l) => !l.isAvailable);
+
+  factory Cart.fromJson(Json json) => Cart(
+        lines: ((json['lines'] as List?) ?? const []).cast<Json>().map(CartLine.fromJson).toList(),
+        count: json['count'] as int? ?? 0,
+        deliveryType: DeliveryType.fromApi(json['deliveryType'] as String? ?? 'deliver'),
+        summary: PriceSummary.fromJson(json['summary'] as Json),
+        notices: ((json['notices'] as List?) ?? const []).cast<Json>().map(CartNotice.fromJson).toList(),
+        pendingPayment:
+            json['pendingPayment'] is Json ? PendingPayment.fromJson(json['pendingPayment'] as Json) : null,
+      );
+}
+
+/// Pix pendente da conta (015, `Cart.pendingPayment`).
+@immutable
+class PendingPayment {
+  const PendingPayment({required this.orderId, required this.expiresAt});
+  final String orderId;
+  final DateTime expiresAt;
+
+  factory PendingPayment.fromJson(Json json) => PendingPayment(
+        orderId: json['orderId'] as String,
+        expiresAt: DateTime.parse(json['expiresAt'] as String),
+      );
+}
+
+/// Situação da cobrança Pix (015). Desconhecida → [declined]: nunca parece paga.
+enum PixStatus {
+  awaiting('awaiting'),
+  paid('paid'),
+  declined('declined'),
+  expired('expired'),
+  cancelled('cancelled');
+
+  const PixStatus(this.apiValue);
+  final String apiValue;
+
+  bool get isFinal => this != awaiting;
+
+  static PixStatus fromApi(String? value) => values.firstWhere((s) => s.apiValue == value, orElse: () => declined);
+}
+
+/// Matriz do QR Code gerada pelo servidor (1 = módulo escuro).
+@immutable
+class QrMatrix {
+  const QrMatrix({required this.size, required this.rows});
+  final int size;
+  final List<String> rows;
+
+  bool isDark(int x, int y) => y < rows.length && x < rows[y].length && rows[y].codeUnitAt(x) == 0x31;
+
+  factory QrMatrix.fromJson(Json json) =>
+      QrMatrix(size: json['size'] as int, rows: (json['rows'] as List).cast<String>());
+}
+
+/// Cobrança Pix (015): valor, código copia e cola, QR do mesmo texto e prazo.
+@immutable
+class PixCharge {
+  const PixCharge({
+    required this.orderId,
+    required this.status,
+    required this.amount,
+    required this.code,
+    required this.qr,
+    required this.expiresAt,
+    required this.secondsLeft,
+    this.isDemo = true,
+  });
+
+  final String orderId;
+  final PixStatus status;
+  final double amount;
+  final String code;
+  final QrMatrix qr;
+  final DateTime expiresAt;
+
+  /// Calculado pelo servidor: a contagem da tela recomeça daqui a cada resposta.
+  final int secondsLeft;
+  final bool isDemo;
+
+  factory PixCharge.fromJson(Json json) => PixCharge(
+        orderId: json['orderId'] as String,
+        status: PixStatus.fromApi(json['status'] as String?),
+        amount: (json['amount'] as num).toDouble(),
+        code: json['code'] as String,
+        qr: QrMatrix.fromJson(json['qr'] as Json),
+        expiresAt: DateTime.parse(json['expiresAt'] as String),
+        secondsLeft: json['secondsLeft'] as int? ?? 0,
+        isDemo: json['isDemo'] as bool? ?? true,
+      );
+}
+
+/// Bandeira do cartão salvo.
+enum CardBrand {
+  visa('visa', 'Visa'),
+  mastercard('mastercard', 'Mastercard'),
+  elo('elo', 'Elo'),
+  other('other', 'Cartão');
+
+  const CardBrand(this.apiValue, this.label);
+  final String apiValue;
+  final String label;
+
+  static CardBrand fromApi(String? value) => values.firstWhere((b) => b.apiValue == value, orElse: () => other);
+}
+
+/// Cartão salvo (007 D-B): só bandeira, 4 últimos, nome e validade.
+@immutable
+class SavedCard {
+  const SavedCard({
+    required this.id,
+    required this.brand,
+    required this.last4,
+    required this.holderName,
+    required this.expiryMonth,
+    required this.expiryYear,
+  });
+
+  final String id;
+  final CardBrand brand;
+  final String last4;
+  final String holderName;
+  final int expiryMonth;
+  final int expiryYear;
+
+  /// "Visa •••• 4242"
+  String get label => '${brand.label} •••• $last4';
+
+  /// "12/30"
+  String get expiry => '${expiryMonth.toString().padLeft(2, '0')}/${(expiryYear % 100).toString().padLeft(2, '0')}';
+
+  factory SavedCard.fromJson(Json json) => SavedCard(
+        id: json['id'] as String,
+        brand: CardBrand.fromApi(json['brand'] as String?),
+        last4: json['last4'] as String,
+        holderName: json['holderName'] as String,
+        expiryMonth: json['expiryMonth'] as int,
+        expiryYear: json['expiryYear'] as int,
       );
 }
 

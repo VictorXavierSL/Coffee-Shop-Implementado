@@ -56,7 +56,17 @@ class _ButtonContent extends StatelessWidget {
       );
     }
     if (viewModel.isIconOnly) {
-      return Icon(viewModel.icon, size: spec.iconSize, color: spec.foreground);
+      final icon = Icon(viewModel.icon, size: spec.iconSize, color: spec.foreground);
+      if (viewModel.badgeCount <= 0) return icon;
+      final c = context.colors;
+      return Badge(
+        backgroundColor: c.primary,
+        label: Text(
+          viewModel.badgeCount > 99 ? '99+' : '${viewModel.badgeCount}',
+          style: AppTypography.tiny.copyWith(color: c.onPrimary, fontSize: 9),
+        ),
+        child: icon,
+      );
     }
     return Row(
       mainAxisSize: MainAxisSize.min,

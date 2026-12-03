@@ -62,4 +62,41 @@ void main() {
           throwsA(isA<ConfigException>().having((e) => e.message, 'msg', contains(env.keys.first))));
     }
   });
+
+  test('pagamento (007): padrões, faixa da espera e valores inválidos citam a variável', () {
+    final c = read({'DATABASE_PASSWORD': 'x'});
+    expect(c.paymentApprovalRate, 0.8);
+    expect(c.paymentSimulation, 'scenarios');
+    expect((c.paymentDelayMin, c.paymentDelayMax), (const Duration(seconds: 1), const Duration(seconds: 3)));
+    expect(c.paymentTimeout, const Duration(seconds: 15));
+    final zero = read({'DATABASE_PASSWORD': 'x', 'PAYMENT_DELAY_MS': '0'});
+    expect((zero.paymentDelayMin, zero.paymentDelayMax), (Duration.zero, Duration.zero));
+    for (final env in [
+      {'PAYMENT_APPROVAL_RATE': '1.5'},
+      {'PAYMENT_SIMULATION': 'sempre'},
+      {'PAYMENT_DELAY_MS': '3000-1000'},
+      {'PAYMENT_TIMEOUT_MS': '10'},
+    ]) {
+      expect(() => read({'DATABASE_PASSWORD': 'x', ...env}),
+          throwsA(isA<ConfigException>().having((e) => e.message, 'msg', contains(env.keys.first))));
+    }
+  });
+
+  test('variáveis do Pix (015): padrões, número só e faixas inválidas', () {
+    final c = read({'DATABASE_PASSWORD': 'x'});
+    expect(c.pixExpiry, const Duration(minutes: 10));
+    expect((c.pixSettleMin, c.pixSettleMax), (const Duration(seconds: 5), const Duration(seconds: 15)));
+    final fixed = read({'DATABASE_PASSWORD': 'x', 'PIX_SETTLE_SECONDS': '8', 'PIX_EXPIRY_SECONDS': '30'});
+    expect((fixed.pixSettleMin, fixed.pixSettleMax), (const Duration(seconds: 8), const Duration(seconds: 8)));
+    expect(fixed.pixExpiry, const Duration(seconds: 30));
+    for (final env in [
+      {'PIX_EXPIRY_SECONDS': '0'},
+      {'PIX_EXPIRY_SECONDS': '7200'},
+      {'PIX_SETTLE_SECONDS': '15-5'},
+      {'PIX_SETTLE_SECONDS': 'logo'},
+    ]) {
+      expect(() => read({'DATABASE_PASSWORD': 'x', ...env}),
+          throwsA(isA<ConfigException>().having((e) => e.message, 'msg', contains(env.keys.first))));
+    }
+  });
 }

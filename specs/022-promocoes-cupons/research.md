@@ -19,7 +19,7 @@ A 022 é dividida em partes (ONDAS.md, regra 4). Este plano cobre a **parte A**;
 | FR-013a criar e editar pelo ADM (025) | — | **7** |
 | Edge case conta excluída apaga os cupons (021-B) | — | **6** (já coberto pelo `ON DELETE CASCADE` desta migração) |
 
-## R2. "Adicionar cupom" na tela do pedido (decisão deste plano, a confirmar pelo dono)
+## R2. "Adicionar cupom" na tela do pedido (confirmado pelo dono, 2026-12-03)
 
 - **Decision**: "Adicionar cupom" abre uma folha inferior com o campo de código e, abaixo, "Seus
   cupons": a lista dos cupons **disponíveis** da conta (`GET /me/coupons`), cada um com a regra, a

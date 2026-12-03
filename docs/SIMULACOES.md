@@ -209,7 +209,139 @@ As últimas 5 buscas ficam **só no aparelho** (cofre do sistema pelo `flutter_s
 `coffee.search_history`; na web e com o simulador, em memória) e são apagadas no logout. Nunca vão
 ao servidor.
 
+## Pagamento (007)
+
+O servidor não fala com banco nenhum: ele usa o **banco simulado** `SimulatedPaymentGateway`
+(`server/lib/src/payments/payment_gateway.dart`). Nada é cobrado de verdade e o código de
+segurança (CVV) nunca é gravado nem registrado em log.
+
+### Cenários por produto
+
+A decisão é pura (`PaymentScenario.decide`, `server/lib/src/payments/payment_scenario.dart`),
+pela marca `products.payment_scenario` dos cafés do carrinho, nesta ordem:
+
+| Ordem | Se o carrinho tem… | Resultado | Produtos do seed |
+|---|---|---|---|
+| 1 | algum "sempre recusa" | **recusado** ("Pagamento recusado pelo banco. Tente outra forma de pagamento.") | Mocha Fusi |
+| 2 | algum "sempre estorna" | aprovado pelo banco e **estornado** (o pedido não pôde ser confirmado) | Caffe Panna |
+| 3 | só "sempre aprova" | **aprovado** | Caffe Mocha, Americano |
+| 4 | qualquer café comum | **sorteio**: aprova com chance `PAYMENT_APPROVAL_RATE` (padrão `0.8`) | os demais |
+
+O simulador em memória dos testes (`MockCart`) usa as mesmas marcas, mas o sorteio dos comuns
+aprova sempre (`approvalRate = 1.0`), para os testes não variarem.
+
+### Tempo e estorno
+
+- O banco responde depois de uma espera sorteada em `PAYMENT_DELAY_MS` (padrão `1000-3000`; um
+  número só fixa a espera; `0` nos testes).
+- Tempo limite `PAYMENT_TIMEOUT_MS` (padrão `15000`): sem resposta, o servidor pede o estorno e o
+  pedido fica `not_paid` com "O banco não respondeu a tempo. O valor foi estornado."
+- O app espera até **20 s** só no envio com cartão e, se estourar, repete o envio uma vez com a
+  **mesma chave** (devolve o pedido no estado atual).
+- Todo estorno fica registrado na tabela `refunds` (`confirmation_failed` ou `timeout`).
+
+### Variáveis
+
+| Variável | Padrão | Para quê |
+|---|---|---|
+| `PAYMENT_SIMULATION` | `scenarios` | `random` ignora as marcas e sorteia tudo |
+| `PAYMENT_APPROVAL_RATE` | `0.8` | chance de aprovar um café comum (0 a 1) |
+| `PAYMENT_DELAY_MS` | `1000-3000` | espera do banco (faixa ou número, 0 a 10000) |
+| `PAYMENT_TIMEOUT_MS` | `15000` | tempo limite do banco (1000 a 60000) |
+
+### Cartão de demonstração
+
+A Ana tem o **Visa final 4242** ("ANA SOUZA", validade 12/30). Qualquer código de 3 ou 4 dígitos
+serve.
+
+### Cadastro de cartão (011-A)
+
+"Adicionar cartão" no pagamento cadastra um cartão **só de demonstração**: o servidor confere o
+formato (13 a 19 dígitos, dígito verificador de Luhn, validade não vencida, código de 3 ou 4
+dígitos), **sem confirmar com banco nenhum**, e grava só bandeira, 4 últimos, nome e validade. O
+número completo e o código nunca são gravados nem registrados (`SimulatedCardVault`). Até 5 por
+conta; o mesmo cartão (bandeira, 4 últimos e validade) não entra duas vezes.
+
+Números de teste (qualquer nome, validade futura e código):
+
+| Número | Bandeira |
+|---|---|
+| `4242 4242 4242 4242` | Visa |
+| `5555 5555 5555 4444` | Mastercard |
+| `6362 9700 0045 7013` | Elo |
+| `3782 822463 10005` | Cartão (outra) |
+| `4242 4242 4242 4241` | recusado (Luhn) |
+
+Prefixos Elo reconhecidos (lista curta, só para a demonstração; `CardBrand` no servidor e
+`CardFormat` no app): `636368`, `636297`, `504175`, `438935`, `451416`, `457631`, `457632` e as
+faixas `506699`–`506778`, `509000`–`509999`, `650031`–`650033`. Fora deles: Visa começa com 4,
+Mastercard com 51 a 55 ou 2221 a 2720.
+
+**Como trocar por um cofre real**: implemente `CardVault` (`server/lib/src/payments/card_vault.dart`)
+com a tokenização do adquirente e guarde o token devolvido junto do cartão mascarado; em produção o
+número deve ir do app direto ao adquirente (o servidor nunca o vê).
+
+### Como trocar por um banco real
+
+Escreva uma classe que implemente `PaymentGateway` (`charge` e `refund`) e passe-a ao
+`AppContext` (`paymentGateway:` em `createContext`). As rotas não mudam. Depois, apague as marcas
+`payment_scenario` dos produtos (ou ignore-as com `PAYMENT_SIMULATION=random`).
+
+## Pix (015)
+
+O Pix também é **simulado**: nenhum valor é cobrado e o código não pode ser pago em banco
+nenhum.
+
+- **Código "copia e cola"**: BR Code (EMV) montado por `BrCode.build`
+  (`server/lib/src/payments/br_code.dart`), com o recebedor "COFFEE SHOP DEMONSTRACAO",
+  Palmas, o valor do pedido, um identificador novo a cada cobrança e o CRC16. A **chave** é
+  `pix@coffeeshop.invalid`: o domínio `.invalid` é reservado (RFC 2606) e nunca existe, então
+  nenhum banco aceita o código. A tela mostra a etiqueta "Demonstração".
+- **QR Code**: gerado no servidor pelo pacote `qr` **do mesmo texto** do código (o app só
+  desenha a matriz). No simulador em memória dos testes, a matriz é só de forma (não é legível).
+- **Resposta do banco**: sorteada na criação, pelos mesmos cenários do pagamento (Caffe Mocha e
+  Americano pagam, Mocha Fusi é negado, Caffe Panna é estornado, os demais pagam com
+  `PAYMENT_APPROVAL_RATE`), e aplicada entre 5 e 15 s depois (`PIX_SETTLE_SECONDS`) pelo
+  `PixSettler`, uma tarefa do servidor que roda a cada segundo. A consulta (`GET`) só lê.
+- **Prazo**: 10 minutos (`PIX_EXPIRY_SECONDS`). Vencido, o Pix fica "expirado" e o resultado
+  oferece "Gerar novo Pix" (código e prazo novos, mesmo pedido) ou "Voltar ao carrinho".
+- **Atalho "Simular pagamento agora"** (`POST /demo/orders/{id}/pix/settle`, só com
+  `DEMO_MODE=true`): o banco responde já, com o resultado sorteado. Com o modo desligado, o botão
+  some da tela.
+
+| Variável | Padrão | Para quê |
+|---|---|---|
+| `PIX_EXPIRY_SECONDS` | `600` | prazo do Pix (1 a 3600 s); use `30` para ver a expiração |
+| `PIX_SETTLE_SECONDS` | `5-15` | quando o banco simulado responde (faixa ou número, 0 a 600 s) |
+
+### Como trocar por um Pix real
+
+Implemente `PixGateway` (`server/lib/src/payments/pix_gateway.dart`) com o provedor escolhido:
+o código e o QR vêm dele, e o aviso de pagamento chega por webhook (troque o `PixSettler` pela
+rota do webhook, que aplica o mesmo `PixService.settle`). Passe a classe ao `AppContext`
+(`pixGateway:`) e desligue o atalho com `DEMO_MODE=false`. As rotas e o app não mudam.
+
+## Cupons (022-A)
+
+Cupons de demonstração, um por caso (seed do servidor e simulador do `core`), com datas relativas
+ao momento do seed:
+
+| Código | Regra | Caso |
+|---|---|---|
+| `CAFE10` | 10% nos produtos, em pedidos a partir de R$ 20,00 | percentual com mínimo |
+| `MENOS5` | R$ 5,00 de desconto nos produtos | valor fixo |
+| `LEVE2` | 50% no Caffe Mocha e no Flat White (promoção "Leve 2, pague 1", banner) | cafés específicos |
+| `VENCIDO` | 15%, terminou ontem | expirado |
+| `EMBREVE` | 15%, começa daqui a 7 dias | ainda não começou |
+| `BEMVINDO10` | 10% no primeiro pedido, 30 dias, só da conta | boas-vindas (Bia, Caio, Davi e toda conta nova) |
+
+Promoções ativas: "Leve 2, pague 1" (`LEVE2`, banner) e "10% para o seu café" (`CAFE10`). Toda
+conta nova recebe o `BEMVINDO10` (30 dias, só para o primeiro pedido pago).
+
+**Como trocar por cupons reais**: os cupons são dados (tabelas `coupons`, `coupon_products` e
+`promotions`, migração `010_coupons`); basta apagá-los do seed e cadastrar os reais (o cadastro
+pelo ADM chega na 025, onda 7).
+
 ## Outras simulações
 
-As demais simulações (pagamento, Pix, mapa com plano B…) entram aqui nas ondas em que forem
-implementadas.
+As demais simulações (mapa com plano B…) entram aqui nas ondas em que forem implementadas.

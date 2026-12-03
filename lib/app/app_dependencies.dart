@@ -18,18 +18,24 @@ class AppDependencies {
 
   static final AppDependencies instance = AppDependencies._();
 
+  /// Simulador em memória: `--dart-define=USE_MOCK_API=true` ou, nos testes de fluxo da tela
+  /// inteira, ligado antes do primeiro uso.
+  @visibleForTesting
+  static bool simulate = ApiConfig.useMock;
+
   final ThemeController themeController = ThemeController();
   final SessionStore sessionStore = InMemorySessionStore();
-  final CartStore cartStore = CartStore();
+  /// Carrinho da conta (007 D-A): espelho do servidor.
+  late final CartStore cartStore = CartStore(repository: cartRepository);
 
   /// Conta lembrada (005 R1): cookie `HttpOnly` na web, Keystore/Keychain no celular. Com o
   /// simulador, em memória.
-  late final RememberVault rememberVault = ApiConfig.useMock
+  late final RememberVault rememberVault = simulate
       ? MemoryRememberVault()
       : (kIsWeb ? const CookieVault() : SecureStorageVault());
 
   late final ApiClient apiClient = AuthorizedApiClient(
-    inner: ApiConfig.useMock ? MockApiClient(demoMode: true) : HttpApiClient(ApiConfig.baseUrl),
+    inner: simulate ? MockApiClient(demoMode: true) : HttpApiClient(ApiConfig.baseUrl),
     sessionStore: sessionStore,
   );
 
@@ -46,19 +52,22 @@ class AppDependencies {
   /// Histórico de buscas do aparelho (031 R6): cofre do sistema no celular, memória na web e no
   /// simulador.
   late final SearchHistoryStore searchHistory =
-      (kIsWeb || ApiConfig.useMock) ? MemorySearchHistory() : SecureSearchHistory();
+      (kIsWeb || simulate) ? MemorySearchHistory() : SecureSearchHistory();
 
   /// Sorteio do popup da indicação do dia (006 R7), uma vez por abertura do app.
   final RecommendationLottery recommendationLottery = RecommendationLottery();
 
   late final OrderRepository orderRepository = OrderRepository(api: apiClient);
+  late final CartRepository cartRepository = CartRepository(api: apiClient);
+  late final CardRepository cardRepository = CardRepository(api: apiClient);
+  late final CouponRepository couponRepository = CouponRepository(api: apiClient);
   late final HealthRepository healthRepository = HealthRepository(api: apiClient);
 
   /// Endereço base das fotos (`/v1/avatars/...` vem relativo do servidor).
   String? absoluteUrl(String? path) {
     if (path == null) return null;
     if (path.startsWith('http')) return path;
-    if (ApiConfig.useMock) return null;
+    if (simulate) return null;
     final base = Uri.parse(ApiConfig.baseUrl);
     return base.replace(path: path).toString();
   }

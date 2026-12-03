@@ -2,6 +2,7 @@ import 'package:design_system/design_system.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app/app_dependencies.dart';
+import '../../app/app_navigator.dart';
 import '../catalog/catalog_factory.dart';
 import '../favorites/favorites_factory.dart';
 import 'home_coordinator.dart';
@@ -25,6 +26,7 @@ abstract final class HomeFactory {
       favoritesStore: deps.favoritesStore,
       themeController: deps.themeController,
       lottery: deps.recommendationLottery,
+      menuRequests: AppNavigator.menuRequests,
     );
     void backHome() => viewModel.selectTab(CoffeeTab.home);
     return HomeView(

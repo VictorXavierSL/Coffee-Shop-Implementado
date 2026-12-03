@@ -39,9 +39,50 @@ void main() {
         'total': 19.90,
       };
 
-  test('contrato carrega na versão 1.2.0 com as 36 operações (13 da 1.0.0 + 16 da onda 2 + 7 da onda 3)', () {
-    expect(contract.version, '1.2.0');
-    expect(contract.operations, hasLength(36));
+  test('contrato carrega na versão 1.3.0 com as 52 operações (13 da 1.0.0 + 16 da onda 2 + 7 da onda 3 + 5 da 007 + 4 da 015 + 1 da 023 + 1 da 011-A + 5 da 022-A)', () {
+    expect(contract.version, '1.3.0');
+    expect(contract.operations, hasLength(52));
+  });
+
+  group('onda 4 (1.3.0, 007)', () {
+    Map<String, Object?> cart() => {
+          'lines': [
+            {
+              'lineId': 'cl_1',
+              'productId': 'p_caffe_mocha',
+              'name': 'Caffe Mocha',
+              'imageUrl': null,
+              'size': 'M',
+              'quantity': 2,
+              'unitPrice': 14.90,
+              'lineTotal': 29.80,
+              'isAvailable': true,
+            },
+          ],
+          'count': 2,
+          'deliveryType': 'deliver',
+          'summary': summary(),
+          'notices': <Object?>[],
+        };
+
+    test('carrinho conforme passa; linha sem lineId é acusada', () {
+      expect(validator.validate(method: 'GET', path: '/me/cart', status: 200, body: cart()), isEmpty);
+      final broken = cart();
+      ((broken['lines'] as List).first as Map).remove('lineId');
+      expect(validator.validate(method: 'PATCH', path: '/me/cart/items/cl_1', status: 200, body: broken),
+          [contains('lines[0].lineId · esperado campo obrigatório')]);
+    });
+
+    test('cartão salvo com o número inteiro no last4 é acusado', () {
+      final body = {
+        'items': [
+          {'id': 'card_1', 'brand': 'visa', 'last4': '4242424242424242', 'holderName': 'ANA', 'expiryMonth': 12, 'expiryYear': 2030},
+        ],
+        'limit': 5,
+      };
+      expect(validator.validate(method: 'GET', path: '/me/cards', status: 200, body: body),
+          [contains('items[0].last4 · esperado padrão')]);
+    });
   });
 
   group('onda 3 (1.2.0)', () {
@@ -89,7 +130,7 @@ void main() {
 
   test('rotas simuladas têm x-simulated e "Simulado" no resumo', () {
     final demo = contract.operations.where((o) => o.pathTemplate.startsWith('/demo/'));
-    expect(demo, hasLength(4));
+    expect(demo, hasLength(5));
     for (final op in demo) {
       expect(op.isSimulated, isTrue, reason: op.label);
       expect(op.raw['summary'].toString(), startsWith('Simulado'), reason: op.label);
