@@ -8,6 +8,8 @@
 
 **Onda**: 7 (ADM) — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04 não mostra estas telas: usar os tokens e componentes do DS no mesmo estilo — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Listagem de usuários: local para prestar suporte às contas, como
 recuperar senhas, suspender conta (anexado um motivo que exibe para o usuário) e reativar conta;
 também para definir contas como conta ADM para acessar o módulo de ADM. Tela de editar

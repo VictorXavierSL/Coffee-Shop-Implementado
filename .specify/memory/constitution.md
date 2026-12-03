@@ -1,6 +1,24 @@
 <!--
 Sync Impact Report
-- Version change: 1.7.0 → 1.7.1 (PATCH, 2026-12-02: o Postgres roda localmente (instalado ou
+- Version change: 2.0.0 → 2.1.0 (MINOR, 2026-12-02: duas exceções no princípio X para a 005: o
+  pacote **`image_picker`** (foto de perfil da galeria ou da câmera, decisão do dono de 2026-11-27,
+  FR-014) e o **`flutter_secure_storage`** (lembrete da conta lembrada no cofre do celular nativo,
+  decisão do dono no `/speckit-plan` da 005: "cookie protegido" na web). Aprovado pelo dono;
+  spec afetada: 005.)
+- Anterior: 1.7.1 → 2.0.0 (MAJOR, 2026-12-02: o princípio III é redefinido. ~~Fiel ao Figma~~ →
+  **Fiel à Prévia 04**: a prévia `/visual-nao-implementado-04` é o padrão do visual, das animações
+  e dos sons de todas as ondas, convertida no Design System do git (`packages/design_system`), que
+  é a fonte da verdade do código. A prévia decide como fica; as specs decidem o que acontece; onde a
+  prévia está desatualizada, vale a spec. O Figma fica só como referência histórica. Tokens de cena
+  (`context.sceneColors`) entram ao lado de `context.colors`. Aprovado pelo dono do repositório;
+  afeta todas as specs 003–030 (linha "Padrão visual") e `specs/ONDAS.md` regra 8.)
+- Princípio modificado: III. Design System Guiado por Tokens e Fiel ao Figma → III. Design System
+  Guiado por Tokens e Fiel à Prévia 04. Seções adicionadas ou removidas: nenhuma.
+- Templates: nenhuma alteração (o plan-template lê esta constitution em tempo de execução).
+- Acompanhamento: README, `docs/DESIGN_SYSTEM.md`, `docs/ASSETS.md` e cada spec recebem a
+  referência à prévia 04; levar o DS para o repositório `Designer-Systen-model-viwer-Aulas-Mobile-2`
+  fica como demanda da linha do tempo (ponto 51).
+- Anterior: 1.7.0 → 1.7.1 (PATCH, 2026-12-02: o Postgres roda localmente (instalado ou
   portátil, sem administrador) e o Docker Compose passa a ser só sugestão no README; exceção no
   princípio X para o pacote oficial `http` do Dart no app (HttpApiClient em Android, iOS e web).
   Aprovado pelo dono do repositório no `/speckit-plan` da 001; specs afetadas: 001 e 002.)
@@ -92,13 +110,24 @@ Telas de estado (carregando, erro, vazio, sem conexão, sucesso/falha de pagamen
 componentes reutilizáveis do Design System, acionados pela ViewModel, e não lógica espalhada
 nas Views.
 
-### III. Design System Guiado por Tokens e Fiel ao Figma
+### III. Design System Guiado por Tokens e Fiel à Prévia 04
 
-- Componentes MUST NOT usar cor hexadecimal: leem papéis por `context.colors.<papel>` e
-  tipografia por `AppTypography`.
+- A prévia **`/visual-nao-implementado-04`** (`.claude/skills/visual-nao-implementado-04/index.html`)
+  é o padrão do **visual, das animações e dos sons** de todas as ondas. Ela é convertida no Design
+  System que mora **no git** (`packages/design_system`), e esse DS é a fonte da verdade do código.
+- A prévia decide **como fica** (cores, desenho, movimento, som); as specs decidem **o que
+  acontece** (regras, textos, dados). Onde a prévia ficou desatualizada em relação a uma spec
+  (ex.: "Dinheiro" no pagamento), MUST valer a spec.
+- Telas que a prévia não mostra MUST usar os mesmos tokens e componentes do DS.
+- Componentes e primitivas MUST NOT usar cor hexadecimal nem `AppColors` direto: leem papéis por
+  `context.colors.<papel>`, cores fixas das cenas por `context.sceneColors.<papel>` e tipografia
+  por `AppTypography`.
 - Espaçamentos (4/8/12/16/24/32/48) e raios (6/8/12/16/24) MUST vir dos tokens.
-- O Figma *Coffee Shop Mobile App Design* é a fonte da verdade do tema claro; o tema escuro é
-  extensão do projeto, e todo componente MUST funcionar nos dois temas.
+- Animações MUST seguir o desenho e os `@keyframes` da prévia, com as linhas do tempo de marcos
+  da 012 (FR-014). Os sons seguem a mesa de sons da prévia e entram na onda 8 (012).
+- Todo componente MUST funcionar nos temas claro e escuro.
+- O Figma *Coffee Shop Mobile App Design* fica só como **referência histórica**; uma nova versão
+  visual MUST ser uma nova prévia (`-05`), aprovada pelo dono, e depois convertida no DS.
 
 ### IV. Componentes = ViewModel + Factory + Component
 
@@ -217,6 +246,10 @@ reais de mapa e de CEP):
   as entregas) e um para **abrir o app de navegação** do celular, justificados no plano.
   **Exceção (emenda 1.7.1):** o app MAY usar o pacote oficial **`http`** do Dart (licença BSD)
   no `HttpApiClient`, para falar com o servidor em Android, iOS e web.
+  **Exceção (emenda 2.1.0):** o app MAY usar o pacote **`image_picker`** (foto de perfil da
+  galeria ou da câmera, spec 005) e o **`flutter_secure_storage`** (guardar o lembrete da conta
+  lembrada no cofre do sistema, só no celular nativo; na web vale o cookie `HttpOnly`), ambos
+  gratuitos e de licença livre, justificados no plano da 005.
   No servidor, apenas o necessário para HTTP (shelf), Postgres, hash de senha, a consulta aos
   serviços gratuitos de mapa e de CEP e a geração dos arquivos de comprovante e nota (PDF e
   XML, emenda 1.4.0), com justificativa no plano.
@@ -282,4 +315,4 @@ reais de mapa e de CEP):
 - **Revisão de conformidade:** todo plano (`/speckit-plan`) e toda análise (`/speckit-analyze`)
   MUST verificar esta constitution.
 
-**Version**: 1.7.1 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-12-02
+**Version**: 2.1.0 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-12-02

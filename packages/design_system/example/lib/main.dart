@@ -61,6 +61,8 @@ final entries = <CatalogEntry>[
       Icons.notifications_none_rounded, (_) => const FeedbackPage()),
   CatalogEntry('Telas de estado', 'Animações · erro · fora do ar · sem internet · pagamento',
       Icons.coffee_rounded, (_) => const StateScreensPage()),
+  CatalogEntry('Conta', 'Avatar · Regras da senha · Google/Apple · Código · Rodapé de estudo',
+      Icons.person_outline_rounded, (_) => const AccountPage()),
 ];
 
 class CatalogHome extends StatelessWidget {

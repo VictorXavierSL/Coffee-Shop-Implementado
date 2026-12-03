@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import '../models/models.dart';
+import 'mock_accounts.dart';
 
 /// "Banco de dados" em memória do simulador ([MockApiClient]), usado **só nos testes**.
 ///
@@ -23,6 +24,12 @@ class MockDatabase {
   static const demoEmail = 'ana@coffee.dev';
   static const demoUsername = 'ana';
   static const demoPassword = '123456';
+  static const googleEmail = 'bia.google@coffee.dev';
+  static const appleEmail = 'caio.apple@coffee.dev';
+  static const noAddressEmail = 'davi@coffee.dev';
+
+  /// Rotas e estado da onda 2 (contas, termos, endereço).
+  late final MockAccounts accounts = MockAccounts(this);
 
   /// Taxa de entrega em centavos: cheia R$ 7,00, cobrada R$ 5,00.
   static const deliveryFeeOriginalCents = 700;
@@ -70,22 +77,33 @@ class MockDatabase {
 
   /// Volta tudo ao seed (o `POST /demo/reset` usa isto).
   void reset() {
+    // Contas do seed (005, 021-A, 014-A), as mesmas do servidor: Ana por senha; Bia (Google) e
+    // Caio (Apple) sem senha; Davi sem endereço.
+    Json user(String id, String name, String email, String username, String provider, bool password,
+            String since, String? line) =>
+        {
+          'id': id,
+          'name': name,
+          'email': email,
+          'username': username,
+          'role': UserRole.cliente.apiValue,
+          'passwordHash': password ? testHash(demoPassword) : null,
+          'avatarUrl': null,
+          'memberSince': since,
+          'address': line == null ? null : {'title': 'Casa', 'line': line},
+          'provider': provider,
+          'emailConfirmed': true,
+        };
     users = [
-      {
-        'id': 'u_1',
-        'name': 'Ana Souza',
-        'email': demoEmail,
-        'username': demoUsername,
-        'role': UserRole.cliente.apiValue,
-        'passwordHash': testHash(demoPassword),
-        'avatarUrl': null,
-        'memberSince': '2026-03-14T10:00:00Z',
-        'address': {
-          'title': 'Casa',
-          'line': 'Quadra 104 Norte, Alameda 5, Lote 10, Plano Diretor Norte, Palmas-TO',
-        },
-      },
+      user('u_1', 'Ana Souza', demoEmail, demoUsername, 'password', true, '2026-03-14T10:00:00Z',
+          'Quadra 104 Norte, Alameda 5, Lote 10, Plano Diretor Norte, Palmas-TO'),
+      user('u_bia', 'Bia Google', googleEmail, 'bia', 'google', false, '2026-06-01T10:00:00Z',
+          'Quadra 12, Rua 1, Lote 5, Centro (Taquaralto), Palmas-TO'),
+      user('u_caio', 'Caio Apple', appleEmail, 'caio', 'apple', false, '2026-07-01T10:00:00Z',
+          'ACSU SO 20, Avenida NS 1, Lote 3, Plano Diretor Sul, Palmas-TO'),
+      user('u_davi', 'Davi Sem Endereço', noAddressEmail, 'davi', 'password', true, '2026-11-01T10:00:00Z', null),
     ];
+    accounts.reset();
     products = _seedProducts();
     _orders = {};
     _sessions = {};
@@ -126,8 +144,12 @@ class MockDatabase {
       'avatarUrl': u['avatarUrl'],
       'memberSince': u['memberSince'],
       'address': u['address'],
+      ...accounts.userExtras(id),
     };
   }
+
+  /// Troca de senha (005 R7): encerra todas as sessões da conta.
+  void revokeAllSessions(String userId) => _sessions.removeWhere((_, s) => s.userId == userId);
 
   // ------------------------------------------------------------- sessões
 

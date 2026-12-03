@@ -36,7 +36,24 @@ abstract final class InterScreenEnvironment {
     Duration(seconds: 15)
   ];
 
+  /// Sessão expirada no meio do uso (005 US5): abre a tela de senha **por cima** e devolve `true`
+  /// quando a pessoa entrou de novo (a ação é repetida e a tela de baixo recarrega). `null` ou
+  /// `false` → login completo. O app liga em `lib/app/session_expired.dart`.
+  static Future<bool> Function()? reauthenticate;
+
+  /// Termos novos (021-A US2): abre a tela de aceite por cima e devolve `true` depois do aceite.
+  static Future<bool> Function()? acceptTerms;
+
+  static Future<bool>? _inFlight;
+
+  /// Uma tela por cima por vez: várias chamadas com `401` ao mesmo tempo esperam a mesma.
+  static Future<bool> _once(Future<bool> Function() hook) =>
+      _inFlight ??= hook().whenComplete(() => _inFlight = null);
+
   static void reset() {
+    reauthenticate = null;
+    acceptTerms = null;
+    _inFlight = null;
     probe = () async {};
     random = Random();
     onlineEvents = () => NetworkStatus.onOnline;
@@ -163,12 +180,35 @@ mixin InterScreenController on ChangeNotifier, SafeChangeNotifier {
             spec.kind == InterScreenKind.serverDown);
     if (spec.kind == InterScreenKind.sessionExpired) {
       if (_current != null && _current!.priority > spec.priority) return null;
-      onInterScreenAction(InterScreenAction.goLogin);
+      final hook = spec.code == 'terms_acceptance_required'
+          ? InterScreenEnvironment.acceptTerms
+          : InterScreenEnvironment.reauthenticate;
+      if (hook == null) {
+        onInterScreenAction(InterScreenAction.goLogin);
+      } else {
+        _resumeAfter(hook, action, isRead: isRead);
+      }
       return null;
     }
     if (!goesFullScreen) return e;
     _present(spec, action, isRead: isRead);
     return null;
+  }
+
+  /// Tela por cima (senha ou aceite); ao voltar com `true`, repete a ação.
+  void _resumeAfter(Future<bool> Function() hook, Future<void> Function() action, {required bool isRead}) {
+    InterScreenEnvironment._once(hook).then((ok) async {
+      if (isDisposed) return;
+      if (!ok) {
+        onInterScreenAction(InterScreenAction.goLogin);
+        return;
+      }
+      try {
+        await action();
+      } on ApiException catch (e) {
+        if (!isDisposed) _handle(e, action, isRead: isRead);
+      }
+    });
   }
 
   void _present(InterScreenSpec spec, Future<void> Function() action,

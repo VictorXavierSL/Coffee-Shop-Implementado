@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../models/models.dart';
 import 'api_client.dart';
+import 'browser_client_stub.dart' if (dart.library.js_interop) 'browser_client_web.dart';
 import 'network_status.dart';
 
 /// [ApiClient] que fala com o servidor de demonstração por HTTP (spec 002).
@@ -19,7 +20,7 @@ import 'network_status.dart';
 class HttpApiClient implements ApiClient {
   HttpApiClient(String baseUrl, {http.Client? client, this.timeout = const Duration(seconds: 10)})
       : baseUrl = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl,
-        _client = client ?? http.Client();
+        _client = client ?? createPlatformClient();
 
   final String baseUrl;
   final Duration timeout;
@@ -34,7 +35,11 @@ class HttpApiClient implements ApiClient {
   Future<ApiResponse> send(ApiRequest request) async {
     final message = http.Request(request.method.name.toUpperCase(), uriFor(request))
       ..headers.addAll({'accept': 'application/json', ...request.headers});
-    if (request.body != null) {
+    if (request.bytes != null) {
+      // Corpo binário (foto de perfil): o Content-Type vem dos cabeçalhos da requisição.
+      message.bodyBytes = request.bytes!;
+      message.headers['content-type'] = request.headers['Content-Type'] ?? request.headers['content-type'] ?? 'application/octet-stream';
+    } else if (request.body != null) {
       message.headers['content-type'] = 'application/json';
       message.body = jsonEncode(request.body);
     }
@@ -49,8 +54,9 @@ class HttpApiClient implements ApiClient {
       throw classifyNetworkFailure('${e.message} $e');
     }
 
+    final isJson = (response.headers['content-type'] ?? 'application/json').contains('json');
     Json? body;
-    if (response.bodyBytes.isNotEmpty) {
+    if (response.bodyBytes.isNotEmpty && isJson) {
       try {
         final decoded = jsonDecode(utf8.decode(response.bodyBytes));
         if (decoded is Map<String, dynamic>) body = decoded;
@@ -62,6 +68,7 @@ class HttpApiClient implements ApiClient {
       response.statusCode,
       body,
       {for (final e in response.headers.entries) e.key.toLowerCase(): e.value},
+      isJson ? null : response.bodyBytes,
     );
   }
 

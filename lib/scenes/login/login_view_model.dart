@@ -9,45 +9,44 @@ import '../../app/safe_change_notifier.dart';
 import 'login_coordinator.dart';
 import 'login_server.dart';
 
-/// Estado e ações da cena de login.
+/// Estado e ações da cena de login (005 US1, US3, US6).
 ///
-/// Tudo o que acontece na View chega aqui. A ViewModel valida, chama o
-/// Server (troca de dados) e pede ao Coordinator a próxima tela. Loading "Entrando…" e os
-/// erros pelo catálogo da 004: senha errada, bloqueio e validação ficam no formulário.
-class LoginViewModel extends ChangeNotifier
-    with SafeChangeNotifier, InterScreenController {
-  LoginViewModel(
-      {required LoginServer server, required LoginCoordinator coordinator})
+/// E-mail **ou** usuário + senha, Google e Apple (simulados), "Esqueci minha senha", "Criar conta"
+/// e o rodapé com Termos, Privacidade e Créditos (021-A). Loading "Entrando…"; senha errada,
+/// bloqueio e validação ficam no formulário (catálogo da 004).
+class LoginViewModel extends ChangeNotifier with SafeChangeNotifier, InterScreenController {
+  LoginViewModel({required LoginServer server, required LoginCoordinator coordinator, String initialIdentifier = ''})
       : _server = server,
-        _coordinator = coordinator;
+        _coordinator = coordinator,
+        _identifier = initialIdentifier;
 
   final LoginServer _server;
   final LoginCoordinator _coordinator;
 
-  String _email = '';
+  String _identifier;
   String _password = '';
-  String? _emailError;
+  String? _identifierError;
   String? _passwordError;
   String? _formError;
   bool _isLoading = false;
+  AuthProvider? _providerLoading;
 
-  String get email => _email;
+  String get identifier => _identifier;
   String get password => _password;
-  String? get emailError => _emailError;
+  String? get identifierError => _identifierError;
   String? get passwordError => _passwordError;
   String? get formError => _formError;
-  bool get isLoading => _isLoading;
-  bool get canSubmit =>
-      _email.isNotEmpty && _password.isNotEmpty && !_isLoading;
+  bool get isLoading => _isLoading || _providerLoading != null;
+  bool get canSubmit => _identifier.isNotEmpty && _password.isNotEmpty && !isLoading;
 
-  final String demoHint =
-      'Conta de demonstração: ${MockDatabase.demoEmail} · senha ${MockDatabase.demoPassword}';
+  final String demoHint = 'Conta de demonstração: ${MockDatabase.demoEmail} ou ${MockDatabase.demoUsername} · '
+      'senha ${MockDatabase.demoPassword}. Google e Apple entram nas contas Bia e Caio.';
 
   // --------------------------------------------------------------- eventos
 
-  void onEmailChanged(String value) {
-    _email = value.trim();
-    _emailError = null;
+  void onIdentifierChanged(String value) {
+    _identifier = value.trim();
+    _identifierError = null;
     _formError = null;
     notifyListeners();
   }
@@ -60,42 +59,66 @@ class LoginViewModel extends ChangeNotifier
   }
 
   Future<void> submit() async {
-    if (_isLoading) return;
-    _emailError = Validators.email(_email);
+    if (isLoading) return;
+    _identifierError = Validators.identifier(_identifier);
     _passwordError = Validators.password(_password);
-    if (_emailError != null || _passwordError != null) {
+    if (_identifierError != null || _passwordError != null) {
       notifyListeners();
       return;
     }
-
     _isLoading = true;
     _formError = null;
     notifyListeners();
     final error = await runBlocking(
       InterScreenTexts.login,
-      () => _server.login(email: _email, password: _password),
-      (_) => afterRecovery(_coordinator.goToHome),
+      () => _server.login(identifier: _identifier, password: _password),
+      (User user) => afterRecovery(() => _coordinator.signedIn(user)),
       isRead: false,
     );
     _isLoading = false;
-    if (error != null) {
-      // Senha errada, conta bloqueada (com os minutos) ou validação: no formulário.
-      _formError = ErrorCatalog.resolve(error).title;
-    }
+    if (error != null) _formError = ErrorCatalog.resolve(error).title;
     notifyListeners();
   }
 
+  Future<void> continueWith(AuthProvider provider) async {
+    if (isLoading) return;
+    if (!await _coordinator.authorize(provider)) return;
+    _providerLoading = provider;
+    _formError = null;
+    notifyListeners();
+    final error = await runBlocking(
+      InterScreenTexts.login,
+      () => _server.external(provider),
+      (User user) => afterRecovery(() => _coordinator.signedIn(user)),
+      isRead: false,
+    );
+    _providerLoading = null;
+    if (error != null) _formError = ErrorCatalog.resolve(error).title;
+    notifyListeners();
+  }
+
+  Future<void> forgotPassword() async {
+    final message = await _coordinator.openRecovery(_identifier);
+    if (message != null) _coordinator.showInfo(message);
+  }
+
+  void openRegister() => _coordinator.openRegister();
+  void openTerms() => _coordinator.openDocument(LegalType.terms);
+  void openPrivacy() => _coordinator.openDocument(LegalType.privacy);
+  void openCredits() => _coordinator.openDocument(LegalType.credits);
+
   // ------------------------------------- ViewModels dos componentes do DS
 
-  AppTextFieldViewModel get emailField => AppTextFieldFactory.email(
-        errorText: _emailError,
-        isEnabled: !_isLoading,
-        onChanged: onEmailChanged,
+  AppTextFieldViewModel get identifierField => AppTextFieldFactory.identifier(
+        initialValue: _identifier,
+        errorText: _identifierError,
+        isEnabled: !isLoading,
+        onChanged: onIdentifierChanged,
       );
 
   AppTextFieldViewModel get passwordField => AppTextFieldFactory.password(
         errorText: _passwordError,
-        isEnabled: !_isLoading,
+        isEnabled: !isLoading,
         onChanged: onPasswordChanged,
         onSubmitted: (_) => submit(),
       );
@@ -106,4 +129,15 @@ class LoginViewModel extends ChangeNotifier
         isEnabled: canSubmit || _isLoading,
         onPressed: submit,
       );
+
+  ProviderButtonViewModel get googleButton => ProviderButtonFactory.google(
+      onPressed: isLoading ? null : () => continueWith(AuthProvider.google),
+      isLoading: _providerLoading == AuthProvider.google);
+
+  ProviderButtonViewModel get appleButton => ProviderButtonFactory.apple(
+      onPressed: isLoading ? null : () => continueWith(AuthProvider.apple),
+      isLoading: _providerLoading == AuthProvider.apple);
+
+  StudyFooterViewModel get footer =>
+      StudyFooterFactory.make(onTerms: openTerms, onPrivacy: openPrivacy, onCredits: openCredits);
 }

@@ -1,14 +1,16 @@
 # ☕ Coffee Shop — Design System + Sample App (Flutter · MVVM)
 
-Projeto da disciplina **Mobile II**. Reconstrói em Flutter o Design System do arquivo Figma
-[**Coffee Shop Mobile App Design (Community)**](https://www.figma.com/design/JpAfa1wvkvsNYCqNHDupoe/Coffee-Shop-Mobile-App-Design--Community-)
-e usa esse Design System para construir um app de cafeteria completo, aplicando os padrões
+Projeto da disciplina **Mobile II**. Tem um Design System próprio em Flutter, que **mora no git**
+(`packages/design_system`) e segue a **prévia 04** (`/visual-nao-implementado-04`), o padrão do
+visual, das animações e dos sons do projeto (constitution 2.0.0). O ponto de partida foi o arquivo
+Figma [*Coffee Shop Mobile App Design (Community)*](https://www.figma.com/design/JpAfa1wvkvsNYCqNHDupoe/Coffee-Shop-Mobile-App-Design--Community-), hoje só referência
+histórica. O app usa esse Design System para construir um app de cafeteria completo, aplicando os padrões
 de projeto estudados no semestre (MVVM, Factory, Coordinator, Delegate, Repository...).
 
 | Entrega | Onde está |
 |---|---|
 | 1. Tema do app | `packages/design_system/lib/src/foundations/` · [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) |
-| 2. Protótipo das telas | [Figma — Coffee Shop · Protótipo MVVM](https://www.figma.com/design/8qy8qmLBgPNBWZfcm4jEw6) |
+| 2. Protótipo das telas | **Prévia 04** (padrão vigente): `.claude/skills/visual-nao-implementado-04/index.html` · histórico: [Figma — Coffee Shop · Protótipo MVVM](https://www.figma.com/design/8qy8qmLBgPNBWZfcm4jEw6) |
 | 3. Biblioteca de componentes | `packages/design_system/lib/src/components/` |
 | 3. Sample App do Design System | `packages/design_system/example/` |
 | 3. App | `lib/` (cenas MVVM) |
@@ -66,9 +68,13 @@ destino seguro, sem perder o carrinho. Catálogo: [docs/INTER_TELAS.md](docs/INT
 
 ### Tema
 
-Os tokens vêm dos estilos *Color Foundation* do Figma. O tema escuro é uma extensão deste
-projeto, porque o Figma só define o claro. Os componentes nunca usam hexadecimal: leem
-papéis semânticos com `context.colors.<papel>`.
+O padrão visual é a **prévia 04**: a prévia decide **como fica** (cores, desenho, movimento,
+som) e as specs decidem **o que acontece**; onde a prévia está desatualizada (ex.: "Dinheiro"),
+vale a spec. Os tokens nasceram dos estilos *Color Foundation* do Figma e foram ajustados à
+prévia. Os componentes nunca usam hexadecimal: leem papéis semânticos com
+`context.colors.<papel>` e as cores fixas das cenas (palco escuro, crema, fumaça, banner) com
+`context.sceneColors.<papel>`. Feedback: `success` `#2E9E6A` e `danger` `#D6453D`; o selo
+"Promo" fica `#ED5151`.
 
 | Token | Claro | Escuro |
 |---|---|---|
@@ -93,13 +99,15 @@ Cada componente fica em `packages/design_system/lib/src/components/<nome>/` com 
 | Arquivo | Papel |
 |---|---|
 | `<nome>_view_model.dart` | Dados e estado de uma instância, mais os callbacks delegados (`onPressed`, `onChanged`...) |
-| `<nome>_factory.dart` | Cria as variantes válidas do Figma (`primary`, `addItem`, `size`...) |
+| `<nome>_factory.dart` | Cria as variantes válidas da prévia (`primary`, `addItem`, `size`...) |
 | `<nome>_component.dart` | Widget que só desenha a ViewModel |
 
 Componentes disponíveis: **ActionButton**, **AppTextField**, **SelectableChip**, **CategoryTabs**,
 **SegmentedControl**, **BottomNavBar**, **TopBar**, **ProductCard**, **PromoBanner**,
 **FeatureBadge**, **QuantityStepper**, **CartItemTile**, **ActionTile**, **SummaryRow**,
-**StepProgress**, **StatusCard**, **StateView** e **AppMessage**.
+**StepProgress**, **StatusCard**, **StateView**, **PaymentResult**, **CoffeePass** e **AppMessage**.
+O ActionButton tem também as variantes **milk** (leite) e **glass** (vidro) da prévia, e a
+primitiva **CoffeeArt** desenha o café visto de cima no lugar das fotos.
 
 ```dart
 // Na ViewModel da cena
@@ -239,7 +247,7 @@ testes de contrato.
 │   ├── tool/                   # pg_local.ps1 / pg_local.sh (Postgres portátil, sem administrador)
 │   └── test/                   # unit, integration e a bateria do contrato contra o handler
 ├── test/                       # Testes das ViewModels com fakes
-├── assets/images/              # Fotos exportadas do Figma
+├── assets/images/              # Fotos opcionais (sem elas, CoffeeArt)
 └── docs/                       # API, Design System, Arquitetura, Inter telas, Assets das animações
 ```
 
@@ -273,9 +281,9 @@ flutter create --platforms=android,ios,web .
 flutter run
 ```
 
-**Imagens (opcional):** exporte as fotos do Figma para `assets/images/` com os nomes listados em
-[assets/images/README.md](assets/images/README.md). Sem elas, o app mostra placeholders com as
-cores da marca.
+**Imagens (opcional):** coloque fotos em `assets/images/` com os nomes listados em
+[assets/images/README.md](assets/images/README.md). Sem elas, o app desenha o café visto de cima
+(`CoffeeArt`), como na prévia 04.
 
 ## 8. Servidor de demonstração
 
@@ -361,8 +369,10 @@ A versão anterior deste repositório era só um catálogo de componentes (`lib/
   Figma (paleta *Color Foundation*, fundo `#F9F9F9` etc.);
 - o catálogo virou o Sample App em `packages/design_system/example`;
 - o app passou a ser construído em cenas MVVM com Server, Coordinator e API mockada.
+- 2026-12-02: a **prévia 04** passou a ser o padrão visual (constitution 2.0.0): tokens de
+  feedback e de cena, as 14 animações redesenhadas, palco escuro nas inter telas e `CoffeeArt`.
 
 ## Créditos
 
-Design original: *Coffee Shop Mobile App Design* (Figma Community). Este projeto reimplementa
-os tokens e as telas em Flutter para fins de estudo.
+Padrão visual: prévia 04 deste projeto (`/visual-nao-implementado-04`). Ponto de partida: *Coffee
+Shop Mobile App Design* (Figma Community), reimplementado em Flutter para fins de estudo.

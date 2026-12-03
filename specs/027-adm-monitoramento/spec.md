@@ -8,6 +8,8 @@
 
 **Onda**: 7 (ADM) — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04 não mostra estas telas: usar os tokens e componentes do DS no mesmo estilo — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Painel de status do servidor. Dashboard de lucros da empresa, com
 cafés mais pedidos, mais bem avaliados e local de maior índice de usuários pedindo."
 

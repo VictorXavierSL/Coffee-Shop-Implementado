@@ -39,7 +39,7 @@ class InterScreenSpec {
       );
 }
 
-/// Catálogo de erros previstos da onda 1 (spec 004 FR-005, FR-006 e research B6).
+/// Catálogo de erros previstos das ondas 1 e 2 (spec 004 FR-005, FR-006 e research B6).
 ///
 /// As linhas das outras specs (005…030) entram nas ondas delas, com o mesmo mecanismo.
 abstract final class ErrorCatalog {
@@ -145,13 +145,30 @@ abstract final class ErrorCatalog {
     'unsupported_media_type': _unexpected('unsupported_media_type'),
     'idempotency_key_reused':
         _unexpected('idempotency_key_reused', action: InterScreenAction.goCart),
+    // Onda 2 (005, 021-A, 014-A): erros de formulário ficam na cena; sessão e termos abrem a
+    // tela por cima (InterScreenEnvironment.reauthenticate / acceptTerms).
+    'too_many_attempts': _field('too_many_attempts', InterScreenKind.fieldError, InterScreenTexts.accountLocked(null)),
+    'email_taken': _field('email_taken', InterScreenKind.fieldError, InterScreenTexts.emailTaken),
+    'username_taken': _field('username_taken', InterScreenKind.fieldError, InterScreenTexts.usernameTaken),
+    'terms_outdated': _field('terms_outdated', InterScreenKind.inlineMessage, InterScreenTexts.termsOutdated),
+    'terms_acceptance_required': _field(
+            'terms_acceptance_required', InterScreenKind.sessionExpired, InterScreenTexts.termsRequired)
+        .copyWith(action: InterScreenAction.goLogin),
+    'invalid_grant': _field('invalid_grant', InterScreenKind.fieldError, InterScreenTexts.invalidGrant),
+    'remembered_not_found':
+        _field('remembered_not_found', InterScreenKind.inlineMessage, InterScreenTexts.rememberedNotFound),
+    'session_expired': _field('session_expired', InterScreenKind.fieldError, InterScreenTexts.sessionEnded),
+    'invalid_code': _field('invalid_code', InterScreenKind.fieldError, InterScreenTexts.invalidCode),
+    'cep_not_found': _field('cep_not_found', InterScreenKind.fieldError, InterScreenTexts.cepNotFound),
+    'invalid_cep': _field('invalid_cep', InterScreenKind.fieldError, InterScreenTexts.invalidCep),
+    'outside_service_area':
+        _field('outside_service_area', InterScreenKind.fieldError, InterScreenTexts.outsideServiceArea),
   };
 
   /// A linha do erro. `5xx` sem código conhecido → fora do ar; desconhecido → erro inesperado.
   static InterScreenSpec resolve(ApiException error) {
-    if (error.code == 'account_locked') {
-      return entries['account_locked']!.copyWith(
-          title: InterScreenTexts.accountLocked(error.retryAfterSeconds));
+    if (error.code == 'account_locked' || error.code == 'too_many_attempts') {
+      return entries[error.code]!.copyWith(title: InterScreenTexts.accountLocked(error.retryAfterSeconds));
     }
     final entry = entries[error.code];
     if (entry != null) return entry;

@@ -8,6 +8,8 @@
 
 **Onda**: 7 (ADM) — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04 não mostra estas telas: usar os tokens e componentes do DS no mesmo estilo — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Cadastro de cardápio: local para o ADM cadastrar os produtos e
 editar. Tela de promoções: definir quais produtos estão em promoção e quais são os cupons e quais
 produtos são compatíveis (sendo por tipo, tamanho e produto específico). Tela de avaliar a

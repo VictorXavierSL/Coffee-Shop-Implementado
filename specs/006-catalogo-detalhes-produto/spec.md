@@ -8,6 +8,8 @@
 
 **Onda**: 3 — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04, grupo 2 (catálogo) — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Tela de início com os produtos evidentes, semelhante ao modelo do
 Figma. Cada produto, ao clicar, terá os índices de amargor, tipo de grão e ml; o grão terá o nome
 e o desenho do saco de grão (mostrando índices como amargor e doçura, só a ideia). O método será
@@ -145,7 +147,9 @@ ver a indicação baseada nos pedidos; com uma conta nova, ver o mais consumido.
 ### Functional Requirements
 
 - **FR-001**: A Home MUST seguir o layout do Figma (localização, busca, filtro, banner,
-  categorias, grade de produtos), com dados do servidor. (020) A barra superior MUST ter também o
+  categorias, grade de produtos), com dados do servidor. (031) Tocar na barra de busca MUST abrir a
+  tela de busca da 031 (a grade da Home deixa de filtrar pelo texto); o botão de filtro e o "Ver
+  todos" das categorias MUST abrir o catálogo da 031; a barra inferior MUST ter a aba "Catálogo". (020) A barra superior MUST ter também o
   **sino de notificações** com o contador de não lidas.
   (022) Tocar no banner MUST abrir a tela de Promoções.
 - **FR-002**: Cada produto MUST ter um grão com nome, origem e ilustração do saco de grão.

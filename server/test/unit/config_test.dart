@@ -34,4 +34,32 @@ void main() {
       );
     }
   });
+
+  test('variáveis da onda 2: padrões', () {
+    final c = read({'DATABASE_PASSWORD': 'x'});
+    expect(c.rememberTtl, const Duration(days: 30));
+    expect(c.cookieSecure, isFalse);
+    expect(c.mailer, 'demo');
+    expect(c.externalAuth, 'simulated');
+    expect(c.cepProvider, 'viacep');
+  });
+
+  test('SESSION_TTL_SECONDS vale mais que SESSION_TTL_HOURS', () {
+    final c = read({'DATABASE_PASSWORD': 'x', 'SESSION_TTL_HOURS': '2', 'SESSION_TTL_SECONDS': '120'});
+    expect(c.sessionTtl, const Duration(seconds: 120));
+    expect(read({'DATABASE_PASSWORD': 'x', 'SESSION_TTL_HOURS': '2'}).sessionTtl, const Duration(hours: 2));
+  });
+
+  test('escolhas fora da lista citam a variável', () {
+    for (final env in [
+      {'MAILER': 'pombo'},
+      {'EXTERNAL_AUTH': 'x'},
+      {'CEP_PROVIDER': 'correios'},
+      {'REMEMBER_TTL_DAYS': '0'},
+      {'COOKIE_SECURE': 'sim'},
+    ]) {
+      expect(() => read({'DATABASE_PASSWORD': 'x', ...env}),
+          throwsA(isA<ConfigException>().having((e) => e.message, 'msg', contains(env.keys.first))));
+    }
+  });
 }

@@ -8,6 +8,8 @@
 
 **Onda**: 7 (ADM, depois da 024–027) — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04 não mostra estas telas: usar os tokens e componentes do DS no mesmo estilo — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Painel do Motoqueiro (exclusivo para mobile): um painel com a
 entrega, onde mostra o endereço do cliente e o mapa guia ele até o local. Ao chegar, o sistema
 mostra as opções para a entrega: Recusado, Cliente ausente e Cliente recebeu. O ADM pode designar

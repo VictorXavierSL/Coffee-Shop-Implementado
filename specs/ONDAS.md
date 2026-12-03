@@ -1,7 +1,7 @@
 # Ondas de implementação — Coffee Shop (Mobile II)
 
 Aprovado pelo dono do repositório em 2026-12-02. Este arquivo manda na **ordem de
-implementação**. A numeração das specs (001–030) é só a ordem em que elas foram escritas.
+implementação**. A numeração das specs (001–031) é só a ordem em que elas foram escritas.
 
 Para reanalisar, encaixar uma spec nova ou procurar incompatibilidades, use **`/ondas-specs`**.
 
@@ -43,7 +43,7 @@ Para reanalisar, encaixar uma spec nova ou procurar incompatibilidades, use **`/
 |---|---|---|
 | 1 | Base | 001 (base), 002 (base), 003, 004 |
 | 2 | Conta | 005, 021-A, 014-A |
-| 3 | Catálogo | 006 |
+| 3 | Catálogo | 006, 031 |
 | 4 | Compra | 007, 015, 023, 011-A, 022-A |
 | 5 | Pedido e entrega | 008, 014-B, 016, 017, 018, 019, 020 |
 | 6 | Perfil | 010, 011-B, 014-C, 021-B, 022-B |
@@ -91,3 +91,6 @@ Para reanalisar, encaixar uma spec nova ou procurar incompatibilidades, use **`/
 - 2026-12-02: Chat da entrega (**029**) entrou na **onda 7**, depois da 028.
 - 2026-12-02: Inter telas de perfil em análise e bloqueado (**030**) entraram na **onda 7**,
   depois da 026 (usam a suspensão e a ação nova "Colocar em análise").
+- 2026-12-02: Busca de produtos e catálogo filtrado por categoria (**031**) entraram na **onda 3**,
+  depois da 006 (usam a Home, os produtos e as categorias dela). A aba "Catálogo" muda a barra
+  inferior (Home, Catálogo, Favoritos, Sacola, Notificações); o sino da 020 continua na onda 5.

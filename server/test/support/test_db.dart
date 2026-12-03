@@ -41,6 +41,7 @@ class TestServer {
       sessions: SessionService(db, ttl: config.sessionTtl, now: clock.call),
       now: clock.call,
       log: lines.add,
+      cepProvider: SimulatedCepProvider(),
     );
     await db.migrate();
     final server = TestServer._(ctx, clock, lines);
@@ -56,6 +57,8 @@ class TestServer {
         sessions: ctx.sessions,
         now: ctx.now,
         log: logLines.add,
+        cepProvider: ctx.cepProvider,
+        externalProvider: ctx.externalProvider,
       );
 
   Future<void> reset() async {
@@ -75,27 +78,33 @@ class TestClock {
 }
 
 /// Adaptador: a bateria chamando o handler do servidor direto (sem rede).
-ContractCaller handlerCaller(Handler handler) => (request) async {
+///
+/// [ip] simula o IP da conexão (limites por IP da 005 R3).
+ContractCaller handlerCaller(Handler handler, {String ip = '127.0.0.1'}) => (request) async {
       final uri = Uri(
         scheme: 'http',
         host: 'localhost',
         path: '/v1${request.path}',
         queryParameters: request.query.isEmpty ? null : request.query,
       );
+      final Object? body = request.rawBody ?? (request.body == null ? null : jsonEncode(request.body));
       final response = await handler(Request(
         request.method,
         uri,
         headers: {
+          if (request.body != null && request.rawBody == null) 'content-type': 'application/json',
           ...request.headers,
-          if (request.body != null) 'content-type': 'application/json',
         },
-        body: request.body == null ? null : jsonEncode(request.body),
+        body: body,
+        context: {'test.ip': ip},
       ));
-      final text = await response.readAsString();
+      final bytes = await response.read().fold<List<int>>(<int>[], (a, b) => a..addAll(b));
       final headers = {for (final e in response.headers.entries) e.key.toLowerCase(): e.value};
+      final isJson = (headers['content-type'] ?? '').contains('json');
       return ContractResponse(
         response.statusCode,
-        text.isEmpty ? null : jsonDecode(text) as Map<String, dynamic>,
+        bytes.isEmpty || !isJson ? null : jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>,
         headers,
+        isJson ? null : bytes,
       );
     };

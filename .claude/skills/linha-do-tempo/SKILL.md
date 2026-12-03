@@ -663,6 +663,126 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
   pedido com "Tentar novamente" (o carrinho fica e o acompanhamento só abre depois do café cobrir);
   sessão expirada no pedido vai ao login sem perder o carrinho.
 - Testes: app **64**, `design_system` **43**; `flutter analyze` sem avisos.
+- Commit `8b543fd` na `dev` com a onda 1 e os pontos 49 a 52, enviado ao GitHub (só a `dev`).
+
+### 2026-12-02 — 53. Prévia 04 registrada como padrão e preparo da onda 2
+- Pergunta do dono: "estamos prontos para rodar a segunda onda?". Faltava fechar o registro da
+  prévia 04, porque todo plano é checado contra a constitution, que ainda dizia "Fiel ao Figma".
+  Decisão do dono: fechar isso antes da onda 2.
+- **Constitution 2.0.0** (MAJOR): princípio III ~~Fiel ao Figma~~ → **Fiel à Prévia 04**. A prévia
+  é o padrão do visual, das animações e dos sons; o DS do git é a fonte da verdade do código; a
+  prévia decide como fica e as specs o que acontece; `context.sceneColors` ao lado de
+  `context.colors`; nova mudança visual = nova prévia `-05`; o Figma fica como referência
+  histórica.
+- Atualizados: README (abertura, protótipo, tema, componentes, imagens, histórico, créditos),
+  `docs/DESIGN_SYSTEM.md` (fonte, danger/success, nova tabela `sceneColors`, `milk`/`glass`,
+  `CoffeeArt`), `docs/ASSETS.md`, `CLAUDE.md` (a prévia 04 no lugar da 01) e a linha **"Padrão
+  visual"** nas specs 003–030 (grupo da prévia de cada uma, ou "usar os tokens do DS").
+
+### 2026-12-02 — 54. Spec 031: busca de produtos e catálogo por categoria
+- `/speckit-specify` criou a **031 — Busca de produtos e catálogo filtrado por tipo**: tocar na
+  barra de pesquisa da Home faz a **barra subir até o topo** (300–450 ms, ao contrário na volta,
+  com marcos para o som da 012 e "reduzir movimento") e abre a tela de busca; a **listagem de
+  produtos** mostra o resultado (nome, descrição e grão, sem acento, 20 por página, "Nenhum café
+  encontrado" com "Ver catálogo", últimas 5 buscas no aparelho); a **tela de catálogo** filtra por
+  tipo.
+- Decisões do dono: o tipo é a **categoria do café**; o catálogo abre pelo botão de filtro da
+  Home, pelo "Ver todos" das categorias, pelo "Ver catálogo" da busca e por uma **aba nova
+  "Catálogo"** na barra inferior; entra na **onda 3**, depois da 006.
+- Ajustadas: 006 (FR-001: a busca abre a 031 e a grade deixa de filtrar pelo texto), 013 (a barra
+  subindo é exceção, como as da 003), `specs/ONDAS.md` (onda 3 = 006, 031) e `CLAUDE.md`.
+
+### 2026-12-02 — 55. Onda 2: plano da 005 (autenticação e contas)
+- `/speckit-plan` da **005**, primeira da onda 2 (005 → 021-A → 014-A). Decisões do dono:
+  - **Conta lembrada**: token de acesso só em memória; **lembrete do aparelho** (30 dias, girado a
+    cada uso, reuso detectado) num **cookie `HttpOnly; SameSite=Strict`** na web e no **cofre do
+    sistema** no celular (`flutter_secure_storage`). Rotas `/auth/remembered` e `/auth/resume`;
+    "Sair" e "Trocar de conta" esquecem o aparelho.
+  - **Limite por IP**: 20 falhas de login em 15 min → `429 too_many_attempts` por 15 min (também
+    para recuperação e cadastro).
+- **Constitution 2.1.0**: exceções no princípio X para `image_picker` (foto, decisão de
+  2026-11-27) e `flutter_secure_storage`.
+- Plano: contrato **1.1.0** (login por e-mail ou usuário, cadastro com confirmação simulada,
+  Google/Apple simulados, recuperação com caixa de demonstração, foto até 5 MB conferida pelos
+  bytes), migração `002_auth.sql`, contas novas Bia Google e Caio Apple, 4 cenas novas
+  (boas-vindas, senha, criar conta, recuperar senha), `PostLoginRouter` para a 021-A e a 014-A
+  encaixarem o aceite e o endereço. A mensagem de senha errada passa a "Usuário ou senha
+  incorretos." (fecha a pergunta do ponto 50).
+- Corrigido na spec: a premissa "Recuperação de senha está fora do escopo" (já substituída pela
+  US6).
+
+### 2026-12-02 — 56. `/ondas-specs analisar` depois da 031 e do plano da 005
+- As 31 specs estão coerentes com o `ONDAS.md`: todas têm a linha "Onda", sem ciclo, sem
+  dependência para frente; a constitution 2.1.0 cobre os pacotes da 005. Nenhuma onda mudou.
+- 8 tabelas atualizadas (aprovado pelo dono): 004 FR-002 (loadings da busca, do catálogo, da
+  boas-vindas e da recuperação) e FR-005 (busca vazia, categoria vazia, limite por IP, foto
+  recusada); 012 FR-012 (locais `conta` e `catalogo`) e FR-014 (marcos da `search_bar_rise`, id
+  registrado na 031); 009 FR-001 e FR-007; 001 FR-005; 002 FR-003 (Bia Google e Caio Apple no
+  seed); 021 FR-005 (o que fica no aparelho: lembrete e últimas buscas).
+
+### 2026-12-02 — 57. Implement da onda 2 (005 → 021-A → 014-A), em andamento, sem commit
+- Antes, planos e tarefas das três (005: 74, 021-A: 32, 014-A: 21 tarefas) e `/speckit-analyze`
+  da onda. As correções F1, F2, U1, E1–E5, U2, I1 e I2 foram aplicadas nos artefatos. CEP:
+  **ViaCEP** (decisão do dono), com plano B pela faixa de Palmas.
+- **Feito:**
+  - **Servidor** (`server/`):
+    - Migrações `002_auth`, `003_legal` e `004_address`.
+    - Validação nova (login por e-mail ou usuário, senha 8–72 com letra e número, endereço).
+    - Limite por conta (5 → 15 min) e por IP: login 20/15 min, recuperação 10/15 min, cadastro
+      10/h, CEP 30/min.
+    - Sessões e lembrete do aparelho: cookie `cs_remember` na web, corpo no celular. O token gira
+      a cada uso e o reuso detectado esquece o aparelho.
+    - Google/Apple simulados (Bia e Caio).
+    - Recuperação com código de 6 dígitos e caixa de demonstração.
+    - Foto até 5 MB, conferida pelos bytes.
+    - Termos, Privacidade e Créditos 1.0, aceite e o portão `403 terms_acceptance_required`.
+    - CEP com cache.
+    - Seed com Ana, Bia, Caio e Davi (sem endereço).
+    - Contrato e servidor na versão **1.1.0**.
+  - **Correção de upgrade**: base criada na onda 1 → o servidor a restaura ao seed atual uma vez
+    (`SeedBase.upgradeIfOutdated`). Sem isso, todos ficavam barrados no 403 dos termos.
+  - **api_contract**: grupos contas, termos e endereço na bateria (97 testes no simulador e no
+    servidor).
+  - **core**:
+    - Modelos novos (`AuthResult`, `RememberedAccount`, `LegalVersions`, `DeliveryAddress`,
+      `CepResult`…).
+    - `RememberVault` e `AuthRepository` com login, cadastro, external, remembered, resume,
+      recuperação e foto.
+    - `LegalRepository` e `AddressRepository`.
+    - Simulador espelhando o servidor.
+    - Validadores `identifier`, `username`, `name` e `newPassword`.
+  - **Design System**: componentes `Avatar`, `PasswordRules`, `ProviderButton` (Google/Apple),
+    `CodeInput` e `StudyFooter`; campos `identifier` e `number`; página "Conta" no Sample App.
+  - **App**:
+    - `PostLoginRouter` (termos → endereço → Home).
+    - Cenas novas: `legal_document`, `terms_acceptance`, `address_form`, `register`,
+      `password_recovery`, `password`, `welcome`.
+    - Login reescrito: e-mail ou usuário, Google/Apple com folha simulada, "Esqueci minha senha",
+      "Criar conta" e rodapé com Termos, Privacidade e Créditos.
+    - Launch com conta lembrada → boas-vindas.
+    - Ganchos `installSessionHooks`: 401 com conta lembrada → senha por cima; 403 de termos →
+      aceite por cima.
+    - `SecureStorageVault` no celular.
+- **Testes (todos passando):** app **87** (novo `test/scenes/onda2_scenes_test.dart`), `core`
+  **119**, `design_system` **43**, `api_contract` **17**, `server` **162**; `flutter analyze` sem
+  avisos.
+- Bateria por HTTP contra o servidor de pé: **passou inteira na 1ª rodada**. As rodadas seguintes
+  dão `429 too_many_attempts`, porque o limite por IP funciona e cada rodada faz dezenas de
+  logins. Para repetir: esperar 15 min ou rodar com `CONTRACT_DEMO_KEY`, e o reset limpa
+  `ip_attempts`. O dono recusou ler a chave do `server/.env` por comando; falta decidir como
+  passá-la.
+- **Falta:**
+  1. Decidir com o dono como rodar a bateria HTTP repetida (chave do reset ou esperar).
+  2. Teste no navegador e no celular: login por usuário, cadastro com foto, Google/Apple,
+     recuperação pela caixa, boas-vindas, aceite e endereço com o ViaCEP.
+  3. Docs: `docs/API.md` (rotas 1.1.0), `docs/SIMULACOES.md` (Google/Apple, e-mail, caixa,
+     plano B do CEP), `docs/INTER_TELAS.md`, `docs/ARQUITETURA.md`, `docs/DESIGN_SYSTEM.md`
+     (5 componentes novos).
+  4. README: contas Ana/Bia/Caio/Davi, variáveis novas do `.env`, ViaCEP, conta lembrada,
+     upgrade da base e a abertura (boas-vindas no lugar do "vai direto para a Home", ponto 35).
+  5. Marcar `[X]` nos três `tasks.md` (005, 021-A, 014-A) e conferir as tarefas que faltarem.
+  6. Commit na `dev` só quando o dono pedir.
+- Servidor de demonstração (:8080) e app web (:5000) ficaram rodando nesta sessão.
 
 ---
 
@@ -707,7 +827,7 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Resultado do pagamento | Tela inteira (celular = xícara): café + "certo" em latte art, ou fumaça vermelha + X; dois botões; saída contínua (o líquido passa) |
 | Sons | Macios, timbre de café real e eco curto; toques `tap_<local>_<tipo>` (5 locais × 10 tipos), spec 012 |
 | Texto do fora do ar | "Nosso servidor não responde" / "Servidor indisponível"; nunca "desligado" (004 FR-015) |
-| Prévia visual vigente | `visual-nao-implementado-04`, agora **padrão do projeto** (visual, animações e sons) acima do Figma; o DS fica no git; a prévia decide como fica, as specs o que acontece (`ONDAS.md` regra 8, ponto 51) |
+| Prévia visual vigente | `visual-nao-implementado-04` (constitution **2.0.0**, ponto 53), agora **padrão do projeto** (visual, animações e sons) acima do Figma; o DS fica no git; a prévia decide como fica, as specs o que acontece (`ONDAS.md` regra 8, ponto 51) |
 | CORS do servidor | `localhost`, `127.0.0.1` e a rede local (10.x, 172.16–31.x, 192.168.x), para o celular via link (ponto 51) |
 
 ## Specs
@@ -747,6 +867,7 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 | 028 | `specs/028-painel-entregador` | Painel do entregador (só no celular, GPS real) |
 | 029 | `specs/029-chat-entrega` | Chat entre cliente e entregador (ADM só lê) |
 | 030 | `specs/030-telas-conta-analise-bloqueio` | Inter telas de perfil em análise e bloqueado |
+| 031 | `specs/031-busca-catalogo` | Busca de produtos (barra subindo) e catálogo filtrado por categoria; onda 3 |
 
 
 
@@ -755,19 +876,19 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 - Branch de trabalho: `dev`. ~~PR `dev` → `main` pendente~~ → PR #1 mesclado (`5a2b5b3`).
 - Máquina atual: `C:\Users\joaov\Downloads\projecto`, com Flutter 3.50.1 e PostgreSQL 18.7
   portáteis em `%USERPROFILE%\tools` (ponto 49). ~~`C:\Users\07115605106\project\meu-app`~~.
-- Feature ativa: `specs/001-contrato-api` (`.specify/feature.json`, fora do git).
+- Feature ativa: `specs/014-cadastro-endereco` (onda 2) (`.specify/feature.json`, fora do git).
+- **Onda 2 em implementação** (ponto 57): código e testes prontos, **sem commit**; faltam docs,
+  README, `tasks.md` marcados e o teste na tela.
 - **Onda 1 implementada** (ponto 50) e ajustada ao padrão da prévia 04 (pontos 51 e 52),
-  commitada na `dev`: 001 33/33, 002 41/42 (T042 aguarda a conferência na tela), 003 28/28,
+  commitada e enviada na `dev` (`8b543fd`): 001 33/33, 002 41/42 (T042 aguarda a conferência na tela), 003 28/28,
   004 21/22 (T022 aguarda a conferência na tela).
-- Ainda falta registrar a prévia 04 como padrão na constitution (2.0.0, princípio III), no
-  README, no `docs/DESIGN_SYSTEM.md`, no `docs/ASSETS.md` e na linha "Padrão visual" de cada spec.
+- Prévia 04 registrada como padrão (constitution 2.0.0, ponto 53).
 - Perguntas do ponto 50 em aberto: texto da senha errada e `.gitignore` das pastas de plataforma.
 
 ## Próximos passos
 
-1. Terminar o registro da prévia 04 como padrão (constitution, README, docs e specs).
-2. O dono confere na tela os cenários pendentes (002, 003 e 004) e responde as duas perguntas.
-3. Levar o design da prévia 04 para o repositório do Design System (demanda do ponto 51).
-4. PR `dev` → `main`, se o dono pedir.
-5. Depois, onda 2 (005, 021-A, 014-A): trocar `.specify/feature.json` e repetir o ciclo
-   plan → tasks → analyze → aprovação → implement.
+1. O dono confere na tela os cenários pendentes (002, 003 e 004) e responde as duas perguntas.
+2. Levar o design da prévia 04 para o repositório do Design System (demanda do ponto 51).
+3. PR `dev` → `main`, se o dono pedir.
+4. ~~Onda 2: ciclo plan → tasks → analyze → aprovação → implement~~ → terminar a onda 2 pela
+   lista "Falta" do ponto 57.

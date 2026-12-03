@@ -3,6 +3,8 @@ import 'package:shelf/shelf.dart';
 /// CORS para o app web (qualquer porta) aberto em `localhost`/`127.0.0.1` ou num endereço da
 /// **rede local** (10.x.x.x, 172.16–31.x.x, 192.168.x.x), para o acesso pelo celular via link
 /// (decisão do dono, 2026-12-02). Páginas de endereços da internet continuam recusadas.
+/// Onda 2 (005 R1): `Access-Control-Allow-Credentials: true` só para essas origens, para o cookie
+/// `cs_remember` da conta lembrada; origem de fora não recebe cabeçalho nenhum.
 final _allowed = RegExp(
   r'^https?://('
   r'localhost'
@@ -26,6 +28,7 @@ Middleware cors() => (inner) => (request) async {
               'access-control-allow-headers': _allowHeaders,
               'access-control-expose-headers': _exposeHeaders,
               'access-control-max-age': '600',
+              'access-control-allow-credentials': 'true',
               'vary': 'Origin',
             }
           : const <String, String>{};

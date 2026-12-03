@@ -8,6 +8,8 @@
 
 **Onda**: 7 (depois da 026) — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04 não mostra estas telas: usar os tokens e componentes do DS no mesmo estilo — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Adicionar mais uma inter tela: caso o usuário tente logar com um
 perfil que está em análise/bloqueado, essa tela deve aparecer. Ela deve ter um café com expressão
 neutra e uma chave mexendo nele, para simbolizar manutenção no perfil; caso seja de bloqueio, deve

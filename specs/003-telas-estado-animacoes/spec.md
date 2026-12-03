@@ -8,6 +8,8 @@
 
 **Onda**: 1 — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04, grupos 3 (resultado do pagamento) e 5 (telas de estado) — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "As inter telas serão: de login, uma animação de café fumegante; de
 erro, um café derramado dizendo que algo deu errado; caso o café não exista ou a página não
 exista, um copo vazio dizendo que a página não existe ou que o café está indisponível. Caso o

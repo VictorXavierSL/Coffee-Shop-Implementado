@@ -8,6 +8,8 @@
 
 **Onda**: 4 (parte A) e 6 (parte B) — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04, grupo 6 (conta: cadastro de cartão e Meus cartões) — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Tela de cadastro de cartões, simples e direta, seguindo os temas do
 app. É apenas teste: não deve confirmar os cartões, apenas exibir um exemplo de cadastro. Acesso
 pelo pagamento do pedido e pelo perfil (Meus cartões)."

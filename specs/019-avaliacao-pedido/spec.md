@@ -8,6 +8,8 @@
 
 **Onda**: 5 — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04 não mostra estas telas: usar os tokens e componentes do DS no mesmo estilo — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Tela de avaliação de pedido/café. O usuário pode escolher avaliar
 todo o pedido e apenas um por vez, ele pode escrever com até 250 caracteres uma avaliação de até 5
 estrelas."

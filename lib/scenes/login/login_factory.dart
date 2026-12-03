@@ -7,11 +7,11 @@ import 'login_view.dart';
 import 'login_view_model.dart';
 
 abstract final class LoginFactory {
-  static Widget make() {
+  static Widget make({String initialIdentifier = ''}) {
     final deps = AppDependencies.instance;
     final server = DefaultLoginServer(authRepository: deps.authRepository);
     final coordinator = DefaultLoginCoordinator();
-    final viewModel = LoginViewModel(server: server, coordinator: coordinator);
+    final viewModel = LoginViewModel(server: server, coordinator: coordinator, initialIdentifier: initialIdentifier);
     return LoginView(viewModel: viewModel);
   }
 }

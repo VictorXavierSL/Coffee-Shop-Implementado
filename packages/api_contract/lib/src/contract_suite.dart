@@ -18,9 +18,10 @@ class ContractRequest {
     this.query = const {},
     this.headers = const {},
     this.body,
+    this.rawBody,
   });
 
-  /// `GET` ou `POST`.
+  /// `GET`, `POST`, `PUT` ou `DELETE`.
   final String method;
 
   /// Caminho sem o prefixo `/v1` (ex.: `/orders/quote`).
@@ -28,15 +29,22 @@ class ContractRequest {
   final Map<String, String> query;
   final Map<String, String> headers;
   final Map<String, dynamic>? body;
+
+  /// Corpo binário (foto de perfil, 005). Com ele, `body` é ignorado e o `Content-Type` vem de
+  /// [headers].
+  final List<int>? rawBody;
 }
 
 /// Resposta vista pela bateria. Cabeçalhos com o nome em minúsculas.
 class ContractResponse {
-  ContractResponse(this.statusCode, this.body, [this.headers = const {}]);
+  ContractResponse(this.statusCode, this.body, [this.headers = const {}, this.bytes]);
 
   final int statusCode;
   final Map<String, dynamic>? body;
   final Map<String, String> headers;
+
+  /// Corpo bruto quando a resposta não é JSON (ex.: `GET /avatars/{id}`).
+  final List<int>? bytes;
 }
 
 /// Quem atende a bateria: um adaptador para o simulador, o HttpApiClient ou o handler do servidor.
@@ -89,7 +97,7 @@ final _leak = RegExp(
   caseSensitive: false,
 );
 
-/// A bateria única do contrato 1.0.0 (spec 001, FR-009): chama as 13 rotas, casos de
+/// A bateria única do contrato (1.1.0; spec 001, FR-009): chama as rotas, casos de
 /// sucesso e cada erro previsto, e confere cada resposta com o [ResponseValidator].
 void runContractSuite(ContractTarget target) {
   final contract = ContractDocument.locate();
@@ -561,6 +569,230 @@ void runContractSuite(ContractTarget target) {
         } else {
           expect((r.statusCode, code(r)), (400, 'validation_error'));
         }
+      });
+    }
+  });
+
+  // ================================================================ onda 2 (contrato 1.1.0)
+
+  const terms = {'termsVersion': '1.0', 'privacyVersion': '1.0'};
+  var seq = 0;
+  Map<String, dynamic> newAccount({String? password}) {
+    final n = '${random.nextInt(1 << 20)}${seq++}';
+    return {
+      'name': 'Joana Prado',
+      'username': 'joana$n',
+      'email': 'joana$n@coffee.dev',
+      'password': password ?? 'cafe1234',
+      'acceptedTerms': terms,
+    };
+  }
+
+  group('contas (005)', () {
+    test('login por usuário (identifier) e pelo apelido email → AuthResult', () async {
+      final byUser = await call('POST', '/auth/login',
+          body: {'identifier': demoUsername.toUpperCase(), 'password': demoPassword, 'remember': 'body'});
+      expect(byUser.statusCode, 200);
+      expect(byUser.body!['rememberToken'], isA<String>());
+      final user = byUser.body!['user'] as Map;
+      expect(user['provider'], 'password');
+      expect(user['termsAccepted'], isTrue);
+      expect(user['hasAddress'], isTrue);
+    });
+
+    test('mensagem única "Usuário ou senha incorretos."', () async {
+      final wrong = await call('POST', '/auth/login', body: {'identifier': demoUsername, 'password': 'errada1'});
+      final ghost = await call('POST', '/auth/login', body: {'identifier': 'fantasma', 'password': 'errada1'});
+      expect((wrong.statusCode, code(wrong)), (401, 'invalid_credentials'));
+      expect((wrong.body!['error'] as Map)['message'], 'Usuário ou senha incorretos.');
+      expect((ghost.body!['error'] as Map)['message'], (wrong.body!['error'] as Map)['message']);
+    });
+
+    test('cadastro → 201 com sessão; repetidos → 409; senha fraca lista as regras', () async {
+      final body = newAccount();
+      final r = await call('POST', '/auth/register', body: body);
+      expect(r.statusCode, 201);
+      expect(r.body!['emailConfirmation'], 'auto_approved');
+      expect((r.body!['user'] as Map)['hasAddress'], isFalse);
+      final again = await call('POST', '/auth/register', body: {...newAccount(), 'email': body['email']});
+      expect((again.statusCode, code(again)), (409, 'email_taken'));
+      final sameUser = await call('POST', '/auth/register', body: {...newAccount(), 'username': body['username']});
+      expect((sameUser.statusCode, code(sameUser)), (409, 'username_taken'));
+      final weak = await call('POST', '/auth/register', body: newAccount(password: 'abcdefgh'));
+      expect((weak.statusCode, code(weak)), (400, 'validation_error'));
+      final rules = [for (final f in ((weak.body!['error'] as Map)['details'] as Map)['fields'] as List) (f as Map)['rule']];
+      expect(rules, contains('digit'));
+      final old = await call('POST', '/auth/register',
+          body: {...newAccount(), 'acceptedTerms': {'termsVersion': '0.1', 'privacyVersion': '1.0'}});
+      expect((old.statusCode, code(old)), (409, 'terms_outdated'));
+    });
+
+    test('Google e Apple simulados; comprovante falso → 401 invalid_grant', () async {
+      final g = await call('POST', '/auth/external', body: {'provider': 'google', 'grant': 'demo-google'});
+      expect(g.statusCode, 200);
+      expect((g.body!['user'] as Map)['provider'], 'google');
+      final a = await call('POST', '/auth/external', body: {'provider': 'apple', 'grant': 'demo-apple'});
+      expect((a.body!['user'] as Map)['provider'], 'apple');
+      final bad = await call('POST', '/auth/external', body: {'provider': 'google', 'grant': 'falso'});
+      expect((bad.statusCode, code(bad)), (401, 'invalid_grant'));
+      final enumErr = await call('POST', '/auth/external', body: {'provider': 'facebook', 'grant': 'x'});
+      expect((enumErr.statusCode, code(enumErr)), (400, 'validation_error'));
+    });
+
+    test('conta lembrada: remembered, resume gira, reuso esquece; logout esquece', () async {
+      final login = await call('POST', '/auth/login',
+          body: {'identifier': demoEmail, 'password': demoPassword, 'remember': 'body'});
+      final first = login.body!['rememberToken'] as String;
+      final card = await call('POST', '/auth/remembered', body: {'rememberToken': first});
+      expect(card.statusCode, 200);
+      expect(card.body!['initials'], 'AS');
+      expect(card.body!['sessionActive'], isTrue);
+      final resumed = await call('POST', '/auth/resume', body: {'rememberToken': first});
+      expect(resumed.statusCode, 200);
+      final second = resumed.body!['rememberToken'] as String;
+      final reuse = await call('POST', '/auth/resume', body: {'rememberToken': first});
+      expect((reuse.statusCode, code(reuse)), (404, 'remembered_not_found'));
+      final gone = await call('POST', '/auth/remembered', body: {'rememberToken': second});
+      expect((gone.statusCode, code(gone)), (404, 'remembered_not_found'));
+
+      final again = await call('POST', '/auth/login',
+          body: {'identifier': demoEmail, 'password': demoPassword, 'remember': 'body'});
+      await call('POST', '/auth/logout', token: again.body!['token'] as String);
+      final forgotten = await call('POST', '/auth/remembered', body: {'rememberToken': again.body!['rememberToken']});
+      expect(code(forgotten), 'remembered_not_found');
+    });
+
+    test('sem lembrete → 404 remembered_not_found', () async {
+      final r = await call('POST', '/auth/remembered', body: const {});
+      expect((r.statusCode, code(r)), (404, 'remembered_not_found'));
+    });
+
+    test('recuperação: mesma resposta sempre; código errado → 400 invalid_code', () async {
+      final known = await call('POST', '/auth/password/forgot', body: {'identifier': demoUsername});
+      final ghost = await call('POST', '/auth/password/forgot', body: {'identifier': unknownEmail()});
+      expect(known.statusCode, 202);
+      expect(ghost.body, known.body);
+      final bad = await call('POST', '/auth/password/reset',
+          body: {'identifier': demoUsername, 'code': '000000', 'newPassword': 'novaSenha9'});
+      expect((bad.statusCode, code(bad)), (400, 'invalid_code'));
+      final format = await call('POST', '/auth/password/reset',
+          body: {'identifier': demoUsername, 'code': '12ab', 'newPassword': 'novaSenha9'});
+      expect((format.statusCode, code(format)), (400, 'validation_error'));
+    });
+
+    test('recuperação completa pela caixa de demonstração', () async {
+      if (target.demoKey == null) return;
+      await call('POST', '/auth/password/forgot', body: {'identifier': demoUsername});
+      final inbox = await call('GET', '/demo/inbox', query: {'to': demoUsername});
+      expect(inbox.statusCode, 200);
+      final text = ((inbox.body!['messages'] as List).first as Map)['body'] as String;
+      final sixDigits = RegExp(r'\d{6}').firstMatch(text)!.group(0)!;
+      final ok = await call('POST', '/auth/password/reset',
+          body: {'identifier': demoUsername, 'code': sixDigits, 'newPassword': 'novaSenha9'});
+      expect(ok.statusCode, 204);
+      final login = await call('POST', '/auth/login', body: {'identifier': demoUsername, 'password': 'novaSenha9'});
+      expect(login.statusCode, 200);
+    });
+
+    test('caixa de demonstração desligada → 403 demo_disabled', () async {
+      final off = target.makeDemoOffClient;
+      if (off == null) return;
+      final r = await call('GET', '/demo/inbox', query: {'to': demoUsername}, client: off());
+      expect((r.statusCode, code(r)), (403, 'demo_disabled'));
+    });
+
+    test('foto: texto disfarçado → 415; sem sessão → 401; DELETE → iniciais', () async {
+      final token = await login();
+      final fake = await api(ContractRequest(
+          method: 'PUT',
+          path: '/me/avatar',
+          rawBody: '<script>'.codeUnits,
+          headers: {'Authorization': 'Bearer $token', 'content-type': 'image/png'}));
+      expect(fake.statusCode, 415);
+      final png = await api(ContractRequest(
+          method: 'PUT',
+          path: '/me/avatar',
+          rawBody: const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0],
+          headers: {'Authorization': 'Bearer $token', 'content-type': 'image/png'}));
+      expect(png.statusCode, 200);
+      expect(png.body!['avatarUrl'], startsWith('/v1/avatars/'));
+      final removed = await call('DELETE', '/me/avatar', token: token);
+      expect(removed.body!['avatarUrl'], isNull);
+      final anon = await call('DELETE', '/me/avatar');
+      expect((anon.statusCode, code(anon)), (401, 'unauthorized'));
+    });
+  });
+
+  group('termos (021-A)', () {
+    test('GET /legal e documentos públicos; tipo desconhecido → 404', () async {
+      final v = await call('GET', '/legal');
+      expect((v.body!['terms'] as Map)['version'], '1.0');
+      final credits = await call('GET', '/legal/credits');
+      expect(credits.body!['body'], contains('Malfate'));
+      final none = await call('GET', '/legal/cookies');
+      expect((none.statusCode, code(none)), (404, 'not_found'));
+    });
+
+    test('versão nova: rotas bloqueadas até aceitar; aceite velho → 409', () async {
+      final key = target.demoKey;
+      if (key == null) return;
+      final token = await login();
+      final pub = await call('POST', '/demo/legal/terms/publish',
+          body: {'changesSummary': 'Novo prazo de cancelamento.'}, headers: {'X-Demo-Key': key});
+      expect(pub.body!['version'], '1.1');
+      final blocked = await call('GET', '/products', token: token);
+      expect((blocked.statusCode, code(blocked)), (403, 'terms_acceptance_required'));
+      expect((await call('GET', '/me', token: token)).body!['termsAccepted'], isFalse);
+      final old = await call('POST', '/me/legal-acceptance', token: token, body: terms);
+      expect((old.statusCode, code(old)), (409, 'terms_outdated'));
+      final ok = await call('POST', '/me/legal-acceptance',
+          token: token, body: {'termsVersion': '1.1', 'privacyVersion': '1.0'});
+      expect(ok.body!['termsAccepted'], isTrue);
+      expect((await call('GET', '/products', token: token)).statusCode, 200);
+    });
+
+    test('publicar sem chave → 403 demo_disabled', () async {
+      final r = await call('POST', '/demo/legal/terms/publish', body: {'changesSummary': 'x'});
+      expect((r.statusCode, code(r)), (403, 'demo_disabled'));
+    });
+  });
+
+  group('endereço (014-A)', () {
+    Map<String, dynamic> address([String cep = '77001-002']) =>
+        {'cep': cep, 'street': 'Praça Girassóis', 'district': 'Plano Diretor Norte', 'block': 'Quadra 104 Norte', 'lot': '10'};
+
+    test('CEP: Palmas → 200; fora → 422; inexistente → 404; inválido → 422', () async {
+      final token = await login();
+      final ok = await call('GET', '/cep/77001-002', token: token);
+      expect(ok.statusCode, 200);
+      expect(ok.body!['city'], 'Palmas');
+      final out = await call('GET', '/cep/01001000', token: token);
+      expect((out.statusCode, code(out)), (422, 'outside_service_area'));
+      final none = await call('GET', '/cep/77060000', token: token);
+      expect((none.statusCode, code(none)), (404, 'cep_not_found'));
+      final bad = await call('GET', '/cep/123', token: token);
+      expect((bad.statusCode, code(bad)), (422, 'invalid_cep'));
+    });
+
+    test('PUT /me/address salva e o /me passa a ter endereço', () async {
+      final reg = await call('POST', '/auth/register', body: newAccount());
+      final token = reg.body!['token'] as String;
+      final saved = await call('PUT', '/me/address', token: token, body: address());
+      expect(saved.statusCode, 200);
+      expect(saved.body!['formatted'], 'Quadra 104 Norte, Praça Girassóis, Lote 10, Plano Diretor Norte, Palmas-TO');
+      expect(saved.body!['pointStatus'], 'pending');
+      final me = await call('GET', '/me', token: token);
+      expect(me.body!['hasAddress'], isTrue);
+      final outside = await call('PUT', '/me/address', token: token, body: address('01001000'));
+      expect((outside.statusCode, code(outside)), (422, 'outside_service_area'));
+    });
+
+    for (final text in maliciousTexts.where((t) => t != '%' && t != '_')) {
+      final label = text.length > 20 ? '${text.substring(0, 20)}…' : text;
+      test('texto malicioso no endereço ($label) → 400', () async {
+        final token = await login();
+        final r = await call('PUT', '/me/address', token: token, body: address()..['street'] = text);
+        expect((r.statusCode, code(r)), (400, 'validation_error'));
       });
     }
   });

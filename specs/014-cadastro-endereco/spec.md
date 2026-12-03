@@ -8,6 +8,8 @@
 
 **Onda**: 2 (parte A), 5 (parte B) e 6 (parte C) — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04, grupo 4 (mapa escolhendo o endereço); o formulário usa os tokens e componentes do DS — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Uma tela de cadastro de endereço, sendo acessada no menu de edição de
 perfil. Caso não tenha cadastrado, ao abrir o carrinho ele deve exigir o endereço para finalizar.
 No primeiro login o usuário deve obrigatoriamente cadastrar seu endereço: CEP, quadra, lote. A API
@@ -171,7 +173,7 @@ cada um recusado; depois um CEP do Taquaralto, aceito.
   o endereço atual.
 - **FR-005**: O **servidor** MUST validar o endereço antes de salvar: CEP existente, consultado em
   um **serviço de CEP gratuito real**; cidade = **Palmas-TO**; quadra e lote preenchidos no
-  formato aceito; e ponto (coordenadas) dentro do município de Palmas. O app MUST NOT consultar o
+  formato aceito; e ponto (coordenadas) dentro do município de Palmas (**(014-B)**, com o mapa da 008, onda 5; na 014-A o ponto fica "a confirmar"). O app MUST NOT consultar o
   serviço de CEP diretamente (princípio V).
 - **FR-006**: Apenas endereços do **município de Palmas-TO** MUST ser aceitos, incluindo o
   **Taquaralto** e as demais regiões (Plano Diretor, Aurenys, Taquari etc.); qualquer outra cidade
@@ -184,7 +186,7 @@ cada um recusado; depois um CEP do Taquaralto, aceito.
   base de demonstração), trocáveis por configuração, sem mudar o app nem o contrato.
 - **FR-009**: Se o serviço de CEP não responder em até 5 segundos, o servidor MUST usar o plano B
   sem expor o erro: aceita CEPs da faixa de Palmas, pede rua e setor ao cliente e torna o ponto no
-  mapa obrigatório. Essa falha MUST NOT acionar a tela de fora do ar.
+  mapa obrigatório (**(014-B)**: na 014-A o endereço fica com o ponto "a confirmar"). Essa falha MUST NOT acionar a tela de fora do ar.
 - **FR-010**: O serviço de CEP MUST ser **gratuito** (sem custo, sem cartão), respeitar a política
   de uso do serviço e ter as consultas guardadas pelo servidor, para que o mesmo CEP não gere nova
   consulta enquanto o resultado guardado for válido.

@@ -16,6 +16,7 @@ ContractCaller callerFor(ApiClient client) => (request) async {
         query: request.query,
         headers: request.headers,
         body: request.body,
+        bytes: request.rawBody,
       ));
-      return ContractResponse(response.statusCode, response.body, response.headers);
+      return ContractResponse(response.statusCode, response.body, response.headers, response.bytes);
     };

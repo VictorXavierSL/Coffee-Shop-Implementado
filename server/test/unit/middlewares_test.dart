@@ -40,7 +40,7 @@ void main() {
 
   test('X-Contract-Version em toda resposta', () async {
     final h = const Pipeline().addMiddleware(contractVersion()).addHandler((_) => Response.notFound(''));
-    expect((await h(Request('GET', uri))).headers['x-contract-version'], '1.0.0');
+    expect((await h(Request('GET', uri))).headers['x-contract-version'], '1.1.0');
   });
 
   test('CORS para localhost e a rede local; internet recusada', () async {

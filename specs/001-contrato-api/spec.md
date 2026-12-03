@@ -138,7 +138,10 @@ continua funcionando, que a versão sobe como compatível e que o histórico reg
   - **Autenticação e conta (005):** cadastro; login por e-mail **ou** nome de usuário;
     login Google/Apple simulado; confirmação de e-mail simulada; perfil; envio, troca e
     remoção da foto de perfil; logout; bloqueio por tentativas (erro próprio com tempo
-    restante).
+    restante). (Onda 2, plano da 005) Lembrete do aparelho (conta lembrada e retomada da
+    sessão), recuperação de senha por código, caixa de demonstração e limite por IP.
+  - **Busca e catálogo (031):** busca paginada por nome, descrição e grão (sem acento, com ordem
+    de relevância); catálogo paginado por categoria; cafés mais pedidos para a busca vazia.
   - **Catálogo (006):** categorias; produtos com grão (nome, origem, ilustração), perfil
     sensorial (amargor, doçura, acidez e corpo, de 0 a 5 em passos de 0,5) e tamanhos com
     volume em ml e preço; promoções; avaliações paginadas com média e total; criar ou

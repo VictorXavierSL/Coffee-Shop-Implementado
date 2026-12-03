@@ -18,7 +18,7 @@ void main() {
   });
 
   test('POST /auth/login com credenciais válidas salva a sessão com validade', () async {
-    final s = await auth.login(email: MockDatabase.demoEmail, password: MockDatabase.demoPassword);
+    final s = await auth.login(identifier: MockDatabase.demoEmail, password: MockDatabase.demoPassword);
     expect(s.token, isNotEmpty);
     expect(s.user.name, 'Ana Souza');
     expect(s.user.username, 'ana');
@@ -29,7 +29,7 @@ void main() {
 
   test('POST /auth/login com senha errada → 401 invalid_credentials', () async {
     expect(
-      () => auth.login(email: MockDatabase.demoEmail, password: 'errada'),
+      () => auth.login(identifier: MockDatabase.demoEmail, password: 'errada'),
       throwsA(isA<ApiException>()
           .having((e) => e.statusCode, 'status', 401)
           .having((e) => e.code, 'code', 'invalid_credentials')),
@@ -45,15 +45,15 @@ void main() {
 
   test('erro de validação traz details.fields', () async {
     await expectLater(
-      () => auth.login(email: 'sem-arroba', password: '123456'),
+      () => auth.login(identifier: 'sem@ponto', password: '123456'),
       throwsA(isA<ApiException>()
           .having((e) => e.code, 'code', 'validation_error')
-          .having((e) => (e.details!['fields'] as List).first['field'], 'field', 'email')),
+          .having((e) => (e.details!['fields'] as List).first['field'], 'field', 'identifier')),
     );
   });
 
   group('autenticado', () {
-    setUp(() => auth.login(email: MockDatabase.demoEmail, password: MockDatabase.demoPassword));
+    setUp(() => auth.login(identifier: MockDatabase.demoEmail, password: MockDatabase.demoPassword));
 
     test('GET /products filtra por categoria e busca', () async {
       final catalog = CatalogRepository(api: api);

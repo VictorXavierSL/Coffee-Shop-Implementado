@@ -8,6 +8,8 @@
 
 **Onda**: 2 — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04, grupo 1 (entrada e conta) — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Telas de login e criação de conta, usando os métodos de login de
 nome e senha (verificar erros e fragilidades comuns) e confirmação de e-mail (sem validar de
 verdade), e os logins automatizados do Google e da Apple. É possível colocar uma foto de perfil,
@@ -256,8 +258,10 @@ mensagem de quanto tempo falta.
   account_locked` com o tempo restante); a 005 só estende a regra ao login por usuário e às contas
   lembradas. (Lições de sistemas semelhantes, 2026-12-02 — 001 research R11) A contagem é pelo
   identificador digitado, **exista a conta ou não**, com a mesma resposta e o mesmo tempo; no
-  login por usuário, e-mail e usuário da mesma conta MUST somar no mesmo contador. **A decidir no
-  plano da 005 (com o dono):** onde a "conta lembrada" guarda a sessão — no web, `localStorage`
+  login por usuário, e-mail e usuário da mesma conta MUST somar no mesmo contador. **Decidido no
+  plano da 005 (dono, 2026-12-02):** a conta lembrada usa um **cookie `HttpOnly`** na web e o
+  **cofre do sistema** no celular (o token de acesso fica só em memória), e entra um **limite por
+  IP** de 20 falhas em 15 min (research R1 e R2). ~~A decidir:~~ onde a "conta lembrada" guarda a sessão — no web, `localStorage`
   pode ser lido por script injetado (opções: só memória, cookie `HttpOnly` ou armazenamento seguro
   no celular) — e se entra um limite por IP contra o bloqueio proposital de contas alheias.
 - **FR-012**: A sessão MUST expirar (validade padrão de 24 horas) e o logout MUST invalidá-la no
@@ -265,7 +269,7 @@ mensagem de quanto tempo falta.
 - **FR-013**: Entradas MUST ser validadas no app (retorno imediato) e no servidor (fonte de
   verdade).
 - **FR-014**: A foto de perfil, opcional, MUST poder ser escolhida da **galeria ou tirada com a
-  câmera** do aparelho, e pode ser trocada ou removida depois. A foto é enviada ao servidor e
+  câmera** do aparelho, e pode ser trocada ou removida depois (**(010)**: trocar ou remover pelo perfil, onda 6; a rota já entra na 005). A foto é enviada ao servidor e
   ligada à conta, em formato JPG ou PNG de até 5 MB, redimensionada antes do envio. Decisão do
   usuário em 2026-11-27: é uma exceção ao princípio X da constitution (só dependências de
   animação), e o `/speckit-plan` MUST justificar por escrito o pacote de galeria/câmera
@@ -316,8 +320,7 @@ mensagem de quanto tempo falta.
 ### Key Entities
 
 - **Usuário**: nome, nome de usuário (único), e-mail (único), senha protegida, foto opcional,
-  provedor de origem (senha, Google, Apple), e-mail confirmado (sim/não), tentativas falhas e
-  bloqueio até.
+  provedor de origem (senha, Google, Apple), e-mail confirmado (sim/não). ~~tentativas falhas e bloqueio até~~ → ficam na tabela de tentativas (`login_attempts`, chave `user:<id>`), não no usuário (plano, 2026-12-02).
 - **Sessão**: token, usuário, data de criação e validade.
 - **Conta lembrada** (no aparelho, uma só): nome, foto (ou iniciais), identificador de login
   (e-mail ou nome de usuário), provedor de origem e a sessão atual, se houver. Nunca a senha.
@@ -354,5 +357,6 @@ mensagem de quanto tempo falta.
   adotados e podem ser ajustados no plano.
 - A tela de login atual (`lib/scenes/login`) é estendida; a tela de criação de conta é uma cena
   nova.
-- Recuperação de senha está fora do escopo.
+- ~~Recuperação de senha está fora do escopo.~~ → entrou na clarificação de 2026-12-02 (US6, FR-020 a
+  FR-023).
 - A animação de transição do login (café fumegante) é da feature 003.

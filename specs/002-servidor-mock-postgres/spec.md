@@ -119,7 +119,8 @@ usando o simulador em memória que segue o mesmo contrato.
   reinícios.
 - **FR-003**: O servidor MUST criar automaticamente os dados de demonstração (seed) na primeira
   execução: usuários de demonstração, categorias, produtos, promoções, avaliações e histórico
-  de pedidos, todos localizados em Palmas-TO, com a loja na Praça dos Girassóis.
+  de pedidos, todos localizados em Palmas-TO, com a loja na Praça dos Girassóis. (005) O seed
+  MUST trazer também as contas de demonstração do Google (Bia Google) e da Apple (Caio Apple).
 - **FR-004**: O servidor MUST oferecer um comando para restaurar o banco ao estado de
   demonstração.
 - **FR-005**: O servidor MUST responder todas as rotas já documentadas em `docs/API.md` com os

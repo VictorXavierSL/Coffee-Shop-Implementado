@@ -8,6 +8,8 @@
 
 **Onda**: 8 (bônus, opcional) — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04, grupo 7 (transições) — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Animações de transição de telas. Para mudar de cada tela deve ter
 uma animação simples, para deixar fluido e dinâmico (usando também os sons). Este é um requisito
 não necessário para o projeto, apenas um plus."
@@ -114,6 +116,7 @@ desligado, não ouvir nada.
   | Resultado do pagamento, sem internet e "tentar novamente" das telas de erro | Passagem do café definida na 003 (sem mudança) | Da 012 |
   | Detalhamento do pedido (016) ↔ mapa (008) | Avançar / voltar (padrão) | Sim |
   | Pedido chega à porta (016) | Não é troca de tela: animação `delivery_at_door` da 003 na própria tela | Da 012 |
+  | Home → busca (031) | A barra de pesquisa sobe até o topo (definida na 031, sem mudança) | Da 012 |
 
 - **FR-003**: Voltar MUST fazer o movimento inverso do avanço, inclusive pelo gesto do sistema.
 - **FR-004**: As transições MUST respeitar a preferência de reduzir movimento do aparelho.

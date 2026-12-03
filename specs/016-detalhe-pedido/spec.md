@@ -8,6 +8,8 @@
 
 **Onda**: 5 — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04, grupo 4 (acompanhamento); o detalhamento usa os tokens e componentes do DS — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Tela de Pedido/detalhamento do pedido: uma tela onde lista os
 produtos, semelhante aos apps como Amazon e Mercado Livre, onde no topo terá o sistema com 5 barras
 de progresso sequenciais de: preparação, aguardando entregador, saiu para entrega e estamos na

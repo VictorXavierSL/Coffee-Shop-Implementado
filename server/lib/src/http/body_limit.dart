@@ -7,7 +7,9 @@ import 'responses.dart';
 /// Corpo até 64 KB (`413 payload_too_large`). O corpo lido fica em `request.context['body']`.
 const maxBodyBytes = 64 * 1024;
 
-Middleware bodyLimit({int limit = maxBodyBytes}) => (inner) => (request) async {
+/// [skip]: rotas com corpo binário e limite próprio (`PUT /me/avatar`, 5 MB — 005 R5).
+Middleware bodyLimit({int limit = maxBodyBytes, bool Function(Request request)? skip}) => (inner) => (request) async {
+      if (skip != null && skip(request)) return inner(request);
       final declared = request.contentLength;
       if (declared != null && declared > limit) return _tooLarge();
       final bytes = <int>[];

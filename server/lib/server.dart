@@ -1,13 +1,15 @@
-/// Servidor de demonstração do Coffee Shop (spec 002). Contrato 1.0.0.
+/// Servidor de demonstração do Coffee Shop (spec 002). Contrato 1.1.0 (onda 2: 005, 021-A, 014-A).
 library;
 
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
+import 'src/address/address_routes.dart';
 import 'src/app_context.dart';
 import 'src/auth/auth_routes.dart';
 import 'src/auth/password_hasher.dart';
 import 'src/auth/session_service.dart';
+import 'src/avatars/avatar_routes.dart';
 import 'src/catalog/catalog_routes.dart';
 import 'src/config.dart';
 import 'src/db/database.dart';
@@ -22,14 +24,19 @@ import 'src/http/error_boundary.dart';
 import 'src/http/json_only.dart';
 import 'src/http/request_log.dart';
 import 'src/http/responses.dart';
+import 'src/legal/legal_routes.dart';
+import 'src/legal/terms_gate.dart';
 import 'src/orders/order_routes.dart';
 import 'src/seed/seed_base.dart';
 
+export 'src/address/cep_provider.dart';
 export 'src/app_context.dart';
+export 'src/auth/external_identity.dart';
 export 'src/auth/password_hasher.dart';
 export 'src/auth/session_service.dart';
 export 'src/config.dart';
 export 'src/db/database.dart';
+export 'src/legal/legal_texts.dart';
 export 'src/seed/seed_base.dart';
 
 /// Caminhos conhecidos da API (sem `/v1`), para separar `404` de `405` e saber quem pede sessão.
@@ -38,7 +45,20 @@ final _known = <RegExp>[
     r'health',
     r'auth/login',
     r'auth/logout',
+    r'auth/register',
+    r'auth/external',
+    r'auth/remembered',
+    r'auth/resume',
+    r'auth/password/forgot',
+    r'auth/password/reset',
     r'me',
+    r'me/avatar',
+    r'me/legal-acceptance',
+    r'me/address',
+    r'avatars/[^/]+',
+    r'legal',
+    r'legal/[^/]+',
+    r'cep/[^/]+',
     r'categories',
     r'products',
     r'products/[^/]+',
@@ -48,23 +68,50 @@ final _known = <RegExp>[
     r'orders/[^/]+',
     r'demo/orders/[^/]+/advance',
     r'demo/reset',
+    r'demo/inbox',
+    r'demo/legal/[^/]+/publish',
   ])
     RegExp('^v1/$p\$'),
 ];
 
-/// Rotas públicas (método + caminho). As demais rotas conhecidas pedem sessão.
-const _public = {'GET v1/health', 'POST v1/auth/login', 'POST v1/demo/reset'};
+/// Rotas públicas (método + caminho, ou prefixo com `*`). As demais rotas conhecidas pedem sessão.
+const _public = {
+  'GET v1/health',
+  'POST v1/auth/login',
+  'POST v1/auth/register',
+  'POST v1/auth/external',
+  'POST v1/auth/remembered',
+  'POST v1/auth/resume',
+  'POST v1/auth/password/forgot',
+  'POST v1/auth/password/reset',
+  'POST v1/demo/reset',
+  'GET v1/demo/inbox',
+  'GET v1/legal',
+};
 
 bool _isKnown(String path) => _known.any((r) => r.hasMatch(path));
 
+bool _isPublic(Request r) {
+  final path = r.url.path;
+  if (_public.contains('${r.method} $path')) return true;
+  if (r.method == 'GET' && (path.startsWith('v1/legal/') || path.startsWith('v1/avatars/'))) return true;
+  if (r.method == 'POST' && path.startsWith('v1/demo/legal/')) return true;
+  return false;
+}
+
+bool _isAvatarUpload(Request r) => r.method == 'PUT' && r.url.path == 'v1/me/avatar';
+
 /// Monta o handler completo na ordem da 002 research S2:
-/// log → erro → CORS → versão → atraso → limite de corpo → JSON → sessão → rotas.
+/// log → erro → CORS → versão → atraso → limite de corpo → JSON → sessão → aceite dos termos → rotas.
 Handler buildHandler(AppContext ctx) {
   final auth = AuthRoutes(ctx);
   final catalog = CatalogRoutes(ctx);
   final orders = OrderRoutes(ctx);
   final health = HealthRoutes(ctx);
   final demo = DemoRoutes(ctx, SeedBase(ctx.db, ctx.hasher));
+  final avatars = AvatarRoutes(ctx);
+  final legal = LegalRoutes(ctx);
+  final address = AddressRoutes(ctx);
 
   final router = Router(notFoundHandler: (Request request) {
     return _isKnown(request.url.path)
@@ -73,8 +120,22 @@ Handler buildHandler(AppContext ctx) {
   })
     ..get('/v1/health', health.health)
     ..post('/v1/auth/login', auth.login)
+    ..post('/v1/auth/register', auth.register)
+    ..post('/v1/auth/external', auth.external)
+    ..post('/v1/auth/remembered', auth.remembered)
+    ..post('/v1/auth/resume', auth.resume)
     ..post('/v1/auth/logout', auth.logout)
+    ..post('/v1/auth/password/forgot', auth.forgot)
+    ..post('/v1/auth/password/reset', auth.resetPassword)
     ..get('/v1/me', auth.me)
+    ..put('/v1/me/avatar', avatars.upload)
+    ..delete('/v1/me/avatar', avatars.remove)
+    ..get('/v1/avatars/<id>', avatars.get)
+    ..get('/v1/legal', legal.versions)
+    ..get('/v1/legal/<type>', legal.document)
+    ..post('/v1/me/legal-acceptance', legal.accept)
+    ..get('/v1/cep/<cep>', address.cep)
+    ..put('/v1/me/address', address.save)
     ..get('/v1/categories', catalog.categories)
     ..get('/v1/products', catalog.products)
     ..get('/v1/products/<id>', catalog.product)
@@ -83,7 +144,9 @@ Handler buildHandler(AppContext ctx) {
     ..post('/v1/orders', orders.create)
     ..get('/v1/orders/<id>', orders.get)
     ..post('/v1/demo/orders/<id>/advance', orders.advance)
-    ..post('/v1/demo/reset', demo.reset);
+    ..post('/v1/demo/reset', demo.reset)
+    ..get('/v1/demo/inbox', demo.inbox)
+    ..post('/v1/demo/legal/<type>/publish', demo.publishLegal);
 
   return const Pipeline()
       .addMiddleware(requestLog(out: ctx.log))
@@ -91,16 +154,14 @@ Handler buildHandler(AppContext ctx) {
       .addMiddleware(cors())
       .addMiddleware(contractVersion())
       .addMiddleware(debugDelay(ctx.config.debugDelay, demoMode: ctx.config.demoMode))
-      .addMiddleware(bodyLimit())
-      .addMiddleware(jsonOnly())
+      .addMiddleware(bodyLimit(skip: _isAvatarUpload))
+      .addMiddleware(jsonOnly(skip: _isAvatarUpload))
       .addMiddleware(requireSession(
         sessions: ctx.sessions,
         log: ctx.log,
-        needsSession: (r) {
-          final path = r.url.path;
-          return _isKnown(path) && !_public.contains('${r.method} $path');
-        },
+        needsSession: (r) => _isKnown(r.url.path) && !_isPublic(r),
       ))
+      .addMiddleware(termsGate(ctx))
       .addHandler(router.call);
 }
 

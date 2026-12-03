@@ -8,6 +8,8 @@
 
 **Onda**: 2 (parte A) e 6 (parte B) — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04 não mostra estas telas: usar os tokens e componentes do DS no mesmo estilo — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Termos de uso e privacidade. Seria um aceite no cadastro, ligado ao
 princípio VIII (segurança de mercado), usando os princípios da LGPD e os principais métodos de
 segurança para guardar os dados do cartão. Ao se cadastrar o usuário deve concordar com os termos
@@ -33,6 +35,12 @@ financeiro e apenas serve como ferramenta de estudo."
 - Q: Ao mudar a versão dos termos, quem já tem conta aceita de novo? → A: **Sim, no próximo
   login**, antes da Home, inclusive contas de demonstração e as de Google/Apple. Recusar
   desconecta.
+
+### Session 2026-12-02 (plano da 021-A)
+
+- Q: Como aparecem os autores nos Créditos (FR-008)? → A: os Créditos agradecem **ao professor
+  Malfate** (disciplina Mobile II), **aos autores do arquivo Figma original** *Coffee Shop Mobile
+  App Design* (Figma Community) e **ao dono do repositório no GitHub** (`VictorXavierSL`).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -172,7 +180,8 @@ sumiram e que o pedido e a nota ficaram com "Cliente removido".
    usuário ficam livres para uma conta nova.
 
 ### Edge Cases
-n- Acesso do ADM (024–026): o ADM vê só os dados necessários ao suporte, nunca senha, tokens ou
+
+- Acesso do ADM (024–026): o ADM vê só os dados necessários ao suporte, nunca senha, tokens ou
   cartão, e toda ação dele fica no registro de auditoria; a Política (FR-005) MUST dizer isso. O
   ADM não exclui a conta de um cliente (é direito do titular). Uma conta ADM pode excluir a
   própria conta, desde que não seja o último ADM ativo.
@@ -223,6 +232,9 @@ n- Acesso do ADM (024–026): o ADM vê só os dados necessários ao suporte, nu
   - os direitos do titular e como exercê-los no app (ver e corrigir no perfil, baixar os dados,
     excluir a conta, revogar o consentimento excluindo a conta);
   - as medidas de segurança (FR-006) e um contato fictício do controlador para dúvidas.
+  - (005 e 031) o que fica **no aparelho**: o lembrete da conta lembrada (cookie protegido na web,
+    cofre do sistema no celular), apagado ao sair ou trocar de conta, e as **últimas 5 buscas**,
+    que não vão ao servidor e podem ser limpas na tela de busca.
 - **FR-006**: A Política MUST descrever as medidas de segurança do sistema, ligadas ao princípio
   VIII da constitution: senhas só com hash forte e salt; sessões que expiram; limite de
   tentativas; validação no servidor e consultas parametrizadas; e, para o cartão, as práticas de
@@ -235,7 +247,7 @@ n- Acesso do ADM (024–026): o ADM vê só os dados necessários ao suporte, nu
   textos e as ações "Baixar meus dados" e "Excluir minha conta".
 - **FR-008**: Os **Créditos** MUST dizer que o sistema **não tem fim financeiro** e serve
   **apenas como ferramenta de estudo**, e MUST listar: a disciplina e os autores do projeto; o
-  modelo visual de referência (Figma); os sons e as bases gratuitas (`docs/CREDITOS.md`, 012); a
+  padrão visual (prévia 04, constitution 2.0.0) e o ponto de partida dele (Figma *Coffee Shop Mobile App Design*); os sons e as bases gratuitas (`docs/CREDITOS.md`, 012); a
   atribuição do serviço de mapa (008) e do serviço de CEP (014); e os pacotes de terceiros
   usados, com suas licenças.
 - **FR-009**: Quando a versão dos Termos ou da Política mudar, o servidor MUST exigir o novo

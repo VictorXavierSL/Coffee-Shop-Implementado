@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_theme.dart';
@@ -42,9 +43,14 @@ class _AppTextFieldComponentState extends State<AppTextFieldComponent> {
       controller: _controller,
       enabled: _vm.isEnabled,
       obscureText: _vm.kind == AppTextFieldKind.password && _obscured,
-      keyboardType: _vm.kind == AppTextFieldKind.email
-          ? TextInputType.emailAddress
-          : TextInputType.text,
+      keyboardType: switch (_vm.kind) {
+        AppTextFieldKind.email || AppTextFieldKind.identifier => TextInputType.emailAddress,
+        AppTextFieldKind.number => TextInputType.number,
+        _ => TextInputType.text,
+      },
+      inputFormatters: _vm.kind == AppTextFieldKind.number
+          ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9-]')), LengthLimitingTextInputFormatter(9)]
+          : null,
       autocorrect: _vm.kind == AppTextFieldKind.text,
       textInputAction: _vm.textInputAction,
       onChanged: _vm.onChanged,
@@ -97,6 +103,8 @@ class _AppTextFieldComponentState extends State<AppTextFieldComponent> {
       AppTextFieldKind.email => Icons.mail_outline_rounded,
       AppTextFieldKind.password => Icons.lock_outline_rounded,
       AppTextFieldKind.search => Icons.search_rounded,
+      AppTextFieldKind.identifier => Icons.person_outline_rounded,
+      AppTextFieldKind.number => Icons.pin_drop_outlined,
       AppTextFieldKind.text => null,
     };
     if (icon == null) return null;

@@ -8,6 +8,8 @@
 
 **Onda**: 8 — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04, grupo 0 (mesa de sons) e os sons das telas de animação — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Cada tela de animação deve ter um som, de uma base gratuita
 (colocando os créditos no repositório), e cada botão deve ter um som baixo e cativante. Os sons
 devem seguir o tema de café (menos os botões e o fora do ar, que terá um som de energia caindo
@@ -192,8 +194,8 @@ um som seguindo `docs/ASSETS.md`.
 
   | Local (`<local>`) | Telas | Família de timbre (café real) |
   |---|---|---|
-  | `conta` | Launch, onboarding, login, criar conta, aceite dos termos (021), telas de perfil em análise e bloqueado (030) | Madeira do balcão, batida suave |
-  | `catalogo` | Home, detalhes com a personalização (023), favoritos, popup do dia, notificações (020), Promoções (022) | Porcelana da xícara |
+  | `conta` | Launch, onboarding, login, boas-vindas, tela de senha e recuperação de senha (005), criar conta, aceite dos termos (021), telas de perfil em análise e bloqueado (030) | Madeira do balcão, batida suave |
+  | `catalogo` | Home, busca e catálogo (031), detalhes com a personalização (023), favoritos, popup do dia, notificações (020), Promoções (022) | Porcelana da xícara |
   | `carrinho` | Carrinho lateral e completo, pagamento, cupom (022), tela do Pix (015) | Gota de café |
   | `entrega` | Mapa, escolha de endereço, cadastro de endereço (014), acompanhamento, detalhamento do pedido (016), cancelar (017), comprovante e nota (018), avaliação (019), chat do cliente (029) | Grãos de café no saco |
   | `perfil` | Tela de usuário, Meus cartões, Meus cupons (022), Sons do app, Termos, privacidade e créditos, baixar dados e excluir conta (021) | Caneca de cerâmica fosca, abafada |
@@ -248,6 +250,7 @@ um som seguindo `docs/ASSETS.md`.
   | `account_review` (030: café neutro, chave mexendo) | 0 a chave entra na xícara (tilintar baixo) · 400–2000 duas voltas lentas (colher macia, ritmada) · 2000 a chave para · 2200 aparece o texto |
   | `account_blocked` (030: café atrás das grades) | 0 o café aparece · 500 as grades descem (metal suave) · 1000 as grades batem embaixo (batida abafada) · 1200 o rosto fica triste (nota descendente curta) · 1500 aparece o texto |
   | `delivery_at_door` (016: café passando com a motinha) | 0 o café e a motinha começam a passar (líquido passando, mais o ronco baixo da moto) · 750 e 950 a motinha cruza o meio da tela (buzininha "bi-bi", macia) · 1900 o café termina de passar e aparece "Seu café está na porta!" (o som termina) |
+  | `search_bar_rise` (031: barra de pesquisa subindo ao topo) | 0 a barra começa a subir (deslize macio de porcelana) · 300–450 a barra chega ao topo e o teclado abre (toque leve) · na volta, o mesmo ao contrário |
 
 - **FR-015**: A sincronia MUST ter **teste automatizado**: para cada linha da FR-014, o teste lê
   os tempos da animação (atraso, duração e keyframes) e os instantes agendados pelo som, de forma

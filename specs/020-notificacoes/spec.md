@@ -8,6 +8,8 @@
 
 **Onda**: 5 — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04 não mostra estas telas: usar os tokens e componentes do DS no mesmo estilo — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Notificações. Uma lista de avisos: pedido saiu, chegou, pagamento
 estornado, Pix expirando. Sendo um botão presente no menu inicial com um sino que comportará as
 notificações."

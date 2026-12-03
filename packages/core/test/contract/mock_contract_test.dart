@@ -38,6 +38,7 @@ void main() {
         'memberSince': '2026-05-01T10:00:00Z',
         'address': null,
       });
+      db.accounts.acceptances.add({'userId': 'u_2', 'termsVersion': '1.0', 'privacyVersion': '1.0'});
       return db.issueSession('u_2').token;
     },
   ));

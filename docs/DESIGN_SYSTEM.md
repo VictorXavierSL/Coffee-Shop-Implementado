@@ -2,8 +2,11 @@
 
 Pacote: `packages/design_system` · Sample App: `packages/design_system/example`
 
-Fonte: Figma **"Coffee Shop Mobile App Design (Community)"**
-(`JpAfa1wvkvsNYCqNHDupoe`), páginas *Styleguide* e *Visual*.
+Padrão visual: a **prévia 04** (`/visual-nao-implementado-04`, constitution 2.0.0). O Design System
+**mora no git** (este pacote) e é a fonte da verdade do código; a prévia decide como fica e as specs
+o que acontece. Ponto de partida histórico: Figma **"Coffee Shop Mobile App Design (Community)"**
+(`JpAfa1wvkvsNYCqNHDupoe`), páginas *Styleguide* e *Visual*. Uma nova versão visual vira uma nova
+prévia (`-05`), aprovada pelo dono, e depois é convertida aqui.
 
 ```dart
 import 'package:design_system/design_system.dart';
@@ -55,10 +58,10 @@ O tema escuro é uma **extensão** deste projeto (o Figma só tem o claro).
 | `heroStart` → `heroEnd` | `#111111` → `#313131` | `#080706` → `#1E1A17` | Gradiente do cabeçalho da Home |
 | `heroSurface` | `#2A2A2A` | `#2A2420` | Busca e botões sobre o cabeçalho |
 | `onHero` / `onHeroMuted` | `#FFFFFF` / `#D8D8D8` | `#F5EDE8` / `#E3D8D1` | Texto sobre o cabeçalho |
-| `danger` | `#ED5151` | `#F07A7A` | Erros |
-| `success` | `#3E9B5B` | `#6FC08A` | Sucesso, progresso do pedido |
+| `danger` | `#D6453D` | `#D6453D` | Erros (prévia 04; o selo "Promo" fica `#ED5151`) |
+| `success` | `#2E9E6A` | `#2E9E6A` | Sucesso, progresso do pedido (prévia 04) |
 | `star` | `#FBBE21` | `#FBBE21` | Estrela da avaliação |
-| `coffee` / `coffeeDeep` | `#7A4527` / `#4A2A18` | `#8B5232` / `#5A3420` | Café das animações de estado (líquido, poça, café passando) |
+| `coffee` / `coffeeDeep` | `#7A4527` / `#4A2A18` | `#7A4527` / `#5A3420` | Café das animações de estado (líquido, poça, café passando) |
 | `crema` | `#E9D2BE` | `#E9D2BE` | Vapor e espuma |
 | `milk` | `#FFF8EE` | `#FFF8EE` | "Certo" de leite e o X do pagamento; texto sobre o líquido |
 | `porcelain` / `porcelainLine` | `#F5EDE8` / `#C9B8AC` | `#E9DED6` / `#6B5546` | Xícara e pires |
@@ -66,6 +69,26 @@ O tema escuro é uma **extensão** deste projeto (o Figma só tem o claro).
 | `smoke` | `#8E1E18` | `#B3261E` | Fumaça vermelha do pagamento recusado |
 
 As cores das animações vêm da prévia `/visual-nao-implementado-04` (spec 003, T002).
+
+### 1.2.1 Cores das cenas — `context.sceneColors`
+
+Cores fixas da prévia 04, iguais nos dois temas (`AppSceneColors`). Componentes e primitivas
+leem por `context.sceneColors.<papel>`, nunca por `AppColors` ou hexadecimal.
+
+| Papel | Valor | Uso |
+|---|---|---|
+| `stageStart` → `stageEnd` (`stageGradient`) | `#131313` → `#3A2A20` | Palco escuro do loading em tela inteira e do sem internet |
+| `stageSolid` | `#141110` | Palco do fora do ar |
+| `onStage` / `onStageTitle` / `onStageMuted` / `onStageBody` | `#FFFFFF` / `#F5EDE8` / `#C9B8AC` / `#A89C94` | Textos e botão de vidro sobre o palco |
+| `signBoard` / `signBorder` / `signPole` | `#211C19` / `#3D342E` / `#555555` | Letreiro "CAFÉ" |
+| `cupOff` | `#6E625B` | Xícara apagada que cai do letreiro |
+| `coffeeTop` / `coffeeRim` | `#8B5232` / `#5A3420` | Topo do líquido e borda da xícara |
+| `latteBackground` | `#F3E9E1` | Fundo creme do pagamento aprovado |
+| `cremaLight` / `cremaMid` / `cremaEdge` | `#D9A77C` / `#B9774C` / `#7A4527` | Crema e vapor |
+| `smokeBright` / `smokeBase` / `smokePuffCenter` / `smokePuff` | `#C8352C` / `#2A1A18` / `#E0483E` / `#B3261E` | Fumaça do pagamento recusado |
+| `bannerStart` / `bannerEnd` / `bannerCup` | `#5C3B28` / `#E8B48F` / anéis | Banner da Home (gradiente com `primary`) |
+| `promoTag` | `#ED5151` | Selo "Promo" |
+| `coffeeArt` | 4 variantes de anéis | `CoffeeArt` (café visto de cima) |
 ### 1.3 Tipografia — Sora
 
 | Token | Tamanho / peso / altura | Exemplo no Figma |
@@ -119,9 +142,9 @@ ActionButtonComponent(viewModel: vm.buyButton)
 
 ## 3. Catálogo de componentes
 
-| Componente | Factory → variantes | Figma |
+| Componente | Factory → variantes | Origem (Figma / prévia 04) |
 |---|---|---|
-| **ActionButton** | `primary`, `secondary`, `outline`, `addItem`, `filter`, `back`, `favorite`, `ghostIcon`, `heroIcon` · estados: habilitado, desabilitado, carregando | Get Started, Buy Now, Order, "+", Filter, Back, Favourite, Edit Address |
+| **ActionButton** | `primary`, `secondary`, `outline`, `addItem`, `filter`, `back`, `favorite`, `ghostIcon`, `heroIcon`, `milk` (leite; `onSmoke` sobre a fumaça), `glass` (vidro sobre o palco) · estados: habilitado, desabilitado, carregando | Get Started, Buy Now, Order, "+", Filter, Back, Favourite, Edit Address |
 | **AppTextField** | `email`, `password` (mostrar/ocultar), `text`, `search` · estado de erro | Search coffee (+ Login, criado com o DS) |
 | **SelectableChip** | `category`, `size` · selecionado / normal / desabilitado | All Coffee · Machiato…, S/M/L |
 | **CategoryTabs** | `make` (composto de SelectableChip) | Category |
@@ -142,6 +165,9 @@ ActionButtonComponent(viewModel: vm.buyButton)
 | **CoffeePass** | `recovery` → `CoffeePassTransition.play` (café passando por cima de tudo) | (spec 003) |
 | **AppMessage** | `info`, `success`, `error` → `AppMessageComponent.show` | (SnackBar) |
 
+Primitiva **CoffeeArt** (`CoffeeArt(variant, rings)` e `CoffeeArt.forKey(key)`): o café visto de
+cima, com anéis, da prévia 04. É o placeholder do `ProductImage` e a xícara do `PromoBanner`.
+
 O Sample App (`packages/design_system/example`) mostra todas as variantes e estados
 acima, nos dois temas, chamando as mesmas factories que o app usa.
 
@@ -158,15 +184,16 @@ mostra todas, com "Repetir", recuperação que dá certo ou falha e a volta da r
 ## 4. Como adicionar um componente
 
 1. Crie `lib/src/components/meu_componente/` com os três arquivos.
-2. No Component, leia cores só por `context.colors` e tipografia por `AppTypography`.
+2. No Component, leia cores só por `context.colors` e `context.sceneColors`, e tipografia por
+   `AppTypography`. O desenho segue a prévia 04; se a prévia não mostra o componente, use os mesmos
+   tokens.
 3. Exporte os três arquivos em `lib/design_system.dart`.
 4. Adicione uma seção no Sample App (`example/lib/pages/`).
 5. Use na cena pela Factory — nunca montando a ViewModel do componente "na mão".
 
 ## 5. Ícones e imagens
 
-- O Figma usa os ícones *Iconly*; o DS usa os equivalentes do **Material Icons**
-  (sem dependência extra). Para fidelidade total, exporte os SVGs do Figma e use `flutter_svg`.
+- O DS usa os ícones do **Material Icons** (sem dependência extra), como a prévia 04.
 - As fotos não são redistribuídas no repositório. Exporte-as do Figma para
   `assets/images/` com os nomes listados em `assets/images/README.md`. Enquanto
-  não existirem, `ProductImage` desenha um placeholder com as cores da marca.
+  não existirem, `ProductImage` desenha o café visto de cima (`CoffeeArt`), como na prévia 04.

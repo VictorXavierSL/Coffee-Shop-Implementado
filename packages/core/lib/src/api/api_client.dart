@@ -17,6 +17,7 @@ class ApiRequest {
     this.query = const {},
     this.headers = const {},
     this.body,
+    this.bytes,
   });
 
   final HttpMethod method;
@@ -27,12 +28,17 @@ class ApiRequest {
   final Map<String, String> headers;
   final Json? body;
 
+  /// Corpo binário (foto de perfil, 005). Com ele, [body] é ignorado; o `Content-Type` vai em
+  /// [headers].
+  final List<int>? bytes;
+
   ApiRequest withHeader(String name, String value) => ApiRequest(
         method: method,
         path: path,
         query: query,
         headers: {...headers, name: value},
         body: body,
+        bytes: bytes,
       );
 
   @override
@@ -41,13 +47,16 @@ class ApiRequest {
 
 @immutable
 class ApiResponse {
-  const ApiResponse(this.statusCode, [this.body, this.headers = const {}]);
+  const ApiResponse(this.statusCode, [this.body, this.headers = const {}, this.bytes]);
 
   final int statusCode;
   final Json? body;
 
   /// Cabeçalhos da resposta, com o nome em minúsculas (ex.: `idempotent-replayed`).
   final Map<String, String> headers;
+
+  /// Corpo bruto quando não é JSON (ex.: `GET /avatars/{id}`).
+  final List<int>? bytes;
 
   bool get isSuccess => statusCode >= 200 && statusCode < 300;
 }

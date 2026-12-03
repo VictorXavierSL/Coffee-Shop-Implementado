@@ -8,6 +8,8 @@
 
 **Onda**: 8 (esteira completa) — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: não se aplica (sem tela própria); os testes visuais seguem a prévia 04 — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Marque para depois uma esteira de testes para testar os fluxos do
 protótipo."
 
@@ -64,7 +66,9 @@ ou reprovado.
   Também os fluxos principais das specs 014–023: cadastro de endereço, Pix (pago e expirado),
   detalhamento com confirmação dupla, cancelar e solicitar reembolso, baixar comprovante e nota,
   avaliar pedido e café, notificações, aceite dos termos, baixar dados e excluir conta, aplicar
-  cupom e personalizar a bebida. (Onda 7) E os fluxos principais das specs 024–030: login do ADM só
+  cupom e personalizar a bebida. (Onda 2) Boas-vindas com a conta lembrada, tela de senha com
+  sessão vencida e recuperação de senha pela caixa de demonstração (005). (Onda 3) Busca com a
+  barra subindo, listagem, "nenhum café encontrado" e catálogo filtrado por categoria (031). (Onda 7) E os fluxos principais das specs 024–030: login do ADM só
   por senha, suspender e reativar conta, colocar e encerrar análise, fila de revisão, dashboard,
   entrega pelo entregador (Cliente recebeu, Cliente ausente com nova tentativa, Recusado), chat da
   entrega e as telas de perfil em análise e bloqueado.
@@ -79,7 +83,7 @@ ou reprovado.
 - **FR-007** (segurança de texto — **verificar no `/speckit-plan`**, pedido do usuário em
   2026-12-02): A esteira MUST ter um conjunto de **textos maliciosos** (injeção de SQL,
   script/marcação, injeção de XML, quebras de linha, caracteres de controle e invisíveis,
-  textos gigantes) aplicado a todos os campos de texto das features 005, 006, 007, 010, 011, 014,
+  textos gigantes) aplicado a todos os campos de texto das features 005, 006, 007, 031 (termo da busca), 010, 011, 014,
   018, 019, 020, 021 (confirmação da exclusão e arquivo exportado), 022 (código do cupom), 023
   (observação da bebida), 024–027 (textos do ADM: produto, promoção, cupom, motivos, notas,
   buscas e filtros, mais os testes de acesso negado a rotas de ADM) e 028 (posições e marcações

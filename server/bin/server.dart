@@ -24,6 +24,9 @@ Future<void> main() async {
   final applied = await ctx.db.migrate();
   if (applied.isNotEmpty) print('Migrações aplicadas: ${applied.join(', ')}');
   if (await SeedBase(ctx.db, ctx.hasher).seedIfEmpty()) print('Seed base aplicado.');
+  if (await SeedBase(ctx.db, ctx.hasher).upgradeIfOutdated()) {
+    print('Base de uma onda anterior: restaurada ao seed atual (contas Ana, Bia, Caio e Davi).');
+  }
   await ctx.db.cleanup(ctx.now());
 
   final server = await io.serve(buildHandler(ctx), InternetAddress.anyIPv4, config.port);

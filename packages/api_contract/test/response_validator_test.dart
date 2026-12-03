@@ -31,14 +31,14 @@ void main() {
         'total': 19.90,
       };
 
-  test('contrato carrega na versão 1.0.0 com as 13 rotas', () {
-    expect(contract.version, '1.0.0');
-    expect(contract.operations, hasLength(13));
+  test('contrato carrega na versão 1.1.0 com as 29 operações (13 da 1.0.0 + 16 da onda 2)', () {
+    expect(contract.version, '1.1.0');
+    expect(contract.operations, hasLength(29));
   });
 
   test('rotas simuladas têm x-simulated e "Simulado" no resumo', () {
     final demo = contract.operations.where((o) => o.pathTemplate.startsWith('/demo/'));
-    expect(demo, hasLength(2));
+    expect(demo, hasLength(4));
     for (final op in demo) {
       expect(op.isSimulated, isTrue, reason: op.label);
       expect(op.raw['summary'].toString(), startsWith('Simulado'), reason: op.label);

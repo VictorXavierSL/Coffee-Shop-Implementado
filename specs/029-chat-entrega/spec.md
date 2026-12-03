@@ -8,6 +8,8 @@
 
 **Onda**: 7 (ADM e entregador, depois da 028) — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04 não mostra estas telas: usar os tokens e componentes do DS no mesmo estilo — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Chat de Cliente e Motorista: o sistema deve guardar um histórico de
 conversas por 6 meses no banco de dados, o chat só é liberado quando o pedido sai para entrega, o
 limite de caracteres por mensagem é de 250 caracteres. (Adicionar um painel onde o ADM consegue

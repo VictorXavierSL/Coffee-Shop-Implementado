@@ -8,6 +8,8 @@
 
 **Onda**: 4 — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04, grupos 2 (carrinho lateral) e 3 (carrinho e pagamento) — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Um painel de carrinho lateral e um completo, suporte a pagamentos
 diversos (apenas o fluxo de confirmação, sem uso de gateway de pagamento real). O painel lateral
 deve aparecer sempre que possível, menos no mapa interativo, com botão para a tela completa. Na

@@ -8,6 +8,8 @@
 
 **Onda**: 4 — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04 não mostra estas telas: usar os tokens e componentes do DS no mesmo estilo — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Personalizar a bebida. Açúcar, tipo de leite e adicionais no
 detalhe do produto (a 006 só tem tamanho e ml)."
 

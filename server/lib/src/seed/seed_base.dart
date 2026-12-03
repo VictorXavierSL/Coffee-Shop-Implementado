@@ -2,6 +2,7 @@ import 'package:postgres/postgres.dart';
 
 import '../auth/password_hasher.dart';
 import '../db/database.dart';
+import '../legal/legal_texts.dart';
 
 /// Seed base da 002 (data-model.md, seção "Seed base"): Palmas-TO, preços em R$, loja na
 /// Praça dos Girassóis. A senha da conta de demonstração vira hash bcrypt na hora.
@@ -15,8 +16,24 @@ class SeedBase {
   static const demoUsername = 'ana';
   static const demoPassword = '123456';
 
+  /// Contas de demonstração da onda 2 (005 e 014-A; listadas no README).
+  static const googleEmail = 'bia.google@coffee.dev';
+  static const appleEmail = 'caio.apple@coffee.dev';
+  static const noAddressEmail = 'davi@coffee.dev';
+  static const noAddressUsername = 'davi';
+
   /// Tabelas de dados (o reset as esvazia; `schema_migrations` fica).
   static const dataTables = [
+    'cep_lookups',
+    'addresses',
+    'legal_acceptances',
+    'legal_documents',
+    'user_avatars',
+    'demo_inbox',
+    'password_resets',
+    'external_identities',
+    'ip_attempts',
+    'remembered_devices',
     'idempotency_keys',
     'order_items',
     'orders',
@@ -36,6 +53,18 @@ class SeedBase {
     if ((rows.first[0] as int) > 0) return false;
     final hash = _hasher.hash(demoPassword);
     await _db.transaction((tx) => _apply(tx, hash));
+    return true;
+  }
+
+  /// Base criada por um seed anterior (onda 1: sem Termos nem aceites). As migrações novas sobem,
+  /// mas sem os dados da onda 2 todas as contas ficariam barradas no aceite (`403`). Como a base
+  /// é só de demonstração, restaura ao seed atual uma vez. Devolve `true` se restaurou.
+  Future<bool> upgradeIfOutdated() async {
+    final users = await _db.query('SELECT count(*) FROM users');
+    if ((users.first[0] as int) == 0) return false;
+    final docs = await _db.query('SELECT count(*) FROM legal_documents');
+    if ((docs.first[0] as int) > 0) return false;
+    await reset();
     return true;
   }
 
@@ -64,13 +93,69 @@ class SeedBase {
       await run('INSERT INTO settings (key, value) VALUES (@k, @v)', {'k': s.key, 'v': s.value});
     }
 
-    await run('''
-      INSERT INTO users (id, name, email, username, password_hash, role, avatar_url,
-                         address_title, address_line, member_since)
-      VALUES ('u_1', 'Ana Souza', @email, @username, @hash, 'cliente', NULL,
-              'Casa', 'Quadra 104 Norte, Alameda 5, Lote 10, Plano Diretor Norte, Palmas-TO',
-              '2026-03-14T10:00:00Z')''', {'email': demoEmail, 'username': demoUsername, 'hash': passwordHash});
+    // Contas (005, 021-A, 014-A): Ana por senha; Bia (Google) e Caio (Apple) sem senha; Davi sem
+    // endereço, para testar o cadastro obrigatório. Todas já aceitaram os termos 1.0.
+    const users = [
+      ('u_1', 'Ana Souza', demoEmail, demoUsername, 'password', true, '2026-03-14T10:00:00Z'),
+      ('u_bia', 'Bia Google', googleEmail, 'bia', 'google', false, '2026-06-01T10:00:00Z'),
+      ('u_caio', 'Caio Apple', appleEmail, 'caio', 'apple', false, '2026-07-01T10:00:00Z'),
+      ('u_davi', 'Davi Sem Endereço', noAddressEmail, noAddressUsername, 'password', true, '2026-11-01T10:00:00Z'),
+    ];
+    for (final u in users) {
+      await run('''
+        INSERT INTO users (id, name, email, username, password_hash, role, avatar_url, member_since,
+                           provider, email_confirmed_at)
+        VALUES (@id, @name, @email, @username, @hash, 'cliente', NULL, @since, @provider, @since)''', {
+        'id': u.$1,
+        'name': u.$2,
+        'email': u.$3,
+        'username': u.$4,
+        'hash': TypedValue(Type.text, u.$6 ? passwordHash : null),
+        'since': DateTime.parse(u.$7),
+        'provider': u.$5,
+      });
+    }
+    for (final e in const [('google', 'demo-google-bia', 'u_bia'), ('apple', 'demo-apple-caio', 'u_caio')]) {
+      await run('''
+        INSERT INTO external_identities (provider, subject, user_id, created_at)
+        VALUES (@p, @s, @u, '2026-06-01T10:00:00Z')''', {'p': e.$1, 's': e.$2, 'u': e.$3});
+    }
 
+    // Termos, Política e Créditos 1.0 (021-A) e o aceite das contas de demonstração.
+    for (final d in [
+      ('terms', LegalTexts.termsTitle, LegalTexts.terms),
+      ('privacy', LegalTexts.privacyTitle, LegalTexts.privacy),
+      ('credits', LegalTexts.creditsTitle, LegalTexts.credits),
+    ]) {
+      await run('''
+        INSERT INTO legal_documents (type, version, title, body, changes_summary, effective_at)
+        VALUES (@type, @version, @title, @body, NULL, @at)''',
+          {'type': d.$1, 'version': LegalTexts.version, 'title': d.$2, 'body': d.$3, 'at': LegalTexts.effectiveAt});
+    }
+    for (final a in const [('u_1', 'register'), ('u_bia', 'google'), ('u_caio', 'apple'), ('u_davi', 'register')]) {
+      await run('''
+        INSERT INTO legal_acceptances (id, user_id, terms_version, privacy_version, accepted_at, origin)
+        VALUES (@id, @user, @v, @v, @at, @origin)''',
+          {'id': 'acc_${a.$1}', 'user': a.$1, 'v': LegalTexts.version, 'at': LegalTexts.effectiveAt, 'origin': a.$2});
+    }
+
+    // Endereços reais de Palmas (014-A, CEPs conferidos no ViaCEP em 2026-12-02). Davi fica sem.
+    for (final a in seedAddresses) {
+      await run('''
+        INSERT INTO addresses (user_id, cep, street, district, block, lot, complement, reference, city, state,
+                               point_status, cep_source, updated_at)
+        VALUES (@user, @cep, @street, @district, @block, @lot, NULL, NULL, 'Palmas', 'TO', 'pending', 'viacep', @at)''', {
+        'user': a.userId,
+        'cep': a.cep,
+        'street': a.street,
+        'district': a.district,
+        'block': a.block,
+        'lot': a.lot,
+        'at': LegalTexts.effectiveAt,
+      });
+      await run('UPDATE users SET address_title = @title, address_line = @line WHERE id = @user',
+          {'title': 'Casa', 'line': a.formatted, 'user': a.userId});
+    }
     const categories = [('machiato', 'Machiato'), ('latte', 'Latte'), ('americano', 'Americano')];
     for (var i = 0; i < categories.length; i++) {
       await run('INSERT INTO categories (id, name, position) VALUES (@id, @name, @pos)',
@@ -177,3 +262,23 @@ class _P {
   final List<String> features;
   final bool available;
 }
+
+/// Endereço do seed (014-A). [formatted] é a linha usada também em `users.address_line` (onda 1).
+class SeedAddress {
+  const SeedAddress(this.userId, this.cep, this.street, this.district, this.block, this.lot);
+  final String userId;
+  final String cep;
+  final String street;
+  final String district;
+  final String block;
+  final String lot;
+
+  String get formatted => '$block, $street, Lote $lot, $district, Palmas-TO';
+}
+
+/// Ana no Plano Diretor Norte (a mesma linha da onda 1), Bia no Taquaralto, Caio no Plano Diretor Sul.
+const seedAddresses = [
+  SeedAddress('u_1', '77006002', 'Alameda 5', 'Plano Diretor Norte', 'Quadra 104 Norte', '10'),
+  SeedAddress('u_bia', '77064540', 'Rua 1', 'Centro (Taquaralto)', 'Quadra 12', '5'),
+  SeedAddress('u_caio', '77015202', 'Avenida NS 1', 'Plano Diretor Sul', 'ACSU SO 20', '3'),
+];

@@ -8,6 +8,8 @@
 
 **Onda**: 4 — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04, grupo 3 (pagamento); a tela do Pix usa os tokens e componentes do DS — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Para o menu de pagamento, será adicionada mais uma tela para exibir o
 código QR e a chave Pix com um botão de copiar rápido, e o sistema, quando concluído, irá para a
 aba de confirmação/negação de pagamento."

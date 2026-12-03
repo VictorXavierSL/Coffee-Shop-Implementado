@@ -449,3 +449,82 @@ class FeedbackPage extends StatelessWidget {
     );
   }
 }
+
+// ================================================================== Conta (005, 021-A)
+
+class AccountPage extends StatefulWidget {
+  const AccountPage({super.key});
+
+  @override
+  State<AccountPage> createState() => _AccountPageState();
+}
+
+class _AccountPageState extends State<AccountPage> {
+  String _password = 'cafe';
+  String _code = '';
+
+  @override
+  Widget build(BuildContext context) {
+    return CatalogScaffold(
+      title: 'Conta',
+      children: [
+        ShowcaseSection(
+          title: 'Avatar',
+          items: [
+            for (final size in AvatarSize.values)
+              ShowcaseItem(caption: 'Iniciais ${size.name}', child: AvatarComponent(viewModel: AvatarFactory.make(name: 'Ana Souza', size: size))),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Regras da senha (interativo)',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Digite uma senha',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(onChanged: (v) => setState(() => _password = v), decoration: const InputDecoration(hintText: 'cafe')),
+                  const SizedBox(height: AppSpacing.xs),
+                  PasswordRulesComponent(viewModel: PasswordRulesFactory.forPassword(_password)),
+                ],
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Google e Apple',
+          wrap: false,
+          items: [
+            ShowcaseItem(caption: 'Google', child: ProviderButtonComponent(viewModel: ProviderButtonFactory.google(onPressed: _noop))),
+            ShowcaseItem(caption: 'Apple', child: ProviderButtonComponent(viewModel: ProviderButtonFactory.apple(onPressed: _noop))),
+            ShowcaseItem(caption: 'Carregando', child: ProviderButtonComponent(viewModel: ProviderButtonFactory.google(isLoading: true))),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Código de 6 dígitos',
+          wrap: false,
+          items: [
+            ShowcaseItem(caption: 'Digitado: $_code', child: CodeInputComponent(viewModel: CodeInputFactory.sixDigits(onChanged: (v) => setState(() => _code = v)))),
+            ShowcaseItem(caption: 'Erro', child: CodeInputComponent(viewModel: CodeInputFactory.sixDigits(onChanged: (_) {}, errorText: 'Código inválido ou vencido. Peça um novo.'))),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Rodapé de estudo',
+          wrap: false,
+          items: [
+            ShowcaseItem(caption: 'Claro', child: StudyFooterComponent(viewModel: StudyFooterFactory.make(onTerms: _noop, onPrivacy: _noop, onCredits: _noop))),
+            ShowcaseItem(
+              caption: 'Sobre o herói',
+              child: Container(
+                color: context.colors.heroStart,
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: StudyFooterComponent(viewModel: StudyFooterFactory.make(onTerms: _noop, onPrivacy: _noop, onCredits: _noop), onDark: true),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}

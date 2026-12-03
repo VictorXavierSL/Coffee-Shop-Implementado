@@ -7,7 +7,9 @@ import 'package:flutter/widgets.dart';
 /// - [email]    → teclado de e-mail, ícone de envelope.
 /// - [password] → texto oculto com botão de mostrar/ocultar.
 /// - [search]   → campo escuro do cabeçalho da Home ("Search coffee").
-enum AppTextFieldKind { text, email, password, search }
+/// - [identifier] → e-mail ou nome de usuário (login da 005), ícone de pessoa.
+/// - [number]   → só dígitos (CEP da 014-A), teclado numérico.
+enum AppTextFieldKind { text, email, password, search, identifier, number }
 
 @immutable
 class AppTextFieldViewModel {

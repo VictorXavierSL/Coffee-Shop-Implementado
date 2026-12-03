@@ -8,6 +8,8 @@
 
 **Onda**: 5 — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04 não mostra estas telas: usar os tokens e componentes do DS no mesmo estilo — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Cancelar pedido: na tela de detalhamento terá um botão de cancelar
 pedido, que só pode ficar disponível caso o pedido não esteja em rota de entrega, onde ele deverá
 confirmar que deseja cancelar. Tocando uma animação de café derramando triste, dizendo que o

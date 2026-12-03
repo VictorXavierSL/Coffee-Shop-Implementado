@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../models/models.dart';
 import 'api_client.dart';
+import 'mock_accounts.dart';
 import 'mock_database.dart';
 import 'mock_validation.dart';
 
@@ -32,16 +33,22 @@ class MockApiClient implements ApiClient {
   /// `DEMO_RESET_KEY` do servidor.
   final String? demoKey;
 
-  static const contractVersion = '1.0.0';
+  static const contractVersion = '1.1.0';
 
   MockDatabase get database => _db;
+  MockAccounts get _accounts => _db.accounts;
+
+  bool _keyOk(String? key) {
+    final expected = demoKey;
+    return demoMode && expected != null && key != null && _constantTimeEquals(key, expected);
+  }
 
   @override
   Future<ApiResponse> send(ApiRequest request) async {
     if (latency > Duration.zero) await Future<void>.delayed(latency);
     final response = _route(request);
     final body = response.body == null ? null : jsonDecode(jsonEncode(response.body)) as Json;
-    return ApiResponse(response.statusCode, body, response.headers);
+    return ApiResponse(response.statusCode, body, response.headers, response.bytes);
   }
 
   ApiResponse _route(ApiRequest r) {
@@ -63,9 +70,31 @@ class MockApiClient implements ApiClient {
           'time': _db.now().toUtc().toIso8601String(),
         });
       case (HttpMethod.post, ['auth', 'login']):
-        return _login(body);
+        return _accounts.login(body);
+      case (HttpMethod.post, ['auth', 'register']):
+        return _accounts.register(body);
+      case (HttpMethod.post, ['auth', 'external']):
+        return _accounts.external(body);
+      case (HttpMethod.post, ['auth', 'remembered']):
+        return _accounts.remembered(body, headers);
+      case (HttpMethod.post, ['auth', 'resume']):
+        return _accounts.resume(body, headers);
+      case (HttpMethod.post, ['auth', 'password', 'forgot']):
+        return _accounts.forgot(body);
+      case (HttpMethod.post, ['auth', 'password', 'reset']):
+        return _accounts.resetPassword(body);
       case (HttpMethod.post, ['demo', 'reset']):
         return _reset(headers['x-demo-key']);
+      case (HttpMethod.get, ['demo', 'inbox']):
+        return _accounts.demoInbox(demoMode, r.query);
+      case (HttpMethod.post, ['demo', 'legal', final type, 'publish']):
+        return _accounts.publishLegal(_keyOk(headers['x-demo-key']), type, body);
+      case (HttpMethod.get, ['legal']):
+        return _accounts.legalVersions();
+      case (HttpMethod.get, ['legal', final type]):
+        return _accounts.legalDocument(type);
+      case (HttpMethod.get, ['avatars', final id]):
+        return _accounts.avatar(id);
     }
 
     if (!_knownPath(segments)) {
@@ -79,8 +108,17 @@ class MockApiClient implements ApiClient {
       return _error(401, 'unauthorized', 'Sessão expirada. Faça login novamente.');
     }
 
+    // Barreira do aceite dos termos (021-A R2).
+    final gate = _accounts.termsGate(userId, m, segments);
+    if (gate != null) return gate;
+
     return switch ((m, segments)) {
-      (HttpMethod.post, ['auth', 'logout']) => _logout(token!),
+      (HttpMethod.post, ['auth', 'logout']) => _accounts.logout(token!),
+      (HttpMethod.put, ['me', 'avatar']) => _accounts.uploadAvatar(userId, r.bytes),
+      (HttpMethod.delete, ['me', 'avatar']) => _accounts.removeAvatar(userId),
+      (HttpMethod.post, ['me', 'legal-acceptance']) => _accounts.accept(userId, body),
+      (HttpMethod.get, ['cep', final cep]) => _accounts.cep(userId, cep),
+      (HttpMethod.put, ['me', 'address']) => _accounts.saveAddress(userId, body),
       (HttpMethod.get, ['me']) => ApiResponse(200, _db.userJson(userId)),
       (HttpMethod.get, ['categories']) => ApiResponse(200, {'items': _db.categories}),
       (HttpMethod.get, ['products']) => _products(r.query),
@@ -98,7 +136,11 @@ class MockApiClient implements ApiClient {
         ['auth', 'logout'] || ['me'] || ['categories'] || ['products'] || ['promotions'] => true,
         ['products', _] || ['orders'] || ['orders', _] => true,
         ['demo', 'orders', _, 'advance'] || ['auth', 'login'] || ['health'] => true,
-        ['demo', 'reset'] => true,
+        ['demo', 'reset'] || ['demo', 'inbox'] || ['demo', 'legal', _, 'publish'] => true,
+        ['auth', 'register'] || ['auth', 'external'] || ['auth', 'remembered'] || ['auth', 'resume'] => true,
+        ['auth', 'password', 'forgot'] || ['auth', 'password', 'reset'] => true,
+        ['me', 'avatar'] || ['me', 'legal-acceptance'] || ['me', 'address'] || ['avatars', _] => true,
+        ['legal'] || ['legal', _] || ['cep', _] => true,
         _ => false,
       };
 
@@ -108,49 +150,6 @@ class MockApiClient implements ApiClient {
     if (header == null || header.length > 200 || !header.startsWith('Bearer ')) return null;
     final token = header.substring(7).trim();
     return token.isEmpty ? null : token;
-  }
-
-  ApiResponse _login(Json body) {
-    final problems = MockValidation.login(body);
-    if (problems.isNotEmpty) return _validation(problems);
-
-    final email = (body['email'] as String).trim().toLowerCase();
-    final password = body['password'] as String;
-
-    final locked = _db.lockedFor(email);
-    if (locked != null) return _locked(locked);
-
-    final user = _db.findUserByEmail(email);
-    // Hash calculado sempre, exista a conta ou não (o servidor usa bcrypt falso — R11 L2).
-    final hash = MockDatabase.testHash(password);
-    if (user == null || user['passwordHash'] != hash) {
-      final nowLocked = _db.registerFailure(email);
-      if (nowLocked) return _locked(MockDatabase.lockDuration.inSeconds);
-      return _error(401, 'invalid_credentials', 'E-mail ou senha incorretos.');
-    }
-    _db.clearFailures(email);
-    final userId = user['id'] as String;
-    final session = _db.issueSession(userId);
-    return ApiResponse(200, {
-      'token': session.token,
-      'expiresAt': session.expiresAt.toIso8601String(),
-      'user': _db.userJson(userId),
-    });
-  }
-
-  ApiResponse _locked(int seconds) {
-    final minutes = (seconds / 60).ceil();
-    return _error(
-      429,
-      'account_locked',
-      'Muitas tentativas. Tente novamente em $minutes ${minutes == 1 ? 'minuto' : 'minutos'}.',
-      {'retryAfterSeconds': seconds},
-    );
-  }
-
-  ApiResponse _logout(String token) {
-    _db.revokeToken(token);
-    return const ApiResponse(204);
   }
 
   // ------------------------------------------------------------- catálogo

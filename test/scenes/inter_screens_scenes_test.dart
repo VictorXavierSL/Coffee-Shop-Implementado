@@ -28,9 +28,9 @@ class SlowLoginServer extends FakeLoginServer {
   final gate = Completer<void>();
 
   @override
-  Future<User> login({required String email, required String password}) async {
+  Future<User> login({required String identifier, required String password}) async {
     await gate.future;
-    return super.login(email: email, password: password);
+    return super.login(identifier: identifier, password: password);
   }
 }
 
@@ -96,7 +96,7 @@ void main() {
       final server = SlowLoginServer();
       final coordinator = FakeLoginCoordinator();
       final vm = LoginViewModel(server: server, coordinator: coordinator)
-        ..onEmailChanged('ana@coffee.dev')
+        ..onIdentifierChanged('ana@coffee.dev')
         ..onPasswordChanged('123456');
       unawaited(vm.submit());
       await tester.pump(const Duration(milliseconds: 299));
@@ -211,7 +211,7 @@ void main() {
     test('Login: senha errada e conta bloqueada (com os minutos) no formulário', () async {
       final server = FakeLoginServer();
       final vm = LoginViewModel(server: server, coordinator: FakeLoginCoordinator())
-        ..onEmailChanged('ana@coffee.dev')
+        ..onIdentifierChanged('ana@coffee.dev')
         ..onPasswordChanged('errada1');
       server.error = invalidCredentials;
       await vm.submit();

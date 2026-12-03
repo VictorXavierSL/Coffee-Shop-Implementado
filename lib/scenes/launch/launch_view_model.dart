@@ -7,14 +7,33 @@ import '../../app/safe_change_notifier.dart';
 import 'launch_coordinator.dart';
 import 'launch_server.dart';
 
+/// Para onde a abertura leva.
+sealed class LaunchDestination {
+  const LaunchDestination();
+}
+
+class GoSignedIn extends LaunchDestination {
+  const GoSignedIn(this.user);
+  final User user;
+}
+
+class GoWelcome extends LaunchDestination {
+  const GoWelcome(this.account);
+  final RememberedAccount account;
+}
+
+class GoOnboarding extends LaunchDestination {
+  const GoOnboarding();
+}
+
 /// "Tela invisível": não tem interação. Só decide para onde o app vai.
 ///
-/// - Há sessão salva e o token é válido → Home.
-/// - Não há sessão, ou o token expirou → Onboarding (e depois Login).
+/// - Há sessão salva e o token é válido → fila pós-login (termos, endereço, Home).
+/// - Sem sessão (ou token vencido) e com conta lembrada → boas-vindas (005 US5).
+/// - Senão → Onboarding (e depois Login).
 /// - Sem internet ou servidor fora do ar → inter tela da 004 (a sessão é **mantida**: não é
 ///   culpa do token). Loading: "Preparando seu café…".
-class LaunchViewModel extends ChangeNotifier
-    with SafeChangeNotifier, InterScreenController {
+class LaunchViewModel extends ChangeNotifier with SafeChangeNotifier, InterScreenController {
   LaunchViewModel({
     required LaunchServer server,
     required LaunchCoordinator coordinator,
@@ -34,28 +53,37 @@ class LaunchViewModel extends ChangeNotifier
     await runBlocking(InterScreenTexts.launch, _decide, _go);
   }
 
-  Future<bool> _decide() async {
+  Future<LaunchDestination> _decide() async {
     final splash = Future<void>.delayed(minimumSplash);
     try {
-      return await _resolveSession();
+      return await _resolve();
     } finally {
       await splash;
     }
   }
 
-  void _go(bool goHome) => afterRecovery(
-      goHome ? _coordinator.goToHome : _coordinator.goToOnboarding);
+  void _go(LaunchDestination d) => afterRecovery(() => switch (d) {
+        GoSignedIn(:final user) => _coordinator.signedIn(user),
+        GoWelcome(:final account) => _coordinator.goToWelcome(account),
+        GoOnboarding() => _coordinator.goToOnboarding(),
+      });
 
   /// Lança [ApiException] só quando não dá para falar com o servidor.
-  Future<bool> _resolveSession() async {
-    if (!_server.hasSession) return false;
+  Future<LaunchDestination> _resolve() async {
+    if (_server.hasSession) {
+      try {
+        return GoSignedIn(await _server.validateSession());
+      } on ApiException catch (e) {
+        if (e.isServerDown || e.isNoInternet) rethrow;
+        _server.discardSession();
+      }
+    }
     try {
-      await _server.validateSession();
-      return true;
+      final account = await _server.remembered();
+      return account == null ? const GoOnboarding() : GoWelcome(account);
     } on ApiException catch (e) {
       if (e.isServerDown || e.isNoInternet) rethrow;
-      await _server.discardSession();
-      return false;
+      return const GoOnboarding();
     }
   }
 }

@@ -8,6 +8,8 @@
 
 **Onda**: 1 — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04, grupo 5 (telas de estado) e o café fumegante do grupo 1 (Launch) — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Adicionar as inter telas como uma nova spec: telas de loading com
 a animação de café fumegante e as telas de erro previstas."
 
@@ -125,7 +127,11 @@ expirada.
   | Login / Google / Apple | Enviando credenciais | "Entrando…" | Tela inteira |
   | Criar conta | Criando e confirmando o e-mail | "Confirmando e-mail…" | Tela inteira |
   | Home | Primeira carga do cardápio | "Preparando seu cardápio…" | Tela inteira |
-  | Home | Trocar categoria ou buscar | — | Compacto na grade |
+  | Home | Trocar categoria | — | Compacto na grade |
+  | Busca (031) | Buscar ou carregar mais resultados | — | Compacto na lista |
+  | Catálogo (031) | Abrir, trocar a categoria ou carregar mais | — | Compacto na lista |
+  | Boas-vindas / tela de senha (005) | "Entrar" (retomar a sessão ou conferir a senha) | "Entrando…" | Tela inteira |
+  | Recuperar senha (005) | Pedir o código / trocar a senha | "Enviando código…" / "Trocando a senha…" | Tela inteira |
   | Detalhes | Abrir um café | "Moendo os grãos…" | Tela inteira |
   | Detalhes | Carregar mais avaliações | — | Compacto na lista |
   | Carrinho / Pedido | Recalcular o resumo | — | Compacto no resumo |
@@ -171,6 +177,7 @@ expirada.
   | Novo código pedido antes de 60 s (005) | Mensagem abaixo do botão | "Aguarde X segundos para pedir outro código." | — |
   | `401 invalid_credentials` | Mensagem no formulário | "Usuário ou senha incorretos." | — |
   | `429 account_locked` (conta bloqueada por tentativas) | Mensagem no formulário | "Muitas tentativas. Tente novamente em X minutos." (X de `details.retryAfterSeconds`, arredondado para cima; o mesmo texto para qualquer e-mail) | — |
+  | `429 too_many_attempts` (limite por IP, 005) | Mensagem no formulário | O mesmo texto do `account_locked`: "Muitas tentativas. Tente novamente em X minutos." | — |
   | `400 validation_error`, senha fraca | Mensagem no campo | Texto do campo | — |
   | E-mail ou usuário já em uso | Mensagem no campo | "Este e-mail/usuário já está em uso." | — |
   | `404 product_not_found` / café indisponível | Tela inteira **copo vazio** (`cup_empty`) | "Este café está indisponível." | Voltar ao cardápio: o copo se enche de café e o café passa até o cardápio (FR-014) |
@@ -216,6 +223,9 @@ expirada.
   | Cupom saiu porque o carrinho mudou ou venceu (022) | Aviso curto no resumo | "O cupom X saiu: …" (motivo) | — |
   | Muitos códigos inválidos (022) | Mensagem no campo | "Muitas tentativas. Tente de novo mais tarde." | Usar "Meus cupons" |
   | Nenhuma promoção ativa (022) | Estado vazio na tela | "Nenhuma promoção agora. Volte em breve!" | Voltar ao cardápio |
+  | Busca sem resultado (031) | Estado vazio na lista | "Nenhum café encontrado" · "Tente outro nome ou veja o catálogo" | Ver catálogo |
+  | Categoria sem cafés disponíveis (031) | Estado vazio no catálogo | "Nenhum café deste tipo no momento" | Ver todos |
+  | Foto de perfil grande ou de formato não aceito (005, `413`/`415`) | Mensagem abaixo da foto | "Use uma foto JPG ou PNG de até 5 MB." | Escolher outra |
   | Adicional ou opção indisponível (023) | Aviso curto no carrinho | "O adicional X acabou e saiu do seu Y." | — |
   | Observação acima de 100 caracteres (023) | Mensagem no campo | "A observação pode ter até 100 caracteres." | Corrigir |
   | Função de ADM chamada sem papel ADM (024) | Tela inteira de erro "não encontrado" (sem revelar a função) | "Página não encontrada." | Voltar |

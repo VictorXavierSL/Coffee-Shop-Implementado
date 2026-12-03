@@ -145,6 +145,16 @@ class Database {
          AND updated_at < CAST(@now AS TIMESTAMPTZ) - INTERVAL '24 hours' ''', params);
     await query("DELETE FROM idempotency_keys WHERE created_at < CAST(@now AS TIMESTAMPTZ) - INTERVAL '24 hours'", params);
     await query('DELETE FROM sessions WHERE expires_at < @now OR revoked_at IS NOT NULL', params);
+    // Onda 2 (005, 014-A): lembretes vencidos ou esquecidos, contadores por IP parados, códigos de
+    // recuperação vencidos, caixa de demonstração com mais de 24 h e consultas de CEP vencidas.
+    await query('DELETE FROM remembered_devices WHERE expires_at < @now OR revoked_at IS NOT NULL', params);
+    await query('''
+      DELETE FROM ip_attempts
+       WHERE (locked_until IS NULL OR locked_until < @now)
+         AND window_start < CAST(@now AS TIMESTAMPTZ) - INTERVAL '24 hours' ''', params);
+    await query("DELETE FROM password_resets WHERE expires_at < CAST(@now AS TIMESTAMPTZ) - INTERVAL '24 hours'", params);
+    await query("DELETE FROM demo_inbox WHERE created_at < CAST(@now AS TIMESTAMPTZ) - INTERVAL '24 hours'", params);
+    await query('DELETE FROM cep_lookups WHERE expires_at < @now', params);
   }
 
   Future<void> close() => _pool.close();

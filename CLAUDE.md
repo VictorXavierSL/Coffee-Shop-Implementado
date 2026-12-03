@@ -27,7 +27,9 @@ Instruções para o Claude Code neste repositório. Valem em qualquer máquina.
   System. O app **não** busca o DS de lá, e a cópia não se atualiza sozinha.
 - Histórico e decisões: rode **`/linha-do-tempo`**. Para registrar um passo novo, rode
   `/linha-do-tempo adicionar: <o que aconteceu>`.
-- Prévia visual do app planejado (não implementada): **`/visual-nao-implementado-01`**.
+- **Padrão visual do projeto: `/visual-nao-implementado-04`** (constitution 2.0.0, `specs/ONDAS.md` regra 8):
+  a prévia decide como fica, as specs o que acontece; o Design System mora no git
+  (`packages/design_system`). As prévias 01–03 ficam só como histórico.
 - O que instalar (ou remover) para rodar o sistema numa máquina: **`/ambiente-dev`** (`listar`, `verificar`, `instalar`, `remover`).
 
 ## Spec-kit
@@ -39,7 +41,7 @@ Instruções para o Claude Code neste repositório. Valem em qualquer máquina.
   2026-12-02), com as regras de contrato em fatias, notas cruzadas e partes A/B/C.
   - Onda 1 Base: 001 e 002 (base), 003, 004
   - Onda 2 Conta: 005, 021-A, 014-A
-  - Onda 3 Catálogo: 006
+  - Onda 3 Catálogo: 006, 031
   - Onda 4 Compra: 007, 015, 023, 011-A, 022-A
   - Onda 5 Pedido e entrega: 008, 014-B, 016, 017, 018, 019, 020
   - Onda 6 Perfil: 010, 011-B, 014-C, 021-B, 022-B
@@ -54,6 +56,8 @@ Instruções para o Claude Code neste repositório. Valem em qualquer máquina.
   "Cliente ausente" com nova tentativa e "Recusado"). Onda 7.
 - Chat da entrega: 029 (abre em "Saiu para entrega", fecha no encerramento, 250 caracteres,
   guardado 6 meses, ADM só lê). Onda 7.
+- Busca e catálogo: 031 (barra de pesquisa sobe ao topo, listagem de produtos, catálogo filtrado
+  por categoria, aba "Catálogo" na barra inferior). Onda 3.
 - Inter telas de conta: 030 (perfil em análise: café neutro com uma chave mexendo; perfil
   bloqueado: café triste atrás das grades, com o motivo). Onda 7.
 - Feature ativa: `.specify/feature.json`. Esse arquivo fica **fora do git** (padrão do

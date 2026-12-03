@@ -8,6 +8,8 @@
 
 **Onda**: 7 (ADM) — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04 não mostra estas telas: usar os tokens e componentes do DS no mesmo estilo — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Painel de ADM, semelhante ao sistema de user comum, mas sem as
 funções do user, apenas as que o ADM precisa usar. Painel de início com os valores de vendas
 diárias, número de pedidos, pedidos em aberto e um para análises humanas necessárias, sendo

@@ -1,7 +1,9 @@
 # Animações de estado — ids, marcos e como trocar
 
-As telas de estado (spec 003) desenham as animações em **Flutter puro** (`CustomPainter`), a partir
-do visual da prévia `/visual-nao-implementado-04`, com as cores dos tokens (claro e escuro).
+As telas de estado (spec 003) desenham as animações em **Flutter puro** (`CustomPainter`),
+redesenhadas a partir do **SVG e dos `@keyframes` da prévia `/visual-nao-implementado-04`**, o padrão
+visual do projeto (constitution 2.0.0), com as mesmas coordenadas (`StateDrawing.viewBox`) e as
+cores dos tokens (`context.colors` e `context.sceneColors`).
 Cada animação tem um **id** e uma **linha do tempo única** (marcos em ms), definida em
 `packages/design_system/lib/src/animations/state_animation_id.dart`. A animação calcula os seus
 movimentos a partir desses marcos, e o som da spec 012 (onda 8) vai ler os mesmos marcos.

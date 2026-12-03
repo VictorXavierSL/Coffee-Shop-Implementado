@@ -8,6 +8,8 @@
 
 **Onda**: 4 (parte A) e 6 (parte B) — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04 não mostra estas telas: usar os tokens e componentes do DS no mesmo estilo — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Promoções ou cupom. O contrato (001/002) já cita promoções, mas não
 há uma tela para elas."
 

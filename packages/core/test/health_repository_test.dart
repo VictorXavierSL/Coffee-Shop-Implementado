@@ -10,7 +10,7 @@ void main() {
     final store = InMemorySessionStore();
     final api = MockApiClient(latency: Duration.zero);
     final auth = AuthRepository(api: AuthorizedApiClient(inner: api, sessionStore: store), sessionStore: store);
-    await auth.login(email: MockDatabase.demoEmail, password: MockDatabase.demoPassword);
+    await auth.login(identifier: MockDatabase.demoEmail, password: MockDatabase.demoPassword);
     expect(auth.hasSession, isTrue);
     auth.clearSession();
     expect(auth.hasSession, isFalse);

@@ -11,5 +11,6 @@ export 'src/cart/cart_store.dart';
 export 'src/favorites/favorites_store.dart';
 export 'src/models/models.dart';
 export 'src/repositories/repositories.dart';
+export 'src/session/remember_vault.dart';
 export 'src/session/session_store.dart';
 export 'src/utils/validators.dart';

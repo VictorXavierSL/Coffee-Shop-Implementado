@@ -8,6 +8,8 @@
 
 **Onda**: 6 — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04, grupo 6 (conta: perfil com a caneca) — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description: "Tela de usuário, onde o usuário pode ver seus dados e editar. A
 imagem que ele colocou fica ao centro, como dentro de uma caneca, e as informações ficam abaixo,
 junto com um histórico de compras."

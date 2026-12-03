@@ -8,6 +8,8 @@
 
 **Onda**: 5 — ver [ONDAS.md](../ONDAS.md)
 
+**Padrão visual**: prévia 04, grupo 4 (entrega) — ver [ONDAS.md](../ONDAS.md), regra 8
+
 **Input**: User description (2026-11-27): "Mapa de delivery (usar um mapa gratuito de localização
 de ponto, colocando a loja no meio da Praça dos Girassóis). Todos os endereços simulados em
 Palmas-TO. Criar apenas uma simulação, sem usar outras dependências além das de animação, e deixar

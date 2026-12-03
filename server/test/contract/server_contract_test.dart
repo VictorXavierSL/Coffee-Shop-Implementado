@@ -27,6 +27,10 @@ Future<void> main() async {
         INSERT INTO users (id, name, email, username, password_hash, role, member_since)
         VALUES ('u_2', 'Bruno Lima', 'bruno@coffee.dev', 'bruno', @hash, 'cliente', '2026-05-01T10:00:00Z')''',
           {'hash': server.ctx.hasher.hash('654321')});
+      // Onda 2: sem o aceite dos termos a barreira da 021-A responderia 403 antes do 404.
+      await server.ctx.db.query('''
+        INSERT INTO legal_acceptances (id, user_id, terms_version, privacy_version, accepted_at, origin)
+        VALUES ('acc_u_2', 'u_2', '1.0', '1.0', '2026-12-02T00:00:00Z', 'register')''');
       return (await server.ctx.sessions.create('u_2')).token;
     },
   ));

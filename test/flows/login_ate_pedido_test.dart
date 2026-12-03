@@ -57,7 +57,7 @@ class Flow {
   late final OrderRepository orders;
 
   LoginViewModel login(FakeLoginCoordinator c) => LoginViewModel(server: DefaultLoginServer(authRepository: auth), coordinator: c)
-    ..onEmailChanged('ana@coffee.dev')
+    ..onIdentifierChanged('ana@coffee.dev')
     ..onPasswordChanged('123456');
 
   HomeViewModel home(FakeHomeCoordinator c) => HomeViewModel(
