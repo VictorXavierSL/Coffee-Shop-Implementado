@@ -7,7 +7,9 @@ import 'package:flutter/widgets.dart';
 /// - [outline]   → pílula com contorno ("Edit Address", "Add Note").
 /// - [ghost]     → sem fundo (voltar e favoritar no cabeçalho).
 /// - [hero]      → superfície do cabeçalho escuro da Home (mesma do campo de busca).
-enum ActionButtonStyle { primary, secondary, outline, ghost, hero }
+/// `milk`, `milkOnSmoke` e `glass` são os botões sobre o café ou a fumaça (prévia 04: `.btn.milk`,
+/// `.btn.glass`); `glass` também vale sobre o palco escuro (sem internet).
+enum ActionButtonStyle { primary, secondary, outline, ghost, hero, milk, milkOnSmoke, glass }
 
 enum ActionButtonSize { small, medium, large }
 

@@ -129,7 +129,7 @@ packages/
     └── test/
         ├── mock_api_client_test.dart   # atualizado
         └── contract/
-            ├── contract_suite.dart     # bateria única (rotas, erros, textos maliciosos)
+            ├── api_client_caller.dart  # adaptador; a bateria única fica em packages/api_contract/lib/src/contract_suite.dart (movida na 002)
             ├── mock_contract_test.dart # roda contra o MockApiClient
             └── server_contract_test.dart # roda contra CONTRACT_BASE_URL (pulado sem ela)
 ```
@@ -148,6 +148,21 @@ e o princípio I proíbe o servidor de depender de Flutter.
 | Pacote novo `packages/api_contract` | Um único validador e um único `openapi.yaml` para o `core` (Flutter) e o servidor (Dart puro) | Pôr no `core` faria o servidor depender de Flutter (princípio I); duplicar o validador deixaria os dois lados divergirem (o que a FR-009 quer evitar). |
 | Dependência `yaml` (só teste) | Ler o OpenAPI na verificação automática (FR-003, FR-009) | Contrato só em Markdown não é verificável; converter para JSON à mão cria duas fontes. |
 | Dependência `http` no `core` | `HttpApiClient` em Android, iOS e web (princípio V, 002 FR-007) | `dart:io` não roda na web. Exceção aprovada na emenda 1.7.1. |
+
+## Requisito da onda 1 → rota (T025, conferido no implement)
+
+| Requisito | Rota do contrato 1.0.0 |
+|---|---|
+| 001 FR-004 — as 10 rotas atuais e o envelope de erro | `POST /auth/login`, `POST /auth/logout`, `GET /me`, `GET /categories`, `GET /products`, `GET /products/{id}`, `GET /promotions`, `POST /orders/quote`, `POST /orders`, `GET /orders/{id}` |
+| 002 FR-004 — restaurar o banco ao estado de demonstração | `POST /demo/reset` (Simulado; também pela linha de comando) |
+| 002 FR-005 — responder todas as rotas documentadas | as 13 rotas |
+| 002 FR-012 — leitura não altera dados; avanço explícito do pedido | `GET /orders/{id}` sem efeito + `POST /demo/orders/{id}/advance` (Simulado) |
+| 002 aviso de fora do ar (US3) e volta da rede (004) | `GET /health` |
+| 001 FR-016 — pedido sem duplicar (research R11 L1) | `POST /orders` com `Idempotency-Key` |
+
+Resultado: **100%** dos requisitos de dados da onda 1 têm rota. As rotas `demo/*` têm
+`x-simulated: true`, "Simulado" no `summary` e link para `docs/SIMULACOES.md` (conferido pelo
+teste `rotas simuladas têm x-simulated` em `packages/api_contract/test`).
 
 ## Decisões pendentes para o dono (antes do implement)
 

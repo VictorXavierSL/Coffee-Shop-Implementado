@@ -1,7 +1,8 @@
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Garante que o servidor mockado cumpre o contrato de `docs/API.md`.
+/// Uso do simulador pelos repositórios (contrato 1.0.0). A conferência rota a rota contra o
+/// `openapi.yaml` fica em `test/contract/`.
 void main() {
   late InMemorySessionStore session;
   late ApiClient api;
@@ -10,16 +11,19 @@ void main() {
   setUp(() {
     session = InMemorySessionStore();
     api = AuthorizedApiClient(
-      inner: MockApiClient(latency: Duration.zero),
+      inner: MockApiClient(latency: Duration.zero, demoMode: true),
       sessionStore: session,
     );
     auth = AuthRepository(api: api, sessionStore: session);
   });
 
-  test('POST /auth/login com credenciais válidas salva a sessão', () async {
+  test('POST /auth/login com credenciais válidas salva a sessão com validade', () async {
     final s = await auth.login(email: MockDatabase.demoEmail, password: MockDatabase.demoPassword);
     expect(s.token, isNotEmpty);
     expect(s.user.name, 'Ana Souza');
+    expect(s.user.username, 'ana');
+    expect(s.user.role, UserRole.cliente);
+    expect(s.expiresAt, isNotNull);
     expect(session.hasSession, isTrue);
   });
 
@@ -36,6 +40,15 @@ void main() {
     expect(
       () => CatalogRepository(api: api).products(),
       throwsA(isA<ApiException>().having((e) => e.code, 'code', 'unauthorized')),
+    );
+  });
+
+  test('erro de validação traz details.fields', () async {
+    await expectLater(
+      () => auth.login(email: 'sem-arroba', password: '123456'),
+      throwsA(isA<ApiException>()
+          .having((e) => e.code, 'code', 'validation_error')
+          .having((e) => (e.details!['fields'] as List).first['field'], 'field', 'email')),
     );
   });
 
@@ -58,37 +71,60 @@ void main() {
       );
     });
 
-    test('POST /orders/quote reproduz os valores do Figma', () async {
+    test('POST /orders/quote em R\$: 14,90 + 5,00 de entrega = 19,90', () async {
       final mocha = await CatalogRepository(api: api).product('p_caffe_mocha');
       final summary = await OrderRepository(api: api).quote(
         deliveryType: DeliveryType.deliver,
         items: [CartItem(product: mocha, sizeCode: 'M', quantity: 1)],
       );
-      expect(summary.subtotal, 4.53);
-      expect(summary.deliveryFeeOriginal, 2.0);
-      expect(summary.deliveryFee, 1.0);
-      expect(summary.total, 5.53);
+      expect(summary.subtotal, 14.90);
+      expect(summary.deliveryFeeOriginal, 7.0);
+      expect(summary.deliveryFee, 5.0);
+      expect(summary.total, 19.90);
+      expect(Formatters.money(summary.total), 'R\$ 19,90');
     });
 
-    test('POST /orders e GET /orders/{id} avançam o status', () async {
+    test('POST /orders com Pix; GET não avança; advanceDemo avança', () async {
       final mocha = await CatalogRepository(api: api).product('p_caffe_mocha');
       final orders = OrderRepository(api: api);
       final created = await orders.place(
         deliveryType: DeliveryType.deliver,
         items: [CartItem(product: mocha, sizeCode: 'L', quantity: 2)],
-        paymentMethod: 'Dinheiro/Carteira',
-        address: const Address(title: 'Rua A', line: 'Centro'),
+        paymentMethod: PaymentMethod.pix,
+        idempotencyKey: OrderRepository.newIdempotencyKey(),
+        address: const Address(title: 'Casa', line: 'Quadra 104 Norte, Palmas-TO'),
       );
       expect(created.status, OrderStatus.placed);
-      expect(created.summary.subtotal, closeTo((4.53 + 1) * 2, 0.001));
+      expect(created.paymentMethod, PaymentMethod.pix);
+      expect(created.summary.subtotal, closeTo(17.90 * 2, 0.001));
 
       expect((await orders.order(created.id)).status, OrderStatus.placed);
-      expect((await orders.order(created.id)).status, OrderStatus.preparing);
+      expect((await orders.order(created.id)).status, OrderStatus.placed);
+      expect((await orders.advanceDemo(created.id)).status, OrderStatus.preparing);
+    });
+
+    test('a mesma chave repetida devolve o mesmo pedido', () async {
+      final mocha = await CatalogRepository(api: api).product('p_caffe_mocha');
+      final orders = OrderRepository(api: api);
+      final key = OrderRepository.newIdempotencyKey();
+      Future<Order> place() => orders.place(
+            deliveryType: DeliveryType.pickUp,
+            items: [CartItem(product: mocha, sizeCode: 'S', quantity: 1)],
+            paymentMethod: PaymentMethod.credit,
+            idempotencyKey: key,
+          );
+      expect((await place()).id, (await place()).id);
     });
 
     test('POST /auth/logout invalida o token', () async {
       await auth.logout();
       expect(session.hasSession, isFalse);
     });
+  });
+
+  test('Formatters.money usa R\$ com vírgula e milhar', () {
+    expect(Formatters.money(14.9), 'R\$ 14,90');
+    expect(Formatters.money(0), 'R\$ 0,00');
+    expect(Formatters.money(1234.5), 'R\$ 1.234,50');
   });
 }

@@ -2,6 +2,9 @@ import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../app/inter_screens/error_catalog.dart';
+import '../../app/inter_screens/inter_screen_controller.dart';
+import '../../app/inter_screens/inter_screen_texts.dart';
 import '../../app/safe_change_notifier.dart';
 import 'login_coordinator.dart';
 import 'login_server.dart';
@@ -9,9 +12,12 @@ import 'login_server.dart';
 /// Estado e ações da cena de login.
 ///
 /// Tudo o que acontece na View chega aqui. A ViewModel valida, chama o
-/// Server (troca de dados) e pede ao Coordinator a próxima tela.
-class LoginViewModel extends ChangeNotifier with SafeChangeNotifier {
-  LoginViewModel({required LoginServer server, required LoginCoordinator coordinator})
+/// Server (troca de dados) e pede ao Coordinator a próxima tela. Loading "Entrando…" e os
+/// erros pelo catálogo da 004: senha errada, bloqueio e validação ficam no formulário.
+class LoginViewModel extends ChangeNotifier
+    with SafeChangeNotifier, InterScreenController {
+  LoginViewModel(
+      {required LoginServer server, required LoginCoordinator coordinator})
       : _server = server,
         _coordinator = coordinator;
 
@@ -31,7 +37,8 @@ class LoginViewModel extends ChangeNotifier with SafeChangeNotifier {
   String? get passwordError => _passwordError;
   String? get formError => _formError;
   bool get isLoading => _isLoading;
-  bool get canSubmit => _email.isNotEmpty && _password.isNotEmpty && !_isLoading;
+  bool get canSubmit =>
+      _email.isNotEmpty && _password.isNotEmpty && !_isLoading;
 
   final String demoHint =
       'Conta de demonstração: ${MockDatabase.demoEmail} · senha ${MockDatabase.demoPassword}';
@@ -61,16 +68,21 @@ class LoginViewModel extends ChangeNotifier with SafeChangeNotifier {
       return;
     }
 
-    _setLoading(true);
-    try {
-      await _server.login(email: _email, password: _password);
-      _coordinator.goToHome();
-    } on ApiException catch (e) {
-      _formError = e.message;
-      _coordinator.showError(e.message);
-    } finally {
-      _setLoading(false);
+    _isLoading = true;
+    _formError = null;
+    notifyListeners();
+    final error = await runBlocking(
+      InterScreenTexts.login,
+      () => _server.login(email: _email, password: _password),
+      (_) => afterRecovery(_coordinator.goToHome),
+      isRead: false,
+    );
+    _isLoading = false;
+    if (error != null) {
+      // Senha errada, conta bloqueada (com os minutos) ou validação: no formulário.
+      _formError = ErrorCatalog.resolve(error).title;
     }
+    notifyListeners();
   }
 
   // ------------------------------------- ViewModels dos componentes do DS
@@ -94,9 +106,4 @@ class LoginViewModel extends ChangeNotifier with SafeChangeNotifier {
         isEnabled: canSubmit || _isLoading,
         onPressed: submit,
       );
-
-  void _setLoading(bool value) {
-    _isLoading = value;
-    notifyListeners();
-  }
 }

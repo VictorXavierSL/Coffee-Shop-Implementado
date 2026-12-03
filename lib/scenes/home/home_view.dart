@@ -1,6 +1,7 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 
+import '../../app/inter_screens/inter_screen_host.dart';
 import 'home_view_model.dart';
 
 /// Figma: "High-Fidelity (Home)".
@@ -30,35 +31,46 @@ class _HomeViewState extends State<HomeView> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: vm,
-      builder: (context, _) {
-        final state = vm.contentState;
-        return Scaffold(
-          bottomNavigationBar: BottomNavBarComponent(viewModel: vm.bottomNav),
-          body: CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(child: _HomeHeader(viewModel: vm)),
-              if (vm.status == HomeStatus.ready)
-                SliverPadding(
-                  padding: const EdgeInsets.only(top: AppSpacing.lg),
-                  sliver: SliverToBoxAdapter(
-                    child: CategoryTabsComponent(viewModel: vm.categoryTabs),
+    // Loading da primeira carga e erros de tela inteira: host das inter telas (spec 004).
+    return InterScreenHost(
+      controller: vm,
+      child: ListenableBuilder(
+        listenable: vm,
+        builder: (context, _) {
+          final state = vm.contentState;
+          return Scaffold(
+            bottomNavigationBar: BottomNavBarComponent(viewModel: vm.bottomNav),
+            body: CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(child: _HomeHeader(viewModel: vm)),
+                if (vm.status == HomeStatus.ready)
+                  SliverPadding(
+                    padding: const EdgeInsets.only(top: AppSpacing.lg),
+                    sliver: SliverToBoxAdapter(
+                      child: CategoryTabsComponent(viewModel: vm.categoryTabs),
+                    ),
                   ),
-                ),
-              if (vm.isRefreshing)
-                const SliverToBoxAdapter(child: LinearProgressIndicator(minHeight: 2)),
-              if (state != null)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: StateViewComponent(viewModel: state),
-                )
-              else
-                _ProductGrid(cards: vm.productCards),
-            ],
-          ),
-        );
-      },
+                // Categoria ou busca: café fumegante compacto só na grade.
+                if (vm.isRefreshing)
+                  const SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: StateViewComponent.compactSize + AppSpacing.md,
+                      child: StateViewComponent(
+                          viewModel: StateViewFactory.loadingCompact),
+                    ),
+                  ),
+                if (state != null)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: StateViewComponent(viewModel: state),
+                  )
+                else
+                  _ProductGrid(cards: vm.productCards),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -89,7 +101,8 @@ class _HomeHeader extends StatelessWidget {
         SafeArea(
           bottom: false,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, banner == null ? AppSpacing.lg : 0),
+            padding: EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg,
+                AppSpacing.lg, banner == null ? AppSpacing.lg : 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -104,7 +117,9 @@ class _HomeHeader extends StatelessWidget {
                 const SizedBox(height: AppSpacing.lg),
                 Row(
                   children: [
-                    Expanded(child: AppTextFieldComponent(viewModel: viewModel.searchField)),
+                    Expanded(
+                        child: AppTextFieldComponent(
+                            viewModel: viewModel.searchField)),
                     const SizedBox(width: AppSpacing.md),
                     ActionButtonComponent(viewModel: viewModel.filterButton),
                   ],
@@ -133,7 +148,8 @@ class _Location extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Localização', style: AppTypography.caption.copyWith(color: c.textSecondary)),
+        Text('Localização',
+            style: AppTypography.caption.copyWith(color: c.textSecondary)),
         const SizedBox(height: AppSpacing.xs),
         Row(
           children: [
@@ -145,7 +161,8 @@ class _Location extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpacing.xxs),
-            Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: c.onHeroMuted),
+            Icon(Icons.keyboard_arrow_down_rounded,
+                size: 16, color: c.onHeroMuted),
           ],
         ),
       ],
@@ -161,7 +178,8 @@ class _ProductGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.lg),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.lg),
       sliver: SliverGrid(
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2,

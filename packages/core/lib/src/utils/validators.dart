@@ -18,8 +18,20 @@ abstract final class Validators {
 
 /// Formatação de valores para exibição.
 abstract final class Formatters {
-  /// 4.53 → "$ 4.53" (padrão do Figma).
-  static String money(double value) => '\$ ${value.toStringAsFixed(2)}';
+  /// 14.9 → "R$ 14,90"; 1234.5 → "R$ 1.234,50". Moeda obrigatória: real (constitution).
+  static String money(double value) {
+    final cents = (value * 100).round();
+    final negative = cents < 0;
+    final abs = cents.abs();
+    final reais = (abs ~/ 100).toString();
+    final buffer = StringBuffer();
+    for (var i = 0; i < reais.length; i++) {
+      if (i > 0 && (reais.length - i) % 3 == 0) buffer.write('.');
+      buffer.write(reais[i]);
+    }
+    final centavos = (abs % 100).toString().padLeft(2, '0');
+    return '${negative ? '-' : ''}R\$ $buffer,$centavos';
+  }
 
   /// 2026-10-30 → "30/10/2026".
   static String date(DateTime value) {

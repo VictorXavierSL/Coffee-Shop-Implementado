@@ -1,0 +1,18 @@
+name: api_contract
+description: >
+  Contrato único da API do Coffee Shop (OpenAPI 3.0.3), o validador de respostas e a bateria
+  única de testes de contrato, usados pelo simulador (packages/core) e pelo servidor (server/).
+  Dart puro, sem Flutter. Entra só como dev_dependency: o app em produção não o carrega.
+publish_to: 'none'
+version: 1.0.0
+
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+
+dependencies:
+  # A bateria de contrato (lib/src/contract_suite.dart) registra testes com package:test.
+  test: ^1.25.0
+  yaml: ^3.1.2
+
+dev_dependencies:
+  lints: ^5.0.0

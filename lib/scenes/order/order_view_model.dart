@@ -3,10 +3,18 @@ import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/safe_change_notifier.dart';
+import '../../app/inter_screens/error_catalog.dart';
+import '../../app/inter_screens/inter_screen_controller.dart';
+import '../../app/inter_screens/inter_screen_priority.dart';
+import '../../app/inter_screens/inter_screen_texts.dart';
 import 'order_coordinator.dart';
 import 'order_server.dart';
 
-class OrderViewModel extends ChangeNotifier with SafeChangeNotifier {
+/// Área do loading compacto do resumo (recalcular, spec 004 FR-002).
+const orderSummaryArea = 'summary';
+
+class OrderViewModel extends ChangeNotifier
+    with SafeChangeNotifier, InterScreenController {
   OrderViewModel({
     required OrderServer server,
     required OrderCoordinator coordinator,
@@ -22,22 +30,25 @@ class OrderViewModel extends ChangeNotifier with SafeChangeNotifier {
   final OrderCoordinator _coordinator;
   final CartStore _cart;
 
-  static const paymentMethod = 'Dinheiro/Carteira';
+  /// Na onda 1 o pedido sai sempre com Pix; a escolha da forma de pagamento é da 007.
+  static const paymentMethod = PaymentMethod.pix;
+
+  /// Chave da tentativa de compra atual: reutilizada se o toque em "Fazer pedido" se
+  /// repetir (ex.: a resposta se perdeu) e trocada quando o carrinho muda (001 R11 L1).
+  String? _idempotencyKey;
 
   DeliveryType _deliveryType = DeliveryType.deliver;
   final Address? _address;
   PriceSummary? _summary;
   String? _quoteError;
-  bool _isQuoting = false;
   bool _isPlacing = false;
-  int _quoteId = 0;
 
   DeliveryType get deliveryType => _deliveryType;
   bool get isDelivery => _deliveryType == DeliveryType.deliver;
   Address? get address => _address;
   PriceSummary? get summary => _summary;
   String? get quoteError => _quoteError;
-  bool get isQuoting => _isQuoting;
+  bool get isQuoting => isCompactLoading(orderSummaryArea);
   bool get isPlacing => _isPlacing;
   bool get isEmpty => _cart.isEmpty;
   List<CartItem> get items => _cart.items;
@@ -60,76 +71,111 @@ class OrderViewModel extends ChangeNotifier with SafeChangeNotifier {
 
   void editAddress() => _info('Edição de endereço chega na próxima versão.');
 
-  void addNote() => _info('Observações para o pedido chegam na próxima versão.');
+  void addNote() =>
+      _info('Observações para o pedido chegam na próxima versão.');
 
-  void openDiscounts() => _info('Desconto de entrega aplicado automaticamente.');
+  void openDiscounts() =>
+      _info('Desconto de entrega aplicado automaticamente.');
 
-  void choosePayment() => _info('Nesta demonstração, apenas $paymentMethod.');
+  void choosePayment() =>
+      _info('Nesta demonstração, apenas ${paymentMethod.label}.');
 
   Future<void> placeOrder() async {
     if (_isPlacing || _cart.isEmpty) return;
     if (isDelivery && _address == null) {
-      _coordinator.showMessage(AppMessageFactory.error('Cadastre um endereço de entrega.'));
+      _coordinator.showMessage(
+          AppMessageFactory.error('Cadastre um endereço de entrega.'));
       return;
     }
     _isPlacing = true;
     notifyListeners();
-    try {
-      final order = await _server.place(
+    // Chave criada no toque em "Fazer pedido", reutilizada no "Tentar novamente" e trocada só
+    // quando o carrinho muda (001 R11 L1). O envio nunca repete sozinho (isRead: false).
+    final key = _idempotencyKey ??= _server.newIdempotencyKey();
+    final error = await runBlocking(
+      InterScreenTexts.placeOrder,
+      () => _server.place(
         deliveryType: _deliveryType,
         items: _cart.items,
         paymentMethod: paymentMethod,
+        idempotencyKey: key,
         address: isDelivery ? _address : null,
-      );
+      ),
+      _onPlaced,
+      isRead: false,
+      gate: InterScreenEnvironment.placeOrderGate,
+    );
+    _isPlacing = false;
+    if (error != null) {
+      _coordinator.showMessage(
+          AppMessageFactory.error(ErrorCatalog.resolve(error).title));
+    }
+    notifyListeners();
+  }
+
+  void _onPlaced(Order order) {
+    _idempotencyKey = null;
+    afterRecovery(() {
       _cart.clear();
       _coordinator.goToTracking(order.id);
-    } on ApiException catch (e) {
-      _coordinator.showMessage(AppMessageFactory.error(e.message));
-    } finally {
-      _isPlacing = false;
-      notifyListeners();
+    });
+  }
+
+  @override
+  void onInterScreenAction(InterScreenAction action) {
+    switch (action) {
+      case InterScreenAction.goLogin:
+        _coordinator.sessionExpired();
+      case InterScreenAction.goCart:
+        _idempotencyKey = null; // revisar o pedido gera uma chave nova
+        notifyListeners();
+      case InterScreenAction.goMenu || InterScreenAction.goHome:
+        _coordinator.back();
+      case _:
+        break;
     }
   }
 
   void back() => _coordinator.back();
 
   void _onCartChanged() {
+    _idempotencyKey = null; // carrinho mudou → é outra tentativa de compra
     notifyListeners();
     _requote();
   }
 
+  /// Recalcular o resumo: loading compacto só no resumo; o cálculo mais novo vence.
   Future<void> _requote() async {
     if (_cart.isEmpty) {
       _summary = null;
       notifyListeners();
       return;
     }
-    final id = ++_quoteId;
-    _isQuoting = true;
-    notifyListeners();
-    try {
-      final result = await _server.quote(deliveryType: _deliveryType, items: _cart.items);
-      if (id == _quoteId) {
+    final error = await runCompact(
+      orderSummaryArea,
+      () => _server.quote(deliveryType: _deliveryType, items: _cart.items),
+      (PriceSummary result) {
         _summary = result;
         _quoteError = null;
-      }
-    } on ApiException catch (e) {
-      if (id == _quoteId) _quoteError = e.message;
-    } finally {
-      if (id == _quoteId) {
-        _isQuoting = false;
         notifyListeners();
-      }
+      },
+    );
+    if (error != null) {
+      _quoteError = ErrorCatalog.resolve(error).title;
+      notifyListeners();
     }
   }
 
-  void _info(String text) => _coordinator.showMessage(AppMessageFactory.info(text));
+  void _info(String text) =>
+      _coordinator.showMessage(AppMessageFactory.info(text));
 
   // ------------------------------------- ViewModels dos componentes do DS
 
-  TopBarViewModel get topBar => TopBarFactory.back(title: 'Pedido', onBack: back);
+  TopBarViewModel get topBar =>
+      TopBarFactory.back(title: 'Pedido', onBack: back);
 
-  SegmentedControlViewModel get deliveryToggle => SegmentedControlFactory.deliveryType(
+  SegmentedControlViewModel get deliveryToggle =>
+      SegmentedControlFactory.deliveryType(
         isDelivery: isDelivery,
         onChanged: selectDeliveryType,
       );
@@ -160,14 +206,17 @@ class OrderViewModel extends ChangeNotifier with SafeChangeNotifier {
 
   ActionTileViewModel? get discountTile {
     final label = _summary?.discountLabel;
-    return label == null ? null : ActionTileFactory.discount(text: label, onTap: openDiscounts);
+    return label == null
+        ? null
+        : ActionTileFactory.discount(text: label, onTap: openDiscounts);
   }
 
   List<SummaryRowViewModel> get summaryRows {
     final s = _summary;
     if (s == null) return const [];
     return [
-      SummaryRowFactory.line(label: 'Preço', value: Formatters.money(s.subtotal)),
+      SummaryRowFactory.line(
+          label: 'Preço', value: Formatters.money(s.subtotal)),
       if (isDelivery)
         s.hasDeliveryDiscount
             ? SummaryRowFactory.discounted(
@@ -175,13 +224,15 @@ class OrderViewModel extends ChangeNotifier with SafeChangeNotifier {
                 value: Formatters.money(s.deliveryFee),
                 previousValue: Formatters.money(s.deliveryFeeOriginal),
               )
-            : SummaryRowFactory.line(label: 'Taxa de entrega', value: Formatters.money(s.deliveryFee)),
+            : SummaryRowFactory.line(
+                label: 'Taxa de entrega',
+                value: Formatters.money(s.deliveryFee)),
       SummaryRowFactory.total(label: 'Total', value: Formatters.money(s.total)),
     ];
   }
 
   ActionTileViewModel get paymentTile => ActionTileFactory.paymentMethod(
-        method: paymentMethod,
+        method: paymentMethod.label,
         amountLabel: _summary == null ? '—' : Formatters.money(_summary!.total),
         onTap: choosePayment,
       );
@@ -189,7 +240,7 @@ class OrderViewModel extends ChangeNotifier with SafeChangeNotifier {
   ActionButtonViewModel get orderButton => ActionButtonFactory.primary(
         label: 'Fazer pedido',
         isLoading: _isPlacing,
-        isEnabled: _summary != null && !_isQuoting,
+        isEnabled: _summary != null && !isQuoting,
         onPressed: placeOrder,
       );
 

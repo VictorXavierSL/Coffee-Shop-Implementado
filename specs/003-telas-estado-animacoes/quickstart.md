@@ -32,3 +32,18 @@ Flutter ≥ 3.27 (zip portátil, sem administrador). Nenhum servidor é necessá
 11. **Desempenho (SC-004)** — no Sample App em modo profile (`flutter run --profile` num
     emulador/aparelho), abrir o DevTools > Performance e tocar cada animação: nenhum quadro acima
     de 16 ms de forma repetida (sem travamentos perceptíveis).
+
+## Resultado (2026-12-02, Flutter 3.50.1)
+
+| Cenário | Resultado |
+|---|---|
+| 1–7, 11 (visuais e desempenho) | ⏳ falta o dono conferir no Sample App (`flutter run -d chrome`, página "Telas de estado") |
+| 8. Troca sem mexer em cenas | ✅ `test/animations/registry_swap_test.dart` |
+| 9. Animação faltando | ✅ `test/animations/timeline_test.dart` (estática e depois ícone) |
+| 10. Testes | ✅ `cd packages/design_system && flutter test`: 34 verdes; `flutter analyze` sem avisos (pacote e Sample App) |
+
+Notas da implementação:
+- Recuperação: a cena recebe `onRecovered` quando o café **cobre** a tela (marco `covered` do
+  `coffee_pass`), para trocar o conteúdo por baixo; a borda de trás então revela o destino.
+- Resultado do pagamento: a saída (800 ms) passa o líquido/fumaça e só então chama
+  `onExitTo(destino)`; quem navega é a cena (onda 4, 007).

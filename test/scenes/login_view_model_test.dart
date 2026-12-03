@@ -69,15 +69,15 @@ void main() {
     expect(vm.isLoading, isFalse);
   });
 
-  test('credenciais erradas: mensagem do servidor e continua no login', () async {
+  test('credenciais erradas: mensagem do catálogo no formulário e continua no login', () async {
     server.error = invalidCredentials;
     vm.onEmailChanged('ana@coffee.dev');
     vm.onPasswordChanged('errada1');
     await vm.submit();
 
     expect(coordinator.homeCalls, 0);
-    expect(coordinator.errors, ['E-mail ou senha incorretos.']);
-    expect(vm.formError, 'E-mail ou senha incorretos.');
+    expect(vm.formError, 'Usuário ou senha incorretos.');
+    expect(vm.interScreen, isNull, reason: 'erro de formulário não é tela inteira');
   });
 
   test('botão desabilitado enquanto os campos estão vazios', () {

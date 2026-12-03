@@ -1,9 +1,25 @@
 import 'package:flutter/foundation.dart';
 
 /// Modelos de domínio. Cada um sabe se construir a partir do JSON da API
-/// (`fromJson`) — o formato está documentado em `docs/API.md`.
+/// (`fromJson`) — o formato está no contrato (`packages/api_contract/openapi.yaml`).
+///
+/// Leitura tolerante: campos desconhecidos são ignorados e valores novos de enum caem
+/// num padrão, para o app não quebrar quando o contrato ganhar algo compatível.
 
 typedef Json = Map<String, dynamic>;
+
+/// Papel da conta. Rotas por papel chegam na onda 7 (024).
+enum UserRole {
+  cliente('cliente'),
+  adm('adm'),
+  entregador('entregador');
+
+  const UserRole(this.apiValue);
+  final String apiValue;
+
+  static UserRole fromApi(String? value) =>
+      values.firstWhere((r) => r.apiValue == value, orElse: () => cliente);
+}
 
 @immutable
 class User {
@@ -12,6 +28,8 @@ class User {
     required this.name,
     required this.email,
     required this.memberSince,
+    this.username = '',
+    this.role = UserRole.cliente,
     this.avatarUrl,
     this.address,
   });
@@ -19,6 +37,10 @@ class User {
   final String id;
   final String name;
   final String email;
+
+  /// Nome de usuário (login por usuário chega na 005).
+  final String username;
+  final UserRole role;
   final String? avatarUrl;
   final DateTime memberSince;
   final Address? address;
@@ -27,6 +49,8 @@ class User {
         id: json['id'] as String,
         name: json['name'] as String,
         email: json['email'] as String,
+        username: json['username'] as String? ?? '',
+        role: UserRole.fromApi(json['role'] as String?),
         avatarUrl: json['avatarUrl'] as String?,
         memberSince: DateTime.parse(json['memberSince'] as String),
         address: json['address'] == null ? null : Address.fromJson(json['address'] as Json),
@@ -37,10 +61,10 @@ class User {
 class Address {
   const Address({required this.title, required this.line, this.note});
 
-  /// Ex.: "Jl. Kpg Sutoyo".
+  /// Ex.: "Casa".
   final String title;
 
-  /// Ex.: "Kpg. Sutoyo No. 620, Bilzen, Tanjungbalai."
+  /// Ex.: "Quadra 104 Norte, Alameda 5, Lote 10, Plano Diretor Norte, Palmas-TO".
   final String line;
   final String? note;
 
@@ -57,10 +81,21 @@ class Address {
 
 @immutable
 class Session {
-  const Session({required this.token, required this.user});
+  const Session({required this.token, required this.user, this.expiresAt});
 
   final String token;
   final User user;
+
+  /// Validade do token (contrato 1.0.0); depois dela o servidor responde `401`.
+  final DateTime? expiresAt;
+
+  factory Session.fromJson(Json json) => Session(
+        token: json['token'] as String,
+        user: User.fromJson(json['user'] as Json),
+        expiresAt: json['expiresAt'] == null ? null : DateTime.parse(json['expiresAt'] as String),
+      );
+
+  Session copyWith({User? user}) => Session(token: token, user: user ?? this.user, expiresAt: expiresAt);
 }
 
 @immutable
@@ -164,6 +199,22 @@ enum DeliveryType {
 
   static DeliveryType fromApi(String value) =>
       values.firstWhere((t) => t.apiValue == value, orElse: () => deliver);
+}
+
+/// Formas de pagamento do contrato 1.0.0 — sempre pagas no app, sem dinheiro (007).
+enum PaymentMethod {
+  pix('pix', 'Pix'),
+  credit('credit', 'Cartão de crédito'),
+  debit('debit', 'Cartão de débito');
+
+  const PaymentMethod(this.apiValue, this.label);
+  final String apiValue;
+
+  /// Nome exibido na tela.
+  final String label;
+
+  static PaymentMethod fromApi(String? value) =>
+      values.firstWhere((m) => m.apiValue == value, orElse: () => pix);
 }
 
 enum OrderStatus {
@@ -290,7 +341,7 @@ class Order {
   final Address? address;
   final List<OrderLine> items;
   final PriceSummary summary;
-  final String paymentMethod;
+  final PaymentMethod paymentMethod;
   final DateTime createdAt;
   final int estimatedMinutes;
   final Courier? courier;
@@ -302,7 +353,7 @@ class Order {
         address: json['address'] == null ? null : Address.fromJson(json['address'] as Json),
         items: (json['items'] as List).cast<Json>().map(OrderLine.fromJson).toList(),
         summary: PriceSummary.fromJson(json['summary'] as Json),
-        paymentMethod: json['paymentMethod'] as String,
+        paymentMethod: PaymentMethod.fromApi(json['paymentMethod'] as String?),
         createdAt: DateTime.parse(json['createdAt'] as String),
         estimatedMinutes: json['estimatedMinutes'] as int,
         courier: json['courier'] == null ? null : Courier.fromJson(json['courier'] as Json),

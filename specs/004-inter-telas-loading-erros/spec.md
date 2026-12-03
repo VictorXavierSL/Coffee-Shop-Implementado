@@ -153,7 +153,9 @@ expirada.
   | Perfil | Enviar a foto | — | Compacto no avatar |
 
 - **FR-003**: O loading MUST NOT aparecer em esperas de menos de 300 ms e, quando aparecer, MUST
-  ficar visível por no mínimo 600 ms.
+  ficar visível por no mínimo 600 ms. **Exceção (decisão do dono, 2026-12-02):** o envio do pedido ("Fazer
+  pedido", "Enviando seu pedido…") mostra o café fumegante **na hora** e por no mínimo **1,2 s**,
+  mesmo com o servidor rápido, para o cliente sempre ver o pedido sendo preparado.
 - **FR-004**: Esperas acima do tempo limite (~~15 s~~ → **10 s**, 2026-12-02, para cumprir o aviso em até
   10 s da 002, SC-005) MUST ser tratadas como falha de conexão
   (aviso de fora do ar).
@@ -168,7 +170,7 @@ expirada.
   | Código de recuperação inválido, vencido ou já usado (005) | Mensagem no campo do código | "Código inválido ou vencido. Peça um novo." | Pedir novo código |
   | Novo código pedido antes de 60 s (005) | Mensagem abaixo do botão | "Aguarde X segundos para pedir outro código." | — |
   | `401 invalid_credentials` | Mensagem no formulário | "Usuário ou senha incorretos." | — |
-  | Conta bloqueada por tentativas | Mensagem no formulário | "Muitas tentativas. Tente novamente em X minutos." | — |
+  | `429 account_locked` (conta bloqueada por tentativas) | Mensagem no formulário | "Muitas tentativas. Tente novamente em X minutos." (X de `details.retryAfterSeconds`, arredondado para cima; o mesmo texto para qualquer e-mail) | — |
   | `400 validation_error`, senha fraca | Mensagem no campo | Texto do campo | — |
   | E-mail ou usuário já em uso | Mensagem no campo | "Este e-mail/usuário já está em uso." | — |
   | `404 product_not_found` / café indisponível | Tela inteira **copo vazio** (`cup_empty`) | "Este café está indisponível." | Voltar ao cardápio: o copo se enche de café e o café passa até o cardápio (FR-014) |
@@ -235,6 +237,12 @@ expirada.
   | Pedido da fila já revisado por outro ADM (025) | Mensagem na tela | "Este pedido já foi revisado por <ADM> às HH:MM." | Voltar à fila |
   | Taxa ou preço fora dos limites (025) | Mensagem no campo | "Use um valor entre X e Y." | Corrigir |
   | Foto de perfil inválida ou grande demais | Mensagem no avatar | "Use uma foto JPG ou PNG de até 5 MB." | Escolher outra |
+  | `0 timeout`, `503 service_unavailable` (onda 1, research B6) | Tela inteira **fora do ar** (`server_down`) | O da linha "servidor não responde" | Tentar novamente |
+  | `500 internal_error`, `405 method_not_allowed`, `413 payload_too_large`, `415 unsupported_media_type` (research B6) | Tela inteira **erro** (`coffee_spilled`) | "Algo deu errado." | Tentar novamente |
+  | `422 product_unavailable` (research B6) | Tela inteira **copo vazio** (`cup_empty`) | "Este café está indisponível." | Voltar ao cardápio |
+  | `422 invalid_payment_method` (research B6) | Mensagem no pagamento | "Escolha Pix ou cartão para pagar." | Escolher Pix ou cartão |
+  | `403 demo_disabled` (research B6; só demonstração) | Mensagem curta | "Função de demonstração desligada." | — |
+  | `422 idempotency_key_reused` (001 R11 L1; só com defeito do app) | Tela inteira **erro** (`coffee_spilled`) | "Algo deu errado." | Voltar ao carrinho (o app gera uma chave nova ao revisar o pedido) |
   | Qualquer outro erro não previsto | Tela inteira **erro** (`coffee_spilled`) | "Algo deu errado." | Tentar novamente: se der certo, o café volta para a xícara, ela se levanta e o café passa até o destino; se falhar, a xícara se levanta, balança e cai de novo (FR-014) |
 
 - **FR-006**: Todo código de erro do contrato (spec 001) MUST ter uma linha no catálogo; um

@@ -1,0 +1,2 @@
+# Os testes de integração compartilham o banco coffee_test: um arquivo por vez.
+concurrency: 1

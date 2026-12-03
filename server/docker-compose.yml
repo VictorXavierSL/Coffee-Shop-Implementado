@@ -1,0 +1,26 @@
+# Sugestão — não é necessário (constitution 1.7.1).
+# O caminho principal é o Postgres portátil (tool/pg_local.ps1 ou tool/pg_local.sh), sem
+# administrador. Use este arquivo só se você já usa Docker:
+#
+#   cd server
+#   docker compose --env-file .env up -d
+#
+# Ele lê DATABASE_USER, DATABASE_PASSWORD, DATABASE_NAME e DATABASE_PORT do server/.env.
+# O banco de testes (coffee_test) é criado pelo script em docker/init-test-db.sql.
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DATABASE_USER:-coffee}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?defina DATABASE_PASSWORD no server/.env}
+      POSTGRES_DB: ${DATABASE_NAME:-coffee_shop}
+      POSTGRES_INITDB_ARGS: "-E UTF8 --locale=C"
+    ports:
+      - "${DATABASE_PORT:-5432}:5432"
+    volumes:
+      - coffee_pgdata:/var/lib/postgresql/data
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+
+volumes:
+  coffee_pgdata:

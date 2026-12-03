@@ -29,6 +29,13 @@ Para reanalisar, encaixar uma spec nova ou procurar incompatibilidades, use **`/
    na onda 8, junta tudo na esteira e acrescenta os testes de ponta a ponta.
 7. **Divergências.** Se uma spec pedir algo de uma onda que ainda não chegou, a parte que falta
    fica para aquela onda e o plano registra isso. Nada de implementar antes da hora.
+8. **Padrão visual: prévia 04** (decisão do dono, 2026-12-02). O visual, as animações e os sons
+   de **todas** as ondas seguem a prévia `/visual-nao-implementado-04`, convertida no Design
+   System no git (`packages/design_system`). A prévia decide **como fica** (cores, desenho,
+   movimento, som); as specs decidem **o que acontece** (regras, textos, dados). Onde a prévia
+   ficou desatualizada em relação a uma spec (ex.: "Dinheiro" no pagamento), vale a spec. Os sons
+   seguem a mesa de sons da prévia e entram na onda 8 (regra 5). Telas que a prévia não mostra
+   usam os mesmos tokens e componentes do DS.
 
 ## Ondas
 

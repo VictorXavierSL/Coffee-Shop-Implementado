@@ -238,6 +238,7 @@ paths:
       description: |
         Substitui o avanço que antes acontecia no GET. deliver: placed → preparing → on_the_way → delivered;
         pick_up: placed → preparing → delivered. Em delivered, devolve o pedido igual (idempotente).
+        Só com o servidor em DEMO_MODE=true; desligado → 403 demo_disabled.
         Ver docs/SIMULACOES.md.
       x-simulated: true
       parameters:
@@ -250,6 +251,7 @@ paths:
               schema: { $ref: '#/components/schemas/Order' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/DemoDisabled' }
         '404': { $ref: '#/components/responses/OrderNotFound' }
   /demo/reset:
     post:

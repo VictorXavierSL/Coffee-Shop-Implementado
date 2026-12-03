@@ -310,9 +310,9 @@ class ProductPage extends StatelessWidget {
         ShowcaseSection(
           title: 'Feature badge e Rating',
           items: [
-            ShowcaseItem(caption: 'Entrega rápida', child: FeatureBadgeComponent(viewModel: FeatureBadgeFactory.fastDelivery)),
-            ShowcaseItem(caption: 'Grão selecionado', child: FeatureBadgeComponent(viewModel: FeatureBadgeFactory.qualityBean)),
-            ShowcaseItem(caption: 'Leite extra', child: FeatureBadgeComponent(viewModel: FeatureBadgeFactory.extraMilk)),
+            const ShowcaseItem(caption: 'Entrega rápida', child: FeatureBadgeComponent(viewModel: FeatureBadgeFactory.fastDelivery)),
+            const ShowcaseItem(caption: 'Grão selecionado', child: FeatureBadgeComponent(viewModel: FeatureBadgeFactory.qualityBean)),
+            const ShowcaseItem(caption: 'Leite extra', child: FeatureBadgeComponent(viewModel: FeatureBadgeFactory.extraMilk)),
             const ShowcaseItem(caption: 'Rating inline', child: RatingLabel.inline(rating: 4.8, reviewCount: 230)),
             ShowcaseItem(
               caption: 'Rating badge',

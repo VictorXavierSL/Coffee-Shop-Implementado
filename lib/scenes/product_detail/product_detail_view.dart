@@ -1,6 +1,7 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 
+import '../../app/inter_screens/inter_screen_host.dart';
 import 'product_detail_view_model.dart';
 
 /// Figma: "High-Fidelity (Detail Item)".
@@ -30,18 +31,24 @@ class _ProductDetailViewState extends State<ProductDetailView> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: vm,
-      builder: (context, _) {
-        final state = vm.contentState;
-        return Scaffold(
-          appBar: TopBarComponent(viewModel: vm.topBar),
-          bottomNavigationBar: state == null ? _BuyBar(viewModel: vm) : null,
-          body: state != null
-              ? StateViewComponent(viewModel: state)
-              : _DetailBody(viewModel: vm),
-        );
-      },
+    return InterScreenHost(
+      controller: vm,
+      child: ListenableBuilder(
+        listenable: vm,
+        builder: (context, _) {
+          final state = vm.contentState;
+          final ready = state == null && vm.product != null;
+          return Scaffold(
+            appBar: TopBarComponent(viewModel: vm.topBar),
+            bottomNavigationBar: ready ? _BuyBar(viewModel: vm) : null,
+            body: state != null
+                ? StateViewComponent(viewModel: state)
+                : ready
+                    ? _DetailBody(viewModel: vm)
+                    : const SizedBox.shrink(),
+          );
+        },
+      ),
     );
   }
 }
@@ -56,7 +63,8 @@ class _DetailBody extends StatelessWidget {
     final c = context.colors;
     final product = viewModel.product!;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.lg),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.lg),
       children: [
         AspectRatio(
           aspectRatio: 327 / 202,
@@ -74,11 +82,16 @@ class _DetailBody extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(product.name, style: AppTypography.headline.copyWith(color: c.textPrimary)),
+                  Text(product.name,
+                      style: AppTypography.headline
+                          .copyWith(color: c.textPrimary)),
                   const SizedBox(height: AppSpacing.xxs),
-                  Text(product.subtitle, style: AppTypography.caption.copyWith(color: c.textSecondary)),
+                  Text(product.subtitle,
+                      style: AppTypography.caption
+                          .copyWith(color: c.textSecondary)),
                   const SizedBox(height: AppSpacing.md),
-                  RatingLabel.inline(rating: product.rating, reviewCount: product.reviewCount),
+                  RatingLabel.inline(
+                      rating: product.rating, reviewCount: product.reviewCount),
                 ],
               ),
             ),
@@ -120,7 +133,9 @@ class _Description extends StatelessWidget {
     final c = context.colors;
     final text = viewModel.product!.description;
     final expanded = viewModel.isDescriptionExpanded;
-    final short = text.length > 110 && !expanded ? '${text.substring(0, 110).trimRight()}.. ' : '$text ';
+    final short = text.length > 110 && !expanded
+        ? '${text.substring(0, 110).trimRight()}.. '
+        : '$text ';
 
     return Text.rich(
       TextSpan(
@@ -156,26 +171,32 @@ class _BuyBar extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
+        borderRadius:
+            const BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
         boxShadow: AppShadows.bottomBar,
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.md),
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.md),
           child: Row(
             children: [
               Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Preço', style: AppTypography.body.copyWith(color: c.textMuted, height: 1.2)),
+                  Text('Preço',
+                      style: AppTypography.body
+                          .copyWith(color: c.textMuted, height: 1.2)),
                   const SizedBox(height: AppSpacing.xxs),
-                  Text(viewModel.priceLabel, style: AppTypography.price.copyWith(color: c.primary)),
+                  Text(viewModel.priceLabel,
+                      style: AppTypography.price.copyWith(color: c.primary)),
                 ],
               ),
               const SizedBox(width: 34),
-              Expanded(child: ActionButtonComponent(viewModel: viewModel.buyButton)),
+              Expanded(
+                  child: ActionButtonComponent(viewModel: viewModel.buyButton)),
             ],
           ),
         ),

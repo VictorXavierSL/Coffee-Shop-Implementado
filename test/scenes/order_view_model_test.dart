@@ -10,6 +10,10 @@ import '../helpers/fakes.dart';
 class FakeOrderServer implements OrderServer {
   final quotes = <DeliveryType>[];
   DeliveryType? placedType;
+  PaymentMethod? placedPayment;
+  final keys = <String>[];
+  var keySeq = 0;
+  ApiException? failNext;
 
   @override
   Address? get defaultAddress => testUser.address;
@@ -18,12 +22,12 @@ class FakeOrderServer implements OrderServer {
   Future<PriceSummary> quote({required DeliveryType deliveryType, required List<CartItem> items}) async {
     quotes.add(deliveryType);
     final subtotal = items.fold<double>(0, (s, i) => s + i.total);
-    final fee = deliveryType == DeliveryType.deliver ? 1.0 : 0.0;
+    final fee = deliveryType == DeliveryType.deliver ? 5.0 : 0.0;
     return PriceSummary(
       subtotal: subtotal,
       deliveryFee: fee,
-      deliveryFeeOriginal: fee * 2,
-      discount: fee,
+      deliveryFeeOriginal: fee == 0 ? 0 : 7.0,
+      discount: fee == 0 ? 0 : 2.0,
       total: subtotal + fee,
       discountLabel: fee > 0 ? '1 desconto aplicado' : null,
     );
@@ -33,10 +37,16 @@ class FakeOrderServer implements OrderServer {
   Future<Order> place({
     required DeliveryType deliveryType,
     required List<CartItem> items,
-    required String paymentMethod,
+    required PaymentMethod paymentMethod,
+    required String idempotencyKey,
     Address? address,
   }) async {
+    keys.add(idempotencyKey);
+    final fail = failNext;
+    failNext = null;
+    if (fail != null) throw fail;
     placedType = deliveryType;
+    placedPayment = paymentMethod;
     return Order(
       id: 'ord_1',
       status: OrderStatus.placed,
@@ -49,6 +59,9 @@ class FakeOrderServer implements OrderServer {
       address: address,
     );
   }
+
+  @override
+  String newIdempotencyKey() => 'key_${++keySeq}_abcdefghijklmnop';
 }
 
 class FakeOrderCoordinator implements OrderCoordinator {
@@ -62,6 +75,9 @@ class FakeOrderCoordinator implements OrderCoordinator {
 
   @override
   void showMessage(AppMessageViewModel message) => events.add('message');
+
+  @override
+  void sessionExpired() => events.add('session_expired');
 }
 
 void main() {
@@ -77,15 +93,15 @@ void main() {
     vm = OrderViewModel(server: server, coordinator: coordinator, cartStore: cart);
   });
 
-  test(r'resumo igual ao do Figma: $ 4.53 + entrega $ 1.00 (de $ 2.00)', () async {
+  test('resumo em R\$: 14,90 + entrega 5,00 (de 7,00) = 19,90', () async {
     await vm.start();
 
     final rows = vm.summaryRows;
-    expect(rows[0].value, r'$ 4.53');
-    expect(rows[1].previousValue, r'$ 2.00');
-    expect(rows[1].value, r'$ 1.00');
-    expect(rows[2].value, r'$ 5.53');
-    expect(vm.paymentTile.subtitle, r'$ 5.53');
+    expect(rows[0].value, 'R\$ 14,90');
+    expect(rows[1].previousValue, 'R\$ 7,00');
+    expect(rows[1].value, 'R\$ 5,00');
+    expect(rows[2].value, 'R\$ 19,90');
+    expect(vm.paymentTile.subtitle, 'R\$ 19,90');
     expect(vm.discountTile?.title, '1 desconto aplicado');
   });
 
@@ -109,12 +125,27 @@ void main() {
     expect(vm.isEmpty, isTrue);
   });
 
-  test('fazer pedido limpa o carrinho e abre o acompanhamento', () async {
+  test('fazer pedido com Pix limpa o carrinho e abre o acompanhamento', () async {
     await vm.start();
     await vm.placeOrder();
 
     expect(server.placedType, DeliveryType.deliver);
+    expect(server.placedPayment, PaymentMethod.pix);
     expect(cart.isEmpty, isTrue);
     expect(coordinator.events, contains('tracking:ord_1'));
+  });
+
+  test('repetir o pedido depois de falha usa a mesma chave; mudar o carrinho troca a chave', () async {
+    await vm.start();
+    server.failNext = ApiException.timeout;
+    await vm.placeOrder();
+    server.failNext = ApiException.network;
+    await vm.placeOrder();
+    expect(server.keys, hasLength(2));
+    expect(server.keys[1], server.keys[0]);
+
+    cart.increment(cart.items.single.key);
+    await vm.placeOrder();
+    expect(server.keys[2], isNot(server.keys[0]));
   });
 }

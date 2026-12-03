@@ -572,6 +572,98 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 - As tarefas não mudaram de número (só foram detalhadas): onda 1 com **125 tarefas** — 001: 33,
   002: 42, 003: 28, 004: 22. Enviado à `dev` com este registro.
 
+### 2026-12-02 — 49. Máquina `Downloads\projecto` e skill `/ambiente-dev`
+- A `dev` desta máquina (`C:\Users\joaov\Downloads\projecto`) foi atualizada até `989c835`
+  (commit da skill **`/ambiente-dev`**: listar, verificar, instalar e remover o ambiente).
+- Pela `/ambiente-dev`, com confirmação item por item, instalados de forma portátil, sem
+  administrador: **Flutter 3.50.1 / Dart 3.14.0** em `%USERPROFILE%\tools\flutter` e
+  **PostgreSQL 18.7** em `%USERPROFILE%\tools\pgsql` (dados em `tools\pgdata`), registrados no
+  manifesto `tools\coffee-shop-ambiente.json`. Opcionais: nenhum (só web).
+- O usuário vai testar pelo **Chrome** e também pelo **celular, via web, pelo link**.
+- Pedidos de `/speckit-plan` da onda 2 foram cancelados; o usuário pediu primeiro o implement da
+  onda 1. A mudança da regra 1 do `ONDAS.md` ("última forma", planejar à frente) **não** foi
+  aplicada.
+
+### 2026-12-02 — 50. Implement da onda 1 (001 base → 002 base → 003 → 004)
+- **001 base**: contrato 1.0.0 em `packages/api_contract`; a bateria única de testes passou a
+  morar lá (`contract_suite.dart`) e roda contra o simulador, contra o handler do servidor e, por
+  HTTP, contra o servidor de pé.
+- **002 base**: servidor em `server/` (shelf + Postgres + bcrypt), migrações, seed, reset,
+  `tool/pg_local.ps1`; no app, `HttpApiClient`, `ApiConfig` (`API_BASE_URL`/`USE_MOCK_API`; na
+  web usa o host da página na porta 8080) e o estado de fora do ar. Quickstart: cenários 1, 3, 4,
+  6, 7 e 8 conferidos (pedido `ord_1004` sobreviveu ao reinício; reset em 0,24 s).
+- **003**: 14 animações em Flutter puro (`CustomPainter`) com linha do tempo por id e registro
+  para trocar o desenho; `StateView` com recuperação animada e volta da rede; componentes novos
+  `PaymentResult` (tela inteira, não avança sozinho, saída contínua) e `CoffeePass`; 13 cores
+  novas nos tokens; página "Telas de estado" no Sample App; `docs/ASSETS.md`.
+- **004**: `lib/app/inter_screens/` (textos num só lugar, catálogo com todos os códigos do
+  contrato, loading 300/600 ms, prioridade, uma tela por vez, `InterScreenHost`); sem internet ×
+  fora do ar pelo tipo de falha e, na web, por `navigator.onLine` e o evento `online`
+  (`dart:js_interop`, sem pacote); consultas ao `GET /health` em 3/6/12/15 s ±20 %; só leituras
+  repetem sozinhas; sessão expirada apaga só a sessão (o carrinho fica) e vai ao login; o mixin
+  `ServerDownAware` da 002 foi substituído. `docs/INTER_TELAS.md` e coluna "inter tela" no
+  `docs/API.md`.
+- Decisão do usuário: **silenciar o aviso `deprecated_member_use`** no `analysis_options.yaml`.
+- Testes: app 60, `core` 99, `design_system` 34, `api_contract` 17, `server` 115 (com
+  Postgres), bateria por HTTP 73 (+4 puladas); `flutter analyze` sem avisos; `flutter build web` ok.
+- De passagem: um `flutter create` rodou por engano dentro de `server/` e foi desfeito; o
+  `flutter create --platforms=web .` na raiz criou `web/`, `.metadata` e `coffee_shop.iml` (fora
+  do git, como no ponto 19). O `dart format` (80 colunas, o projeto não define largura) quebrou
+  linhas de algumas telas mexidas.
+- Fica para o dono conferir na tela: 002 T042 (cenários 2 e 5), 003 cenários visuais 1–7 e 11,
+  004 T022 (cenários 1–7). Nada foi commitado ainda.
+- **Perguntas em aberto**: (1) liberar no CORS do servidor os endereços da rede local para o
+  acesso pelo celular via link (hoje só `localhost`/`127.0.0.1`, T010 da 002); (2) texto da
+  senha errada: "Usuário ou senha incorretos." (FR-005) com o login ainda só por e-mail na
+  onda 1; (3) pôr `web/`, `.metadata` e `coffee_shop.iml` no `.gitignore`.
+
+### 2026-12-02 — 51. Prévia 04 vira o padrão visual do projeto
+- Respostas às perguntas do ponto 50: o CORS do servidor passou a aceitar os endereços da **rede
+  local** (10.x, 172.16–31.x, 192.168.x), para abrir o app pelo celular via link
+  (`flutter run -d web-server --web-hostname 0.0.0.0 --web-port 5000`); o dono abriu o app no
+  celular. As outras duas perguntas (texto da senha errada e `.gitignore`) seguem em aberto.
+- Decisão do dono: o **design, as animações e os sons da prévia 04** são o padrão do projeto, no
+  implement atual e em todas as specs e ondas ("está melhor que a usada no implement"). A prévia 04
+  vale acima do Figma, e o repositório deve dizer que o **Design System fica no git**. Sons:
+  registrados como padrão agora, implementados na onda 8 (012), sem pacote novo por enquanto.
+- Feito na onda 1 (comparado com a prévia por imagens geradas nos testes):
+  - Tokens: success ~~`#3E9B5B`~~ → `#2E9E6A`, danger ~~`#ED5151`~~ → `#D6453D` (o selo "Promo"
+    segue `#ED5151`); `AppSceneColors` (`context.sceneColors`) com as cores fixas das cenas.
+  - As **14 animações redesenhadas** a partir do SVG/CSS da prévia (`StateDrawing.viewBox` e
+    `keyframes`), com as mesmas linhas do tempo da 012 FR-014 (a sincronia com o som continua).
+  - Palco escuro no loading em tela inteira, no fora do ar e no sem internet; botão de contorno
+    claro no sem internet; títulos maiores; animação de 220.
+  - Resultado do pagamento: café com onda subindo sobre o fundo creme, "certo" de leite sobre a
+    crema, fumaça em nuvens com o X, botões **leite** e **vidro** (`ActionButtonFactory.milk` e
+    `glass`).
+  - `CoffeeArt` (café visto de cima, 4 variantes) no lugar das fotos; banner com o gradiente e a
+    xícara da prévia (sem as faixas escuras do Figma); selo da nota à esquerda com vírgula ("4,8");
+    Launch com o café fumegante no palco escuro; Login sem o ícone e com a conta de demonstração
+    num cartão.
+  - Regra 8 no `specs/ONDAS.md`: a prévia decide **como fica**, as specs decidem **o que
+    acontece**; onde a prévia está desatualizada (ex.: "Dinheiro"), vale a spec.
+- Ficam para as ondas delas (registrado na regra 8): endereço em Palmas na Home, P/M/G com ml,
+  saco de grão, carrinho lateral, Google/Apple, mapa, perfil e cartões.
+- **Demanda nova (para depois):** levar o design da prévia 04 para o repositório do Design
+  System (`Designer-Systen-model-viwer-Aulas-Mobile-2`), que passa a ser o novo Design System.
+
+### 2026-12-02 — 52. Teste de fluxo do login ao pedido e café fumegante no envio
+- Pedido do dono: testar o fluxo do login até o pedido e conferir as inter telas, porque "não
+  tocou a animação de processando pedido".
+- Medido no servidor de demonstração: login 91 ms, cardápio 8 ms, cotação 8 ms, pedido ~17 ms,
+  acompanhamento 9 ms (criou 3 pedidos de demonstração da ana@coffee.dev). Por isso o loading não
+  aparecia: a 004 (FR-003) só o mostra depois de 300 ms. O "Processando pagamento…" e o resultado
+  do pagamento são da 007 (onda 4) e ainda não estão no fluxo.
+- Decisão do dono: no **envio do pedido** ("Enviando seu pedido…"), o café fumegante aparece **na
+  hora** e fica no mínimo **1,2 s**, mesmo com o servidor rápido (`LoadingGate.placeOrder`). Os
+  outros loadings seguem 300/600 ms. Registrado na **004 FR-003** e no `docs/INTER_TELAS.md`.
+- Novo `test/flows/login_ate_pedido_test.dart`, com os servidores e repositórios reais e o
+  simulador em memória (4 cenários): fluxo feliz com os quatro loadings; servidor rápido (só o
+  pedido mostra o café, por 1,2 s); sem internet no cardápio com a volta da rede e fora do ar no
+  pedido com "Tentar novamente" (o carrinho fica e o acompanhamento só abre depois do café cobrir);
+  sessão expirada no pedido vai ao login sem perder o carrinho.
+- Testes: app **64**, `design_system` **43**; `flutter analyze` sem avisos.
+
 ---
 
 ## Decisões vigentes
@@ -584,6 +676,8 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Backend | Servidor mock separado em `server/`, Dart (shelf) + Postgres ~~(Docker Compose)~~ → **local, instalado ou portátil sem administrador**; Docker só sugestão (constitution 1.7.1, ponto 45) |
 | Ordem de implementação | `specs/ONDAS.md` (8 ondas); a numeração é só a ordem de escrita (ponto 43) |
 | Implement | Só com aprovação explícita do usuário; parar e avisar em bloqueio de permissão (ponto 44) |
+| Avisos do analyzer | `deprecated_member_use` silenciado no `analysis_options.yaml` (decisão do dono, ponto 50) |
+| Inter telas | `lib/app/inter_screens/`: catálogo com todo código do contrato, uma tela por vez pela prioridade; sessão expirada mantém o carrinho (ponto 50); loading 300/600 ms, menos o envio do pedido: na hora e no mínimo 1,2 s (ponto 52) |
 | Mock em memória | `MockApiClient` só para testes |
 | Contrato | Primeiro o contrato; evidente no README; detalhe em `docs/API.md`; ~~OpenAPI a confirmar~~ → **OpenAPI 3.0.3, versão 1.0.0**, em `packages/api_contract`, prefixo `/v1`, dinheiro em reais com 2 casas (ponto 46) |
 | Login | E-mail **ou** nome de usuário; bloqueio após 5 erros por 15 min (**já na onda 1**, `429 account_locked`), contado pelo identificador digitado, exista a conta ou não (ponto 48); sessão de 24 h; hash |
@@ -609,11 +703,12 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Mapa | ~~Desenhado no app, sem pacote~~ → serviço de mapa **real e gratuito** consultado pelo servidor, trajeto pelas ruas, base na Praça dos Girassóis; o desenhado vira plano B (008, 2026-12-02) |
 | Dependências | Só de animação (exceções: foto de perfil, áudio, mapa gratuito 1.2.0, salvar arquivos 1.4.0, GPS e navegação do entregador 1.7.0, `http` 1.7.1) |
 | Segurança e acesso | Todo texto de fora é não confiável (1.5.0); papéis cliente/adm/entregador conferidos no servidor (1.6.0/1.7.0) |
-| Animações | Separadas e identificadas (`docs/ASSETS.md`) |
+| Animações | Separadas e identificadas (`docs/ASSETS.md`); Flutter puro (`CustomPainter`), id + linha do tempo + registro para trocar (ponto 50) |
 | Resultado do pagamento | Tela inteira (celular = xícara): café + "certo" em latte art, ou fumaça vermelha + X; dois botões; saída contínua (o líquido passa) |
 | Sons | Macios, timbre de café real e eco curto; toques `tap_<local>_<tipo>` (5 locais × 10 tipos), spec 012 |
 | Texto do fora do ar | "Nosso servidor não responde" / "Servidor indisponível"; nunca "desligado" (004 FR-015) |
-| Prévia visual vigente | `visual-nao-implementado-04` |
+| Prévia visual vigente | `visual-nao-implementado-04`, agora **padrão do projeto** (visual, animações e sons) acima do Figma; o DS fica no git; a prévia decide como fica, as specs o que acontece (`ONDAS.md` regra 8, ponto 51) |
+| CORS do servidor | `localhost`, `127.0.0.1` e a rede local (10.x, 172.16–31.x, 192.168.x), para o celular via link (ponto 51) |
 
 ## Specs
 
@@ -653,23 +748,26 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 | 029 | `specs/029-chat-entrega` | Chat entre cliente e entregador (ADM só lê) |
 | 030 | `specs/030-telas-conta-analise-bloqueio` | Inter telas de perfil em análise e bloqueado |
 
+
+
 ## Estado atual (em 2026-12-02)
 
 - Branch de trabalho: `dev`. ~~PR `dev` → `main` pendente~~ → PR #1 mesclado (`5a2b5b3`).
-- Máquina atual: `C:\Users\07115605106\project\meu-app`, sem Flutter, Dart, Postgres, Docker,
-  Python e Node instalados.
+- Máquina atual: `C:\Users\joaov\Downloads\projecto`, com Flutter 3.50.1 e PostgreSQL 18.7
+  portáteis em `%USERPROFILE%\tools` (ponto 49). ~~`C:\Users\07115605106\project\meu-app`~~.
 - Feature ativa: `specs/001-contrato-api` (`.specify/feature.json`, fora do git).
-- Onda 1 (001 base, 002 base, 003, 004) com plano, pesquisa, modelo de dados, quickstart e
-  tarefas prontos e analisados; enviados à `dev` junto com este registro (pontos 42 a 47).
-  Lições de sistemas semelhantes aplicadas (ponto 48) e enviadas à `dev`. Total da onda 1:
-  **125 tarefas** (001: 33, 002: 42, 003: 28, 004: 22).
-- Nenhum código de feature foi implementado ainda.
-- O README ainda precisa receber as decisões novas (backend separado, login por e-mail ou
-  usuário, Palmas-TO, R$, seção "Contrato da API"), o que acontece na implementação da 001/002.
+- **Onda 1 implementada** (ponto 50) e ajustada ao padrão da prévia 04 (pontos 51 e 52),
+  commitada na `dev`: 001 33/33, 002 41/42 (T042 aguarda a conferência na tela), 003 28/28,
+  004 21/22 (T022 aguarda a conferência na tela).
+- Ainda falta registrar a prévia 04 como padrão na constitution (2.0.0, princípio III), no
+  README, no `docs/DESIGN_SYSTEM.md`, no `docs/ASSETS.md` e na linha "Padrão visual" de cada spec.
+- Perguntas do ponto 50 em aberto: texto da senha errada e `.gitignore` das pastas de plataforma.
 
 ## Próximos passos
 
-1. Aprovação do usuário para o `/speckit-implement` da onda 1, na ordem 001 base → 002 base →
-   003 → 004 (instala Flutter e Postgres portáteis em `%USERPROFILE%\tools`).
-2. Depois, onda 2 (005, 021-A, 014-A): trocar `.specify/feature.json` e repetir o ciclo
+1. Terminar o registro da prévia 04 como padrão (constitution, README, docs e specs).
+2. O dono confere na tela os cenários pendentes (002, 003 e 004) e responde as duas perguntas.
+3. Levar o design da prévia 04 para o repositório do Design System (demanda do ponto 51).
+4. PR `dev` → `main`, se o dono pedir.
+5. Depois, onda 2 (005, 021-A, 014-A): trocar `.specify/feature.json` e repetir o ciclo
    plan → tasks → analyze → aprovação → implement.

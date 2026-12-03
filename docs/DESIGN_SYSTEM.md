@@ -58,7 +58,14 @@ O tema escuro é uma **extensão** deste projeto (o Figma só tem o claro).
 | `danger` | `#ED5151` | `#F07A7A` | Erros |
 | `success` | `#3E9B5B` | `#6FC08A` | Sucesso, progresso do pedido |
 | `star` | `#FBBE21` | `#FBBE21` | Estrela da avaliação |
+| `coffee` / `coffeeDeep` | `#7A4527` / `#4A2A18` | `#8B5232` / `#5A3420` | Café das animações de estado (líquido, poça, café passando) |
+| `crema` | `#E9D2BE` | `#E9D2BE` | Vapor e espuma |
+| `milk` | `#FFF8EE` | `#FFF8EE` | "Certo" de leite e o X do pagamento; texto sobre o líquido |
+| `porcelain` / `porcelainLine` | `#F5EDE8` / `#C9B8AC` | `#E9DED6` / `#6B5546` | Xícara e pires |
+| `signGlow` | `#E2C88F` | `#E2C88F` | Luz do letreiro e do Wi-Fi de vapor |
+| `smoke` | `#8E1E18` | `#B3261E` | Fumaça vermelha do pagamento recusado |
 
+As cores das animações vêm da prévia `/visual-nao-implementado-04` (spec 003, T002).
 ### 1.3 Tipografia — Sora
 
 | Token | Tamanho / peso / altura | Exemplo no Figma |
@@ -130,11 +137,23 @@ ActionButtonComponent(viewModel: vm.buyButton)
 | **SummaryRow** | `line`, `discounted`, `total` | Payment Summary |
 | **StepProgress** | `orderStatus` | Barra de 4 etapas (Delivery) |
 | **StatusCard** | `orderStatus`, `courier` | Delivered your order, Driver |
-| **StateView** | `loading`, `empty`, `error` | (estados não felizes) |
+| **StateView** | `loading`, `loadingCompact`, `empty`, `error`, `notFound`, `unavailable`, `serverDown`, `noInternet` · recuperação animada (`onAnimatedRetry`) e volta da rede (`networkRestored`) | (estados não felizes, spec 003) |
+| **PaymentResult** | `approved`, `declined`, `refunded` (tela inteira; não avança sozinho; saída contínua) | (resultado do pagamento, spec 003) |
+| **CoffeePass** | `recovery` → `CoffeePassTransition.play` (café passando por cima de tudo) | (spec 003) |
 | **AppMessage** | `info`, `success`, `error` → `AppMessageComponent.show` | (SnackBar) |
 
 O Sample App (`packages/design_system/example`) mostra todas as variantes e estados
 acima, nos dois temas, chamando as mesmas factories que o app usa.
+
+### Animações de estado
+
+As animações ficam em `lib/src/animations/<id>/` (Flutter puro, `CustomPainter`). Cada uma tem
+um id (`StateAnimationId`) e uma linha do tempo de marcos em ms (`AnimationTimeline`); o widget
+`StateAnimationView` toca uma vez e para no quadro final (só o loading fica em laço) e respeita o
+"reduzir movimento" do aparelho. Os componentes pedem a animação pelo id ao
+`StateAnimationRegistry`, então trocar um desenho não mexe em nenhuma tela. Tabela de ids, marcos
+e o passo a passo da troca: [ASSETS.md](ASSETS.md). No Sample App, a página **Telas de estado**
+mostra todas, com "Repetir", recuperação que dá certo ou falha e a volta da rede.
 
 ## 4. Como adicionar um componente
 

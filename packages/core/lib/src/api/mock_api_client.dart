@@ -3,91 +3,169 @@ import 'dart:convert';
 import '../models/models.dart';
 import 'api_client.dart';
 import 'mock_database.dart';
+import 'mock_validation.dart';
 
-/// Servidor MOCKADO que implementa o protocolo [ApiClient].
+/// Simulador em memória que implementa o protocolo [ApiClient] — **só para testes**.
 ///
-/// Responde exatamente como o backend descrito em `docs/API.md`: mesmos
-/// caminhos, códigos HTTP e corpos JSON. Cada resposta passa por
-/// `jsonEncode`/`jsonDecode` para simular a serialização da rede.
+/// Responde como o contrato 1.0.0 (`packages/api_contract/openapi.yaml`): mesmos caminhos,
+/// códigos HTTP e corpos JSON. Cada resposta passa por `jsonEncode`/`jsonDecode` para
+/// simular a serialização da rede. Os testes de contrato (`test/contract/`) rodam a mesma
+/// bateria contra ele e contra o servidor real da 002.
+///
+/// Diferenças do servidor real: não envia `X-Contract-Version`, guarda tudo em memória e
+/// usa um hash de teste em vez de bcrypt.
 class MockApiClient implements ApiClient {
   MockApiClient({
     MockDatabase? database,
     this.latency = const Duration(milliseconds: 450),
+    this.demoMode = false,
+    this.demoKey,
   }) : _db = database ?? MockDatabase();
 
   final MockDatabase _db;
   final Duration latency;
+
+  /// `DEMO_MODE` do servidor: libera o avanço de demonstração e o `POST /demo/reset`
+  /// (este só com a chave certa). Desligado → `403 demo_disabled`.
+  final bool demoMode;
+
+  /// `DEMO_RESET_KEY` do servidor.
+  final String? demoKey;
+
+  static const contractVersion = '1.0.0';
+
+  MockDatabase get database => _db;
 
   @override
   Future<ApiResponse> send(ApiRequest request) async {
     if (latency > Duration.zero) await Future<void>.delayed(latency);
     final response = _route(request);
     final body = response.body == null ? null : jsonDecode(jsonEncode(response.body)) as Json;
-    return ApiResponse(response.statusCode, body);
+    return ApiResponse(response.statusCode, body, response.headers);
   }
 
   ApiResponse _route(ApiRequest r) {
-    final segments = r.path.split('/').where((s) => s.isNotEmpty).toList();
-    final route = '${r.method.name.toUpperCase()} /${segments.join('/')}';
+    var path = r.path.split('?').first;
+    if (path == '/v1' || path.startsWith('/v1/')) path = path.substring(3);
+    final segments = path.split('/').where((s) => s.isNotEmpty).toList();
+    final headers = {for (final e in r.headers.entries) e.key.toLowerCase(): e.value};
+    final body = r.body ?? const <String, dynamic>{};
+    final m = r.method;
 
     // Rotas públicas
-    if (route == 'POST /auth/login') return _login(r.body ?? const {});
+    switch ((m, segments)) {
+      case (HttpMethod.get, ['health']):
+        return ApiResponse(200, {
+          'status': 'ok',
+          'database': 'ok',
+          'contractVersion': contractVersion,
+          'serverVersion': 'simulador',
+          'time': _db.now().toUtc().toIso8601String(),
+        });
+      case (HttpMethod.post, ['auth', 'login']):
+        return _login(body);
+      case (HttpMethod.post, ['demo', 'reset']):
+        return _reset(headers['x-demo-key']);
+    }
+
+    if (!_knownPath(segments)) {
+      return _error(404, 'not_found', 'Rota não encontrada.');
+    }
 
     // Rotas autenticadas
-    final userId = _authenticate(r);
+    final token = _bearer(headers['authorization']);
+    final userId = token == null ? null : _db.userForToken(token);
     if (userId == null) {
       return _error(401, 'unauthorized', 'Sessão expirada. Faça login novamente.');
     }
 
-    return switch ((r.method, segments)) {
-      (HttpMethod.post, ['auth', 'logout']) => _logout(r),
+    return switch ((m, segments)) {
+      (HttpMethod.post, ['auth', 'logout']) => _logout(token!),
       (HttpMethod.get, ['me']) => ApiResponse(200, _db.userJson(userId)),
       (HttpMethod.get, ['categories']) => ApiResponse(200, {'items': _db.categories}),
       (HttpMethod.get, ['products']) => _products(r.query),
       (HttpMethod.get, ['products', final id]) => _product(id),
       (HttpMethod.get, ['promotions']) => ApiResponse(200, {'items': _db.promotions}),
-      (HttpMethod.post, ['orders', 'quote']) => _quote(r.body ?? const {}),
-      (HttpMethod.post, ['orders']) => _createOrder(userId, r.body ?? const {}),
+      (HttpMethod.post, ['orders', 'quote']) => _quote(body),
+      (HttpMethod.post, ['orders']) => _createOrder(userId, body, headers['idempotency-key']),
       (HttpMethod.get, ['orders', final id]) => _getOrder(userId, id),
-      _ => _error(404, 'not_found', 'Rota não encontrada: $route'),
+      (HttpMethod.post, ['demo', 'orders', final id, 'advance']) => _advance(userId, id),
+      _ => _error(405, 'method_not_allowed', 'Método não permitido nesta rota.'),
     };
   }
 
+  static bool _knownPath(List<String> s) => switch (s) {
+        ['auth', 'logout'] || ['me'] || ['categories'] || ['products'] || ['promotions'] => true,
+        ['products', _] || ['orders'] || ['orders', _] => true,
+        ['demo', 'orders', _, 'advance'] || ['auth', 'login'] || ['health'] => true,
+        ['demo', 'reset'] => true,
+        _ => false,
+      };
+
   // ---------------------------------------------------------------- auth
 
-  String? _authenticate(ApiRequest r) {
-    final header = r.headers['Authorization'];
-    if (header == null || !header.startsWith('Bearer ')) return null;
-    return _db.tokens[header.substring(7)];
+  static String? _bearer(String? header) {
+    if (header == null || header.length > 200 || !header.startsWith('Bearer ')) return null;
+    final token = header.substring(7).trim();
+    return token.isEmpty ? null : token;
   }
 
   ApiResponse _login(Json body) {
-    final email = (body['email'] as String? ?? '').trim().toLowerCase();
-    final password = body['password'] as String? ?? '';
-    if (email.isEmpty || password.isEmpty) {
-      return _error(400, 'validation_error', 'E-mail e senha são obrigatórios.');
-    }
+    final problems = MockValidation.login(body);
+    if (problems.isNotEmpty) return _validation(problems);
+
+    final email = (body['email'] as String).trim().toLowerCase();
+    final password = body['password'] as String;
+
+    final locked = _db.lockedFor(email);
+    if (locked != null) return _locked(locked);
+
     final user = _db.findUserByEmail(email);
-    if (user == null || user['password'] != password) {
+    // Hash calculado sempre, exista a conta ou não (o servidor usa bcrypt falso — R11 L2).
+    final hash = MockDatabase.testHash(password);
+    if (user == null || user['passwordHash'] != hash) {
+      final nowLocked = _db.registerFailure(email);
+      if (nowLocked) return _locked(MockDatabase.lockDuration.inSeconds);
       return _error(401, 'invalid_credentials', 'E-mail ou senha incorretos.');
     }
-    final token = _db.issueToken(user['id'] as String);
-    return ApiResponse(200, {'token': token, 'user': _db.userJson(user['id'] as String)});
+    _db.clearFailures(email);
+    final userId = user['id'] as String;
+    final session = _db.issueSession(userId);
+    return ApiResponse(200, {
+      'token': session.token,
+      'expiresAt': session.expiresAt.toIso8601String(),
+      'user': _db.userJson(userId),
+    });
   }
 
-  ApiResponse _logout(ApiRequest r) {
-    _db.tokens.remove(r.headers['Authorization']!.substring(7));
+  ApiResponse _locked(int seconds) {
+    final minutes = (seconds / 60).ceil();
+    return _error(
+      429,
+      'account_locked',
+      'Muitas tentativas. Tente novamente em $minutes ${minutes == 1 ? 'minuto' : 'minutos'}.',
+      {'retryAfterSeconds': seconds},
+    );
+  }
+
+  ApiResponse _logout(String token) {
+    _db.revokeToken(token);
     return const ApiResponse(204);
   }
 
-  // ------------------------------------------------------------- catalog
+  // ------------------------------------------------------------- catálogo
 
   ApiResponse _products(Map<String, String> query) {
+    final problems = MockValidation.productQuery(query);
+    if (problems.isNotEmpty) return _validation(problems);
     final categoryId = query['categoryId'];
-    final q = query['q']?.toLowerCase();
+    final rawQ = query['q'];
+    // Busca literal: % e _ são texto comum (no servidor, escapados no ILIKE).
+    final q = rawQ == null ? null : MockValidation.stripControl(rawQ).trim().toLowerCase();
     final items = _db.products.where((p) {
       final matchesCategory = categoryId == null || p['categoryId'] == categoryId;
       final matchesQuery = q == null ||
+          q.isEmpty ||
           (p['name'] as String).toLowerCase().contains(q) ||
           (p['subtitle'] as String).toLowerCase().contains(q);
       return matchesCategory && matchesQuery;
@@ -96,96 +174,195 @@ class MockApiClient implements ApiClient {
   }
 
   ApiResponse _product(String id) {
+    final problems = MockValidation.pathId(id);
+    if (problems.isNotEmpty) return _validation(problems);
     final product = _db.findProduct(id);
     return product == null
         ? _error(404, 'product_not_found', 'Produto não encontrado.')
         : ApiResponse(200, product);
   }
 
-  // -------------------------------------------------------------- orders
+  // --------------------------------------------------------------- pedidos
 
-  /// Valida itens e calcula valores. Retorna o erro ou o resumo.
+  /// Calcula os valores em centavos. Devolve o erro ou o resumo e as linhas.
   (ApiResponse? error, Json summary, List<Json> lines) _price(Json body) {
-    final rawItems = (body['items'] as List? ?? const []).cast<Json>();
-    if (rawItems.isEmpty) {
-      return (_error(400, 'empty_cart', 'Adicione ao menos um item.'), const {}, const []);
-    }
+    final rawItems = (body['items'] as List).cast<Map>();
     final lines = <Json>[];
-    var subtotal = 0.0;
+    var subtotal = 0;
     for (final item in rawItems) {
-      final product = _db.findProduct(item['productId'] as String? ?? '');
-      final quantity = item['quantity'] as int? ?? 0;
-      if (product == null || quantity <= 0) {
+      final product = _db.findProduct(item['productId'] as String);
+      if (product == null) {
         return (_error(422, 'invalid_item', 'Item inválido no pedido.'), const {}, const []);
       }
-      final size = item['size'] as String? ?? 'M';
-      final sizes = (product['sizes'] as List).cast<Json>();
-      final match = sizes.where((s) => s['code'] == size);
+      final size = item['size'] as String;
+      final match = (product['sizes'] as List).cast<Json>().where((s) => s['code'] == size);
       if (match.isEmpty) {
         return (_error(422, 'invalid_size', 'Tamanho indisponível.'), const {}, const []);
       }
-      final unitPrice = (match.first['price'] as num).toDouble();
-      subtotal += unitPrice * quantity;
+      if (product['isAvailable'] != true) {
+        return (
+          _error(422, 'product_unavailable', '${product['name']} está indisponível no momento.'),
+          const {},
+          const <Json>[],
+        );
+      }
+      final quantity = item['quantity'] as int;
+      final unitCents = ((match.first['price'] as num) * 100).round();
+      subtotal += unitCents * quantity;
       lines.add({
         'productId': product['id'],
         'name': product['name'],
         'size': size,
         'quantity': quantity,
-        'unitPrice': unitPrice,
+        'unitPrice': unitCents / 100,
       });
     }
 
-    final isDelivery = body['deliveryType'] != DeliveryType.pickUp.apiValue;
-    final feeOriginal = isDelivery ? 2.0 : 0.0;
-    final fee = isDelivery ? 1.0 : 0.0;
-    double r2(double v) => (v * 100).roundToDouble() / 100;
+    final isDelivery = body['deliveryType'] == DeliveryType.deliver.apiValue;
+    final feeOriginal = isDelivery ? MockDatabase.deliveryFeeOriginalCents : 0;
+    final fee = isDelivery ? MockDatabase.deliveryFeeCents : 0;
+    final discount = feeOriginal - fee;
 
     return (
       null,
       {
-        'subtotal': r2(subtotal),
-        'deliveryFeeOriginal': feeOriginal,
-        'deliveryFee': fee,
-        'discount': r2(feeOriginal - fee),
-        'discountLabel': isDelivery ? '1 desconto aplicado' : null,
-        'total': r2(subtotal + fee),
+        'subtotal': subtotal / 100,
+        'deliveryFeeOriginal': feeOriginal / 100,
+        'deliveryFee': fee / 100,
+        'discount': discount / 100,
+        'discountLabel': discount > 0 ? '1 desconto aplicado' : null,
+        'total': (subtotal + fee) / 100,
       },
       lines,
     );
   }
 
+  ApiResponse? _checkOrderBody(Json body, {required bool order}) {
+    final problems = MockValidation.orderBody(body, order: order);
+    if (problems.isNotEmpty) return _validation(problems);
+    final items = body['items'];
+    if (items == null || (items as List).isEmpty) {
+      return _error(400, 'empty_cart', 'Adicione ao menos um item.');
+    }
+    return null;
+  }
+
   ApiResponse _quote(Json body) {
+    final invalid = _checkOrderBody(body, order: false);
+    if (invalid != null) return invalid;
     final (error, summary, _) = _price(body);
     return error ?? ApiResponse(200, summary);
   }
 
-  ApiResponse _createOrder(String userId, Json body) {
-    final (error, summary, lines) = _price(body);
-    if (error != null) return error;
+  ApiResponse _createOrder(String userId, Json body, String? key) {
+    if (key == null || !MockValidation.idempotencyKey.hasMatch(key)) {
+      return _validation([
+        MockValidation.field('Idempotency-Key', key == null ? 'required' : 'format'),
+      ]);
+    }
+    final invalid = _checkOrderBody(body, order: true);
+    if (invalid != null) return invalid;
 
-    final isDelivery = body['deliveryType'] != DeliveryType.pickUp.apiValue;
+    final payment = body['paymentMethod'] as String;
+    if (!PaymentMethod.values.any((p) => p.apiValue == payment)) {
+      return _error(422, 'invalid_payment_method', 'Forma de pagamento inválida. Use Pix, crédito ou débito.');
+    }
+    final isDelivery = body['deliveryType'] == DeliveryType.deliver.apiValue;
     if (isDelivery && body['address'] == null) {
       return _error(422, 'address_required', 'Informe o endereço de entrega.');
     }
+
+    final requestHash = _canonical(body);
+    final previous = _db.idempotencyRecord(userId, key);
+    if (previous != null) {
+      if (previous.requestHash != requestHash) {
+        return _error(422, 'idempotency_key_reused',
+            'Esta tentativa de compra já foi usada com outro pedido. Revise o carrinho e tente de novo.');
+      }
+      return ApiResponse(201, _db.findOrder(previous.orderId), const {'idempotent-replayed': 'true'});
+    }
+
+    final (error, summary, lines) = _price(body);
+    if (error != null) return error;
+
+    final address = body['address'] as Map?;
     final order = _db.createOrder(
       userId: userId,
-      deliveryType: isDelivery ? DeliveryType.deliver.apiValue : DeliveryType.pickUp.apiValue,
-      address: body['address'] as Json?,
-      paymentMethod: body['paymentMethod'] as String? ?? 'Dinheiro/Carteira',
+      deliveryType: body['deliveryType'] as String,
+      address: address == null ? null : {'title': address['title'], 'line': address['line']},
+      paymentMethod: payment,
       items: lines,
       summary: summary,
+      idempotencyKey: key,
+      requestHash: requestHash,
     );
     return ApiResponse(201, order);
   }
 
+  /// Consulta sem efeito colateral: confere o dono antes e nunca muda o pedido (FR-007).
   ApiResponse _getOrder(String userId, String id) {
-    final order = _db.advanceOrder(id);
+    final order = _ownedOrder(userId, id);
+    return order is ApiResponse ? order : ApiResponse(200, order as Json);
+  }
+
+  ApiResponse _advance(String userId, String id) {
+    if (!demoMode) return _error(403, 'demo_disabled', 'Operação de demonstração indisponível.');
+    final order = _ownedOrder(userId, id);
+    if (order is ApiResponse) return order;
+    return ApiResponse(200, _db.advanceOrder(order as Json));
+  }
+
+  /// O pedido do cliente, ou a resposta de erro (`400` id inválido, `404` inexistente ou de outro).
+  Object _ownedOrder(String userId, String id) {
+    final problems = MockValidation.pathId(id);
+    if (problems.isNotEmpty) return _validation(problems);
+    final order = _db.findOrder(id);
     if (order == null || order['userId'] != userId) {
       return _error(404, 'order_not_found', 'Pedido não encontrado.');
     }
-    return ApiResponse(200, order);
+    return order;
   }
 
-  ApiResponse _error(int status, String code, String message) =>
-      ApiResponse(status, {'error': {'code': code, 'message': message}});
+  // --------------------------------------------------------- demonstração
+
+  ApiResponse _reset(String? key) {
+    final expected = demoKey;
+    if (!demoMode || expected == null || key == null || !_constantTimeEquals(key, expected)) {
+      return _error(403, 'demo_disabled', 'Operação de demonstração indisponível.');
+    }
+    _db.reset();
+    return const ApiResponse(204);
+  }
+
+  static bool _constantTimeEquals(String a, String b) {
+    final x = utf8.encode(a);
+    final y = utf8.encode(b);
+    var diff = x.length ^ y.length;
+    for (var i = 0; i < y.length; i++) {
+      diff |= (i < x.length ? x[i] : 0) ^ y[i];
+    }
+    return diff == 0;
+  }
+
+  // --------------------------------------------------------------- comum
+
+  /// Corpo normalizado (chaves em ordem) para comparar repetições com a mesma chave.
+  static String _canonical(Object? value) {
+    if (value is Map) {
+      final keys = value.keys.map((k) => k.toString()).toList()..sort();
+      return '{${keys.map((k) => '${jsonEncode(k)}:${_canonical(value[k])}').join(',')}}';
+    }
+    if (value is List) return '[${value.map(_canonical).join(',')}]';
+    return jsonEncode(value);
+  }
+
+  ApiResponse _validation(List<Json> fields) =>
+      _error(400, 'validation_error', 'Dados inválidos.', {'fields': fields});
+
+  ApiResponse _error(int status, String code, String message, [Json? details]) => ApiResponse(
+        status,
+        {
+          'error': {'code': code, 'message': message, if (details != null) 'details': details},
+        },
+      );
 }

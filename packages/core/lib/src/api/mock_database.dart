@@ -1,33 +1,57 @@
+import 'dart:convert';
+import 'dart:math';
+
 import '../models/models.dart';
 
-/// "Banco de dados" em memória do servidor mockado.
+/// "Banco de dados" em memória do simulador ([MockApiClient]), usado **só nos testes**.
 ///
-/// Os produtos, preços e textos vêm das telas do Figma
-/// (Caffe Mocha $4.53, Flat White $3.53, Mocha Fusi $7.53, Caffe Panna $5.53).
+/// Os dados seguem o contrato 1.0.0 e o seed base da 002 (spec 001, data-model.md, seção
+/// "Dados de demonstração"): preços em R$, Palmas-TO, loja na Praça dos Girassóis.
 class MockDatabase {
-  MockDatabase();
+  MockDatabase({DateTime Function()? now, this.sessionTtl = const Duration(hours: 24)})
+      : now = now ?? DateTime.now {
+    reset();
+  }
 
-  /// Usuário de demonstração.
+  /// Relógio injetável (os testes avançam o tempo sem esperar).
+  DateTime Function() now;
+
+  /// Validade do token (`SESSION_TTL_HOURS` no servidor; padrão 24 h).
+  final Duration sessionTtl;
+
+  /// Conta de demonstração.
   static const demoEmail = 'ana@coffee.dev';
+  static const demoUsername = 'ana';
   static const demoPassword = '123456';
 
-  final List<Json> users = [
-    {
-      'id': 'u_1',
-      'name': 'Ana Souza',
-      'email': demoEmail,
-      'password': demoPassword,
-      'avatarUrl': null,
-      'memberSince': '2026-03-14T10:00:00Z',
-      'address': {
-        'title': 'Jl. Kpg Sutoyo',
-        'line': 'Kpg. Sutoyo No. 620, Bilzen, Tanjungbalai.',
-      },
-    },
-  ];
+  /// Taxa de entrega em centavos: cheia R$ 7,00, cobrada R$ 5,00.
+  static const deliveryFeeOriginalCents = 700;
+  static const deliveryFeeCents = 500;
 
-  /// token → userId
-  final Map<String, String> tokens = {};
+  /// Limite de tentativas de login (research R6/R11 da 001).
+  static const maxFailedLogins = 5;
+  static const lockDuration = Duration(minutes: 15);
+
+  /// Validade da chave de idempotência do pedido.
+  static const idempotencyTtl = Duration(hours: 24);
+
+  static const courier = {'name': 'Carlos Lima', 'phone': '(63) 90000-0000'};
+
+  final _random = Random.secure();
+
+  late List<Json> users;
+  late List<Json> products;
+  late Map<String, Json> _orders;
+
+  /// token → sessão (`userId`, `expiresAt`).
+  late Map<String, _MockSession> _sessions;
+
+  /// e-mail digitado (normalizado) → tentativas.
+  late Map<String, _LoginAttempts> _attempts;
+
+  /// `userId|chave` → registro de idempotência.
+  late Map<String, _IdempotencyRecord> _idempotency;
+  late int _orderSeq;
 
   final List<Json> categories = const [
     {'id': 'machiato', 'name': 'Machiato'},
@@ -44,116 +68,44 @@ class MockDatabase {
     },
   ];
 
-  static const _cappuccino =
-      'A cappuccino is an approximately 150 ml (5 oz) beverage, with 25 ml of '
-      'espresso coffee and 85ml of fresh milk the foam on top gives it its '
-      'silky texture and the classic latte art finish.';
+  /// Volta tudo ao seed (o `POST /demo/reset` usa isto).
+  void reset() {
+    users = [
+      {
+        'id': 'u_1',
+        'name': 'Ana Souza',
+        'email': demoEmail,
+        'username': demoUsername,
+        'role': UserRole.cliente.apiValue,
+        'passwordHash': testHash(demoPassword),
+        'avatarUrl': null,
+        'memberSince': '2026-03-14T10:00:00Z',
+        'address': {
+          'title': 'Casa',
+          'line': 'Quadra 104 Norte, Alameda 5, Lote 10, Plano Diretor Norte, Palmas-TO',
+        },
+      },
+    ];
+    products = _seedProducts();
+    _orders = {};
+    _sessions = {};
+    _attempts = {};
+    _idempotency = {};
+    _orderSeq = 1000;
+  }
 
-  static double _r2(double v) => (v * 100).roundToDouble() / 100;
+  // ------------------------------------------------------------ usuários
 
-  static List<Json> _sizes(double medium) => [
-        {'code': 'S', 'price': _r2(medium - 0.5)},
-        {'code': 'M', 'price': medium},
-        {'code': 'L', 'price': _r2(medium + 1.0)},
-      ];
-
-  final List<Json> products = [
-    {
-      'id': 'p_caffe_mocha',
-      'name': 'Caffe Mocha',
-      'subtitle': 'Deep Foam',
-      'description': _cappuccino,
-      'categoryId': 'latte',
-      'rating': 4.8,
-      'reviewCount': 230,
-      'imageUrl': 'assets/images/coffee_1.png',
-      'sizes': _sizes(4.53),
-      'features': ['fast_delivery', 'quality_bean', 'extra_milk'],
-      'isAvailable': true,
-    },
-    {
-      'id': 'p_flat_white',
-      'name': 'Flat White',
-      'subtitle': 'Espresso',
-      'description': 'Espresso duplo com uma fina camada de leite vaporizado e microespuma aveludada.',
-      'categoryId': 'latte',
-      'rating': 4.8,
-      'reviewCount': 184,
-      'imageUrl': 'assets/images/coffee_2.png',
-      'sizes': _sizes(3.53),
-      'features': ['fast_delivery', 'quality_bean'],
-      'isAvailable': true,
-    },
-    {
-      'id': 'p_mocha_fusi',
-      'name': 'Mocha Fusi',
-      'subtitle': 'Ice/Hot',
-      'description': 'Fusão de espresso, chocolate meio amargo e leite, servido quente ou gelado.',
-      'categoryId': 'machiato',
-      'rating': 4.8,
-      'reviewCount': 97,
-      'imageUrl': 'assets/images/coffee_3.png',
-      'sizes': _sizes(7.53),
-      'features': ['quality_bean', 'extra_milk'],
-      'isAvailable': true,
-    },
-    {
-      'id': 'p_caffe_panna',
-      'name': 'Caffe Panna',
-      'subtitle': 'Ice/Hot',
-      'description': 'Espresso coberto com chantilly fresco — doce, intenso e cremoso.',
-      'categoryId': 'americano',
-      'rating': 4.8,
-      'reviewCount': 121,
-      'imageUrl': 'assets/images/coffee_4.png',
-      'sizes': _sizes(5.53),
-      'features': ['fast_delivery', 'extra_milk'],
-      'isAvailable': true,
-    },
-    {
-      'id': 'p_caramel_machiato',
-      'name': 'Caramel Machiato',
-      'subtitle': 'Caramel Drizzle',
-      'description': 'Leite vaporizado com baunilha, marcado com espresso e finalizado com calda de caramelo.',
-      'categoryId': 'machiato',
-      'rating': 4.7,
-      'reviewCount': 152,
-      'imageUrl': 'assets/images/coffee_1.png',
-      'sizes': _sizes(4.98),
-      'features': ['quality_bean', 'extra_milk'],
-      'isAvailable': true,
-    },
-    {
-      'id': 'p_americano',
-      'name': 'Americano',
-      'subtitle': 'Long Black',
-      'description': 'Espresso diluído em água quente: encorpado, aromático e sem leite.',
-      'categoryId': 'americano',
-      'rating': 4.6,
-      'reviewCount': 88,
-      'imageUrl': 'assets/images/coffee_2.png',
-      'sizes': _sizes(3.20),
-      'features': ['fast_delivery', 'quality_bean'],
-      'isAvailable': true,
-    },
-    {
-      'id': 'p_iced_latte',
-      'name': 'Iced Latte',
-      'subtitle': 'With Oat Milk',
-      'description': 'Espresso sobre gelo com leite de aveia cremoso.',
-      'categoryId': 'latte',
-      'rating': 4.5,
-      'reviewCount': 64,
-      'imageUrl': 'assets/images/coffee_3.png',
-      'sizes': _sizes(4.10),
-      'features': ['extra_milk'],
-      'isAvailable': false,
-    },
-  ];
-
-  final Map<String, Json> _orders = {};
-  int _tokenSeq = 0;
-  int _orderSeq = 1000;
+  /// Hash de TESTE (FNV-1a com sal fixo) — o simulador não guarda a senha em texto puro,
+  /// mas este hash não é seguro. O servidor real (002) usa bcrypt.
+  static String testHash(String password) {
+    var hash = 0x811c9dc5;
+    for (final unit in utf8.encode('coffee-shop-test-salt:$password')) {
+      hash ^= unit;
+      hash = (hash * 0x01000193) & 0xffffffff;
+    }
+    return 'test\$${hash.toRadixString(16)}';
+  }
 
   Json? findUserByEmail(String email) {
     for (final u in users) {
@@ -162,24 +114,74 @@ class MockDatabase {
     return null;
   }
 
-  /// Dados públicos do usuário (sem senha).
+  /// Dados públicos do usuário (sem hash de senha).
   Json userJson(String id) {
     final u = users.firstWhere((u) => u['id'] == id);
     return {
       'id': u['id'],
       'name': u['name'],
       'email': u['email'],
+      'username': u['username'],
+      'role': u['role'],
       'avatarUrl': u['avatarUrl'],
       'memberSince': u['memberSince'],
       'address': u['address'],
     };
   }
 
-  String issueToken(String userId) {
-    final token = 'tok_${userId}_${++_tokenSeq}';
-    tokens[token] = userId;
-    return token;
+  // ------------------------------------------------------------- sessões
+
+  /// Cria a sessão com token aleatório (32 bytes, base64url) e validade.
+  ({String token, DateTime expiresAt}) issueSession(String userId) {
+    final bytes = List<int>.generate(32, (_) => _random.nextInt(256));
+    final token = base64Url.encode(bytes).replaceAll('=', '');
+    final expiresAt = now().toUtc().add(sessionTtl);
+    _sessions[token] = _MockSession(userId, expiresAt);
+    return (token: token, expiresAt: expiresAt);
   }
+
+  /// Dono do token, ou `null` se ausente, desconhecido ou vencido.
+  String? userForToken(String token) {
+    final session = _sessions[token];
+    if (session == null) return null;
+    if (!now().toUtc().isBefore(session.expiresAt)) {
+      _sessions.remove(token);
+      return null;
+    }
+    return session.userId;
+  }
+
+  void revokeToken(String token) => _sessions.remove(token);
+
+  // --------------------------------------------------- limite de tentativas
+
+  /// Segundos de bloqueio restantes para o e-mail digitado, ou `null` se liberado.
+  int? lockedFor(String email) {
+    final a = _attempts[email];
+    final until = a?.lockedUntil;
+    if (until == null) return null;
+    final left = until.difference(now().toUtc());
+    if (left <= Duration.zero) {
+      _attempts.remove(email); // fim do bloqueio zera o contador
+      return null;
+    }
+    return (left.inMilliseconds / 1000).ceil();
+  }
+
+  /// Registra uma falha; devolve `true` se esta falha bloqueou.
+  bool registerFailure(String email) {
+    final a = _attempts.putIfAbsent(email, _LoginAttempts.new);
+    a.count++;
+    if (a.count >= maxFailedLogins) {
+      a.lockedUntil = now().toUtc().add(lockDuration);
+      return true;
+    }
+    return false;
+  }
+
+  void clearFailures(String email) => _attempts.remove(email);
+
+  // ------------------------------------------------------------- catálogo
 
   Json? findProduct(String id) {
     for (final p in products) {
@@ -188,12 +190,32 @@ class MockDatabase {
     return null;
   }
 
+  // -------------------------------------------------------------- pedidos
+
+  Json? findOrder(String id) => _orders[id];
+
+  /// Pedidos do cliente (usado pelos testes de idempotência).
+  List<Json> ordersOf(String userId) =>
+      _orders.values.where((o) => o['userId'] == userId).toList();
+
+  ({String requestHash, String orderId})? idempotencyRecord(String userId, String key) {
+    final record = _idempotency['$userId|$key'];
+    if (record == null) return null;
+    if (now().toUtc().difference(record.createdAt) > idempotencyTtl) {
+      _idempotency.remove('$userId|$key');
+      return null;
+    }
+    return (requestHash: record.requestHash, orderId: record.orderId);
+  }
+
   Json createOrder({
     required String userId,
     required String deliveryType,
     required String paymentMethod,
     required List<Json> items,
     required Json summary,
+    required String idempotencyKey,
+    required String requestHash,
     Json? address,
   }) {
     final id = 'ord_${++_orderSeq}';
@@ -207,30 +229,150 @@ class MockDatabase {
       'paymentMethod': paymentMethod,
       'items': items,
       'summary': summary,
-      'createdAt': DateTime.now().toUtc().toIso8601String(),
+      'createdAt': now().toUtc().toIso8601String(),
       'estimatedMinutes': isDelivery ? 10 : 5,
-      'courier': isDelivery ? {'name': 'Brooklyn Simmons', 'phone': '+62 812 0000 0000'} : null,
+      'courier': isDelivery ? courier : null,
     };
+    // Pedido e chave gravados juntos (no servidor, na mesma transação — research R11 L1).
     _orders[id] = order;
+    _idempotency['$userId|$idempotencyKey'] =
+        _IdempotencyRecord(requestHash, id, now().toUtc());
     return order;
   }
 
-  final Map<String, int> _orderReads = {};
-
-  /// Simula o andamento: a 1ª consulta devolve o pedido como criado; cada
-  /// consulta seguinte avança uma etapa (placed → preparing → on_the_way → delivered).
-  Json? advanceOrder(String id) {
-    final order = _orders[id];
-    if (order == null) return null;
-    final reads = _orderReads[id] = (_orderReads[id] ?? 0) + 1;
-    if (reads == 1) return order;
+  /// Avança uma etapa (só pelo `POST /demo/orders/{id}/advance`; leitura nunca avança).
+  /// deliver: placed → preparing → on_the_way → delivered; pick_up pula on_the_way.
+  /// Em delivered, devolve o pedido igual (idempotente).
+  Json advanceOrder(Json order) {
     final current = OrderStatus.fromApi(order['status'] as String);
-    if (current != OrderStatus.delivered) {
-      final next = OrderStatus.values[current.index + 1];
-      order['status'] = next.apiValue;
-      final minutes = (order['estimatedMinutes'] as int) - 3;
-      order['estimatedMinutes'] = next == OrderStatus.delivered ? 0 : (minutes < 1 ? 1 : minutes);
-    }
+    if (current == OrderStatus.delivered) return order;
+    final isPickUp = order['deliveryType'] == DeliveryType.pickUp.apiValue;
+    var next = OrderStatus.values[current.index + 1];
+    if (isPickUp && next == OrderStatus.onTheWay) next = OrderStatus.delivered;
+    order['status'] = next.apiValue;
+    final minutes = (order['estimatedMinutes'] as int) - 3;
+    order['estimatedMinutes'] = next == OrderStatus.delivered ? 0 : (minutes < 1 ? 1 : minutes);
     return order;
   }
+
+  // ------------------------------------------------------------------ seed
+
+  static List<Json> _sizes(int s, int m, int l) => [
+        {'code': 'S', 'price': s / 100},
+        {'code': 'M', 'price': m / 100},
+        {'code': 'L', 'price': l / 100},
+      ];
+
+  static List<Json> _seedProducts() => [
+        {
+          'id': 'p_caffe_mocha',
+          'name': 'Caffe Mocha',
+          'subtitle': 'Espuma cremosa',
+          'description': 'Espresso com chocolate e leite vaporizado, coberto por uma espuma '
+              'cremosa e acabamento em latte art.',
+          'categoryId': 'latte',
+          'rating': 4.8,
+          'reviewCount': 230,
+          'imageUrl': 'assets/images/coffee_1.png',
+          'sizes': _sizes(1290, 1490, 1790),
+          'features': ['fast_delivery', 'quality_bean', 'extra_milk'],
+          'isAvailable': true,
+        },
+        {
+          'id': 'p_flat_white',
+          'name': 'Flat White',
+          'subtitle': 'Espresso',
+          'description': 'Espresso duplo com uma fina camada de leite vaporizado e microespuma aveludada.',
+          'categoryId': 'latte',
+          'rating': 4.8,
+          'reviewCount': 184,
+          'imageUrl': 'assets/images/coffee_2.png',
+          'sizes': _sizes(1090, 1290, 1590),
+          'features': ['fast_delivery', 'quality_bean'],
+          'isAvailable': true,
+        },
+        {
+          'id': 'p_mocha_fusi',
+          'name': 'Mocha Fusi',
+          'subtitle': 'Gelado ou quente',
+          'description': 'Fusão de espresso, chocolate meio amargo e leite, servido quente ou gelado.',
+          'categoryId': 'machiato',
+          'rating': 4.8,
+          'reviewCount': 97,
+          'imageUrl': 'assets/images/coffee_3.png',
+          'sizes': _sizes(1690, 1890, 2190),
+          'features': ['quality_bean', 'extra_milk'],
+          'isAvailable': true,
+        },
+        {
+          'id': 'p_caffe_panna',
+          'name': 'Caffe Panna',
+          'subtitle': 'Com chantilly',
+          'description': 'Espresso coberto com chantilly fresco — doce, intenso e cremoso.',
+          'categoryId': 'americano',
+          'rating': 4.8,
+          'reviewCount': 121,
+          'imageUrl': 'assets/images/coffee_4.png',
+          'sizes': _sizes(1390, 1590, 1890),
+          'features': ['fast_delivery', 'extra_milk'],
+          'isAvailable': true,
+        },
+        {
+          'id': 'p_caramel_machiato',
+          'name': 'Caramel Machiato',
+          'subtitle': 'Calda de caramelo',
+          'description': 'Leite vaporizado com baunilha, marcado com espresso e finalizado com calda de caramelo.',
+          'categoryId': 'machiato',
+          'rating': 4.7,
+          'reviewCount': 152,
+          'imageUrl': 'assets/images/coffee_1.png',
+          'sizes': _sizes(1390, 1590, 1890),
+          'features': ['quality_bean', 'extra_milk'],
+          'isAvailable': true,
+        },
+        {
+          'id': 'p_americano',
+          'name': 'Americano',
+          'subtitle': 'Café longo',
+          'description': 'Espresso diluído em água quente: encorpado, aromático e sem leite.',
+          'categoryId': 'americano',
+          'rating': 4.6,
+          'reviewCount': 88,
+          'imageUrl': 'assets/images/coffee_2.png',
+          'sizes': _sizes(790, 990, 1290),
+          'features': ['fast_delivery', 'quality_bean'],
+          'isAvailable': true,
+        },
+        {
+          'id': 'p_iced_latte',
+          'name': 'Iced Latte',
+          'subtitle': 'Com leite de aveia',
+          'description': 'Espresso sobre gelo com leite de aveia cremoso.',
+          'categoryId': 'latte',
+          'rating': 4.5,
+          'reviewCount': 64,
+          'imageUrl': 'assets/images/coffee_3.png',
+          'sizes': _sizes(1190, 1390, 1690),
+          'features': ['extra_milk'],
+          'isAvailable': false,
+        },
+      ];
+}
+
+class _MockSession {
+  _MockSession(this.userId, this.expiresAt);
+  final String userId;
+  final DateTime expiresAt;
+}
+
+class _LoginAttempts {
+  int count = 0;
+  DateTime? lockedUntil;
+}
+
+class _IdempotencyRecord {
+  _IdempotencyRecord(this.requestHash, this.orderId, this.createdAt);
+  final String requestHash;
+  final String orderId;
+  final DateTime createdAt;
 }

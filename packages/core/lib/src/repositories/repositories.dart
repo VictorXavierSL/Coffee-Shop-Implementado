@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:math';
+
 import '../api/api_client.dart';
 import '../models/models.dart';
 import '../session/session_store.dart';
@@ -13,13 +16,10 @@ class AuthRepository {
   final ApiClient _api;
   final SessionStore _sessionStore;
 
-  /// `POST /auth/login` — salva a sessão em caso de sucesso.
+  /// `POST /auth/login` — salva a sessão (com a validade `expiresAt`) em caso de sucesso.
   Future<Session> login({required String email, required String password}) async {
     final json = await _api.post('/auth/login', {'email': email, 'password': password});
-    final session = Session(
-      token: json!['token'] as String,
-      user: User.fromJson(json['user'] as Json),
-    );
+    final session = Session.fromJson(json!);
     _sessionStore.save(session);
     return session;
   }
@@ -43,8 +43,23 @@ class AuthRepository {
     }
   }
 
+  /// Apaga só a sessão local (sessão expirada, spec 004 B5): o carrinho fica.
+  void clearSession() => _sessionStore.clear();
+
   bool get hasSession => _sessionStore.hasSession;
   User? get currentUser => _sessionStore.user;
+}
+
+/// `GET /health` (spec 004): consultado na tela sem internet para saber quando a rede voltou.
+/// Lança [ApiException] (sem internet, fora do ar ou `503 service_unavailable`).
+class HealthRepository {
+  HealthRepository({required ApiClient api}) : _api = api;
+
+  final ApiClient _api;
+
+  Future<void> check() async {
+    await _api.get('/health');
+  }
 }
 
 class CatalogRepository {
@@ -98,26 +113,50 @@ class OrderRepository {
   }
 
   /// `POST /orders` — cria o pedido.
+  ///
+  /// [idempotencyKey] é gerada por quem chama ([newIdempotencyKey]) uma vez por tentativa
+  /// de compra e **reutilizada** em toda repetição: se a resposta se perder, repetir com a
+  /// mesma chave devolve o mesmo pedido em vez de criar outro (research R11 L1 da 001).
   Future<Order> place({
     required DeliveryType deliveryType,
     required List<CartItem> items,
-    required String paymentMethod,
+    required PaymentMethod paymentMethod,
+    required String idempotencyKey,
     Address? address,
   }) async {
-    final json = await _api.post('/orders', {
-      'deliveryType': deliveryType.apiValue,
-      'paymentMethod': paymentMethod,
-      if (address != null) 'address': address.toJson(),
-      'items': items.map((i) => i.toOrderJson()).toList(),
-    });
+    final json = await _api.post(
+      '/orders',
+      {
+        'deliveryType': deliveryType.apiValue,
+        'paymentMethod': paymentMethod.apiValue,
+        if (address != null) 'address': {'title': address.title, 'line': address.line},
+        'items': items.map((i) => i.toOrderJson()).toList(),
+      },
+      {'Idempotency-Key': idempotencyKey},
+    );
     return Order.fromJson(json!);
   }
 
-  /// `GET /orders/{id}`
+  /// `GET /orders/{id}` — só consulta; nunca muda o pedido.
   Future<Order> order(String id) async {
     final json = await _api.get('/orders/$id');
     return Order.fromJson(json!);
   }
+
+  /// `POST /demo/orders/{id}/advance` — **Simulado**: avança uma etapa do pedido
+  /// (ver `docs/SIMULACOES.md`).
+  Future<Order> advanceDemo(String id) async {
+    final json = await _api.post('/demo/orders/$id/advance');
+    return Order.fromJson(json!);
+  }
+
+  /// Chave aleatória de 24 bytes em base64url (32 caracteres), sem pacote extra.
+  static String newIdempotencyKey() {
+    final bytes = List<int>.generate(24, (_) => _random.nextInt(256));
+    return base64Url.encode(bytes).replaceAll('=', '');
+  }
+
+  static final _random = Random.secure();
 }
 
 List<Json> _items(Json? json) => ((json?['items'] as List?) ?? const []).cast<Json>();

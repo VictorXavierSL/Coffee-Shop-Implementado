@@ -21,7 +21,7 @@ partes da FR-012 marcadas (016)…(030) entram nas suas ondas.
   1. `requestId` + log seguro (método, rota sem query, status, tempo; sem corpo, sem token,
      quebras de linha neutralizadas);
   2. `errorBoundary` (qualquer exceção → `500 internal_error` sem detalhes; detalhe só no log);
-  3. `cors` (origens `localhost`/`127.0.0.1` em qualquer porta, para o app web);
+  3. `cors` (origens `localhost`/`127.0.0.1` em qualquer porta, para o app web; **2026-12-02, decisão do dono:** também a rede local — 10.x, 172.16–31.x, 192.168.x — para o acesso pelo celular via link; a internet continua recusada);
   4. `contractVersion` (cabeçalho `X-Contract-Version: 1.0.0`);
   5. `bodyLimit` (64 KB → `413`) e `jsonOnly` (`415`);
   6. `auth` (Bearer → sessão válida; rotas públicas: `POST /auth/login`, `GET /health`,

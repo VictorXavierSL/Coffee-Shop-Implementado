@@ -5,8 +5,8 @@ import '../foundations/app_typography.dart';
 
 /// Primitiva: avaliação com estrela.
 ///
-/// - [RatingLabel.badge]  → selo translúcido no canto da foto do card ("★ 4.8").
-/// - [RatingLabel.inline] → linha do Detail ("★ 4.8 (230)").
+/// - [RatingLabel.badge]  → selo translúcido no canto da foto do card ("★ 4,8").
+/// - [RatingLabel.inline] → linha do Detail ("★ 4,8 (230)").
 class RatingLabel extends StatelessWidget {
   const RatingLabel.badge({super.key, required this.rating})
       : reviewCount = null,
@@ -22,16 +22,18 @@ class RatingLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final value = rating.toStringAsFixed(1);
+    // Prévia 04: vírgula decimal ("4,8"), como o R$.
+    final value = rating.toStringAsFixed(1).replaceAll('.', ',');
 
     if (_badge) {
       return Container(
         padding: const EdgeInsets.fromLTRB(8, 6, 10, 6),
         decoration: BoxDecoration(
           color: c.scrim,
+          // Prévia 04: selo no canto de cima à esquerda, com o canto de baixo à direita arredondado.
           borderRadius: const BorderRadius.only(
-            topRight: Radius.circular(12),
-            bottomLeft: Radius.circular(24),
+            topLeft: Radius.circular(12),
+            bottomRight: Radius.circular(12),
           ),
         ),
         child: Row(
