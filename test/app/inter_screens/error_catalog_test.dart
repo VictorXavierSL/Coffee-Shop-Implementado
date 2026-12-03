@@ -72,6 +72,26 @@ void main() {
     expect(ErrorCatalog.resolve(locked(30)).title, 'Muitas tentativas. Tente novamente em 1 minuto.');
   });
 
+  test('limite por IP (too_many_attempts) usa a mesma mensagem do bloqueio, com os minutos (005 T058)', () {
+    ApiException limited(int s) =>
+        ApiException(statusCode: 429, code: 'too_many_attempts', message: '', details: {'retryAfterSeconds': s});
+    ApiException locked(int s) =>
+        ApiException(statusCode: 429, code: 'account_locked', message: '', details: {'retryAfterSeconds': s});
+    for (final s in [900, 61, 30]) {
+      expect(ErrorCatalog.resolve(limited(s)).title, ErrorCatalog.resolve(locked(s)).title);
+    }
+    expect(ErrorCatalog.resolve(limited(900)).kind, InterScreenKind.fieldError);
+  });
+
+  test('códigos da onda 2 ficam no campo; termos abrem o aceite por cima', () {
+    InterScreenSpec r(String code) => ErrorCatalog.resolve(ApiException(statusCode: 400, code: code, message: ''));
+    for (final code in ['email_taken', 'username_taken', 'invalid_grant', 'session_expired', 'invalid_code',
+        'invalid_cep', 'cep_not_found', 'outside_service_area']) {
+      expect(r(code).kind, InterScreenKind.fieldError, reason: code);
+    }
+    expect(r('terms_acceptance_required').kind, InterScreenKind.sessionExpired);
+  });
+
   test('código desconhecido → erro inesperado (café derramado)', () {
     final spec = ErrorCatalog.resolve(const ApiException(statusCode: 418, code: 'teapot', message: 'x'));
     expect(spec.kind, InterScreenKind.unexpectedError);

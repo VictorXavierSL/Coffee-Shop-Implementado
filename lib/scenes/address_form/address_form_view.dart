@@ -88,6 +88,13 @@ class _AddressFormViewState extends State<AddressFormView> {
                         ],
                         const SizedBox(height: AppSpacing.lg),
                         ActionButtonComponent(viewModel: vm.saveButton),
+                        if (vm.firstAccess) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          TextButton(
+                            onPressed: vm.logout,
+                            child: Text('Sair da conta', style: AppTypography.titleSmall.copyWith(color: c.textSecondary)),
+                          ),
+                        ],
                       ],
                     ),
                   ),

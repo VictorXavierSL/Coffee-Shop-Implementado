@@ -784,6 +784,55 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
   6. Commit na `dev` só quando o dono pedir.
 - Servidor de demonstração (:8080) e app web (:5000) ficaram rodando nesta sessão.
 
+### 2026-12-03 — 58. Fim do implement da onda 2 (005, 021-A, 014-A), sem commit
+- Máquina de volta a `C:\Users\07115605106\project\meu-app`; `dev` atualizada até `3d67cad`.
+  `/ambiente-dev` instalou, com a aprovação do dono: Flutter 3.50.1 / Dart 3.14.0 e PostgreSQL
+  18.7 portáteis, e o specify-cli 1.4.5.
+- **Correção da onda 1:** o teste de avanço concorrente do pedido falhava às vezes, porque a
+  resposta era lida depois do commit. Agora o `advance` monta a resposta dentro da transação.
+- **Divergências entre código e specs, corrigidas no código:**
+  - 005 FR-023: o aviso "Caixa de demonstração" só aparece com a rota ligada.
+  - 005 FR-021: "Pedir outro código" só depois de 60 s, com contagem.
+  - 014 US1: "Sair da conta" no endereço do primeiro acesso.
+  - 021-A US3: "Agora não" no aceite de versão nova ("Sair" no primeiro acesso).
+  - 005 FR-017: sessão vencida de conta Google/Apple repete a folha do provedor, sem tela de senha
+    (na boas-vindas e no 401 no meio do uso).
+  - 021-A T012: o documento legal mostra subtítulos e itens (texto puro, nunca HTML) e a data de
+    vigência em UTC (antes saía um dia antes).
+  - 021-A US1: `409 terms_outdated` no cadastro desmarca o aceite e mostra a mensagem.
+  - 021-A T013: o rodapé "Projeto de estudo" faltava na boas-vindas.
+- **Testes novos:**
+  - App: ViewModels de recuperação, endereço, aceite, boas-vindas, senha, documento legal e
+    cadastro; fluxos `conta_test`, `sessao_expirada_test`, `termos_versao_nova_test` e
+    `primeiro_login_endereco_test`.
+  - Core: modelos da onda 2 (leitura tolerante) e corpo binário; `withCredentials` da web num
+    teste que só roda no navegador.
+  - Servidor: CEP (`cep_provider_test`), CORS com credenciais e log sem segredos, recuperação de
+    senha (60 s, 5 tentativas, `MAILER=smtp`), barreira dos termos, endereço, tempo igual para
+    conta existente e inexistente (±100 ms), textos maliciosos em todos os campos da 005 e a foto
+    fora do limite global de 64 KB.
+- **Docs** (sem emojis, pedido do dono): `API.md` reescrito para a 1.1.0 (com as rotas
+  `/demo/inbox` e `/demo/legal/{type}/publish`), `SIMULACOES.md`, `INTER_TELAS.md`,
+  `ARQUITETURA.md`, `DESIGN_SYSTEM.md` e o README (telas novas, contas Ana/Bia/Caio/Davi,
+  variáveis novas do `.env`, ViaCEP e plano B, tabela do contrato 1.1.0, seção de termos).
+- **Testes (todos passando):** app **150**, `core` **129**, `design_system` **43**,
+  `api_contract` **17**, `server` **200**; `flutter analyze` e `dart analyze` sem avisos.
+- **Tarefas:** 005 73/74, 021-A 31/32, 014-A 20/21. Ficam abertas só as de conferir o
+  quickstart na tela com o dono (005 T073, 021-A T031, 014-A T020). Os testes do
+  `PostLoginRouter` ficaram em `onda2_scenes_test.dart`, e o T029 da 005 em `wave2_test.dart`.
+- **Falta:** a bateria por HTTP repetida (a chave `DEMO_RESET_KEY` está vazia nesta máquina), a
+  conferência na tela e o commit, quando o dono pedir.
+
+### 2026-12-03 — 59. GIFs das animações no README (para o fim do projeto)
+- Pergunta do dono: dá para a animação rodar no README do GitHub? O GitHub não roda Flutter nem
+  JavaScript no README; a animação precisa virar imagem ou vídeo. Opções vistas: GIF, SVG
+  animado, vídeo MP4 (com som, mas sem tocar sozinho) e link para uma página no GitHub Pages.
+- **Decisão do dono:** **GIF**, feito **no final do projeto** (depois da onda 8).
+- Sugestão registrada, a combinar na hora: GIFs curtos, um por animação ou uma grade, gravados
+  do Sample App (página "Telas de estado") ou gerados por um script que salva os quadros, para
+  refazer quando um desenho mudar. Sem som (GIF não tem). Onde e como entram no README será
+  combinado com o dono antes (o README é a fonte de verdade).
+
 ---
 
 ## Decisões vigentes
@@ -799,8 +848,8 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Avisos do analyzer | `deprecated_member_use` silenciado no `analysis_options.yaml` (decisão do dono, ponto 50) |
 | Inter telas | `lib/app/inter_screens/`: catálogo com todo código do contrato, uma tela por vez pela prioridade; sessão expirada mantém o carrinho (ponto 50); loading 300/600 ms, menos o envio do pedido: na hora e no mínimo 1,2 s (ponto 52) |
 | Mock em memória | `MockApiClient` só para testes |
-| Contrato | Primeiro o contrato; evidente no README; detalhe em `docs/API.md`; ~~OpenAPI a confirmar~~ → **OpenAPI 3.0.3, versão 1.0.0**, em `packages/api_contract`, prefixo `/v1`, dinheiro em reais com 2 casas (ponto 46) |
-| Login | E-mail **ou** nome de usuário; bloqueio após 5 erros por 15 min (**já na onda 1**, `429 account_locked`), contado pelo identificador digitado, exista a conta ou não (ponto 48); sessão de 24 h; hash |
+| Contrato | Primeiro o contrato; evidente no README; detalhe em `docs/API.md`; ~~OpenAPI a confirmar~~ → **OpenAPI 3.0.3**, ~~versão 1.0.0~~ → **1.1.0** (onda 2, ponto 58), em `packages/api_contract`, prefixo `/v1`, dinheiro em reais com 2 casas (ponto 46) |
+| Login | E-mail **ou** nome de usuário; bloqueio após 5 erros por 15 min (`429 account_locked`), somando e-mail e usuário da mesma conta, exista a conta ou não; limite por IP (login 20/15 min, recuperação 10/15 min, cadastro 10/h, `429 too_many_attempts`); sessão de 24 h; hash; conta lembrada no aparelho com boas-vindas (pontos 48, 57 e 58) |
 | Pedido | `POST /orders` idempotente por `Idempotency-Key` (ponto 48) |
 | Tempo limite | ~~15 s~~ → **10 s** para virar "fora do ar" (ponto 47) |
 | Sem internet × fora do ar | Pelo tipo de falha, sem pacote; volta da rede por `GET /health` ~~a cada 3 s~~ → 3, 6, 12 e 15 s com ±20 % e evento `online` (pontos 46 e 48) |
@@ -871,14 +920,14 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 
 
 
-## Estado atual (em 2026-12-02)
+## Estado atual (em 2026-12-03)
 
 - Branch de trabalho: `dev`. ~~PR `dev` → `main` pendente~~ → PR #1 mesclado (`5a2b5b3`).
-- Máquina atual: `C:\Users\joaov\Downloads\projecto`, com Flutter 3.50.1 e PostgreSQL 18.7
-  portáteis em `%USERPROFILE%\tools` (ponto 49). ~~`C:\Users\07115605106\project\meu-app`~~.
+- Máquina atual: ~~`C:\Users\joaov\Downloads\projecto`~~ → `C:\Users\07115605106\project\meu-app`,
+  com Flutter 3.50.1, PostgreSQL 18.7 e specify-cli 1.4.5 em `%USERPROFILE%\tools` (ponto 58).
 - Feature ativa: `specs/014-cadastro-endereco` (onda 2) (`.specify/feature.json`, fora do git).
-- **Onda 2 em implementação** (ponto 57): código e testes prontos, **sem commit**; faltam docs,
-  README, `tasks.md` marcados e o teste na tela.
+- **Onda 2 implementada** (pontos 57 e 58), **sem commit**: código, testes, docs e README
+  prontos; faltam a conferência na tela com o dono e a bateria por HTTP repetida.
 - **Onda 1 implementada** (ponto 50) e ajustada ao padrão da prévia 04 (pontos 51 e 52),
   commitada e enviada na `dev` (`8b543fd`): 001 33/33, 002 41/42 (T042 aguarda a conferência na tela), 003 28/28,
   004 21/22 (T022 aguarda a conferência na tela).
@@ -890,5 +939,8 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 1. O dono confere na tela os cenários pendentes (002, 003 e 004) e responde as duas perguntas.
 2. Levar o design da prévia 04 para o repositório do Design System (demanda do ponto 51).
 3. PR `dev` → `main`, se o dono pedir.
-4. ~~Onda 2: ciclo plan → tasks → analyze → aprovação → implement~~ → terminar a onda 2 pela
-   lista "Falta" do ponto 57.
+4. ~~Onda 2: ciclo plan → tasks → analyze → aprovação → implement~~ → ~~terminar a onda 2 pela
+   lista "Falta" do ponto 57~~ → feito (ponto 58). Falta: o dono conferir a onda 2 na tela,
+   decidir a chave da bateria por HTTP e pedir o commit na `dev`.
+5. Onda 3 (006 e 031): ciclo plan → tasks → analyze → aprovação → implement.
+6. **No final do projeto** (depois da onda 8): GIFs das animações no README (ponto 59).

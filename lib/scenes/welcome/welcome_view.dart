@@ -59,6 +59,8 @@ class _WelcomeViewState extends State<WelcomeView> {
                       onPressed: vm.switchAccount,
                       child: Text('Trocar de conta', style: AppTypography.titleSmall.copyWith(color: c.onHero)),
                     ),
+                    const SizedBox(height: AppSpacing.sm),
+                    StudyFooterComponent(viewModel: vm.footer, onDark: true),
                   ],
                 ),
               ),

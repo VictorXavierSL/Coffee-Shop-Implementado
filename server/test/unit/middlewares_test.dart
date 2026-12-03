@@ -59,6 +59,29 @@ void main() {
     }
   });
 
+  test('credenciais (cookie cs_remember) só para as origens permitidas (005 T012)', () async {
+    final h = const Pipeline().addMiddleware(cors()).addHandler((_) => Response.ok(''));
+    final ok = await h(Request('POST', uri, headers: {'origin': 'http://localhost:5000'}));
+    expect(ok.headers['access-control-allow-credentials'], 'true');
+    final evil = await h(Request('POST', uri, headers: {'origin': 'https://evil.example'}));
+    expect(evil.headers['access-control-allow-credentials'], isNull);
+    expect(evil.headers['access-control-allow-origin'], isNull);
+  });
+
+  test('log nunca tem senha, código, senha nova nem lembrete (005 T014)', () async {
+    final lines = <String>[];
+    final h = const Pipeline().addMiddleware(requestLog(out: lines.add)).addHandler((_) => Response.ok(''));
+    await h(Request('POST', Uri.parse('http://localhost/v1/auth/password/reset'),
+        body: '{"identifier":"ana","code":"482913","newPassword":"segredo99"}'));
+    await h(Request('POST', Uri.parse('http://localhost/v1/auth/resume'),
+        headers: {'cookie': 'cs_remember=lembrete-secreto-123'}, body: '{"rememberToken":"lembrete-secreto-456"}'));
+    await h(Request('GET', Uri.parse('http://localhost/v1/demo/inbox?to=ana')));
+    final all = lines.join('\n');
+    for (final secret in ['482913', 'segredo99', 'lembrete-secreto-123', 'lembrete-secreto-456']) {
+      expect(all, isNot(contains(secret)), reason: secret);
+    }
+  });
+
   test('log neutraliza quebras de linha e não registra o corpo', () async {
     final lines = <String>[];
     final h = const Pipeline().addMiddleware(requestLog(out: lines.add)).addHandler((_) => Response.ok(''));

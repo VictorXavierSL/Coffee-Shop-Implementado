@@ -9,6 +9,9 @@ abstract interface class AddressFormServer {
 
   /// O endereço atual (para editar), se houver.
   DeliveryAddress? get current;
+
+  /// "Sair da conta" no primeiro acesso: logout da 005 (encerra a sessão e esquece o aparelho).
+  Future<void> logout();
 }
 
 class DefaultAddressFormServer implements AddressFormServer {
@@ -30,4 +33,7 @@ class DefaultAddressFormServer implements AddressFormServer {
 
   @override
   DeliveryAddress? get current => _auth.currentUser?.deliveryAddress;
+
+  @override
+  Future<void> logout() => _auth.logout();
 }

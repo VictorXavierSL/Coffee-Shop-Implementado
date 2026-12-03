@@ -1,4 +1,4 @@
-# Inter telas — loading e erros previstos (spec 004, onda 1)
+# Inter telas — loading e erros previstos (spec 004, ondas 1 e 2)
 
 O **visual** (café fumegante, xícara derramada, letreiro, Wi-Fi de vapor, copo vazio, café
 passando) é do Design System (spec 003, [ASSETS.md](ASSETS.md)). Este documento é o **onde e
@@ -35,12 +35,27 @@ Código: `lib/app/inter_screens/`
 | Acompanhamento | Abrir o pedido | "Localizando seu pedido…" | Tela inteira |
 | Acompanhamento | Atualizar o status | — | Compacto (botão "Atualizando...") |
 
-As outras linhas da FR-002 (criar conta, pagamento, notificações, ADM…) entram nas ondas das
-specs delas, com o mesmo mecanismo.
+Onda 2 (005, 021-A, 014-A):
+
+| Fluxo | Quando | Frase | Tipo |
+|---|---|---|---|
+| Cadastro | Criar a conta | "Criando sua conta…" | Tela inteira |
+| Cadastro | Confirmação simulada do e-mail | "Confirmando e-mail…" → "E-mail confirmado" (cada etapa ≥ 600 ms) | Tela inteira |
+| Boas-vindas | "Entrar" (sessão válida) ou Google/Apple | "Entrando…" | Tela inteira |
+| Senha | Entrar com a senha | "Entrando…" | Tela inteira |
+| Recuperar senha | Pedir o código | "Enviando o código…" | Tela inteira |
+| Recuperar senha | Trocar a senha | "Trocando a senha…" | Tela inteira |
+| Aceite dos termos / documento legal | Abrir o texto | "Abrindo o documento…" | Tela inteira |
+| Aceite dos termos | Aceitar | "Salvando seu aceite…" | Tela inteira |
+| Endereço | Buscar o CEP | — | Compacto no campo do CEP |
+| Endereço | Salvar | "Salvando seu endereço…" | Tela inteira |
+
+As outras linhas da FR-002 (pagamento, notificações, ADM…) entram nas ondas das specs delas, com
+o mesmo mecanismo.
 
 ## Catálogo de erros da onda 1 (FR-005, FR-006)
 
-Todo código de erro do contrato 1.0.0 tem uma linha (conferido por
+Todo código de erro do contrato (1.1.0) tem uma linha (conferido por
 `test/app/inter_screens/error_catalog_test.dart`, que lê `packages/api_contract/openapi.yaml`).
 Código desconhecido → **erro inesperado**.
 
@@ -62,6 +77,33 @@ Código desconhecido → **erro inesperado**.
 | `403 demo_disabled` | Mensagem curta (só demonstração) | "Função de demonstração desligada." | — |
 | `422 idempotency_key_reused` (só com defeito do app) | Tela inteira **erro** (`coffee_spilled`) | "Algo deu errado." | Voltar ao carrinho (chave nova ao revisar) |
 | `500 internal_error`, `405 method_not_allowed`, `413 payload_too_large`, `415 unsupported_media_type`, qualquer outro | Tela inteira **erro** (`coffee_spilled`) | "Algo deu errado." | Tentar novamente (animado) |
+
+### Onda 2 (contrato 1.1.0)
+
+Os erros de formulário ficam na própria cena; só a sessão e os termos abrem algo por cima.
+
+| Código | Inter tela | Texto | Ação |
+|---|---|---|---|
+| `401 invalid_credentials` (login por e-mail **ou** usuário) | Mensagem no formulário | "Usuário ou senha incorretos." (a mesma para conta inexistente) | — |
+| `429 too_many_attempts` (limite por IP) | Mensagem no formulário | O mesmo texto do `account_locked`: "Muitas tentativas. Tente novamente em X minutos." | — |
+| `401 session_expired` no meio do uso | Tela de senha **por cima** (ou a folha do Google/Apple) | — | Ao entrar, fecha e a ação que falhou se repete; sem conta lembrada, login completo |
+| `401 session_expired` na boas-vindas | Tela de senha (ou a folha do provedor) | "Sua sessão terminou. Digite a senha para entrar." | — |
+| `404 remembered_not_found` | Na abertura do app: nenhuma tela de erro, vai ao Onboarding. Em outra tela: mensagem curta | "Não encontramos uma conta lembrada neste aparelho." | — |
+| `403 terms_acceptance_required` | Aceite dos termos **por cima** | "Atualizamos nossos termos. Aceite para continuar." | Aceitar (repete a ação) ou "Agora não" (sai da conta) |
+| `409 terms_outdated` (cadastro ou aceite) | Mensagem no formulário; a caixa de aceite volta a ficar desmarcada | "Os termos foram atualizados. Leia a versão nova e aceite para continuar." | Ler a versão nova |
+| `409 email_taken` | Mensagem no campo | "Este e-mail já tem conta. Entre ou recupere a senha." | — |
+| `409 username_taken` | Mensagem no campo | "Este nome de usuário já está em uso. Escolha outro." | — |
+| `401 invalid_grant` | Mensagem na tela | "Não foi possível entrar com essa conta. Tente de novo." | — |
+| `400 invalid_code` (errado, vencido, usado ou esgotado) | Mensagem no campo | "Código inválido ou vencido. Peça um novo." | "Pedir outro código" (liberado depois de 60 s) |
+| `413` / `415` na foto de perfil | Mensagem na foto (a conta não se perde) | "A foto passa de 5 MB. Escolha outra." / "Envie uma foto JPG ou PNG." | — |
+| `400 invalid_cep` | Mensagem no campo | "Informe um CEP com 8 dígitos." | — |
+| `404 cep_not_found` | Mensagem no campo | "CEP não encontrado. Confira os números." | — |
+| `422 outside_service_area` | Mensagem no campo | "Entregamos apenas em Palmas - TO." | — |
+| CEP pelo plano B (`source: fallback`) | Aviso no formulário | "Não conseguimos buscar a rua agora. Digite a rua e o setor." | — |
+
+Recuperação de senha: a resposta do pedido é sempre "Se existir uma conta, enviamos um código.",
+exista a conta ou não. O aviso "Caixa de demonstração" só aparece quando a rota `/demo/inbox`
+está ligada (`DEMO_MODE=true`).
 
 Regras dos textos: nenhum código HTTP nem texto técnico (FR-007); sobre o servidor, "não
 responde" ou "indisponível", **nunca** "desligado" (FR-015).

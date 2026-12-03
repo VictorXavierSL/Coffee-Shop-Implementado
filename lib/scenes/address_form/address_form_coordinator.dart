@@ -1,10 +1,14 @@
 import 'package:core/core.dart';
 
 import '../../app/app_navigator.dart';
+import '../login/login_factory.dart';
 
 abstract interface class AddressFormCoordinator {
   void saved(User user);
   void close();
+
+  /// Depois do "Sair da conta": login completo.
+  void loggedOut();
 }
 
 class DefaultAddressFormCoordinator implements AddressFormCoordinator {
@@ -21,4 +25,7 @@ class DefaultAddressFormCoordinator implements AddressFormCoordinator {
 
   @override
   void close() => AppNavigator.pop<bool>(false);
+
+  @override
+  void loggedOut() => AppNavigator.resetTo(LoginFactory.make());
 }

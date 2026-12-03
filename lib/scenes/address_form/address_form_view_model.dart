@@ -174,6 +174,13 @@ class AddressFormViewModel extends ChangeNotifier with SafeChangeNotifier, Inter
 
   void close() => _coordinator.close();
 
+  /// "Sair da conta": no primeiro acesso, a única saída da tela, sem pular o endereço (014 US1).
+  /// O logout apaga a sessão local mesmo se o servidor não responder.
+  Future<void> logout() async {
+    await _server.logout();
+    _coordinator.loggedOut();
+  }
+
   // ------------------------------------------------------------------- campos do DS
 
   AppTextFieldViewModel get cepField => AppTextFieldFactory.number(

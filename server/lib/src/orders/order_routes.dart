@@ -149,13 +149,15 @@ class OrderRoutes {
     final problems = Validator.pathId(id);
     if (problems.isNotEmpty) return validationError(problems);
     final userId = request.userId;
-    final found = await ctx.db.transaction<bool>((tx) async {
+    // A resposta é montada dentro da transação, ainda com a trava: lida depois do commit, ela
+    // poderia já mostrar o avanço de outra chamada simultânea.
+    final order = await ctx.db.transaction<Map<String, Object?>?>((tx) async {
       final r = await tx.execute(
         Sql.named('SELECT status, delivery_type, estimated_minutes FROM orders '
             'WHERE id = @id AND user_id = @user FOR UPDATE'),
         parameters: {'id': id, 'user': userId},
       );
-      if (r.isEmpty) return false;
+      if (r.isEmpty) return null;
       final status = r.first[0] as String;
       final delivery = r.first[1] == 'deliver';
       final next = OrderStatusMachine.next(status, delivery: delivery);
@@ -169,10 +171,11 @@ class OrderRoutes {
           },
         );
       }
-      return true;
+      return orderJson(
+          (sql, [params = const {}]) => tx.execute(Sql.named(sql), parameters: params), id);
     });
-    if (!found) return apiError(404, 'order_not_found', 'Pedido não encontrado.');
-    return jsonOk((await orderJson(ctx.db.query, id))!);
+    if (order == null) return apiError(404, 'order_not_found', 'Pedido não encontrado.');
+    return jsonOk(order);
   }
 
   // ------------------------------------------------------------------ apoio

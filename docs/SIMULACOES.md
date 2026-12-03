@@ -48,19 +48,126 @@ rota simulada aparece no contrato com `x-simulated: true` e "Simulado" no resumo
   `bin/migrate.dart`) e que o reset restaura (`server/lib/src/seed/seed_base.dart`; o simulador
   usa os mesmos dados em `MockDatabase`).
 - **Conteúdo:** categorias Machiato, Latte e Americano; 7 cafés com preços em R$ (Iced Latte
-  indisponível); a promoção "Leve 2, pague 1"; a cliente **Ana Souza** (`ana@coffee.dev` / `ana` /
-  senha `123456`, guardada como hash bcrypt gerado na hora) com o endereço "Casa — Quadra 104
-  Norte, Alameda 5, Lote 10, Plano Diretor Norte, Palmas-TO"; dois pedidos de histórico já
-  entregues (`ord_1001` entrega e `ord_1002` retirada) e o entregador Carlos Lima. A taxa de
-  entrega é R$ 7,00 cheia e R$ 5,00 cobrada (tabela `settings`). O próximo pedido é o
-  `ord_1003`.
+  indisponível); a promoção "Leve 2, pague 1"; dois pedidos de histórico já entregues
+  (`ord_1001` entrega e `ord_1002` retirada) e o entregador Carlos Lima. A taxa de entrega é
+  R$ 7,00 cheia e R$ 5,00 cobrada (tabela `settings`). O próximo pedido é o `ord_1003`.
+- **Contas** (todas já aceitaram os Termos e a Política 1.0):
+
+  | Conta | Como entrar | Endereço |
+  |---|---|---|
+  | **Ana Souza** | `ana@coffee.dev` **ou** `ana`, senha `123456` | Plano Diretor Norte (o mesmo da onda 1) |
+  | **Bia Google** | botão "Continuar com Google" (comprovante `demo-google`); sem senha | Taquaralto |
+  | **Caio Apple** | botão "Continuar com Apple" (comprovante `demo-apple`); sem senha | Plano Diretor Sul |
+  | **Davi Sem Endereço** | `davi@coffee.dev` ou `davi`, senha `123456` | nenhum: serve para ver o cadastro obrigatório do endereço (014-A) |
+
+  As senhas são guardadas como hash bcrypt gerado na hora. A senha `123456` é **só da
+  demonstração**: contas novas seguem a regra de 8 a 72 caracteres com letra e número.
 - **Restaurar:** `dart run bin/reset.dart` (linha de comando, imprime o tempo gasto) ou
-  `POST /v1/demo/reset` (acima). Os dois apagam numa transação só pedidos, sessões, tentativas
-  de login e chaves de idempotência, e reaplicam o seed.
+  `POST /v1/demo/reset` (acima). Os dois apagam numa transação pedidos, sessões, tentativas de
+  login, chaves de idempotência e as tabelas da onda 2 (lembretes, limites por IP, recuperação,
+  caixa de demonstração, fotos, aceites, endereços e cache de CEP), e reaplicam o seed. Os
+  Termos voltam à versão 1.0.
+- **Base criada na onda 1:** ao subir, o servidor confere se a base é do seed antigo e, se for,
+  restaura uma vez o seed atual (`SeedBase.upgradeIfOutdated`). Sem isso, as contas antigas não
+  teriam o aceite dos termos e ficariam presas no `403 terms_acceptance_required`.
 - **Como remover:** trocar o seed por dados reais e tirar o `seedIfEmpty()` da subida em
   `server/bin/server.dart`.
 
+## Contas e login (onda 2, spec 005)
+
+### Confirmação de e-mail
+
+- **O que faz:** no cadastro, o servidor confere só o formato do e-mail e dá a conta como
+  confirmada na hora (`"emailConfirmation": "auto_approved"`, `users.email_confirmed_at`
+  preenchido). O app mostra as etapas "Confirmando e-mail" e "E-mail confirmado".
+- **Onde está:** `server/lib/src/auth/email_confirmer.dart` (`EmailConfirmer`, implementação
+  `AutoApproveConfirmer`); o mesmo comportamento no simulador
+  (`packages/core/lib/src/api/mock_api_client.dart`).
+- **Como trocar pelo real:** escrever outro `EmailConfirmer` que envie um link ou código e só
+  preencha `email_confirmed_at` quando o cliente confirmar, e passá-lo ao `AuthRoutes`. O contrato
+  já tem `User.emailConfirmed`; o app não muda.
+
+### Entrar com Google ou Apple
+
+- **O que faz:** os botões "Continuar com Google" e "Continuar com Apple" abrem uma folha que
+  simula a autorização. Ao autorizar, o app manda ao servidor um comprovante fixo (`demo-google`
+  ou `demo-apple`) em `POST /v1/auth/external`, e o servidor entra na conta da Bia Google ou do
+  Caio Apple. Qualquer outro comprovante → `401 invalid_grant`. Uma identidade nova criaria a
+  conta sem senha e sem aceite (o app pede o aceite no primeiro acesso).
+- **Onde está:** `server/lib/src/auth/external_identity.dart` (`ExternalIdentityProvider`,
+  `SimulatedProvider` e o lugar reservado `RealProviderPlaceholder`); escolha pela variável
+  `EXTERNAL_AUTH` (`simulated`, padrão, ou `real`); a folha simulada fica em `lib/scenes/login/`.
+- **Como trocar pelo real:** implementar o provedor real (conferir o ID token do Google e o token
+  da Apple), ligá-lo com `EXTERNAL_AUTH=real` e trocar a folha simulada pelo SDK de cada
+  provedor no app. A rota, o `AuthResult` e as telas continuam iguais.
+
+### Carteiro e caixa de demonstração (recuperação de senha)
+
+- **O que faz:** em "Esqueci minha senha", o servidor gera um código de 6 dígitos (15 min, uso
+  único, 5 tentativas, novo pedido só depois de 60 s) e, em vez de mandar e-mail, grava a
+  mensagem numa **caixa de demonstração** e mostra o código no terminal do servidor. O app
+  mostra o aviso "Caixa de demonstração", que lê a caixa por `GET /v1/demo/inbox?to=<conta>` (as
+  5 mensagens mais recentes). Nenhuma outra rota devolve o código.
+- **Proteção:** a caixa só responde com `DEMO_MODE=true`; desligado → `403 demo_disabled`, e o
+  app esconde o aviso.
+- **Onde está:** `server/lib/src/auth/mailer.dart` (`Mailer`, `DemoInboxMailer` e o esqueleto
+  `SmtpMailer`), escolha pela variável `MAILER` (`demo`, padrão, ou `smtp`); a rota da caixa em
+  `server/lib/src/demo/demo_routes.dart`; o aviso em `lib/scenes/password_recovery/`.
+- **Como trocar pelo real:** completar o `SmtpMailer` (ou outro serviço de e-mail) e usar
+  `MAILER=smtp`; com ele, nada é gravado na caixa. Depois, apagar a rota `/demo/inbox` do
+  contrato, do simulador e do servidor (MAJOR) e o aviso do app.
+
+## Termos, privacidade e créditos (onda 2, spec 021-A)
+
+### Textos de demonstração
+
+- **O que é:** os Termos de Uso, a Política de Privacidade e os Créditos 1.0 são textos de um
+  **projeto de estudo**, escritos para a demonstração. **Não são aconselhamento jurídico** nem
+  foram revisados por advogado. Um app de verdade precisa de textos próprios, revisados.
+- **Onde está:** `server/lib/src/legal/legal_texts.dart` (gravados no seed); o app só exibe o que
+  vem de `GET /v1/legal/{type}`.
+
+### Publicar uma versão nova (`POST /v1/demo/legal/{type}/publish`)
+
+- **O que faz:** publica uma versão nova (versão atual + 0.1) dos Termos, da Política ou dos
+  Créditos, com um resumo das mudanças (`changesSummary`, até 500 caracteres). Depois disso, quem
+  não aceitou a versão nova recebe `403 terms_acceptance_required` nas rotas com login, e o app
+  abre a tela "Atualizamos nossos termos".
+- **Proteção:** como o reset, só com `DEMO_MODE=true` **e** o cabeçalho `X-Demo-Key` igual a
+  `DEMO_RESET_KEY`; senão `403 demo_disabled`.
+- **Como testar:** definir `DEMO_RESET_KEY` em `server/.env` e chamar, por exemplo,
+  `curl -X POST http://localhost:8080/v1/demo/legal/terms/publish -H "X-Demo-Key: <chave>"
+  -H "Content-Type: application/json" -d "{\"changesSummary\": \"Texto de teste\"}"`. O reset
+  volta tudo à 1.0.
+- **Como remover:** quando houver painel de ADM (onda 7), a publicação passa para ele; apagar a
+  rota do contrato, do simulador e do servidor (MAJOR).
+
+## Endereço (onda 2, spec 014-A)
+
+### Consulta de CEP (ViaCEP) e plano B
+
+- **O que faz:** o servidor consulta o CEP no **ViaCEP**
+  (`https://viacep.com.br/ws/{cep}/json/`, gratuito, sem chave), nunca o app. O CEP só entra na
+  URL depois de virar 8 dígitos. Cada consulta fica guardada por 30 dias (tabela `cep_lookups`):
+  a segunda consulta do mesmo CEP volta com `source: "cache"` sem chamar o ViaCEP. O limite é de
+  30 consultas por minuto por conta.
+- **Política de uso do ViaCEP:** é um serviço público e gratuito, que pede uso moderado; o cache e
+  o limite por conta existem para não sobrecarregá-lo.
+- **Plano B:** se o ViaCEP não responder em **5 s**, o servidor aceita o CEP pela **faixa de CEPs
+  de Palmas** (77000-000 a 77299-999) e devolve `source: "fallback"` sem rua e setor; o app avisa
+  e deixa o cliente digitar. O serviço fora do ar nunca vira a tela de fora do ar. O plano B não
+  vai para o cache.
+- **Área de entrega:** só o município de Palmas-TO (Taquaralto incluso). CEP de outra cidade →
+  `422 outside_service_area`.
+- **Onde está:** `server/lib/src/address/cep_provider.dart` (`CepProvider`, `ViaCepProvider` e
+  `SimulatedCepProvider`, com uma base de CEPs conferidos no ViaCEP em 2026-12-02);
+  `server/lib/src/address/address_routes.dart`; escolha pela variável `CEP_PROVIDER` (`viacep`,
+  padrão, ou `simulated` para demonstrar sem internet).
+- **Como trocar de serviço:** escrever outro `CepProvider` (ex.: BrasilAPI,
+  `https://brasilapi.com.br/api/cep/v1/{cep}`) que devolva cidade, estado, rua e setor, e
+  escolhê-lo no `CEP_PROVIDER`. O contrato e o app não mudam.
+
 ## Outras simulações
 
-As demais simulações (confirmação de e-mail, pagamento, Pix, Google/Apple, CEP com plano B…)
-entram aqui nas ondas em que forem implementadas.
+As demais simulações (pagamento, Pix, mapa com plano B…) entram aqui nas ondas em que forem
+implementadas.

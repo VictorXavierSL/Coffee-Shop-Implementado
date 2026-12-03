@@ -1,6 +1,9 @@
 import 'package:design_system/design_system.dart';
 
+import 'package:core/core.dart';
+
 import '../scenes/login/login_factory.dart';
+import '../scenes/login/provider_sheet.dart';
 import '../scenes/password/password_factory.dart';
 import '../scenes/terms_acceptance/terms_acceptance_factory.dart';
 import 'app_dependencies.dart';
@@ -17,8 +20,9 @@ void goToLoginAfterSessionExpired() {
 }
 
 /// Liga os ganchos das inter telas (005 US5 e 021-A US2):
-/// - `401` no meio do uso com conta lembrada → a tela de senha **por cima**; ao entrar, ela fecha
-///   e a ação da tela de baixo é repetida (recarrega).
+/// - `401` no meio do uso com conta lembrada → a tela de senha **por cima** (conta Google/Apple:
+///   a folha do provedor, sem tela de senha — FR-017); ao entrar, ela fecha e a ação da tela de
+///   baixo é repetida (recarrega).
 /// - `403 terms_acceptance_required` → a tela de aceite por cima; depois do aceite, repete.
 void installSessionHooks() {
   InterScreenEnvironment.reauthenticate = () async {
@@ -26,10 +30,38 @@ void installSessionHooks() {
     auth.clearSession();
     final account = await auth.remembered().catchError((Object _) => null);
     if (account == null) return false;
-    final ok = await AppNavigator.push<bool>(
-        PasswordFactory.make(account, overlay: true, reason: InterScreenTexts.sessionEnded));
-    return ok ?? false;
+    return reauthenticateWith(
+      account,
+      authorize: showProviderSheet,
+      external: (provider) => auth.external(provider),
+      askPassword: () async =>
+          await AppNavigator.push<bool>(PasswordFactory.make(account, overlay: true, reason: InterScreenTexts.sessionEnded)) ??
+          false,
+    );
   };
+  _installAcceptTerms();
+}
+
+/// Volta a entrar sem sair da tela (separado para teste): conta com senha → [askPassword]; conta
+/// Google/Apple → a folha ([authorize]) e o `POST /auth/external`. Cancelou ou falhou → `false`
+/// (o controlador segue para o login completo).
+Future<bool> reauthenticateWith(
+  RememberedAccount account, {
+  required Future<bool> Function(AuthProvider provider) authorize,
+  required Future<Object?> Function(AuthProvider provider) external,
+  required Future<bool> Function() askPassword,
+}) async {
+  if (account.provider == AuthProvider.password) return askPassword();
+  if (!await authorize(account.provider)) return false;
+  try {
+    await external(account.provider);
+    return true;
+  } on ApiException {
+    return false;
+  }
+}
+
+void _installAcceptTerms() {
   InterScreenEnvironment.acceptTerms = () async {
     final ok = await AppNavigator.push<bool>(
         TermsAcceptanceFactory.make(onAccepted: (_) => AppNavigator.pop<bool>(true)));

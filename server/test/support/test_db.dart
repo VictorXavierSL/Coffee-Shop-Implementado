@@ -49,9 +49,9 @@ class TestServer {
     return server;
   }
 
-  /// Mesmo banco e relógio, outra configuração (ex.: `DEMO_MODE=false`).
-  AppContext variant({bool? demoMode}) => AppContext(
-        config: ctx.config.copyWith(demoMode: demoMode),
+  /// Mesmo banco e relógio, outra configuração (ex.: `DEMO_MODE=false`, `MAILER=smtp`).
+  AppContext variant({bool? demoMode, String? mailer}) => AppContext(
+        config: ctx.config.copyWith(demoMode: demoMode, mailer: mailer),
         db: ctx.db,
         hasher: ctx.hasher,
         sessions: ctx.sessions,

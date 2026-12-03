@@ -74,10 +74,19 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-  Launch{{Launch<br/>tela invisível}} -->|sem sessão| Onboarding
-  Launch -->|sessão válida| Home
+  Launch{{Launch<br/>tela invisível}} -->|sem conta lembrada| Onboarding
+  Launch -->|conta lembrada| Welcome[Boas-vindas]
   Onboarding -->|Começar| Login
-  Login -->|sucesso| Home
+  Login -->|Criar conta| Register[Cadastro]
+  Login -->|Esqueci minha senha| Recovery[Recuperar senha]
+  Welcome -->|sessão vencida| Password[Senha]
+  Welcome -->|Trocar de conta| Login
+  Login & Register & Welcome & Password --> Router{{PostLoginRouter}}
+  Router -->|termos pendentes| Terms[Aceite dos termos]
+  Router -->|sem endereço| Address[Endereço]
+  Router --> Home
+  Terms --> Router
+  Address --> Router
   Home -->|card| Detail[Product Detail]
   Home -->|aba Sacola| Order
   Detail -->|Comprar agora| Order
@@ -88,9 +97,16 @@ flowchart LR
 
 | Cena | Server (rotas) | Coordinator |
 |---|---|---|
-| Launch | `GET /me` | → Onboarding / Home |
+| Launch | `POST /auth/remembered` | → Boas-vindas / Onboarding |
 | Onboarding | — (sem dados) | → Login |
-| Login | `POST /auth/login` | → Home, mensagem de erro |
+| Login | `POST /auth/login`, `POST /auth/external` | → `PostLoginRouter`, Cadastro, Recuperar senha, mensagem de erro |
+| Boas-vindas | `POST /auth/resume`, `POST /auth/external` | → `PostLoginRouter`, Senha, Login |
+| Senha | `POST /auth/login` | → `PostLoginRouter`, Recuperar senha |
+| Cadastro | `GET /legal`, `POST /auth/register`, `PUT /me/avatar` | → `PostLoginRouter`, documento legal |
+| Recuperar senha | `POST /auth/password/forgot`, `/reset`, `GET /demo/inbox` | → Senha ou Login |
+| Aceite dos termos | `GET /legal`, `POST /me/legal-acceptance`, `POST /auth/logout` | → `PostLoginRouter`, documento legal, Login |
+| Documento legal | `GET /legal/{type}` | ← voltar |
+| Endereço | `GET /cep/{cep}`, `PUT /me/address`, `POST /auth/logout` | → `PostLoginRouter`, Login |
 | Home | `GET /me`, `/categories`, `/promotions`, `/products`, `POST /auth/logout` | → Detail, Order, Login |
 | Product Detail | `GET /products/{id}` | ← voltar, → Order |
 | Order | `POST /orders/quote`, `POST /orders` | ← voltar, → Tracking |
@@ -102,7 +118,7 @@ Pacote **Dart puro** (sem Flutter) com o contrato único e o validador:
 
 | Arquivo | Papel |
 |---|---|
-| `openapi.yaml` | Contrato OpenAPI 3.0.3, versão 1.0.0: rotas, formatos, erros. **Fonte única** |
+| `openapi.yaml` | Contrato OpenAPI 3.0.3, versão 1.1.0 (onda 2): rotas, formatos, erros. **Fonte única** |
 | `lib/src/contract.dart` | `ContractDocument`: carrega o YAML, resolve `$ref` e acha a rota por método e caminho |
 | `lib/src/response_validator.dart` | `ResponseValidator`: confere status, campos obrigatórios, tipos, enum, `null`, R$ com 2 casas e datas UTC; aponta `ROTA · campo · esperado X, veio Y` |
 
@@ -135,19 +151,27 @@ Programa Dart separado do app (princípio V), que só depende de `api_contract` 
 | Configuração | `lib/src/config.dart` | variáveis de ambiente e `server/.env`; valor inválido cita a variável sem mostrar segredos |
 | Banco | `lib/src/db/database.dart` | pool do `postgres` 3, só `Sql.named` com parâmetros, `statement_timeout` de 5 s, banco fora → `503` |
 | HTTP | `lib/src/http/` | middlewares (abaixo) e o envelope de erro |
-| Rotas | `auth/`, `catalog/`, `orders/`, `health/`, `demo/` | uma classe por grupo; validação central em `validation/validator.dart` antes do banco |
+| Rotas | `auth/`, `avatars/`, `legal/`, `address/`, `catalog/`, `orders/`, `health/`, `demo/` | uma classe por grupo; validação central em `validation/validator.dart` antes do banco |
+| Integrações trocáveis | `auth/email_confirmer.dart`, `auth/external_identity.dart`, `auth/mailer.dart`, `address/cep_provider.dart` | interface + versão simulada; a real entra pela configuração (`EXTERNAL_AUTH`, `MAILER`, `CEP_PROVIDER`), ver [SIMULACOES.md](SIMULACOES.md) |
 | Seed | `seed/seed_base.dart` | dados de demonstração e o reset numa transação |
 
 Ordem dos middlewares (`buildHandler` em `lib/server.dart`): log seguro (sem corpo, senha ou
 token) → erro (`500` sem detalhes; `503` com banco fora) → CORS (`localhost`/`127.0.0.1` e rede local) →
 `X-Contract-Version` → atraso de demonstração → corpo até 64 KB (`413`) → só JSON (`415`) →
-sessão (`401`, tentativa negada vai para o log) → rotas (`404`/`405`).
+sessão (`401`, tentativa negada vai para o log) → barreira dos termos (`403
+terms_acceptance_required`; `GET /me`, documentos, aceite e logout ficam livres) → rotas
+(`404`/`405`). A foto de perfil (`PUT /me/avatar`) fica fora do limite de 64 KB e do "só JSON":
+ela tem o próprio limite de 5 MB e confere os bytes mágicos (PNG ou JPEG).
 
 Regras de segurança: senha com bcrypt; token aleatório de 32 bytes guardado só como SHA-256, com
-validade; limite de 5 tentativas por e-mail digitado (exista a conta ou não, com bcrypt contra um
-hash falso para o tempo ser igual); pedido idempotente (chave e pedido na mesma transação, com
-trava); avanço de status com `SELECT … FOR UPDATE`; busca com `ILIKE … ESCAPE` (curingas viram
-texto).
+validade (`SESSION_TTL_SECONDS`); 5 falhas por conta em 15 min, somando e-mail e usuário (exista
+a conta ou não, com bcrypt contra um hash falso para o tempo ser igual); limite por IP da conexão
+(login 20 em 15 min, recuperação 10 em 15 min, cadastro 10 por hora; `X-Forwarded-For` é
+ignorado); lembrete do aparelho que gira a cada uso e, se um lembrete antigo for reutilizado,
+esquece o aparelho; código de recuperação com hash, 15 min, 5 tentativas e 60 s entre pedidos;
+pedido idempotente (chave e pedido na mesma transação, com trava); avanço de status com
+`SELECT … FOR UPDATE`, com a resposta montada dentro da transação; busca com `ILIKE … ESCAPE`
+(curingas viram texto). O log nunca tem senha, código, senha nova nem lembrete.
 
 ## Inter telas: loading e erros no app (spec 004)
 
@@ -161,16 +185,52 @@ ação, e a troca de conteúdo acontece quando o café cobre a tela. O envio do 
 toque e com a mesma chave de idempotência. A abertura do app (Launch) não apaga a sessão quando o
 servidor está fora do ar. Detalhes: [INTER_TELAS.md](INTER_TELAS.md).
 
-## Sessão ("chave salva") e a tela invisível
+## Sessão, conta lembrada e a tela invisível (005)
 
-`InMemorySessionStore` guarda a sessão num dicionário sob a chave
-`coffee.session`. A **Launch** é a "tela invisível": ao abrir o app ela
-verifica se a chave existe e se o token ainda vale (`GET /me`).
+Duas coisas diferentes ficam guardadas:
 
-- Existe e vale → vai direto para a Home.
-- Não existe ou expirou → Onboarding → Login.
-- Logout → a chave é apagada, o carrinho é limpo e o login é reconstruído
-  com `resetTo` (a pilha de telas é descartada).
+- **Sessão** (`InMemorySessionStore`, chave `coffee.session`): o token que vai nas requisições.
+  Fica só em memória; fechar o app a perde.
+- **Lembrete do aparelho** (`RememberVault`, `packages/core/lib/src/session/remember_vault.dart`):
+  quem entrou neste aparelho. Na web é o cookie `cs_remember` (`HttpOnly`, o app nem lê; o
+  `CookieVault` não guarda nada e o cliente HTTP manda `withCredentials`). No Android e no iOS é
+  o `SecureStorageVault` (`lib/app/secure_storage_vault.dart`, `flutter_secure_storage`), e o
+  servidor devolve o lembrete no corpo (`"remember": "body"`). Nos testes, `MemoryRememberVault`.
+
+A **Launch** é a "tela invisível": pergunta ao servidor pela conta lembrada
+(`POST /auth/remembered`).
+
+- Há conta lembrada → Boas-vindas com a foto e o nome. Se a sessão ainda vale, "Entrar" basta
+  (`POST /auth/resume`, que gira o lembrete); se venceu, a tela de senha (ou a folha do Google
+  ou da Apple, para contas desses provedores).
+- Não há → Onboarding → Login.
+- Servidor fora do ar ou sem internet → as inter telas da 004, sem esquecer nada.
+- Sair (Home, aceite dos termos ou endereço) → `POST /auth/logout`, que encerra a sessão e
+  esquece o aparelho; o carrinho é limpo e o login é reconstruído com `resetTo`.
+
+### Depois de entrar: `PostLoginRouter`
+
+Toda entrada (login, cadastro, boas-vindas, senha, Google/Apple) termina em
+`PostLoginRouter.continueWith(user)` (`lib/app/post_login_router.dart`), que monta a fila de
+etapas pelo usuário devolvido pelo servidor:
+
+1. `terms`: `termsAccepted == false` (conta nova do Google/Apple ou versão nova publicada, 021-A).
+2. `address`: `hasAddress == false` (conta sem endereço, 014-A).
+3. `home`.
+
+Cada etapa, ao terminar, chama `continueWith` de novo com o usuário atualizado. A pilha é limpa a
+cada passo, então não se volta ao login. Etapas novas (de ondas futuras) entram no `enum
+LoginStep` e em `stepsFor`.
+
+### Sessão vencida ou termos novos no meio do uso
+
+`lib/app/session_expired.dart` instala dois ganchos no `InterScreenEnvironment` (004):
+
+- `reauthenticate`: um `401 session_expired` no meio do uso abre a tela de senha **por cima**
+  (ou a folha do provedor). Ao entrar, ela fecha, e a ação que falhou é repetida uma vez. Vários
+  `401` ao mesmo tempo esperam a mesma reautenticação. Sem conta lembrada → login completo.
+- `acceptTerms`: um `403 terms_acceptance_required` abre o aceite por cima, com "Agora não"
+  (que sai da conta); ao aceitar, a ação é repetida.
 
 ## Padrões de projeto usados
 
@@ -180,7 +240,8 @@ verifica se a chave existe e se o token ainda vale (`GET /me`).
 | **Factory** | `*Factory.make()` das cenas e `*Factory` dos componentes do DS |
 | **Coordinator** | `*Coordinator`: navegação fora da View e da ViewModel |
 | **Delegate** | Callbacks das ViewModels de componente (`onPressed`, `onChanged`, `onSelected`) |
-| **Strategy / Protocolo** | `ApiClient` (mock ↔ HTTP real), `SessionStore`, `*Server` |
+| **Strategy / Protocolo** | `ApiClient` (mock ↔ HTTP real), `SessionStore`, `RememberVault`, `*Server`; no servidor, `Mailer`, `EmailConfirmer`, `ExternalIdentityProvider`, `CepProvider` |
+| **Chain / fila de etapas** | `PostLoginRouter` (termos → endereço → Home) |
 | **Decorator** | `AuthorizedApiClient` adiciona o token a toda requisição |
 | **Repository** | `AuthRepository`, `CatalogRepository`, `OrderRepository` |
 | **Observer** | `CartStore`, `FavoritesStore`, `ThemeController` e as ViewModels |
@@ -199,7 +260,7 @@ verifica se a chave existe e se o token ainda vale (`GET /me`).
 ## Testes
 
 ```bash
-flutter test                           # cenas: Launch, Login, Home, Order, servidor fora do ar
+flutter test                           # ViewModels das cenas, inter telas e fluxos (test/flows/)
 cd packages/core && flutter test       # repositórios, HttpApiClient e a bateria contra o simulador
 cd packages/api_contract && dart test  # o próprio validador do contrato
 cd server && dart test                 # servidor: unidade, integração e a bateria contra o handler

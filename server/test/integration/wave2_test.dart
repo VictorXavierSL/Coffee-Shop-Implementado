@@ -189,6 +189,11 @@ Future<void> main() async {
       final got = await api.get(url.replaceFirst('/v1', ''));
       expect(got.headers['content-type'], 'image/png');
       expect(got.headers['x-content-type-options'], 'nosniff');
+      // 005 T043: a foto fica fora dos filtros globais (64 KB e só JSON).
+      final big = await api.putBytes('/me/avatar', [...png, ...List.filled(100 * 1024, 0)], token: token);
+      expect(big.statusCode, 200, reason: 'PNG de 100 KB passa do limite global de 64 KB');
+      expect((await api.post('/auth/login', body: {'x': 'y' * (64 * 1024 + 1)})).statusCode, 413,
+          reason: 'as outras rotas seguem com 64 KB');
       expect((await api.putBytes('/me/avatar', '<script>'.codeUnits, token: token)).statusCode, 415);
       expect((await api.putBytes('/me/avatar', List.filled(5 * 1024 * 1024 + 1, 0), token: token)).statusCode, 413);
       expect((await api.delete('/me/avatar', token: token)).body!['avatarUrl'], isNull);

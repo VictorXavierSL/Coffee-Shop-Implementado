@@ -25,8 +25,10 @@ O repositório é dividido em três partes independentes:
 
 ```
 ┌───────────────────────── App (lib/) ─────────────────────────┐
-│ Cenas MVVM: Launch · Onboarding · Login · Home · Detalhes ·  │
-│ Pedido · Acompanhamento                                      │
+│ Cenas MVVM: Launch · Onboarding · Login · Boas-vindas ·      │
+│ Senha · Cadastro · Recuperar senha · Aceite dos termos ·     │
+│ Documento legal · Endereço · Home · Detalhes · Pedido ·      │
+│ Acompanhamento                                               │
 └───────────────┬──────────────────────────────┬───────────────┘
                 │ usa                          │ usa
 ┌───────────────▼──────────────┐ ┌─────────────▼────────────────┐
@@ -48,16 +50,39 @@ O repositório é dividido em três partes independentes:
 
 | Tela | O que faz |
 |---|---|
-| **Launch** ("tela invisível") | Verifica se existe sessão salva e se o token ainda vale. Vai direto para a Home ou para o Onboarding |
-| **Onboarding** | Tela de boas-vindas da marca, botão "Começar" |
-| **Login** | E-mail e senha com validação, mensagens de erro da API, estado de carregamento |
+| **Launch** ("tela invisível") | Pergunta ao servidor se há uma conta lembrada neste aparelho. Se há, vai para a **Boas-vindas**; se não, para o Onboarding (decisão da spec 005: antes ia direto à Home) |
+| **Onboarding** | Tela de abertura da marca, botão "Começar" |
+| **Login** | "E-mail ou usuário" e senha, "Continuar com Google/Apple" (simulado), "Criar conta" e "Esqueci minha senha". Erro sempre "Usuário ou senha incorretos." |
+| **Boas-vindas** | Foto (ou iniciais) e nome da conta lembrada. Sessão válida: "Entrar" leva à Home com 1 toque. Sessão vencida: tela de senha (ou a folha do Google/Apple). "Trocar de conta" esquece o aparelho |
+| **Senha** | Mesma foto e nome, só o campo de senha e "Esqueci minha senha". Também abre **por cima** quando a sessão vence no meio do uso, e ao entrar a tela de baixo continua |
+| **Cadastro** | Nome, usuário, e-mail, senha (com as regras na tela), foto opcional (galeria ou câmera) e o aceite dos Termos e da Política. Confirmação do e-mail **simulada** |
+| **Recuperar senha** | Código de 6 dígitos que chega na **caixa de demonstração** (15 min de validade, novo pedido depois de 60 s) e a senha nova |
+| **Aceite dos termos** | Aparece quando há versão nova dos Termos ou da Política, ou no primeiro acesso pelo Google/Apple. "Aceitar" segue; "Sair" / "Agora não" sai da conta |
+| **Documento legal** | Termos de Uso, Política de Privacidade e Créditos, em texto puro, com a versão e a data de vigência |
+| **Endereço** | Obrigatório no primeiro acesso: CEP (busca rua e setor), quadra, lote, complemento e referência. Só Palmas-TO |
 | **Home** | Localização, busca, filtro, banner promocional, abas de categoria, grade de produtos, botão "+" que adiciona ao carrinho, favoritos, sacola com contador, tema claro/escuro e sair |
 | **Detalhes** | Foto, avaliação, diferenciais, descrição com "Ler mais", tamanhos S/M/L com preço por tamanho, favoritar, "Comprar agora" |
 | **Pedido** | Entregar ou retirar, endereço, itens com controle de quantidade, desconto, resumo recalculado pela API a cada mudança, forma de pagamento, "Fazer pedido" |
 | **Acompanhamento** | Tempo restante, barra de 4 etapas, status do pedido e card do entregador. "Atualizar status" avança o pedido pela rota de demonstração (`POST /demo/orders/{id}/advance`) |
 
-**Login de demonstração:** `ana@coffee.dev` / `123456`. Valores em **R$**, dados de
-demonstração em **Palmas-TO** (loja na Praça dos Girassóis).
+**Contas de demonstração** (detalhes em [docs/SIMULACOES.md](docs/SIMULACOES.md)):
+
+| Conta | Como entrar | Para ver |
+|---|---|---|
+| **Ana Souza** | `ana@coffee.dev` **ou** `ana`, senha `123456` | o caminho comum, com endereço |
+| **Bia Google** | "Continuar com Google" (simulado) | entrada pelo Google |
+| **Caio Apple** | "Continuar com Apple" (simulado) | entrada pela Apple |
+| **Davi Sem Endereço** | `davi@coffee.dev` ou `davi`, senha `123456` | o cadastro obrigatório do endereço |
+
+A senha `123456` existe **só nesta demonstração**: contas novas precisam de 8 a 72 caracteres,
+com letra e número. Valores em **R$**, dados de demonstração em **Palmas-TO** (loja na Praça dos
+Girassóis).
+
+**Termos, privacidade e créditos (spec 021-A):** o app é um projeto de estudo, sem fins
+comerciais. Os Termos de Uso, a Política de Privacidade e os Créditos 1.0 ficam no servidor
+(`GET /v1/legal`) e aparecem no cadastro, no aceite e no rodapé "Projeto de estudo · sem fins
+comerciais". São textos de um projeto acadêmico, não um parecer jurídico. Quando uma versão nova é
+publicada (rota de demonstração), toda conta precisa aceitar de novo antes de continuar.
 
 **Inter telas (specs 003 e 004):** toda espera que bloqueia a tela mostra o café fumegante com a
 frase do fluxo ("Entrando…", "Preparando seu cardápio…"); cada erro previsto tem a sua tela
@@ -105,7 +130,8 @@ Cada componente fica em `packages/design_system/lib/src/components/<nome>/` com 
 Componentes disponíveis: **ActionButton**, **AppTextField**, **SelectableChip**, **CategoryTabs**,
 **SegmentedControl**, **BottomNavBar**, **TopBar**, **ProductCard**, **PromoBanner**,
 **FeatureBadge**, **QuantityStepper**, **CartItemTile**, **ActionTile**, **SummaryRow**,
-**StepProgress**, **StatusCard**, **StateView**, **PaymentResult**, **CoffeePass** e **AppMessage**.
+**StepProgress**, **StatusCard**, **StateView**, **PaymentResult**, **CoffeePass**, **AppMessage**
+e, na onda 2, **Avatar**, **PasswordRules**, **ProviderButton**, **CodeInput** e **StudyFooter**.
 O ActionButton tem também as variantes **milk** (leite) e **glass** (vidro) da prévia, e a
 primitiva **CoffeeArt** desenha o café visto de cima no lugar das fotos.
 
@@ -153,10 +179,16 @@ static Widget make() {
 
 ```mermaid
 flowchart LR
-  Launch{{Launch}} -->|sem sessão| Onboarding
-  Launch -->|sessão válida| Home
+  Launch{{Launch}} -->|sem conta lembrada| Onboarding
+  Launch -->|conta lembrada| BoasVindas[Boas-vindas]
   Onboarding --> Login
-  Login -->|sucesso| Home
+  Login --> Cadastro
+  Login --> Recuperar[Recuperar senha]
+  BoasVindas -->|sessão vencida| Senha
+  Login & Cadastro & BoasVindas & Senha --> Etapas{{Depois de entrar}}
+  Etapas -->|termos novos| Termos[Aceite dos termos]
+  Etapas -->|sem endereço| Endereco[Endereço]
+  Etapas --> Home
   Home -->|card| Detalhes
   Home -->|sacola| Pedido
   Detalhes -->|Comprar agora| Pedido
@@ -173,7 +205,8 @@ flowchart LR
 | **Factory** | `*Factory.make()` das cenas e factories dos componentes |
 | **Coordinator** | Navegação fora da View e da ViewModel |
 | **Delegate** | Callbacks das ViewModels de componente |
-| **Strategy / Protocolo** | `ApiClient` (mock ou HTTP real), `SessionStore`, `*Server` |
+| **Strategy / Protocolo** | `ApiClient` (mock ou HTTP real), `SessionStore`, `RememberVault`, `*Server`; no servidor, as integrações simuladas trocáveis (e-mail, Google/Apple, carteiro, CEP) |
+| **Fila de etapas** | `PostLoginRouter`: depois de entrar, aceite dos termos → endereço → Home |
 | **Decorator** | `AuthorizedApiClient` adiciona o token a toda requisição |
 | **Repository** | `AuthRepository`, `CatalogRepository`, `OrderRepository` |
 | **Observer** | `CartStore`, `FavoritesStore`, `ThemeController` |
@@ -190,10 +223,15 @@ em memória (`MockApiClient`) fica só para os testes, e os dois passam pela mes
 testes de contrato.
 
 - **Fonte única:** [`packages/api_contract/openapi.yaml`](packages/api_contract/openapi.yaml)
-  (OpenAPI 3.0.3) · **versão 1.0.0** · histórico em [docs/API_CHANGELOG.md](docs/API_CHANGELOG.md).
+  (OpenAPI 3.0.3) · **versão 1.1.0** (onda 2: contas, termos e endereço) · histórico em
+  [docs/API_CHANGELOG.md](docs/API_CHANGELOG.md).
 - **Endereço base:** `http://localhost:8080/v1` (web e iOS) · `http://10.0.2.2:8080/v1` (emulador Android).
 - **Autenticação:** `Authorization: Bearer <token>` em todas as rotas, menos as marcadas "não";
-  o token vale 24 h.
+  o token vale 24 h (`SESSION_TTL_SECONDS`). A conta lembrada usa um lembrete à parte: na web, o
+  cookie `cs_remember` (`HttpOnly`); no celular, no corpo da resposta, guardado no armazenamento
+  seguro do aparelho.
+- **Termos:** com uma versão nova publicada, as rotas com login respondem
+  `403 terms_acceptance_required` até a conta aceitar (menos `/me`, o aceite e o logout).
 - **Erro:** `{ "error": { "code", "message", "details"? } }` — códigos em [docs/API.md](docs/API.md#erros).
   O que o app mostra para cada código (loading, sem internet, fora do ar, copo vazio…):
   [docs/INTER_TELAS.md](docs/INTER_TELAS.md).
@@ -204,9 +242,22 @@ testes de contrato.
 | Método | Rota | Login | Usada por | Detalhe |
 |---|---|---|---|---|
 | GET | `/health` | não | Aviso de fora do ar (002/004) | [ver](docs/API.md#get-health) |
-| POST | `/auth/login` | não | Login | [ver](docs/API.md#post-authlogin) |
-| POST | `/auth/logout` | sim | Home (sair) | [ver](docs/API.md#post-authlogout) |
+| POST | `/auth/login` | não | Login e tela de senha (`identifier` = e-mail ou usuário) | [ver](docs/API.md#post-authlogin) |
+| POST | `/auth/register` | não | Cadastro | [ver](docs/API.md#post-authregister) |
+| POST | `/auth/external` | não | "Continuar com Google/Apple" (comprovante simulado) | [ver](docs/API.md#post-authexternal) |
+| POST | `/auth/remembered` | não (lembrete) | Launch (conta lembrada) | [ver](docs/API.md#post-authremembered) |
+| POST | `/auth/resume` | não (lembrete) | Boas-vindas ("Entrar") | [ver](docs/API.md#post-authresume) |
+| POST | `/auth/logout` | sim | Sair, Trocar de conta (esquece o aparelho) | [ver](docs/API.md#post-authlogout) |
+| POST | `/auth/password/forgot` | não | Recuperar senha (pedir o código) | [ver](docs/API.md#post-authpasswordforgot) |
+| POST | `/auth/password/reset` | não | Recuperar senha (código e senha nova) | [ver](docs/API.md#post-authpasswordreset) |
 | GET | `/me` | sim | Launch, Home | [ver](docs/API.md#get-me) |
+| PUT, DELETE | `/me/avatar` | sim | Cadastro (foto de perfil) | [ver](docs/API.md#put-meavatar) |
+| GET | `/avatars/{id}` | não | Foto nas boas-vindas e na tela de senha | [ver](docs/API.md#get-avatarsid) |
+| GET | `/legal` | não | Cadastro e aceite (versões vigentes) | [ver](docs/API.md#get-legal) |
+| GET | `/legal/{type}` | não | Documento legal (termos, privacidade, créditos) | [ver](docs/API.md#get-legaltype) |
+| POST | `/me/legal-acceptance` | sim | Aceite dos termos | [ver](docs/API.md#post-melegal-acceptance) |
+| GET | `/cep/{cep}` | sim | Endereço (busca o CEP pelo servidor) | [ver](docs/API.md#get-cepcep) |
+| PUT | `/me/address` | sim | Endereço (salvar) | [ver](docs/API.md#put-meaddress) |
 | GET | `/categories` | sim | Home (abas) | [ver](docs/API.md#get-categories) |
 | GET | `/products?categoryId=&q=` | sim | Home (grade e busca) | [ver](docs/API.md#get-products) |
 | GET | `/products/{id}` | sim | Detalhes | [ver](docs/API.md#get-productsid) |
@@ -216,6 +267,8 @@ testes de contrato.
 | GET | `/orders/{id}` | sim | Acompanhamento (só leitura) | [ver](docs/API.md#get-ordersid) |
 | POST | `/demo/orders/{id}/advance` | sim | Acompanhamento ("Atualizar status") — **Simulado** | [ver](docs/API.md#post-demoordersidadvance) |
 | POST | `/demo/reset` | chave | **Não utilizada pelo app** — só demonstração, **Simulado** | [ver](docs/API.md#post-demoreset) |
+| GET | `/demo/inbox?to=` | não | Recuperar senha (aviso "Caixa de demonstração") — **Simulado** | [ver](docs/API.md#get-demoinbox) |
+| POST | `/demo/legal/{type}/publish` | chave | **Não utilizada pelo app** — publica versão nova dos termos, **Simulado** | [ver](docs/API.md#post-demolegaltypepublish) |
 
 ## 6. Estrutura de pastas
 
@@ -225,12 +278,14 @@ testes de contrato.
 │   ├── main.dart
 │   ├── app/                    # Composition root, navegação global, CoffeeApp
 │   │   └── inter_screens/      # Loading e erros previstos: textos, catálogo, prioridade (spec 004)
-│   └── scenes/                 # launch, onboarding, login, home, product_detail, order, order_tracking
+│   │                           # post_login_router (etapas depois de entrar), session_expired, secure_storage_vault
+│   └── scenes/                 # launch, onboarding, login, welcome, password, register, password_recovery,
+│                               # terms_acceptance, legal_document, address_form, home, product_detail, order, order_tracking
 ├── packages/
 │   ├── design_system/
 │   │   ├── lib/src/foundations/  # Cores, tipografia, espaçamento, tema
 │   │   ├── lib/src/primitives/   # ProductImage, RatingLabel, SectionTitle
-│   │   ├── lib/src/components/   # 20 componentes (Component/ViewModel/Factory), com StateView, PaymentResult e CoffeePass
+│   │   ├── lib/src/components/   # 25 componentes (Component/ViewModel/Factory), com StateView, PaymentResult e CoffeePass
 │   │   ├── lib/src/animations/   # Animações de estado por id, com linha do tempo e registro (spec 003)
 │   │   └── example/              # Sample App do Design System
 │   ├── api_contract/           # Contrato único (openapi.yaml), validador e bateria única de testes (Dart puro)
@@ -238,12 +293,12 @@ testes de contrato.
 │       ├── lib/src/api/          # ApiClient, HttpApiClient (app), MockApiClient (só testes), MockDatabase
 │       ├── lib/src/models/       # User, Product, Order...
 │       ├── lib/src/repositories/
-│       ├── lib/src/session/      # SessionStore ("chave salva")
+│       ├── lib/src/session/      # SessionStore ("chave salva") e RememberVault (conta lembrada)
 │       └── test/contract/        # A bateria do contrato contra o simulador e, por HTTP, contra o servidor
 ├── server/                     # Servidor de demonstração (Dart + shelf + Postgres), separado do app
 │   ├── bin/                    # server.dart (sobe), migrate.dart, reset.dart
-│   ├── lib/src/                # config, db, http (middlewares), auth, catalog, orders, health, demo, seed
-│   ├── migrations/             # 001_base.sql
+│   ├── lib/src/                # config, db, http (middlewares), auth, avatars, legal, address, catalog, orders, health, demo, seed
+│   ├── migrations/             # 001_base.sql e as da onda 2 (contas, termos, endereço)
 │   ├── tool/                   # pg_local.ps1 / pg_local.sh (Postgres portátil, sem administrador)
 │   └── test/                   # unit, integration e a bateria do contrato contra o handler
 ├── test/                       # Testes das ViewModels com fakes
@@ -288,7 +343,7 @@ flutter run
 ## 8. Servidor de demonstração
 
 O servidor (`server/`, spec 002) é um programa **separado do app**: Dart + `shelf` + **Postgres**,
-atendendo o contrato 1.0.0 (seção 5). Os dados de demonstração ficam em Palmas-TO, com preços em
+atendendo o contrato 1.1.0 (seção 5). Os dados de demonstração ficam em Palmas-TO, com preços em
 R$ e a loja na Praça dos Girassóis. Nada pede administrador.
 
 **Pré-requisitos:** Flutter/Dart (o mesmo do app) e o **PostgreSQL 16+**. Sugestão sem
@@ -308,7 +363,7 @@ powershell -ExecutionPolicy Bypass -File tool/pg_local.ps1 start    # start | st
 dart run bin/server.dart        # migra, aplica o seed se o banco estiver vazio e sobe em :8080
 ```
 
-Ao subir, o terminal mostra `Coffee Shop API 1.0.0 em http://0.0.0.0:8080/v1`. Sem banco, o
+Ao subir, o terminal mostra `Coffee Shop API 1.1.0 em http://0.0.0.0:8080/v1`. Sem banco, o
 servidor sai com código 1 e a mensagem "Banco de dados indisponível em HOST:PORTA".
 
 | Ação | Comando |
@@ -318,9 +373,29 @@ servidor sai com código 1 e a mensagem "Banco de dados indisponível em HOST:PO
 | Restaurar pela API (só com `DEMO_MODE=true`) | `POST /v1/demo/reset` com o cabeçalho `X-Demo-Key: <DEMO_RESET_KEY>` |
 | Ver o loading (004) com atraso artificial | `SERVER_DEBUG_DELAY_MS=1500` no `.env` (só com `DEMO_MODE=true`) |
 
-**Conta de demonstração:** `ana@coffee.dev` / `123456` (5 senhas erradas bloqueiam o e-mail por
-15 minutos). As variáveis estão em [server/.env.example](server/.env.example); o `.env` fica fora do
-git.
+**Contas de demonstração:** Ana, Bia Google, Caio Apple e Davi Sem Endereço (tabela na seção 2).
+5 senhas erradas bloqueiam a conta por 15 minutos, somando as tentativas pelo e-mail e pelo
+usuário; o mesmo IP tem limites próprios (login 20 em 15 min, recuperação 10 em 15 min, cadastro
+10 por hora). As variáveis estão em [server/.env.example](server/.env.example); o `.env` fica fora
+do git. Variáveis da onda 2:
+
+| Variável | Padrão | Para quê |
+|---|---|---|
+| `SESSION_TTL_SECONDS` | `86400` | Validade da sessão (vale mais que `SESSION_TTL_HOURS`). Use `120` para ver a tela de senha da conta lembrada |
+| `REMEMBER_TTL_DAYS` | `30` | Validade da conta lembrada no aparelho |
+| `COOKIE_SECURE` | `false` | `true` só com o servidor em `https` |
+| `MAILER` | `demo` | `demo`: código na caixa de demonstração e no terminal; `smtp`: esqueleto, não grava na caixa |
+| `EXTERNAL_AUTH` | `simulated` | Google/Apple simulados; `real` fica para a implementação real |
+| `CEP_PROVIDER` | `viacep` | `viacep`: consulta real e gratuita, com cache de 30 dias; `simulated`: sem internet |
+
+**CEP (ViaCEP e plano B):** o app nunca chama o serviço de CEP; o servidor consulta o ViaCEP e
+guarda o resultado por 30 dias. Se o ViaCEP não responder em 5 s, o servidor aceita o CEP pela
+faixa de Palmas (77000-000 a 77299-999) e a pessoa digita a rua e o setor. Detalhes e como trocar
+de serviço: [docs/SIMULACOES.md](docs/SIMULACOES.md).
+
+**Ver a onda 2 na tela:** recuperação de senha pela caixa de demonstração; versão nova dos termos
+com `POST /v1/demo/legal/terms/publish` (cabeçalho `X-Demo-Key: <DEMO_RESET_KEY>`); conta lembrada
+fechando e abrindo a aba.
 
 **Docker (só sugestão, não é necessário):** `server/docker-compose.yml` sobe um Postgres 16 com
 as mesmas variáveis, no lugar do portátil.
@@ -371,6 +446,10 @@ A versão anterior deste repositório era só um catálogo de componentes (`lib/
 - o app passou a ser construído em cenas MVVM com Server, Coordinator e API mockada.
 - 2026-12-02: a **prévia 04** passou a ser o padrão visual (constitution 2.0.0): tokens de
   feedback e de cena, as 14 animações redesenhadas, palco escuro nas inter telas e `CoffeeArt`.
+- 2026-12-03: **onda 2** (specs 005, 021-A e 014-A), contrato 1.1.0: login por e-mail ou
+  usuário, cadastro com foto, Google/Apple simulados, conta lembrada com boas-vindas, recuperação
+  de senha com código, Termos/Política/Créditos com aceite e o endereço obrigatório em Palmas
+  (ViaCEP com plano B).
 
 ## Créditos
 

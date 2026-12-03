@@ -113,6 +113,9 @@ class FakeRecoveryServer implements PasswordRecoveryServer {
   @override
   Future<DemoMessage?> latestDemoMessage(String identifier) async =>
       DemoMessage(subject: 'Código', body: 'Seu código: 123456', createdAt: DateTime(2026));
+
+  @override
+  Future<bool> demoInboxAvailable(String identifier) async => true;
 }
 
 class FakeRecoveryCoordinator implements PasswordRecoveryCoordinator {
@@ -152,16 +155,26 @@ class FakeAddressServer implements AddressFormServer {
     saved = address;
     return _user();
   }
+
+  bool loggedOut = false;
+
+  @override
+  Future<void> logout() async => loggedOut = true;
 }
 
 class FakeAddressCoordinator implements AddressFormCoordinator {
   User? savedUser;
+  bool closed = false;
+  bool didLogOut = false;
 
   @override
   void saved(User user) => savedUser = user;
 
   @override
-  void close() {}
+  void close() => closed = true;
+
+  @override
+  void loggedOut() => didLogOut = true;
 }
 
 // -------------------------------------------------------------- boas-vindas
@@ -169,6 +182,7 @@ class FakeAddressCoordinator implements AddressFormCoordinator {
 class FakeWelcomeServer implements WelcomeServer {
   ApiException? error;
   bool forgot = false;
+  AuthProvider? externalWith;
 
   @override
   Future<User> resume() async {
@@ -178,9 +192,17 @@ class FakeWelcomeServer implements WelcomeServer {
 
   @override
   Future<void> forget() async => forgot = true;
+
+  @override
+  Future<User> external(AuthProvider provider) async {
+    externalWith = provider;
+    return testUser;
+  }
 }
 
 class FakeWelcomeCoordinator implements WelcomeCoordinator {
+  FakeWelcomeCoordinator({this.authorizes = true});
+  final bool authorizes;
   final events = <String>[];
 
   @override
@@ -190,7 +212,16 @@ class FakeWelcomeCoordinator implements WelcomeCoordinator {
   void askPassword(RememberedAccount account, {bool expired = false}) => events.add(expired ? 'password:expired' : 'password');
 
   @override
+  Future<bool> authorize(AuthProvider provider) async {
+    events.add('sheet:${provider.apiValue}');
+    return authorizes;
+  }
+
+  @override
   void goToLogin() => events.add('login');
+
+  @override
+  void openDocument(LegalType type) => events.add('doc:${type.apiValue}');
 }
 
 // ------------------------------------------------------------------- aceite
@@ -210,21 +241,25 @@ class FakeTermsServer implements TermsAcceptanceServer {
     return _user();
   }
 
+  bool loggedOut = false;
+
   @override
-  Future<void> logout() async {}
+  Future<void> logout() async => loggedOut = true;
 }
 
 class FakeTermsCoordinator implements TermsAcceptanceCoordinator {
   User? acceptedUser;
+  bool didLogOut = false;
+  final opened = <LegalType>[];
 
   @override
   void accepted(User user) => acceptedUser = user;
 
   @override
-  void openDocument(LegalType type) {}
+  void openDocument(LegalType type) => opened.add(type);
 
   @override
-  void loggedOut() {}
+  void loggedOut() => didLogOut = true;
 }
 
 void main() {

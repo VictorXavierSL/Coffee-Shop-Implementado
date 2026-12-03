@@ -145,7 +145,7 @@ ActionButtonComponent(viewModel: vm.buyButton)
 | Componente | Factory → variantes | Origem (Figma / prévia 04) |
 |---|---|---|
 | **ActionButton** | `primary`, `secondary`, `outline`, `addItem`, `filter`, `back`, `favorite`, `ghostIcon`, `heroIcon`, `milk` (leite; `onSmoke` sobre a fumaça), `glass` (vidro sobre o palco) · estados: habilitado, desabilitado, carregando | Get Started, Buy Now, Order, "+", Filter, Back, Favourite, Edit Address |
-| **AppTextField** | `email`, `password` (mostrar/ocultar), `text`, `search` · estado de erro | Search coffee (+ Login, criado com o DS) |
+| **AppTextField** | `email`, `password` (mostrar/ocultar), `text`, `identifier` ("E-mail ou usuário", 005), `number` (só dígitos e hífen, CEP da 014-A), `search` · estado de erro | Search coffee (+ Login, criado com o DS) |
 | **SelectableChip** | `category`, `size` · selecionado / normal / desabilitado | All Coffee · Machiato…, S/M/L |
 | **CategoryTabs** | `make` (composto de SelectableChip) | Category |
 | **SegmentedControl** | `deliveryType`, `options` | Deliver / Pick Up |
@@ -164,6 +164,11 @@ ActionButtonComponent(viewModel: vm.buyButton)
 | **PaymentResult** | `approved`, `declined`, `refunded` (tela inteira; não avança sozinho; saída contínua) | (resultado do pagamento, spec 003) |
 | **CoffeePass** | `recovery` → `CoffeePassTransition.play` (café passando por cima de tudo) | (spec 003) |
 | **AppMessage** | `info`, `success`, `error` → `AppMessageComponent.show` | (SnackBar) |
+| **Avatar** | `make(name, image, size)` · tamanhos `small` (40), `medium` (64), `large` (96); sem foto, as iniciais (`initialsOf`) | Boas-vindas, tela de senha e cadastro (005, grupo 1 da prévia 04) |
+| **PasswordRules** | `forPassword(senha)`: 8 a 72 caracteres, uma letra, um número; cada regra marcada quando cumprida | Cadastro e nova senha (005) |
+| **ProviderButton** | `google`, `apple` · estado carregando | "Continuar com Google/Apple" (005, simulado) |
+| **CodeInput** | `sixDigits` (6 dígitos, só números) · estado de erro | Código da recuperação de senha (005) |
+| **StudyFooter** | `make(onTerms, onPrivacy, onCredits)`: "Projeto de estudo · sem fins comerciais" e os links Termos, Privacidade e Créditos | Rodapé do login, do cadastro e do aceite (021-A) |
 
 Primitiva **CoffeeArt** (`CoffeeArt(variant, rings)` e `CoffeeArt.forKey(key)`): o café visto de
 cima, com anéis, da prévia 04. É o placeholder do `ProductImage` e a xícara do `PromoBanner`.

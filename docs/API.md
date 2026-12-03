@@ -1,4 +1,4 @@
-# API — Coffee Shop (contrato 1.0.0)
+# API — Coffee Shop (contrato 1.1.0)
 
 Referência legível do contrato. A **fonte única** é o arquivo OpenAPI 3.0.3
 [`packages/api_contract/openapi.yaml`](../packages/api_contract/openapi.yaml): este documento e
@@ -10,18 +10,23 @@ Quem atende o contrato:
   app usa.
 - **Simulador em memória** (`packages/core/lib/src/api/mock_api_client.dart`): só para os testes.
 
-Os dois passam pela **mesma bateria de testes** (`packages/core/test/contract/`), que confere
-cada resposta contra o `openapi.yaml`.
+Os dois passam pela **mesma bateria de testes**
+(`packages/api_contract/lib/src/contract_suite.dart`), que confere cada resposta contra o
+`openapi.yaml`.
 
 ## Convenções
 
 | Tema | Regra |
 |---|---|
 | Endereço base | `http://localhost:8080/v1` (web e simulador iOS) · `http://10.0.2.2:8080/v1` (emulador Android) |
-| Formato | JSON (`Content-Type: application/json`); corpo até **64 KB** (`413` acima disso) |
-| Versão | `1.0.0`, no cabeçalho `X-Contract-Version` de toda resposta e em `GET /health` |
-| Autenticação | `Authorization: Bearer <token>` em todas as rotas, menos `POST /auth/login`, `GET /health` e `POST /demo/reset` |
-| Token | Opaco e aleatório; vale **24 h** (`expiresAt`). Depois disso, ou depois do logout → `401 unauthorized` |
+| Formato | JSON (`Content-Type: application/json`); corpo até **64 KB** (`413` acima disso). Exceção: a foto (`PUT /me/avatar`) vai em binário, até **5 MB** |
+| Versão | `1.1.0`, no cabeçalho `X-Contract-Version` de toda resposta e em `GET /health` |
+| Autenticação | `Authorization: Bearer <token>` em todas as rotas, menos as marcadas "não" no sumário abaixo |
+| Token | Opaco e aleatório; vale **24 h** (`expiresAt`, configurável por `SESSION_TTL_SECONDS`). Depois disso, ou depois do logout → `401 unauthorized` |
+| Conta lembrada | Lembrete do aparelho de **30 dias** (`REMEMBER_TTL_DAYS`), girado a cada uso. Na web vai no cookie `cs_remember` (`HttpOnly; SameSite=Strict; Path=/v1/auth`); no Android/iOS, no corpo (`"remember": "body"` → `rememberToken`) |
+| Termos | Toda rota com login, menos `GET /me`, `POST /me/legal-acceptance` e `POST /auth/logout`, responde `403 terms_acceptance_required` se a conta não aceitou as versões vigentes dos Termos e da Política |
+| Limites | Por conta: 5 senhas erradas → 15 min. Por IP: login 20 falhas/15 min, recuperação 10/15 min, cadastro 10/h. Por conta logada: CEP 30 consultas/min. Todos → `429` com `details.retryAfterSeconds`. O IP vem da conexão (`X-Forwarded-For` é ignorado) |
+| Validação | Erro de campo → `400 validation_error` com `details.fields` (ex.: `{ "field": "password", "rule": "letter" }`) |
 | Moeda | **Real (R$)**: `number` com até 2 casas (ex.: `14.90`). Os valores são calculados só pelo servidor |
 | Datas | ISO 8601 em **UTC com `Z`** (ex.: `2026-12-02T14:30:00Z`); o app exibe no horário de Palmas-TO (UTC−3) |
 | Tamanhos | `S`, `M`, `L` na API, exibidos como **P, M, G** |
@@ -34,9 +39,22 @@ cada resposta contra o `openapi.yaml`.
 | Método | Rota | Login | Usada por |
 |---|---|---|---|
 | GET | [`/health`](#get-health) | não | Aviso de fora do ar (002/004) |
-| POST | [`/auth/login`](#post-authlogin) | não | Login |
-| POST | [`/auth/logout`](#post-authlogout) | sim | Home (sair) |
+| POST | [`/auth/login`](#post-authlogin) | não | Login, tela de senha |
+| POST | [`/auth/register`](#post-authregister) | não | Criar conta (005 US2) |
+| POST | [`/auth/external`](#post-authexternal) | não | Google/Apple — **Simulado** (005 US3) |
+| POST | [`/auth/remembered`](#post-authremembered) | não | Launch → boas-vindas (005 US5) |
+| POST | [`/auth/resume`](#post-authresume) | não | Boas-vindas ("Entrar" com 1 toque) |
+| POST | [`/auth/logout`](#post-authlogout) | sim | Home (sair), "Trocar de conta" |
+| POST | [`/auth/password/forgot`](#post-authpasswordforgot) | não | Esqueci minha senha (005 US6) |
+| POST | [`/auth/password/reset`](#post-authpasswordreset) | não | Esqueci minha senha |
 | GET | [`/me`](#get-me) | sim | Launch, Home |
+| PUT · DELETE | [`/me/avatar`](#put-meavatar) | sim | Criar conta (foto) |
+| GET | [`/avatars/{id}`](#get-avatarsid) | não | Foto em qualquer tela |
+| GET | [`/legal`](#get-legal) | não | Aceite dos termos (021-A) |
+| GET | [`/legal/{type}`](#get-legaltype) | não | Termos, Privacidade, Créditos |
+| POST | [`/me/legal-acceptance`](#post-melegal-acceptance) | sim | Aceite dos termos |
+| GET | [`/cep/{cep}`](#get-cepcep) | sim | Cadastro de endereço (014-A) |
+| PUT | [`/me/address`](#put-meaddress) | sim | Cadastro de endereço |
 | GET | [`/categories`](#get-categories) | sim | Home |
 | GET | [`/products`](#get-products) | sim | Home (grade e busca) |
 | GET | [`/products/{id}`](#get-productsid) | sim | Detalhes |
@@ -46,6 +64,8 @@ cada resposta contra o `openapi.yaml`.
 | GET | [`/orders/{id}`](#get-ordersid) | sim | Acompanhamento |
 | POST | [`/demo/orders/{id}/advance`](#post-demoordersidadvance) | sim | Acompanhamento ("Atualizar status") — **Simulado** |
 | POST | [`/demo/reset`](#post-demoreset) | chave | Só demonstração — **Simulado** |
+| GET | [`/demo/inbox`](#get-demoinbox) | não | Recuperação (aviso "Caixa de demonstração") — **Simulado** |
+| POST | [`/demo/legal/{type}/publish`](#post-demolegaltypepublish) | chave | Publicar versão nova dos termos — **Simulado** |
 
 ## Erros
 
@@ -65,22 +85,34 @@ Todo erro segue o mesmo envelope. `details` é opcional:
 |---|---|---|---|
 | 400 | `validation_error` | Campo ausente, tipo errado ou fora do formato; `details.fields` diz qual e a regra | Mensagem no campo |
 | 400 | `empty_cart` | Cotação ou pedido sem itens | Estado vazio do carrinho |
-| 401 | `invalid_credentials` | Login com e-mail ou senha errados (mensagem genérica) | Mensagem no formulário |
-| 401 | `unauthorized` | Token ausente, inválido, vencido ou depois do logout | Sessão expirada → login (o carrinho fica) |
-| 403 | `demo_disabled` | Rotas `demo/*` com o modo de demonstração desligado, ou `POST /demo/reset` sem a chave certa | Mensagem curta |
+| 400 | `invalid_code` | Código de recuperação errado, vencido, já usado ou com as 5 tentativas esgotadas (sempre a mesma resposta) | Mensagem no campo do código |
+| 401 | `invalid_credentials` | Login com usuário/e-mail ou senha errados: "Usuário ou senha incorretos." (mensagem genérica) | Mensagem no formulário |
+| 401 | `unauthorized` | Token ausente, inválido, vencido ou depois do logout | Sessão expirada → tela de senha por cima (conta lembrada) ou login (o carrinho fica) |
+| 401 | `session_expired` | `POST /auth/resume` com a sessão vencida; o lembrete continua valendo | Tela de senha |
+| 401 | `invalid_grant` | Comprovante do Google/Apple não aceito | Mensagem no login |
+| 403 | `demo_disabled` | Rotas `demo/*` com o modo de demonstração desligado, ou rota com chave (`X-Demo-Key`) sem a chave certa | Mensagem curta |
+| 403 | `terms_acceptance_required` | A conta não aceitou as versões vigentes dos Termos e da Política (`details`: versões vigentes) | Tela de aceite por cima |
+| 404 | `remembered_not_found` | Nenhuma conta lembrada válida neste aparelho (vencida, revogada ou reutilizada); apaga o cookie | Onboarding / login completo |
+| 404 | `cep_not_found` | "CEP não encontrado. Confira os números." | Mensagem no campo CEP |
 | 404 | `product_not_found` | Produto inexistente | Copo vazio, "Voltar ao cardápio" |
 | 404 | `order_not_found` | Pedido inexistente **ou de outro cliente** (não confirma que existe) | Copo vazio, "Ir para o início" |
 | 404 | `not_found` | Rota inexistente | Copo vazio, "Ir para o início" |
 | 405 | `method_not_allowed` | Rota existe, mas não com esse método | Algo deu errado (café derramado) |
-| 413 | `payload_too_large` | Corpo acima de 64 KB | Algo deu errado (café derramado) |
-| 415 | `unsupported_media_type` | `POST` com corpo que não é `application/json` | Algo deu errado (café derramado) |
+| 409 | `email_taken` | Cadastro com e-mail que já tem conta | Mensagem no campo e-mail |
+| 409 | `username_taken` | Cadastro com nome de usuário em uso | Mensagem no campo usuário |
+| 409 | `terms_outdated` | Aceite (no cadastro ou depois) de uma versão que não é mais a vigente (`details`: versões vigentes) | Mostra a versão nova para aceitar de novo |
+| 413 | `payload_too_large` | Corpo acima de 64 KB, ou foto acima de 5 MB ("A foto passa de 5 MB. Escolha outra.") | Algo deu errado (café derramado); na foto, mensagem no cadastro |
+| 415 | `unsupported_media_type` | `POST` com corpo que não é `application/json`, ou foto que não é JPG/PNG pelos bytes | Algo deu errado (café derramado); na foto, mensagem no cadastro |
 | 422 | `invalid_item` | `productId` inexistente | Mensagem no carrinho |
 | 422 | `invalid_size` | Tamanho não oferecido pelo produto | Mensagem no carrinho |
 | 422 | `product_unavailable` | Produto indisponível no momento | Copo vazio, "Voltar ao cardápio" |
 | 422 | `address_required` | Entrega sem endereço | Mensagem no endereço |
 | 422 | `invalid_payment_method` | Forma de pagamento fora de `pix`, `credit`, `debit` | Mensagem no pagamento |
 | 422 | `idempotency_key_reused` | A mesma `Idempotency-Key` com outro conteúdo de pedido | Algo deu errado, "Voltar ao carrinho" |
-| 429 | `account_locked` | 5 senhas erradas seguidas para o mesmo e-mail → bloqueio de 15 min; `details.retryAfterSeconds` | Mensagem no formulário, com os minutos |
+| 422 | `invalid_cep` | "Informe um CEP com 8 dígitos." | Mensagem no campo CEP |
+| 422 | `outside_service_area` | CEP fora do município de Palmas: "Entregamos apenas em Palmas - TO." | Mensagem no campo CEP |
+| 429 | `account_locked` | 5 senhas erradas seguidas para a mesma conta (e-mail e usuário somam) → bloqueio de 15 min; `details.retryAfterSeconds` | Mensagem no formulário, com os minutos |
+| 429 | `too_many_attempts` | Limite por IP (login, recuperação, cadastro) ou de consultas de CEP; `details.retryAfterSeconds` | Mesma mensagem do `account_locked`, com os minutos |
 | 500 | `internal_error` | Erro inesperado (sem detalhes internos) | Algo deu errado (café derramado) |
 | 503 | `service_unavailable` | Banco de dados fora do ar | Fora do ar (letreiro) |
 | 0 | `network_error` | Gerado no app: sem conexão com o servidor | Fora do ar (letreiro) |
@@ -104,8 +136,8 @@ Pública. Usada para detectar o servidor fora do ar e a volta dele.
 {
   "status": "ok",
   "database": "ok",
-  "contractVersion": "1.0.0",
-  "serverVersion": "1.0.0",
+  "contractVersion": "1.1.0",
+  "serverVersion": "1.1.0",
   "time": "2026-12-02T14:30:00Z"
 }
 ```
@@ -116,23 +148,26 @@ Pública. Usada para detectar o servidor fora do ar e a volta dele.
 
 ### `POST /auth/login`
 
-Pública. Login por e-mail e senha (o login por nome de usuário entra na 005).
+Pública. Login por **e-mail ou nome de usuário** (005 US1). Com `@` o servidor procura pelo
+e-mail; sem `@`, pelo usuário (sem diferenciar maiúsculas).
 
 ```json
-{ "email": "ana@coffee.dev", "password": "123456" }
+{ "identifier": "ana", "password": "123456", "remember": "body" }
 ```
 
 | Campo | Regra |
 |---|---|
-| `email` | 3–254 caracteres, formato de e-mail; comparado em minúsculas |
-| `password` | 6–128 caracteres |
+| `identifier` | 1–254 caracteres; e-mail ou usuário. `email` (da 1.0.0) continua aceito como apelido até a 2.0.0 |
+| `password` | 6–128 caracteres (a regra de senha **nova**, 8–72 com letra e número, vale no cadastro e na troca) |
+| `remember` (opcional) | `cookie` (padrão, web) ou `body` (Android/iOS: o lembrete volta em `rememberToken`) |
 
-**`200 OK`**
+**`200 OK`** — `AuthResult`: a `Session` da 1.0.0 mais o lembrete do aparelho.
 
 ```json
 {
   "token": "Zx8k…(43 caracteres)",
   "expiresAt": "2026-12-03T14:30:00Z",
+  "rememberToken": "só com remember=body",
   "user": {
     "id": "u_1",
     "name": "Ana Souza",
@@ -144,14 +179,25 @@ Pública. Login por e-mail e senha (o login por nome de usuário entra na 005).
     "address": {
       "title": "Casa",
       "line": "Quadra 104 Norte, Alameda 5, Lote 10, Plano Diretor Norte, Palmas-TO"
-    }
+    },
+    "provider": "password",
+    "emailConfirmed": true,
+    "termsAccepted": true,
+    "hasAddress": true,
+    "deliveryAddress": { "cep": "77006…", "street": "…", "district": "Plano Diretor Norte", "block": "…", "lot": "…", "complement": null, "reference": null, "city": "Palmas", "state": "TO", "pointStatus": "pending", "formatted": "…" }
   }
 }
 ```
 
-**Limite de tentativas:** as falhas são contadas pelo **e-mail digitado**, exista a conta ou não
-(para o bloqueio não revelar quais e-mails têm conta). Na 5ª senha errada seguida →
-`429 account_locked` por 15 minutos, inclusive para a senha certa:
+Na web a resposta traz `Set-Cookie: cs_remember=…; HttpOnly; SameSite=Strict; Path=/v1/auth`.
+Conta inexistente, senha errada e conta só de Google/Apple recebem a **mesma** resposta
+`401 invalid_credentials` "Usuário ou senha incorretos." (o servidor roda o bcrypt mesmo sem
+conta, para o tempo ser igual).
+
+**Limite de tentativas:** as falhas são contadas **pela conta** (e-mail e usuário da mesma conta
+somam) ou, se a conta não existe, pelo que foi digitado. Na 5ª senha errada seguida →
+`429 account_locked` por 15 minutos, inclusive para a senha certa. À parte, 20 falhas do mesmo IP
+em 15 min, em contas quaisquer → `429 too_many_attempts`:
 
 ```json
 {
@@ -163,15 +209,231 @@ Pública. Login por e-mail e senha (o login por nome de usuário entra na 005).
 }
 ```
 
-Erros: `400 validation_error`, `401 invalid_credentials`, `429 account_locked`, `413`, `415`.
+Erros: `400 validation_error`, `401 invalid_credentials`, `429 account_locked`,
+`429 too_many_attempts`, `413`, `415`.
+
+### `POST /auth/register`
+
+Pública. Cria a conta, já logada (005 US2), com o aceite dos termos (021-A).
+
+```json
+{
+  "name": "Rafa Lima",
+  "username": "rafa",
+  "email": "rafa@exemplo.com",
+  "password": "cafe2026",
+  "acceptedTerms": { "termsVersion": "1.0", "privacyVersion": "1.0" },
+  "remember": "body"
+}
+```
+
+| Campo | Regra |
+|---|---|
+| `name` | 1–80 caracteres |
+| `username` | `^[a-z][a-z0-9._]{2,19}$` (3–20, começa com letra) |
+| `email` | formato de e-mail, sem quebra de linha |
+| `password` | 8–72 caracteres, ao menos uma letra e um número. Falhas listadas em `details.fields`: `{field: "password", rule: "min_length" \| "letter" \| "digit"}` |
+| `acceptedTerms` | obrigatório; as versões vigentes de `GET /legal` |
+
+**`201 Created`** — `AuthResult` com `"emailConfirmation": "auto_approved"` (**Simulado**: o
+e-mail é dado como confirmado na hora; ver [SIMULACOES.md](SIMULACOES.md)).
+
+Erros: `400 validation_error`, `409 email_taken`, `409 username_taken`, `409 terms_outdated`,
+`429 too_many_attempts` (10 cadastros por hora por IP).
+
+### `POST /auth/external`
+
+**Simulado.** Pública. Entrar com Google ou Apple (005 US3). `grant` é o comprovante do
+provedor; no modo simulado (`EXTERNAL_AUTH=simulated`) só valem `demo-google` (conta Bia Google) e
+`demo-apple` (conta Caio Apple).
+
+```json
+{ "provider": "google", "grant": "demo-google", "remember": "body" }
+```
+
+**`200 OK`** — `AuthResult`. Uma identidade nova cria a conta sem senha e **sem aceite**
+(`termsAccepted: false`): o app mostra a tela de aceite no primeiro acesso.
+
+Erros: `400 validation_error`, `401 invalid_grant`, `429 too_many_attempts`.
+
+### `POST /auth/remembered`
+
+Pública. A conta lembrada neste aparelho, para a tela de boas-vindas (005 US5). Na web o lembrete
+vem no cookie; no Android/iOS, no corpo:
+
+```json
+{ "rememberToken": "…" }
+```
+
+**`200 OK`**
+
+```json
+{ "name": "Ana Souza", "avatarUrl": null, "initials": "AS", "loginHint": "ana", "provider": "password", "sessionActive": true }
+```
+
+`sessionActive: false` → o app vai direto à tela de senha (ou repete a folha do Google/Apple).
+
+Erros: `400 validation_error`, `404 remembered_not_found` (apaga o cookie).
+
+### `POST /auth/resume`
+
+Pública. "Entrar" com 1 toque na boas-vindas: com a sessão ainda válida, devolve um **token novo**
+(o antigo é revogado) e **gira o lembrete**. Mesmo corpo do `/auth/remembered`.
+
+**`200 OK`** — `AuthResult`.
+
+- Sessão vencida → `401 session_expired` "Sua sessão terminou. Digite a senha para entrar." (o
+  lembrete continua; o app mostra a tela de senha).
+- Lembrete vencido, revogado ou **já usado** (reuso detectado) → `404 remembered_not_found`, e o
+  aparelho é esquecido.
 
 ### `POST /auth/logout`
 
-Encerra a sessão; o token deixa de valer. **`204 No Content`**. Erro: `401 unauthorized`.
+Encerra a sessão **e esquece o aparelho** (o lembrete é revogado e o cookie apagado): é o "Sair" e
+o "Trocar de conta". **`204 No Content`**. Erro: `401 unauthorized`.
+
+### `POST /auth/password/forgot`
+
+Pública. Pede o código de recuperação (005 US6).
+
+```json
+{ "identifier": "ana@coffee.dev" }
+```
+
+**`202 Accepted`** — sempre a mesma resposta, exista a conta ou não, e também para um pedido
+feito antes de 60 s do anterior:
+
+```json
+{ "message": "Se existir uma conta, enviamos um código." }
+```
+
+O código tem 6 dígitos, vale 15 min, é de uso único e aceita 5 tentativas. No modo de
+demonstração ele vai para a [caixa de demonstração](#get-demoinbox) e para o terminal do servidor;
+nenhuma outra rota o devolve. Conta só de Google/Apple recebe no "e-mail" a orientação de entrar
+pelo provedor.
+
+Erros: `400 validation_error`, `429 too_many_attempts` (10 por IP em 15 min).
+
+### `POST /auth/password/reset`
+
+Pública. Troca a senha com o código e **encerra todas as sessões e lembretes** da conta.
+
+```json
+{ "identifier": "ana@coffee.dev", "code": "123456", "newPassword": "cafe2026" }
+```
+
+**`204 No Content`**. Código errado, vencido, já usado ou esgotado → o mesmo
+`400 invalid_code` "Código inválido ou vencido. Peça um novo.". Senha nova fora da regra →
+`400 validation_error`. `429 too_many_attempts` como no `forgot`.
 
 ### `GET /me`
 
-Usuário logado (mesmo formato de `user` acima). Erro: `401 unauthorized`.
+Usuário logado (mesmo formato de `user` acima). Fica fora da barreira dos termos: responde mesmo
+com `termsAccepted: false`. Erro: `401 unauthorized`.
+
+### `PUT /me/avatar`
+
+Envia a foto de perfil em **binário** (`Content-Type: image/jpeg` ou `image/png`), até **5 MB**. O
+tipo é conferido pelos **bytes** do arquivo, não só pelo cabeçalho. **`200 OK`** — `User` com o
+`avatarUrl` novo (`/v1/avatars/{id}`).
+
+Erros: `401`, `403 terms_acceptance_required`, `413 payload_too_large` ("A foto passa de 5 MB.
+Escolha outra."), `415 unsupported_media_type` ("Envie uma foto JPG ou PNG.").
+
+`DELETE /me/avatar` remove a foto (o app volta às iniciais): **`200 OK`** com o `User`.
+
+### `GET /avatars/{id}`
+
+Pública (o id é aleatório, 16–64 caracteres). Devolve a imagem com o `Content-Type` certo e
+`X-Content-Type-Options: nosniff`. Erro: `404 not_found`.
+
+## Termos, privacidade e créditos (021-A)
+
+### `GET /legal`
+
+Pública. Versões vigentes:
+
+```json
+{
+  "terms": { "version": "1.0", "effectiveAt": "2026-12-02T00:00:00Z" },
+  "privacy": { "version": "1.0", "effectiveAt": "2026-12-02T00:00:00Z" },
+  "credits": { "version": "1.0", "effectiveAt": "2026-12-02T00:00:00Z" }
+}
+```
+
+### `GET /legal/{type}`
+
+Pública. `type`: `terms`, `privacy` ou `credits` (outro → `404 not_found`).
+
+```json
+{ "type": "terms", "version": "1.0", "title": "Termos de Uso", "body": "## …\n- …", "effectiveAt": "2026-12-02T00:00:00Z", "changesSummary": null }
+```
+
+O `body` é **texto puro** (`## ` subtítulo, `- ` item): volta exatamente como foi gravado e o app
+nunca o interpreta como HTML.
+
+### `POST /me/legal-acceptance`
+
+Aceita as versões vigentes (primeiro acesso pelo Google/Apple ou versão nova).
+
+```json
+{ "termsVersion": "1.0", "privacyVersion": "1.0" }
+```
+
+**`200 OK`** — `User` com `termsAccepted: true`. Erros: `400 validation_error`, `401`,
+`409 terms_outdated` (`details`: versões vigentes).
+
+### Barreira dos termos
+
+Depois que uma versão nova dos Termos ou da Política é publicada, toda rota com login, menos
+`GET /me`, `POST /me/legal-acceptance` e `POST /auth/logout`, responde
+`403 terms_acceptance_required` "Atualizamos nossos termos. Aceite para continuar." até a conta
+aceitar. O app abre a tela de aceite por cima.
+
+## Endereço (014-A)
+
+### `GET /cep/{cep}`
+
+Consulta o CEP **pelo servidor** (o app nunca chama o serviço de CEP). `cep` com ou sem hífen.
+
+**`200 OK`**
+
+```json
+{ "cep": "77001…", "street": "…", "district": "…", "city": "Palmas", "state": "TO", "source": "viacep" }
+```
+
+`source`: `viacep` (consulta real), `cache` (consulta repetida, sem chamar o serviço) ou
+`fallback` (**plano B**: o serviço não respondeu em 5 s; o CEP é aceito pela faixa de Palmas e
+`street`/`district` vêm `null` para o cliente digitar). O serviço fora do ar **nunca** vira `503`.
+
+Erros: `401`, `403 terms_acceptance_required`, `422 invalid_cep`, `404 cep_not_found`,
+`422 outside_service_area`, `429 too_many_attempts` (30 consultas por minuto por conta).
+
+### `PUT /me/address`
+
+Salva o endereço de entrega (um por conta, só Palmas-TO). O servidor **valida tudo de novo** e
+ignora cidade e estado vindos do app.
+
+```json
+{ "cep": "77001-000", "street": "…", "district": "…", "block": "Quadra 104 Norte", "lot": "10", "complement": "Casa 2", "reference": "Perto da praça" }
+```
+
+| Campo | Regra |
+|---|---|
+| `cep` | 8 dígitos (com ou sem hífen), de Palmas |
+| `street` | 2–120 caracteres |
+| `district` | 2–80 caracteres |
+| `block` | 1–30 caracteres ("Informe a quadra.") |
+| `lot` | 1–10 caracteres ("Informe o lote.") |
+| `complement` (opcional) | até 80 caracteres |
+| `reference` (opcional) | até 120 caracteres |
+
+**`200 OK`** — `DeliveryAddress` (`cep`, `street`, `district`, `block`, `lot`, `complement`,
+`reference`, `city: "Palmas"`, `state: "TO"`, `pointStatus: "pending"` até o pino da 014-B,
+`formatted`). Depois disso o `GET /me` traz `hasAddress: true`, o `deliveryAddress` e o `address`
+da 1.0.0 (`title` + `line`) derivado dele.
+
+Erros: os mesmos do `GET /cep/{cep}` e `400 validation_error`.
 
 ## Catálogo
 
@@ -363,3 +625,32 @@ com o servidor em `DEMO_MODE=true`; desligado → `403 demo_disabled`.
 **Simulado.** Restaura os dados de demonstração (`204`). Só funciona com o servidor em
 `DEMO_MODE=true` **e** o cabeçalho `X-Demo-Key` igual a `DEMO_RESET_KEY`; senão
 `403 demo_disabled` (sem dizer se a chave estava errada).
+
+### `GET /demo/inbox`
+
+**Simulado.** Pública. A caixa de e-mails de demonstração, onde chega o código da recuperação de
+senha. Parâmetro `to`: o e-mail ou o usuário da conta (1–254 caracteres).
+
+**`200 OK`** — as últimas 5 mensagens da conta, da mais nova para a mais antiga:
+
+```json
+{ "messages": [{ "subject": "Seu código do Coffee Shop", "body": "Seu código para criar uma senha nova é 482913. Ele vale por 15 minutos e só uma vez. …", "createdAt": "2026-12-03T12:00:00Z" }] }
+```
+
+Conta que não existe → lista vazia. Só funciona com `DEMO_MODE=true`; desligado →
+`403 demo_disabled`, e o app esconde o aviso "Caixa de demonstração". Com `MAILER=smtp`, nada é
+gravado aqui.
+
+### `POST /demo/legal/{type}/publish`
+
+**Simulado.** Publica uma versão nova (versão vigente + 0.1) dos Termos (`terms`), da Política
+(`privacy`) ou dos Créditos (`credits`), para testar o novo aceite. Mesma proteção do reset:
+`DEMO_MODE=true` **e** `X-Demo-Key` igual a `DEMO_RESET_KEY`; senão `403 demo_disabled`.
+
+```json
+{ "changesSummary": "Novo prazo de cancelamento." }
+```
+
+**`200 OK`** — o `LegalDocument` novo. Depois disso, toda conta passa pela
+[barreira dos termos](#barreira-dos-termos) até aceitar. Erros: `400 validation_error`
+(`changesSummary` de 1 a 500 caracteres), `403 demo_disabled`, `404 not_found` (tipo fora da lista).
