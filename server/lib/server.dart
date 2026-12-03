@@ -1,4 +1,4 @@
-/// Servidor de demonstração do Coffee Shop (spec 002). Contrato 1.1.0 (onda 2: 005, 021-A, 014-A).
+/// Servidor de demonstração do Coffee Shop (spec 002). Contrato 1.2.0 (onda 3: 006 e 031).
 library;
 
 import 'package:shelf/shelf.dart';
@@ -62,6 +62,12 @@ final _known = <RegExp>[
     r'categories',
     r'products',
     r'products/[^/]+',
+    r'products/[^/]+/reviews',
+    r'me/favorites',
+    r'me/favorites/[^/]+',
+    r'me/recommendation',
+    r'catalog/products',
+    r'catalog/popular',
     r'promotions',
     r'orders',
     r'orders/quote',
@@ -139,6 +145,13 @@ Handler buildHandler(AppContext ctx) {
     ..get('/v1/categories', catalog.categories)
     ..get('/v1/products', catalog.products)
     ..get('/v1/products/<id>', catalog.product)
+    ..get('/v1/products/<id>/reviews', catalog.reviews)
+    ..get('/v1/me/favorites', catalog.favorites)
+    ..put('/v1/me/favorites/<id>', catalog.addFavorite)
+    ..delete('/v1/me/favorites/<id>', catalog.removeFavorite)
+    ..get('/v1/me/recommendation', catalog.recommendation)
+    ..get('/v1/catalog/products', catalog.search)
+    ..get('/v1/catalog/popular', catalog.popular)
     ..get('/v1/promotions', catalog.promotions)
     ..post('/v1/orders/quote', orders.quote)
     ..post('/v1/orders', orders.create)

@@ -833,6 +833,32 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
   refazer quando um desenho mudar. Sem som (GIF não tem). Onde e como entram no README será
   combinado com o dono antes (o README é a fonte de verdade).
 
+### 2026-12-03 — 60. Onda 3 implementada (006 e 031), sem commit
+- Ciclo completo com aprovação do dono ("pode iniciar a onda 3 inteira"): plano da 031, tarefas
+  da 006 e da 031, /speckit-analyze sem nada crítico e o implement.
+- Decisão D-A do dono: histórico de buscas no lutter_secure_storage (o mesmo da conta lembrada),
+  chave coffee.search_history; na web e com o simulador, em memória.
+- **Pedido do dono sobre testes:** durante as ondas, nada de testes de ponta a ponta; ficam só os
+  que mostram que o app não quebrou. Os robustos vão para a **onda 7** (constitution PATCH
+  **2.1.1**; tarefas de teste robusto marcadas como adiadas). Obs.: ONDAS.md e a constitution
+  ainda põem a esteira (009) na onda 8; a confirmar com o dono se a 009 muda de onda.
+- Contrato **1.2.0**: grão e perfil no produto, ml nos tamanhos, notas calculadas das avaliações,
+  GET /products/{id}/reviews, favoritos na conta (/me/favorites), GET /me/recommendation
+  (RECOMMENDATION_CHANCE, padrão 0,25), GET /catalog/products e GET /catalog/popular.
+  Migrações  05_catalog e  06_search; seed com 5 grãos, 5 clientes de demonstração que não
+  entram e 19 avaliações.
+- Design System: ilustrações BeanGlyph e BeanBagArt (com registro), componentes BeanScale,
+  BeanCard, RatingSummary, ReviewTile, RecommendationDialog, ProductListTile,
+  SearchBar e SearchHistoryList; chip de tamanho com ml; barra inferior com 5 abas; linha do
+  tempo search_bar_rise (380 ms).
+- App: detalhes com grão, índices e avaliações; cenas novas avorites, search e catalog;
+  Home com a barra que abre a busca, "Ver todos", filtro e aba levando ao catálogo e o popup da
+  indicação do dia.
+- Testes: app 162, core 168, design_system 48, api_contract 21, servidor 232 (com Postgres),
+  analisadores limpos. Docs (API.md, API_CHANGELOG.md, SIMULACOES.md, ASSETS.md,
+  DESIGN_SYSTEM.md, ARQUITETURA.md, INTER_TELAS.md) e README atualizados.
+- Falta: o dono conferir na tela (quickstart da 006 e da 031) e pedir o commit.
+
 ---
 
 ## Decisões vigentes
@@ -848,7 +874,9 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Avisos do analyzer | `deprecated_member_use` silenciado no `analysis_options.yaml` (decisão do dono, ponto 50) |
 | Inter telas | `lib/app/inter_screens/`: catálogo com todo código do contrato, uma tela por vez pela prioridade; sessão expirada mantém o carrinho (ponto 50); loading 300/600 ms, menos o envio do pedido: na hora e no mínimo 1,2 s (ponto 52) |
 | Mock em memória | `MockApiClient` só para testes |
-| Contrato | Primeiro o contrato; evidente no README; detalhe em `docs/API.md`; ~~OpenAPI a confirmar~~ → **OpenAPI 3.0.3**, ~~versão 1.0.0~~ → **1.1.0** (onda 2, ponto 58), em `packages/api_contract`, prefixo `/v1`, dinheiro em reais com 2 casas (ponto 46) |
+| Testes nas ondas | Só os que mostram que o app não quebrou; ponta a ponta e robustos na onda 7 (pedido do dono, ponto 60) |
+| Histórico de buscas | Só no aparelho, `flutter_secure_storage` (D-A, ponto 60); memória na web |
+| Contrato | Primeiro o contrato; evidente no README; detalhe em `docs/API.md`; ~~OpenAPI a confirmar~~ → **OpenAPI 3.0.3**, ~~versão 1.0.0~~ → ~~1.1.0 (onda 2, ponto 58)~~ → **1.2.0** (onda 3, ponto 60), em `packages/api_contract`, prefixo `/v1`, dinheiro em reais com 2 casas (ponto 46) |
 | Login | E-mail **ou** nome de usuário; bloqueio após 5 erros por 15 min (`429 account_locked`), somando e-mail e usuário da mesma conta, exista a conta ou não; limite por IP (login 20/15 min, recuperação 10/15 min, cadastro 10/h, `429 too_many_attempts`); sessão de 24 h; hash; conta lembrada no aparelho com boas-vindas (pontos 48, 57 e 58) |
 | Pedido | `POST /orders` idempotente por `Idempotency-Key` (ponto 48) |
 | Tempo limite | ~~15 s~~ → **10 s** para virar "fora do ar" (ponto 47) |
@@ -866,8 +894,9 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Endereço do cliente | Formulário da 014 (CEP, quadra, lote) + pino no mapa; obrigatório no 1º login e para finalizar; aceita o município de Palmas inteiro (Taquaralto incluso); CEP validado por serviço gratuito real no servidor, com plano B |
 | Tamanhos | P/M/G na tela (códigos S/M/L na API), cada um com ml e preço |
 | Grão | Nome, origem, saco de grão; amargor, doçura, acidez e corpo de 0 a 5 em grãos claro → escuro |
-| Avaliações | Qualquer cliente avalia qualquer café; uma por café, editável |
-| Popup do dia | Aleatório (50%); baseado nos pedidos ou no mais consumido |
+| Avaliações | ~~Qualquer cliente avalia qualquer café~~ → **só quem comprou** (019, 2026-12-02); uma por café, editável, comentário até 250 caracteres |
+| Popup do dia | Aleatório, ~~50%~~ → **25%** (chance vinda do servidor, `RECOMMENDATION_CHANCE`; o app sorteia), baseado nos pedidos ou no mais consumido (plano da 006, 2026-12-03) |
+| Avaliações na vitrine | Média e total **calculados** das avaliações gravadas (seed com 3 a 6 por café, de clientes de demonstração que compraram); o "Avaliar" só entra com a 019, na onda 5 (plano da 006, 2026-12-03) |
 | Carrinho lateral | Em todas as telas de compra, menos no mapa (e durante a animação da porta, 016) |
 | Mapa | ~~Desenhado no app, sem pacote~~ → serviço de mapa **real e gratuito** consultado pelo servidor, trajeto pelas ruas, base na Praça dos Girassóis; o desenhado vira plano B (008, 2026-12-02) |
 | Dependências | Só de animação (exceções: foto de perfil, áudio, mapa gratuito 1.2.0, salvar arquivos 1.4.0, GPS e navegação do entregador 1.7.0, `http` 1.7.1) |
@@ -926,7 +955,8 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 - Máquina atual: ~~`C:\Users\joaov\Downloads\projecto`~~ → `C:\Users\07115605106\project\meu-app`,
   com Flutter 3.50.1, PostgreSQL 18.7 e specify-cli 1.4.5 em `%USERPROFILE%\tools` (ponto 58).
 - Feature ativa: `specs/014-cadastro-endereco` (onda 2) (`.specify/feature.json`, fora do git).
-- **Onda 2 implementada** (pontos 57 e 58), **sem commit**: código, testes, docs e README
+- **Onda 3 implementada** (ponto 60), **sem commit**; falta a conferência na tela com o dono.
+- **Onda 2 implementada** (pontos 57 e 58): código, testes, docs e README
   prontos; faltam a conferência na tela com o dono e a bateria por HTTP repetida.
 - **Onda 1 implementada** (ponto 50) e ajustada ao padrão da prévia 04 (pontos 51 e 52),
   commitada e enviada na `dev` (`8b543fd`): 001 33/33, 002 41/42 (T042 aguarda a conferência na tela), 003 28/28,
@@ -942,5 +972,8 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 4. ~~Onda 2: ciclo plan → tasks → analyze → aprovação → implement~~ → ~~terminar a onda 2 pela
    lista "Falta" do ponto 57~~ → feito (ponto 58). Falta: o dono conferir a onda 2 na tela,
    decidir a chave da bateria por HTTP e pedir o commit na `dev`.
-5. Onda 3 (006 e 031): ciclo plan → tasks → analyze → aprovação → implement.
-6. **No final do projeto** (depois da onda 8): GIFs das animações no README (ponto 59).
+5. ~~Onda 3 (006 e 031): ciclo plan → tasks → analyze → aprovação → implement~~ → feito (ponto
+   60). Falta: o dono conferir na tela e pedir o commit; confirmar se a esteira (009) vai para a
+   onda 7.
+6. Onda 4 (007, 015, 023, 011-A, 022-A).
+7. **No final do projeto** (depois da onda 8): GIFs das animações no README (ponto 59).

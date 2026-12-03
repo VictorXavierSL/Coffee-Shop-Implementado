@@ -1,4 +1,4 @@
-# API — Coffee Shop (contrato 1.1.0)
+# API — Coffee Shop (contrato 1.2.0)
 
 Referência legível do contrato. A **fonte única** é o arquivo OpenAPI 3.0.3
 [`packages/api_contract/openapi.yaml`](../packages/api_contract/openapi.yaml): este documento e
@@ -20,7 +20,7 @@ Os dois passam pela **mesma bateria de testes**
 |---|---|
 | Endereço base | `http://localhost:8080/v1` (web e simulador iOS) · `http://10.0.2.2:8080/v1` (emulador Android) |
 | Formato | JSON (`Content-Type: application/json`); corpo até **64 KB** (`413` acima disso). Exceção: a foto (`PUT /me/avatar`) vai em binário, até **5 MB** |
-| Versão | `1.1.0`, no cabeçalho `X-Contract-Version` de toda resposta e em `GET /health` |
+| Versão | `1.2.0`, no cabeçalho `X-Contract-Version` de toda resposta e em `GET /health` |
 | Autenticação | `Authorization: Bearer <token>` em todas as rotas, menos as marcadas "não" no sumário abaixo |
 | Token | Opaco e aleatório; vale **24 h** (`expiresAt`, configurável por `SESSION_TTL_SECONDS`). Depois disso, ou depois do logout → `401 unauthorized` |
 | Conta lembrada | Lembrete do aparelho de **30 dias** (`REMEMBER_TTL_DAYS`), girado a cada uso. Na web vai no cookie `cs_remember` (`HttpOnly; SameSite=Strict; Path=/v1/auth`); no Android/iOS, no corpo (`"remember": "body"` → `rememberToken`) |
@@ -30,7 +30,7 @@ Os dois passam pela **mesma bateria de testes**
 | Moeda | **Real (R$)**: `number` com até 2 casas (ex.: `14.90`). Os valores são calculados só pelo servidor |
 | Datas | ISO 8601 em **UTC com `Z`** (ex.: `2026-12-02T14:30:00Z`); o app exibe no horário de Palmas-TO (UTC−3) |
 | Tamanhos | `S`, `M`, `L` na API, exibidos como **P, M, G** |
-| Paginação (próximas ondas) | `?page=1&pageSize=20` (máx. 50) → `{ "items": [...], "page", "pageSize", "total" }`. As listas da 1.0.0 vêm como `{ "items": [...] }` |
+| Paginação | Por deslocamento (1.2.0): `?limit=&offset=` → `{ "items": [...], "total", "nextOffset" }` (`nextOffset` é `null` no fim). As listas sem paginação vêm como `{ "items": [...] }` |
 | Campos novos | Mudanças compatíveis podem acrescentar campos: o app **ignora campos desconhecidos** |
 | Rotas "Simulado" | Só existem na demonstração; ver [SIMULACOES.md](SIMULACOES.md) |
 
@@ -56,8 +56,14 @@ Os dois passam pela **mesma bateria de testes**
 | GET | [`/cep/{cep}`](#get-cepcep) | sim | Cadastro de endereço (014-A) |
 | PUT | [`/me/address`](#put-meaddress) | sim | Cadastro de endereço |
 | GET | [`/categories`](#get-categories) | sim | Home |
-| GET | [`/products`](#get-products) | sim | Home (grade e busca) |
+| GET | [`/products`](#get-products) | sim | Home (grade por categoria) |
 | GET | [`/products/{id}`](#get-productsid) | sim | Detalhes |
+| GET | [`/products/{id}/reviews`](#get-productsidreviews) | sim | Detalhes (avaliações, 006) |
+| GET | [`/me/favorites`](#get-mefavorites) | sim | Favoritos (006) |
+| PUT · DELETE | [`/me/favorites/{productId}`](#put-mefavoritesproductid) | sim | Coração (006) |
+| GET | [`/me/recommendation`](#get-merecommendation) | sim | Home (indicação do dia, 006) |
+| GET | [`/catalog/products`](#get-catalogproducts) | sim | Busca e Catálogo (031) |
+| GET | [`/catalog/popular`](#get-catalogpopular) | sim | Busca ("Mais pedidos", 031) |
 | GET | [`/promotions`](#get-promotions) | sim | Home (banner) |
 | POST | [`/orders/quote`](#post-ordersquote) | sim | Pedido (resumo) |
 | POST | [`/orders`](#post-orders) | sim | Pedido ("Fazer pedido") |
@@ -464,15 +470,17 @@ A aba "Todos" é montada pelo app.
       "description": "Espresso com chocolate e leite vaporizado…",
       "categoryId": "latte",
       "rating": 4.8,
-      "reviewCount": 230,
+      "reviewCount": 4,
       "imageUrl": "assets/images/coffee_1.png",
       "sizes": [
-        { "code": "S", "price": 12.90 },
-        { "code": "M", "price": 14.90 },
-        { "code": "L", "price": 17.90 }
+        { "code": "S", "price": 12.90, "ml": 150 },
+        { "code": "M", "price": 14.90, "ml": 250 },
+        { "code": "L", "price": 17.90, "ml": 350 }
       ],
       "features": ["fast_delivery", "quality_bean", "extra_milk"],
-      "isAvailable": true
+      "isAvailable": true,
+      "bean": { "id": "bean_cerrado", "name": "Arábica Cerrado Mineiro", "origin": "Cerrado Mineiro (MG)", "roast": "medium", "illustration": "bag_classic" },
+      "profile": { "bitterness": 3.5, "sweetness": 3.0, "acidity": 1.0, "body": 4.5 }
     }
   ]
 }
@@ -480,9 +488,91 @@ A aba "Todos" é montada pelo app.
 
 `features`: `fast_delivery`, `quality_bean`, `extra_milk`. Erros: `400 validation_error`, `401`.
 
+Campos da 1.2.0 (onda 3, 006):
+
+- `rating` e `reviewCount` são **calculados** das avaliações: média com 1 casa (arredondada para
+  cima no meio), `0` sem avaliações.
+- `sizes[].ml`: inteiro de 30 a 1000 (padrão P 150, M 250, G 350).
+- `bean`: objeto ou `null`; `roast` é `light`, `medium` ou `dark`; `illustration` é a chave do saco
+  no Design System (`bag_classic`, `bag_light`, `bag_dark`).
+- `profile`: objeto ou `null`; cada índice vai de 0 a 5 em passos de 0,5, ou `null` (o app oculta).
+
 ### `GET /products/{id}`
 
 Um produto (formato acima). Erros: `400` (id fora do formato), `401`, `404 product_not_found`.
+
+### `GET /products/{id}/reviews`
+
+Avaliações só de leitura (006 US2). `limit` 1–20 (padrão 5), `offset` 0–10000 (padrão 0).
+
+```json
+{
+  "average": 4.8,
+  "total": 4,
+  "items": [
+    { "id": "rv_mocha_1", "authorName": "Carla M.", "rating": 5, "comment": "O chocolate não esconde o café.", "createdAt": "2026-11-28T18:00:00Z" }
+  ],
+  "nextOffset": null
+}
+```
+
+Da mais recente para a mais antiga. `authorName` = primeiro nome + inicial do sobrenome. `comment`
+é texto puro ou `null`. Erros: `400 validation_error`, `401`, `403 terms_acceptance_required`,
+`404 product_not_found`.
+
+### `GET /me/favorites`
+
+`{ "items": [Product, ...] }`, do favoritado mais recente ao mais antigo, inclusive indisponíveis.
+
+### `PUT /me/favorites/{productId}`
+
+Favorita. `204`, também quando já era favorito (idempotente). Erros: `400`, `401`, `403`,
+`404 product_not_found`.
+
+### `DELETE /me/favorites/{productId}`
+
+Desfavorita. `204`, também quando não era favorito (idempotente). Erros: `400`, `401`, `403`.
+
+### `GET /me/recommendation`
+
+Indicação do dia (006 US4), **determinística** (mesmos dados, mesma indicação).
+
+```json
+{
+  "product": { "id": "p_caffe_panna", "name": "Caffe Panna", "...": "Product completo" },
+  "reason": "your_orders",
+  "basedOn": { "productId": "p_americano", "name": "Americano" },
+  "relation": "category",
+  "chance": 0.25
+}
+```
+
+`reason`: `your_orders` (com `basedOn` e `relation`, `category` ou `bean`) ou `most_ordered`
+(os dois `null`). `chance` (0 a 1) vem de `RECOMMENDATION_CHANCE`; quem sorteia é o app.
+`204 No Content`: nenhum café disponível. Regra completa em [SIMULACOES.md](SIMULACOES.md).
+
+### `GET /catalog/products`
+
+Busca e catálogo (031). Não altera nada.
+
+| Parâmetro | Regra |
+|---|---|
+| `q` (opcional) | 2–50 caracteres depois de tirar controle e espaços das pontas (vazio = ausente); compara sem acento e sem diferenciar maiúsculas no nome, na descrição, no grão e na origem; `%` e `_` são texto |
+| `categoryId` (opcional) | padrão de id; inexistente → lista vazia |
+| `limit` | 1–20, padrão 20 |
+| `offset` | 0–10000, padrão 0 |
+
+```json
+{ "items": [Product, ...], "total": 7, "nextOffset": null }
+```
+
+Com `q`: o nome que começa pelo termo vem primeiro, depois o nome que contém, depois o resto;
+sem `q`, a ordem do cardápio. Erros: `400 validation_error`, `401`, `403`.
+
+### `GET /catalog/popular`
+
+Até 5 cafés disponíveis, do mais pedido ao menos pedido (empate: ordem do cardápio):
+`{ "items": [Product, ...] }`.
 
 ### `GET /promotions`
 

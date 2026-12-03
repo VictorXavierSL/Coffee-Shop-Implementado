@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../models/models.dart';
 import 'api_client.dart';
 import 'mock_accounts.dart';
+import 'mock_catalog.dart';
 import 'mock_database.dart';
 import 'mock_validation.dart';
 
@@ -33,10 +34,11 @@ class MockApiClient implements ApiClient {
   /// `DEMO_RESET_KEY` do servidor.
   final String? demoKey;
 
-  static const contractVersion = '1.1.0';
+  static const contractVersion = '1.2.0';
 
   MockDatabase get database => _db;
   MockAccounts get _accounts => _db.accounts;
+  MockCatalog get _catalog => _db.catalog;
 
   bool _keyOk(String? key) {
     final expected = demoKey;
@@ -123,6 +125,13 @@ class MockApiClient implements ApiClient {
       (HttpMethod.get, ['categories']) => ApiResponse(200, {'items': _db.categories}),
       (HttpMethod.get, ['products']) => _products(r.query),
       (HttpMethod.get, ['products', final id]) => _product(id),
+      (HttpMethod.get, ['products', final id, 'reviews']) => _catalog.reviewsPage(id, r.query),
+      (HttpMethod.get, ['me', 'favorites']) => _catalog.favorites(userId),
+      (HttpMethod.put, ['me', 'favorites', final id]) => _catalog.addFavorite(userId, id),
+      (HttpMethod.delete, ['me', 'favorites', final id]) => _catalog.removeFavorite(userId, id),
+      (HttpMethod.get, ['me', 'recommendation']) => _catalog.recommendation(userId),
+      (HttpMethod.get, ['catalog', 'products']) => _catalog.search(r.query),
+      (HttpMethod.get, ['catalog', 'popular']) => _catalog.popular(),
       (HttpMethod.get, ['promotions']) => ApiResponse(200, {'items': _db.promotions}),
       (HttpMethod.post, ['orders', 'quote']) => _quote(body),
       (HttpMethod.post, ['orders']) => _createOrder(userId, body, headers['idempotency-key']),
@@ -141,6 +150,8 @@ class MockApiClient implements ApiClient {
         ['auth', 'password', 'forgot'] || ['auth', 'password', 'reset'] => true,
         ['me', 'avatar'] || ['me', 'legal-acceptance'] || ['me', 'address'] || ['avatars', _] => true,
         ['legal'] || ['legal', _] || ['cep', _] => true,
+        ['products', _, 'reviews'] || ['me', 'favorites'] || ['me', 'favorites', _] => true,
+        ['me', 'recommendation'] || ['catalog', 'products'] || ['catalog', 'popular'] => true,
         _ => false,
       };
 
@@ -169,7 +180,7 @@ class MockApiClient implements ApiClient {
           (p['subtitle'] as String).toLowerCase().contains(q);
       return matchesCategory && matchesQuery;
     }).toList();
-    return ApiResponse(200, {'items': items});
+    return ApiResponse(200, {'items': [for (final p in items) _catalog.productJson(p)]});
   }
 
   ApiResponse _product(String id) {
@@ -178,7 +189,7 @@ class MockApiClient implements ApiClient {
     final product = _db.findProduct(id);
     return product == null
         ? _error(404, 'product_not_found', 'Produto não encontrado.')
-        : ApiResponse(200, product);
+        : ApiResponse(200, _catalog.productJson(product));
   }
 
   // --------------------------------------------------------------- pedidos

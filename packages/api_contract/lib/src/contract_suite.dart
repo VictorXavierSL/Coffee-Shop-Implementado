@@ -97,7 +97,7 @@ final _leak = RegExp(
   caseSensitive: false,
 );
 
-/// A bateria única do contrato (1.1.0; spec 001, FR-009): chama as rotas, casos de
+/// A bateria única do contrato (1.2.0; spec 001, FR-009): chama as rotas, casos de
 /// sucesso e cada erro previsto, e confere cada resposta com o [ResponseValidator].
 void runContractSuite(ContractTarget target) {
   final contract = ContractDocument.locate();
@@ -795,5 +795,266 @@ void runContractSuite(ContractTarget target) {
         expect((r.statusCode, code(r)), (400, 'validation_error'));
       });
     }
+  });
+
+  // ================================================================ onda 3 (contrato 1.2.0)
+
+  const daviEmail = 'davi@coffee.dev';
+  List<String> ids(ContractResponse r) => [for (final p in r.body!['items'] as List) (p as Map)['id'] as String];
+
+  group('catálogo 1.2.0 (006)', () {
+    late String token;
+    setUp(() async => token = await login());
+
+    test('regra 1: grão, perfil e ml em todo produto; índice ausente vem null', () async {
+      final all = await call('GET', '/products', token: token);
+      for (final p in (all.body!['items'] as List).cast<Map>()) {
+        expect(p.containsKey('bean'), isTrue, reason: '${p['id']}');
+        expect(p.containsKey('profile'), isTrue, reason: '${p['id']}');
+        for (final s in (p['sizes'] as List).cast<Map>()) {
+          expect(s['ml'], isA<int>());
+        }
+      }
+      final mocha = await call('GET', '/products/p_caffe_mocha', token: token);
+      expect((mocha.body!['bean'] as Map)['name'], 'Arábica Cerrado Mineiro');
+      expect(mocha.body!['profile'], {'bitterness': 3.5, 'sweetness': 3.0, 'acidity': 1.0, 'body': 4.5});
+      expect([for (final s in mocha.body!['sizes'] as List) (s as Map)['ml']], [150, 250, 350]);
+      final americano = await call('GET', '/products/p_americano', token: token);
+      expect((americano.body!['profile'] as Map)['sweetness'], 0);
+      final iced = await call('GET', '/products/p_iced_latte', token: token);
+      expect((iced.body!['profile'] as Map)['acidity'], isNull);
+    });
+
+    test('regra 2: rating e reviewCount batem com /reviews', () async {
+      final all = await call('GET', '/products', token: token);
+      for (final p in (all.body!['items'] as List).cast<Map>()) {
+        final r = await call('GET', '/products/${p['id']}/reviews', token: token, query: {'limit': '20'});
+        expect(r.body!['average'], p['rating'], reason: '${p['id']}');
+        expect(r.body!['total'], p['reviewCount'], reason: '${p['id']}');
+      }
+      final mocha = await call('GET', '/products/p_caffe_mocha', token: token);
+      expect((mocha.body!['rating'], mocha.body!['reviewCount']), (4.8, 4));
+      final iced = await call('GET', '/products/p_iced_latte/reviews', token: token);
+      expect(iced.body, {'average': 0, 'total': 0, 'items': [], 'nextOffset': null});
+    });
+
+    test('regra 3: avaliações paginadas, da mais recente, sem repetir; erros 400 e 404', () async {
+      final first = await call('GET', '/products/p_caffe_mocha/reviews', token: token, query: {'limit': '2'});
+      expect((first.body!['items'] as List).length, 2);
+      expect(first.body!['nextOffset'], 2);
+      final second = await call('GET', '/products/p_caffe_mocha/reviews',
+          token: token, query: {'limit': '2', 'offset': '2'});
+      expect(second.body!['nextOffset'], isNull);
+      final all = [...ids(first), ...ids(second)];
+      expect(all.toSet().length, 4);
+      final dates = [
+        for (final r in [...first.body!['items'] as List, ...second.body!['items'] as List])
+          DateTime.parse((r as Map)['createdAt'] as String),
+      ];
+      for (var i = 1; i < dates.length; i++) {
+        expect(dates[i].isAfter(dates[i - 1]), isFalse);
+      }
+      for (final r in (first.body!['items'] as List).cast<Map>()) {
+        expect(r['authorName'], matches(RegExp(r'^\S+ [A-ZÀ-Ú]\.$')));
+        expect(r.containsKey('userId'), isFalse);
+      }
+      for (final q in [{'limit': '0'}, {'limit': '21'}, {'limit': 'abc'}, {'offset': '-1'}, {'offset': '10001'}]) {
+        final bad = await call('GET', '/products/p_caffe_mocha/reviews', token: token, query: q);
+        expect((bad.statusCode, code(bad)), (400, 'validation_error'), reason: '$q');
+      }
+      final missing = await call('GET', '/products/nao_existe/reviews', token: token);
+      expect((missing.statusCode, code(missing)), (404, 'product_not_found'));
+    });
+
+    test('regra 4: favoritos idempotentes, por conta, entre sessões', () async {
+      expect(ids(await call('GET', '/me/favorites', token: token)), isEmpty);
+      expect((await call('PUT', '/me/favorites/p_flat_white', token: token)).statusCode, 204);
+      expect((await call('PUT', '/me/favorites/p_flat_white', token: token)).statusCode, 204);
+      expect((await call('PUT', '/me/favorites/p_iced_latte', token: token)).statusCode, 204);
+      expect(ids(await call('GET', '/me/favorites', token: token)), ['p_iced_latte', 'p_flat_white']);
+
+      final again = await login();
+      expect(ids(await call('GET', '/me/favorites', token: again)), ['p_iced_latte', 'p_flat_white']);
+      final davi = await login(daviEmail);
+      expect(ids(await call('GET', '/me/favorites', token: davi)), isEmpty);
+      expect((await call('DELETE', '/me/favorites/p_flat_white', token: davi)).statusCode, 204);
+      expect(ids(await call('GET', '/me/favorites', token: token)), contains('p_flat_white'));
+
+      expect((await call('DELETE', '/me/favorites/p_flat_white', token: token)).statusCode, 204);
+      expect((await call('DELETE', '/me/favorites/p_flat_white', token: token)).statusCode, 204);
+      expect(ids(await call('GET', '/me/favorites', token: token)), ['p_iced_latte']);
+      final missing = await call('PUT', '/me/favorites/nao_existe', token: token);
+      expect((missing.statusCode, code(missing)), (404, 'product_not_found'));
+      expect((await call('DELETE', '/me/favorites/nao_existe', token: token)).statusCode, 204);
+    });
+
+    test('regra 5: indicação do dia pelos pedidos (Ana) e mais pedido (Davi)', () async {
+      final ana = await call('GET', '/me/recommendation', token: token);
+      expect(ana.statusCode, 200);
+      expect((ana.body!['product'] as Map)['id'], 'p_caffe_panna');
+      expect(ana.body!['reason'], 'your_orders');
+      expect(ana.body!['relation'], 'category');
+      expect((ana.body!['basedOn'] as Map)['productId'], 'p_americano');
+      expect(ana.body!['chance'], inInclusiveRange(0, 1));
+      final same = await call('GET', '/me/recommendation', token: token);
+      expect(same.body, ana.body);
+
+      final davi = await call('GET', '/me/recommendation', token: await login(daviEmail));
+      expect((davi.body!['product'] as Map)['id'], 'p_caffe_mocha');
+      expect((davi.body!['product'] as Map)['isAvailable'], isTrue);
+      expect(davi.body!['reason'], 'most_ordered');
+      expect(davi.body!['basedOn'], isNull);
+      expect(davi.body!['relation'], isNull);
+    });
+
+    test('regra 6: sem token → 401 em todas as rotas novas', () async {
+      for (final (method, path) in const [
+        ('GET', '/products/p_caffe_mocha/reviews'),
+        ('GET', '/me/favorites'),
+        ('PUT', '/me/favorites/p_caffe_mocha'),
+        ('DELETE', '/me/favorites/p_caffe_mocha'),
+        ('GET', '/me/recommendation'),
+        ('GET', '/catalog/products'),
+        ('GET', '/catalog/popular'),
+      ]) {
+        final r = await call(method, path);
+        expect((r.statusCode, code(r)), (401, 'unauthorized'), reason: '$method $path');
+      }
+    });
+
+    for (final text in maliciousTexts) {
+      final label = text.length > 20 ? '${text.substring(0, 20)}…' : text;
+      test('regra 6: texto malicioso no productId ($label) → 400 ou 404', () async {
+        final path = Uri.encodeComponent(text);
+        final validId = RegExp(r'^[a-z0-9_]{1,40}$').hasMatch(text);
+        final reviews = await call('GET', '/products/$path/reviews', token: token);
+        final put = await call('PUT', '/me/favorites/$path', token: token);
+        final del = await call('DELETE', '/me/favorites/$path', token: token);
+        if (validId) {
+          expect(reviews.statusCode, 404);
+          expect(put.statusCode, 404);
+          expect(del.statusCode, 204);
+        } else {
+          for (final r in [reviews, put, del]) {
+            expect((r.statusCode, code(r)), (400, 'validation_error'));
+          }
+        }
+      });
+    }
+
+    test('termos pendentes → 403 nas rotas novas', () async {
+      final key = target.demoKey;
+      if (key == null) return;
+      await call('POST', '/demo/legal/terms/publish', body: {'changesSummary': 'Teste.'}, headers: {'X-Demo-Key': key});
+      for (final path in const ['/me/favorites', '/me/recommendation', '/catalog/products', '/catalog/popular']) {
+        final r = await call('GET', path, token: token);
+        expect((r.statusCode, code(r)), (403, 'terms_acceptance_required'), reason: path);
+      }
+    });
+  });
+
+  group('busca 1.2.0 (031)', () {
+    late String token;
+    setUp(() async => token = await login());
+
+    Future<ContractResponse> search(Map<String, String> query) =>
+        call('GET', '/catalog/products', token: token, query: query);
+
+    test('regra 2: validação de q, limit, offset e categoryId → 400', () async {
+      for (final q in [
+        {'q': 'a'},
+        {'q': 'a' * 51},
+        {'q': 'a' * 10000},
+        {'limit': '0'},
+        {'limit': '21'},
+        {'limit': '-1'},
+        {'limit': 'abc'},
+        {'offset': '-1'},
+        {'offset': '10001'},
+        {'categoryId': "la'tte"},
+        {'categoryId': '<b>'},
+        {'categoryId': 'la tte'},
+      ]) {
+        final r = await search(q);
+        expect((r.statusCode, code(r)), (400, 'validation_error'), reason: '$q');
+      }
+    });
+
+    test('regra 3: resultados com o seed, na ordem', () async {
+      const expected = {
+        'mocha': ['p_mocha_fusi', 'p_caffe_mocha'],
+        'latte': ['p_iced_latte', 'p_caffe_mocha'],
+        'cafe': ['p_americano'],
+        'Café': ['p_americano'],
+        'cerrado': ['p_caffe_mocha'],
+        'minas': ['p_flat_white', 'p_iced_latte'],
+        'leite': ['p_caffe_mocha', 'p_caramel_machiato', 'p_flat_white', 'p_mocha_fusi', 'p_americano', 'p_iced_latte'],
+        'zzz': <String>[],
+        '%%': <String>[],
+        '  MOCHA  ': ['p_mocha_fusi', 'p_caffe_mocha'],
+      };
+      for (final e in expected.entries) {
+        final r = await search({'q': e.key});
+        expect(ids(r), e.value, reason: e.key);
+        expect(r.body!['total'], e.value.length, reason: e.key);
+      }
+    });
+
+    test('regra 4: paginação sem repetir nem pular', () async {
+      final first = await search({'q': 'leite', 'limit': '4'});
+      expect((ids(first).length, first.body!['total'], first.body!['nextOffset']), (4, 6, 4));
+      final second = await search({'q': 'leite', 'limit': '4', 'offset': '4'});
+      expect((ids(second).length, second.body!['nextOffset']), (2, null));
+      final all = await search({'q': 'leite'});
+      expect([...ids(first), ...ids(second)], ids(all));
+    });
+
+    test('regra 5: catálogo sem termo, por categoria e categoria inexistente', () async {
+      final all = await search({});
+      expect(all.body!['total'], 7);
+      expect(ids(all), [
+        'p_caffe_mocha', 'p_flat_white', 'p_mocha_fusi', 'p_caffe_panna',
+        'p_caramel_machiato', 'p_americano', 'p_iced_latte',
+      ]);
+      expect(all.body!['nextOffset'], isNull);
+      final latte = await search({'categoryId': 'latte'});
+      expect(ids(latte), ['p_caffe_mocha', 'p_flat_white', 'p_iced_latte']);
+      expect(latte.body!['total'], 3);
+      final none = await search({'categoryId': 'nao_existe'});
+      expect(ids(none), isEmpty);
+      expect((none.body!['total'], none.body!['nextOffset']), (0, null));
+      final both = await search({'categoryId': 'machiato', 'q': 'mocha'});
+      expect(ids(both), ['p_mocha_fusi']);
+    });
+
+    test('regra 6: mais pedidos, até 5, só disponíveis', () async {
+      final r = await call('GET', '/catalog/popular', token: token);
+      final list = ids(r);
+      expect(list.first, 'p_caffe_mocha');
+      expect(list.length, lessThanOrEqualTo(5));
+      expect(list, isNot(contains('p_iced_latte')));
+      expect(list, ['p_caffe_mocha', 'p_americano', 'p_flat_white', 'p_mocha_fusi', 'p_caffe_panna']);
+    });
+
+    for (final text in maliciousTexts) {
+      final label = text.length > 20 ? '${text.substring(0, 20)}…' : text;
+      test('regra 7: texto malicioso na busca ($label) → 400 ou lista vazia', () async {
+        final r = await search({'q': text});
+        if (r.statusCode == 200) {
+          expect(r.body!['items'], isEmpty);
+          expect(r.body!['total'], 0);
+        } else {
+          expect((r.statusCode, code(r)), (400, 'validation_error'));
+        }
+      });
+    }
+
+    test('regra 8: buscar não muda produtos nem notas', () async {
+      final before = await call('GET', '/products', token: token);
+      await search({'q': 'mocha'});
+      await call('GET', '/catalog/popular', token: token);
+      final after = await call('GET', '/products', token: token);
+      expect(after.body, before.body);
+    });
   });
 }

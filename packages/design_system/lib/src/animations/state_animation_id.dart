@@ -104,6 +104,13 @@ enum StateAnimationId {
     TimelineMark('pass_starts', 0),
     TimelineMark('covered', 950),
     TimelineMark('revealed', 1900),
+    ])),
+  /// Barra de busca que sobe ao topo (031 research R7). Não é tela de estado: só a linha do
+  /// tempo mora aqui; a transição fica no app (`lib/app/transitions/search_bar_rise_route.dart`).
+  searchBarRise('search_bar_rise', AnimationTimeline(durationMs: 380, marks: [
+    TimelineMark('lift', 0),
+    TimelineMark('arrive', 380),
+    TimelineMark('keyboard', 380),
   ]));
 
   const StateAnimationId(this.key, this.timeline);
@@ -111,6 +118,9 @@ enum StateAnimationId {
   /// Identificador estável (o mesmo da 012 e do `docs/ASSETS.md`).
   final String key;
   final AnimationTimeline timeline;
+
+  /// `true` nas linhas do tempo de navegação (sem desenho no registro nem tela de estado).
+  bool get isNavigation => this == searchBarRise;
 }
 
 /// Saída do resultado do pagamento (012 FR-014: "0 começa a passar · 800 destino aparece").

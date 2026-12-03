@@ -28,6 +28,7 @@ As telas tocam a animação **uma vez** e param no quadro final; só o loading f
 | `payment_failure` | `payment_failure/payment_failure.dart` | 2300 | smoke_starts 0 · screen_full 1500 · x_stroke_1 1750 · x_stroke_2 1950 · x_done 2300 | fumaça vermelha com o X | recusado, estornado |
 | `coffee_pass` | `coffee_pass/coffee_pass.dart` | 1900 | pass_starts 0 · covered 950 · revealed 1900 | — | café passando (recuperações e volta da rede) |
 | saída do pagamento | `paymentExitTimeline` em `state_animation_id.dart` | 800 | exit_starts 0 · destination 800 | — | botões do resultado do pagamento |
+| `search_bar_rise` | só a linha do tempo, em `state_animation_id.dart`; a transição fica no app (`lib/app/transitions/search_bar_rise_route.dart`) | 380 | lift 0 · arrive 380 · keyboard 380 | — | a barra de busca da Home sobe ao topo (031). **Exceção à 013**: esta troca de tela não usa as transições comuns. Não é tela de estado (`isNavigation`), por isso não tem desenho no registro |
 
 O café passando das recuperações começa no marco `pass_starts` e dura sempre 1900 ms. Ele é
 tocado por cima de tudo (`CoffeePassTransition`). Quando a tela está coberta (`covered`), a
@@ -35,6 +36,20 @@ cena troca o conteúdo por baixo (`onRecovered`), e a borda de trás revela o de
 
 Reservados para as próximas ondas, usando a mesma base: `order_cancelled` (017),
 `delivery_at_door` (016), `account_review` e `account_blocked` (030).
+
+## Ilustrações do catálogo (onda 3, 006)
+
+Ficam em `packages/design_system/lib/src/illustrations/`, também em Flutter puro, a partir da
+prévia 04:
+
+| Ilustração | Arquivo | Chaves | Onde aparece |
+|---|---|---|---|
+| Grão da escala (`BeanGlyph`) | `bean_glyph.dart` | cheio, meio, vazio | índices de amargor, doçura, acidez e corpo nos detalhes |
+| Saco de grãos (`BeanBagArt`) | `bean_bag_art.dart` | `bag_classic` (padrão), `bag_light`, `bag_dark` | cartão "GRÃO" dos detalhes |
+
+O servidor manda a chave do saco no campo `bean.illustration`; chave desconhecida usa o padrão.
+Para trocar ou acrescentar um saco: `BeanBagRegistry.register('bag_novo', BeanBagStyle(...))`,
+sem mexer nas telas.
 
 ## Como trocar uma animação
 

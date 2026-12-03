@@ -19,10 +19,13 @@ abstract interface class HomeServer {
   /// `GET /me` + `GET /categories` + `GET /promotions` + `GET /products`.
   Future<HomeData> load();
 
-  /// `GET /products?categoryId=&q=`
-  Future<List<Product>> products({String? categoryId, String? query});
+  /// `GET /products?categoryId=` (a busca por texto mudou para a tela de busca, 031 FR-015).
+  Future<List<Product>> products({String? categoryId});
 
-  /// `POST /auth/logout`
+  /// `GET /me/recommendation`; `null` no `204` (006 R6).
+  Future<Recommendation?> recommendation();
+
+  /// `POST /auth/logout` e limpeza do que é da conta no aparelho (histórico de buscas, 031 R6).
   Future<void> logout();
 }
 
@@ -30,11 +33,14 @@ class DefaultHomeServer implements HomeServer {
   DefaultHomeServer({
     required CatalogRepository catalogRepository,
     required AuthRepository authRepository,
+    SearchHistoryStore? searchHistory,
   })  : _catalog = catalogRepository,
-        _auth = authRepository;
+        _auth = authRepository,
+        _history = searchHistory;
 
   final CatalogRepository _catalog;
   final AuthRepository _auth;
+  final SearchHistoryStore? _history;
 
   @override
   Future<HomeData> load() async {
@@ -53,9 +59,18 @@ class DefaultHomeServer implements HomeServer {
   }
 
   @override
-  Future<List<Product>> products({String? categoryId, String? query}) =>
-      _catalog.products(categoryId: categoryId, query: query);
+  Future<List<Product>> products({String? categoryId}) => _catalog.products(categoryId: categoryId);
 
   @override
-  Future<void> logout() => _auth.logout();
+  Future<Recommendation?> recommendation() => _catalog.recommendation();
+
+  @override
+  Future<void> logout() async {
+    try {
+      await _history?.clear();
+    } catch (_) {
+      // O histórico é só do aparelho; uma falha aqui não impede o logout.
+    }
+    await _auth.logout();
+  }
 }

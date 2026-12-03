@@ -13,6 +13,22 @@ Fonte única: [`packages/api_contract/openapi.yaml`](../packages/api_contract/op
 O app **ignora campos desconhecidos**, então uma mudança MINOR não quebra versões antigas do
 app. A versão vai em `info.version`, em `GET /v1/health` e no cabeçalho `X-Contract-Version`.
 
+## 1.2.0 — 2026-12-03 (onda 3: 006, 031)
+
+MINOR: só campos e rotas novos; um app da 1.1.0 continua funcionando.
+
+- **Product**: `bean` (ou `null`), `profile` (quatro índices de 0 a 5, passo 0,5, cada um podendo
+  ser `null`) e `sizes[].ml`. `rating` e `reviewCount` passam a ser calculados das avaliações
+  (mesmo formato).
+- **Avaliações** (só leitura): `GET /products/{id}/reviews?limit=&offset=`.
+- **Favoritos na conta**: `GET /me/favorites`, `PUT` e `DELETE /me/favorites/{productId}`
+  (idempotentes, `204`).
+- **Indicação do dia**: `GET /me/recommendation` (`200` com `chance`, ou `204`). Variável nova
+  do servidor: `RECOMMENDATION_CHANCE` (padrão `0.25`).
+- **Busca e catálogo**: `GET /catalog/products?q=&categoryId=&limit=&offset=` (`total` e
+  `nextOffset`) e `GET /catalog/popular`. O `GET /products?q=` da 1.0.0 continua igual (até 60
+  caracteres); o app passou a buscar pela rota nova.
+
 ## 1.1.0 — 2026-12-02 (onda 2: 005, 021-A, 014-A)
 
 MINOR: só rotas, campos e códigos novos. Um app da 1.0.0 continua funcionando (ignora os campos

@@ -329,6 +329,154 @@ class ProductPage extends StatelessWidget {
             ),
           ],
         ),
+        ShowcaseSection(
+          title: 'Grão e escala sensorial (006)',
+          description: 'Card "GRÃO" com o saco do BeanBagRegistry; índice sem valor não vira linha.',
+          items: [
+            for (final key in BeanBagRegistry.keys)
+              ShowcaseItem(
+                caption: key,
+                child: SizedBox(
+                  width: 300,
+                  child: BeanCardComponent(
+                    viewModel: BeanCardFactory.make(name: 'Bourbon Amarelo', origin: 'MG', roast: 'torra média', artKey: key),
+                  ),
+                ),
+              ),
+            ShowcaseItem(
+              caption: 'Escala (cheio, meio, vazio)',
+              child: SizedBox(
+                width: 300,
+                child: Column(
+                  children: [
+                    BeanScaleComponent(viewModel: BeanScaleFactory.index(label: 'Acidez', value: 3.5)),
+                    BeanScaleComponent(viewModel: BeanScaleFactory.index(label: 'Doçura', value: 4)),
+                    BeanScaleComponent(viewModel: BeanScaleFactory.index(label: 'Corpo', value: 0.5)),
+                  ],
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Tamanho com volume',
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                SelectableChipComponent(viewModel: SelectableChipFactory.size(label: 'P', caption: '150 ml', isSelected: false, onSelected: _noop)),
+                const SizedBox(width: 8),
+                SelectableChipComponent(viewModel: SelectableChipFactory.size(label: 'M', caption: '250 ml', isSelected: true, onSelected: _noop)),
+              ]),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Avaliações (006)',
+          items: [
+            ShowcaseItem(caption: 'Resumo', child: RatingSummaryComponent(viewModel: RatingSummaryFactory.make(average: 4.8, count: 4))),
+            ShowcaseItem(caption: 'Sem avaliações', child: RatingSummaryComponent(viewModel: RatingSummaryFactory.empty())),
+            ShowcaseItem(
+              caption: 'Avaliação (texto literal)',
+              child: SizedBox(
+                width: 300,
+                child: ReviewTileComponent(
+                  viewModel: ReviewTileFactory.make(
+                    authorName: 'Carla M.',
+                    rating: 4,
+                    dateLabel: '12/11/2026',
+                    comment: 'Cremoso e equilibrado. <script>alert(1)</script>',
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Linha de produto (006 e 031)',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Favoritos (coração)',
+              child: ProductListTileComponent(
+                viewModel: ProductListTileFactory.make(
+                  title: 'Caffe Mocha',
+                  subtitle: 'Deep Foam',
+                  priceLabel: r'a partir de R$ 4,53',
+                  rating: 4.8,
+                  isFavorite: true,
+                  onTap: _noop,
+                  onFavorite: _noop,
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Busca e catálogo ("+")',
+              child: ProductListTileComponent(
+                viewModel: ProductListTileFactory.make(
+                  title: 'Flat White',
+                  subtitle: 'Espresso',
+                  priceLabel: r'a partir de R$ 3,53',
+                  rating: 4.3,
+                  onTap: _noop,
+                  onAdd: _noop,
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Indisponível',
+              child: ProductListTileComponent(
+                viewModel: ProductListTileFactory.unavailable(title: 'Iced Latte', subtitle: 'Gelado'),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Indicação do dia (006)',
+          items: [
+            ShowcaseItem(
+              caption: 'Popup',
+              child: Builder(
+                builder: (context) => ActionButtonComponent(
+                  viewModel: ActionButtonFactory.primary(
+                    label: 'Abrir',
+                    expand: false,
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (ctx) => RecommendationDialogComponent(
+                        viewModel: RecommendationDialogFactory.make(
+                          productName: 'Panna',
+                          basedOn: 'Americano',
+                          relation: 'category',
+                          onView: () => Navigator.pop(ctx),
+                          onDismiss: () => Navigator.pop(ctx),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Busca (031)',
+          wrap: false,
+          items: [
+            ShowcaseItem(caption: 'Barra da Home (abre a busca)', child: SearchBarComponent(viewModel: SearchBarFactory.homeTrigger(onTap: _noop))),
+            ShowcaseItem(
+              caption: 'Barra ativa (voltar, "×", 50 caracteres)',
+              child: SearchBarComponent(
+                viewModel: SearchBarFactory.active(initialValue: 'mocha', autofocus: false, onBack: _noop),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Buscas recentes',
+              child: SearchHistoryListComponent(
+                viewModel: SearchHistoryListFactory.recent(
+                  entries: const ['mocha', 'latte', '<script>alert(1)</script>'],
+                  onSelected: (_) {},
+                  onClear: _noop,
+                ),
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }

@@ -1,4 +1,4 @@
-# Inter telas — loading e erros previstos (spec 004, ondas 1 e 2)
+# Inter telas — loading e erros previstos (spec 004, ondas 1 a 3)
 
 O **visual** (café fumegante, xícara derramada, letreiro, Wi-Fi de vapor, copo vazio, café
 passando) é do Design System (spec 003, [ASSETS.md](ASSETS.md)). Este documento é o **onde e
@@ -28,7 +28,7 @@ Código: `lib/app/inter_screens/`
 | Launch | Verificando a sessão | "Preparando seu café…" | Tela inteira |
 | Login | Enviando credenciais | "Entrando…" | Tela inteira |
 | Home | Primeira carga do cardápio | "Preparando seu cardápio…" | Tela inteira |
-| Home | Trocar categoria ou buscar | — | Compacto na grade |
+| Home | Trocar categoria | — | Compacto na grade |
 | Detalhes | Abrir um café | "Moendo os grãos…" | Tela inteira |
 | Pedido | Recalcular o resumo | — | Compacto no resumo |
 | Pedido | Enviar o pedido | "Enviando seu pedido…" | Tela inteira |
@@ -49,6 +49,20 @@ Onda 2 (005, 021-A, 014-A):
 | Aceite dos termos | Aceitar | "Salvando seu aceite…" | Tela inteira |
 | Endereço | Buscar o CEP | — | Compacto no campo do CEP |
 | Endereço | Salvar | "Salvando seu endereço…" | Tela inteira |
+
+Onda 3 (006, 031):
+
+| Fluxo | Quando | Frase | Tipo |
+|---|---|---|---|
+| Detalhes | Carregar as avaliações e "Ver mais" | — | Compacto na seção; se falhar, só a seção mostra "Não foi possível carregar as avaliações." com "Tentar novamente" |
+| Favoritos | Abrir a tela | "Buscando seus favoritos…" | Tela inteira |
+| Favoritos e Detalhes | Gravar o coração | — | Nenhum (atualização otimista); falha → aviso "Não foi possível salvar o favorito." |
+| Home | Indicação do dia | — | Nenhum (segundo plano; falha silenciosa) |
+| Busca | Buscar e a próxima página | — | Compacto no topo e no fim da lista |
+| Busca | Sem resultado | "Nenhum café encontrado" com "Ver catálogo" | Estado vazio |
+| Catálogo | Abrir | "Abrindo o catálogo…" | Tela inteira |
+| Catálogo | Trocar categoria e a próxima página | — | Compacto |
+| Catálogo | Categoria vazia | "Nenhum café deste tipo no momento" com "Ver todos" | Estado vazio |
 
 As outras linhas da FR-002 (pagamento, notificações, ADM…) entram nas ondas das specs delas, com
 o mesmo mecanismo.

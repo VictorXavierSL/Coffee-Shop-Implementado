@@ -133,14 +133,75 @@ class ProductCategory {
 
 @immutable
 class ProductSize {
-  const ProductSize({required this.code, required this.price});
+  const ProductSize({required this.code, required this.price, this.ml});
 
-  /// "S", "M" ou "L".
+  /// "S", "M" ou "L" (na tela: P, M e G).
   final String code;
   final double price;
 
-  factory ProductSize.fromJson(Json json) =>
-      ProductSize(code: json['code'] as String, price: (json['price'] as num).toDouble());
+  /// Volume (1.2.0); ausente nos dados antigos → o app não mostra.
+  final int? ml;
+
+  factory ProductSize.fromJson(Json json) => ProductSize(
+        code: json['code'] as String,
+        price: (json['price'] as num).toDouble(),
+        ml: json['ml'] as int?,
+      );
+}
+
+/// Torra do grão (006). Valor desconhecido → [medium].
+enum BeanRoast {
+  light('light'),
+  medium('medium'),
+  dark('dark');
+
+  const BeanRoast(this.apiValue);
+  final String apiValue;
+
+  static BeanRoast fromApi(String? value) =>
+      values.firstWhere((r) => r.apiValue == value, orElse: () => medium);
+}
+
+/// Grão do café (006 FR-002): nome, origem, torra e a chave da arte do saco.
+@immutable
+class Bean {
+  const Bean({required this.id, required this.name, required this.origin, required this.roast, required this.illustration});
+
+  final String id;
+  final String name;
+  final String origin;
+  final BeanRoast roast;
+
+  /// Chave da arte do saco no Design System (`BeanBagRegistry`).
+  final String illustration;
+
+  factory Bean.fromJson(Json json) => Bean(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        origin: json['origin'] as String,
+        roast: BeanRoast.fromApi(json['roast'] as String?),
+        illustration: json['illustration'] as String? ?? '',
+      );
+}
+
+/// Índices de 0 a 5 (passo 0,5). `null` = ausente: o app oculta (diferente de 0).
+@immutable
+class SensoryProfile {
+  const SensoryProfile({this.bitterness, this.sweetness, this.acidity, this.body});
+
+  final double? bitterness;
+  final double? sweetness;
+  final double? acidity;
+  final double? body;
+
+  static double? _index(Object? v) => v is num ? v.toDouble() : null;
+
+  factory SensoryProfile.fromJson(Json json) => SensoryProfile(
+        bitterness: _index(json['bitterness']),
+        sweetness: _index(json['sweetness']),
+        acidity: _index(json['acidity']),
+        body: _index(json['body']),
+      );
 }
 
 @immutable
@@ -157,7 +218,13 @@ class Product {
     this.imageUrl,
     this.features = const [],
     this.isAvailable = true,
+    this.bean,
+    this.profile,
   });
+
+  /// Grão e índices (1.2.0); `null` → o app oculta o cartão ou os índices.
+  final Bean? bean;
+  final SensoryProfile? profile;
 
   final String id;
   final String name;
@@ -192,6 +259,96 @@ class Product {
         sizes: (json['sizes'] as List).cast<Json>().map(ProductSize.fromJson).toList(),
         features: (json['features'] as List? ?? const []).cast<String>(),
         isAvailable: json['isAvailable'] as bool? ?? true,
+        bean: json['bean'] is Map && (json['bean'] as Map)['name'] is String ? Bean.fromJson(json['bean'] as Json) : null,
+        profile: json['profile'] is Map ? SensoryProfile.fromJson(json['profile'] as Json) : null,
+      );
+
+  /// Preço "a partir de": o do menor tamanho.
+  double get fromPrice => sizes.map((s) => s.price).reduce((a, b) => a < b ? a : b);
+}
+
+/// Página de produtos da busca e do catálogo (031).
+@immutable
+class ProductPage {
+  const ProductPage({required this.items, required this.total, this.nextOffset});
+
+  final List<Product> items;
+  final int total;
+  final int? nextOffset;
+
+  factory ProductPage.fromJson(Json json) => ProductPage(
+        items: (json['items'] as List).cast<Json>().map(Product.fromJson).toList(),
+        total: json['total'] as int,
+        nextOffset: json['nextOffset'] as int?,
+      );
+}
+
+/// Avaliação só de leitura (006 US2). [authorName] já vem reduzido ("Carla M.").
+@immutable
+class Review {
+  const Review({required this.id, required this.authorName, required this.rating, required this.createdAt, this.comment});
+
+  final String id;
+  final String authorName;
+  final int rating;
+  final String? comment;
+  final DateTime createdAt;
+
+  factory Review.fromJson(Json json) => Review(
+        id: json['id'] as String,
+        authorName: json['authorName'] as String,
+        rating: json['rating'] as int,
+        comment: json['comment'] as String?,
+        createdAt: DateTime.parse(json['createdAt'] as String),
+      );
+}
+
+@immutable
+class ReviewPage {
+  const ReviewPage({required this.average, required this.total, required this.items, this.nextOffset});
+
+  final double average;
+  final int total;
+  final List<Review> items;
+  final int? nextOffset;
+
+  factory ReviewPage.fromJson(Json json) => ReviewPage(
+        average: (json['average'] as num).toDouble(),
+        total: json['total'] as int,
+        items: (json['items'] as List).cast<Json>().map(Review.fromJson).toList(),
+        nextOffset: json['nextOffset'] as int?,
+      );
+}
+
+enum RecommendationReason { yourOrders, mostOrdered }
+
+/// Indicação do dia (006 US4) e a chance de mostrar o popup, vinda do servidor.
+@immutable
+class Recommendation {
+  const Recommendation({
+    required this.product,
+    required this.reason,
+    required this.chance,
+    this.basedOnName,
+    this.relation,
+  });
+
+  final Product product;
+  final RecommendationReason reason;
+
+  /// Café pedido que gerou a indicação (só em [RecommendationReason.yourOrders]).
+  final String? basedOnName;
+
+  /// `category` ou `bean`.
+  final String? relation;
+  final double chance;
+
+  factory Recommendation.fromJson(Json json) => Recommendation(
+        product: Product.fromJson(json['product'] as Json),
+        reason: json['reason'] == 'your_orders' ? RecommendationReason.yourOrders : RecommendationReason.mostOrdered,
+        basedOnName: (json['basedOn'] as Map?)?['name'] as String?,
+        relation: json['relation'] as String?,
+        chance: (json['chance'] as num).toDouble(),
       );
 }
 

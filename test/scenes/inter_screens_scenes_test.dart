@@ -42,6 +42,10 @@ class FakeDetailServer implements ProductDetailServer {
     if (error != null) throw error!;
     return testProduct(id: id);
   }
+
+  @override
+  Future<ReviewPage> reviews(String id, {int offset = 0}) async =>
+      const ReviewPage(average: 0, total: 0, items: []);
 }
 
 class FakeDetailCoordinator implements ProductDetailCoordinator {

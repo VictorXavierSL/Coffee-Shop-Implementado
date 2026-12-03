@@ -12,6 +12,7 @@ abstract final class HomeFactory {
     final server = DefaultHomeServer(
       catalogRepository: deps.catalogRepository,
       authRepository: deps.authRepository,
+      searchHistory: deps.searchHistory,
     );
     final coordinator = DefaultHomeCoordinator();
     final viewModel = HomeViewModel(
@@ -20,6 +21,7 @@ abstract final class HomeFactory {
       cartStore: deps.cartStore,
       favoritesStore: deps.favoritesStore,
       themeController: deps.themeController,
+      lottery: deps.recommendationLottery,
     );
     return HomeView(viewModel: viewModel);
   }

@@ -3,6 +3,8 @@ import 'package:design_system/design_system.dart';
 import 'package:flutter/foundation.dart';
 
 import 'api_config.dart';
+import 'recommendation_lottery.dart';
+import 'secure_search_history.dart';
 import 'secure_storage_vault.dart';
 
 /// Composition Root (Singleton): o ÚNICO lugar que cria as dependências
@@ -19,7 +21,6 @@ class AppDependencies {
   final ThemeController themeController = ThemeController();
   final SessionStore sessionStore = InMemorySessionStore();
   final CartStore cartStore = CartStore();
-  final FavoritesStore favoritesStore = FavoritesStore();
 
   /// Conta lembrada (005 R1): cookie `HttpOnly` na web, Keystore/Keychain no celular. Com o
   /// simulador, em memória.
@@ -37,6 +38,19 @@ class AppDependencies {
   late final LegalRepository legalRepository = LegalRepository(api: apiClient, sessionStore: sessionStore);
   late final AddressRepository addressRepository = AddressRepository(api: apiClient, sessionStore: sessionStore);
   late final CatalogRepository catalogRepository = CatalogRepository(api: apiClient);
+  late final FavoritesRepository favoritesRepository = FavoritesRepository(api: apiClient);
+
+  /// Favoritos da conta, gravados no servidor com atualização otimista (006 R5).
+  late final FavoritesStore favoritesStore = FavoritesStore(repository: favoritesRepository);
+
+  /// Histórico de buscas do aparelho (031 R6): cofre do sistema no celular, memória na web e no
+  /// simulador.
+  late final SearchHistoryStore searchHistory =
+      (kIsWeb || ApiConfig.useMock) ? MemorySearchHistory() : SecureSearchHistory();
+
+  /// Sorteio do popup da indicação do dia (006 R7), uma vez por abertura do app.
+  final RecommendationLottery recommendationLottery = RecommendationLottery();
+
   late final OrderRepository orderRepository = OrderRepository(api: apiClient);
   late final HealthRepository healthRepository = HealthRepository(api: apiClient);
 

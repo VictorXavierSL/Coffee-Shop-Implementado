@@ -17,6 +17,10 @@ export 'src/primitives/product_image.dart';
 export 'src/primitives/rating_label.dart';
 export 'src/primitives/section_title.dart';
 
+// Ilustrações (onda 3: grão da escala e saco de grãos)
+export 'src/illustrations/bean_bag_art.dart';
+export 'src/illustrations/bean_glyph.dart';
+
 // Animações de estado (spec 003): linha do tempo, ids, registro e o widget que toca
 export 'src/animations/animation_timeline.dart';
 export 'src/animations/state_animation_id.dart';
@@ -97,3 +101,30 @@ export 'src/components/text_field/app_text_field_view_model.dart';
 export 'src/components/top_bar/top_bar_component.dart';
 export 'src/components/top_bar/top_bar_factory.dart';
 export 'src/components/top_bar/top_bar_view_model.dart';
+
+// Onda 3 (006 e 031)
+export 'src/components/bean_card/bean_card_component.dart';
+export 'src/components/bean_card/bean_card_factory.dart';
+export 'src/components/bean_card/bean_card_view_model.dart';
+export 'src/components/bean_scale/bean_scale_component.dart';
+export 'src/components/bean_scale/bean_scale_factory.dart';
+export 'src/components/bean_scale/bean_scale_view_model.dart';
+export 'src/components/product_list_tile/product_list_tile_component.dart';
+export 'src/components/product_list_tile/product_list_tile_factory.dart';
+export 'src/components/product_list_tile/product_list_tile_view_model.dart';
+export 'src/components/rating_summary/rating_summary_component.dart';
+export 'src/components/rating_summary/rating_summary_factory.dart';
+export 'src/components/rating_summary/rating_summary_view_model.dart';
+export 'src/components/recommendation_dialog/recommendation_dialog_component.dart';
+export 'src/components/recommendation_dialog/recommendation_dialog_factory.dart';
+export 'src/components/recommendation_dialog/recommendation_dialog_view_model.dart';
+export 'src/components/review_tile/review_tile_component.dart';
+export 'src/components/review_tile/review_tile_factory.dart';
+export 'src/components/review_tile/review_tile_view_model.dart';
+export 'src/components/search_bar/search_bar_component.dart';
+export 'src/components/search_bar/search_bar_factory.dart';
+export 'src/components/search_bar/search_bar_view_model.dart';
+export 'src/components/search_history_list/search_history_list_component.dart';
+export 'src/components/search_history_list/search_history_list_factory.dart';
+export 'src/components/search_history_list/search_history_list_view_model.dart';
+export 'src/components/rating_summary/star_row.dart';

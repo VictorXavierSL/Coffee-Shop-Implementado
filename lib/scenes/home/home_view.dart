@@ -16,6 +16,7 @@ class HomeView extends StatefulWidget {
 
 class _HomeViewState extends State<HomeView> {
   HomeViewModel get vm => widget.viewModel;
+  final _barKey = GlobalKey();
 
   @override
   void initState() {
@@ -42,15 +43,28 @@ class _HomeViewState extends State<HomeView> {
             bottomNavigationBar: BottomNavBarComponent(viewModel: vm.bottomNav),
             body: CustomScrollView(
               slivers: [
-                SliverToBoxAdapter(child: _HomeHeader(viewModel: vm)),
+                SliverToBoxAdapter(child: _HomeHeader(viewModel: vm, barKey: _barKey)),
                 if (vm.status == HomeStatus.ready)
                   SliverPadding(
                     padding: const EdgeInsets.only(top: AppSpacing.lg),
                     sliver: SliverToBoxAdapter(
-                      child: CategoryTabsComponent(viewModel: vm.categoryTabs),
+                      child: Row(
+                        children: [
+                          Expanded(child: CategoryTabsComponent(viewModel: vm.categoryTabs)),
+                          // "Ver todos": catálogo já filtrado pela categoria (031 R9).
+                          Padding(
+                            padding: const EdgeInsets.only(right: AppSpacing.md),
+                            child: TextButton(
+                              onPressed: vm.openCatalog,
+                              child: Text('Ver todos',
+                                  style: AppTypography.titleSmall.copyWith(color: context.colors.primary)),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                // Categoria ou busca: café fumegante compacto só na grade.
+                // Categoria: café fumegante compacto só na grade.
                 if (vm.isRefreshing)
                   const SliverToBoxAdapter(
                     child: SizedBox(
@@ -76,9 +90,18 @@ class _HomeViewState extends State<HomeView> {
 }
 
 class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({required this.viewModel});
+  const _HomeHeader({required this.viewModel, required this.barKey});
 
   final HomeViewModel viewModel;
+
+  /// Mede a barra para a transição que a faz subir ao topo (031 R7).
+  final GlobalKey barKey;
+
+  Rect? _barRect() {
+    final box = barKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -118,8 +141,11 @@ class _HomeHeader extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                        child: AppTextFieldComponent(
-                            viewModel: viewModel.searchField)),
+                      child: SearchBarComponent(
+                        key: barKey,
+                        viewModel: viewModel.searchBar(barRect: _barRect),
+                      ),
+                    ),
                     const SizedBox(width: AppSpacing.md),
                     ActionButtonComponent(viewModel: viewModel.filterButton),
                   ],

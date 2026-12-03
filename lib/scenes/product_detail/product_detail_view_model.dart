@@ -10,6 +10,9 @@ import '../../app/inter_screens/inter_screen_texts.dart';
 import 'product_detail_coordinator.dart';
 import 'product_detail_server.dart';
 
+/// Área do loading compacto das avaliações (006 R8).
+const reviewsArea = 'reviews';
+
 class ProductDetailViewModel extends ChangeNotifier
     with SafeChangeNotifier, InterScreenController {
   ProductDetailViewModel({
@@ -36,12 +39,21 @@ class ProductDetailViewModel extends ChangeNotifier
   bool _isLoading = true;
   String _selectedSize = 'M';
   bool _isDescriptionExpanded = false;
+  final List<Review> _reviews = [];
+  double _reviewAverage = 0;
+  int _reviewTotal = 0;
+  int? _nextReviews;
+  bool _reviewsLoaded = false;
+  bool _reviewsFailed = false;
 
   Product? get product => _product;
   bool get isLoading => _isLoading;
   String get selectedSize => _selectedSize;
   bool get isDescriptionExpanded => _isDescriptionExpanded;
   bool get isFavorite => _favorites.contains(productId);
+  bool get isReviewsLoading => isCompactLoading(reviewsArea);
+  bool get reviewsFailed => _reviewsFailed;
+  bool get canLoadMoreReviews => _nextReviews != null && !isReviewsLoading;
 
   double get price => _product?.priceFor(_selectedSize) ?? 0;
   String get priceLabel => Formatters.money(price);
@@ -59,6 +71,29 @@ class ProductDetailViewModel extends ChangeNotifier
     _isLoading = false;
     if (error != null) _errorMessage = ErrorCatalog.resolve(error).title;
     notifyListeners();
+    if (_product != null) loadReviews();
+  }
+
+  /// Avaliações à parte (006 R8): loading compacto na seção; se falharem, o resto da tela fica.
+  /// [more] pede as próximas 5 ("Ver mais").
+  Future<void> loadReviews({bool more = false}) async {
+    if (more && _nextReviews == null) return;
+    final offset = more ? _nextReviews! : 0;
+    _reviewsFailed = false;
+    notifyListeners();
+    final error = await runCompact(reviewsArea, () => _server.reviews(productId, offset: offset), (ReviewPage page) {
+      if (!more) _reviews.clear();
+      _reviews.addAll(page.items);
+      _reviewAverage = page.average;
+      _reviewTotal = page.total;
+      _nextReviews = page.nextOffset;
+      _reviewsLoaded = true;
+      notifyListeners();
+    });
+    if (error != null) {
+      _reviewsFailed = true;
+      notifyListeners();
+    }
   }
 
   void _apply(Product product) {
@@ -90,11 +125,13 @@ class ProductDetailViewModel extends ChangeNotifier
     notifyListeners();
   }
 
-  void toggleFavorite() {
-    _favorites.toggle(productId);
-    _coordinator.showMessage(AppMessageFactory.info(
-      isFavorite ? 'Salvo nos favoritos.' : 'Removido dos favoritos.',
-    ));
+  /// Atualização otimista (006 R5): o coração muda na hora e volta se o servidor recusar.
+  Future<void> toggleFavorite() async {
+    final adding = !isFavorite;
+    final ok = await _favorites.toggle(productId);
+    _coordinator.showMessage(ok
+        ? AppMessageFactory.info(adding ? 'Salvo nos favoritos.' : 'Removido dos favoritos.')
+        : AppMessageFactory.error(InterScreenTexts.favoriteFailed));
   }
 
   void buyNow() {
@@ -132,10 +169,67 @@ class ProductDetailViewModel extends ChangeNotifier
         for (final size in _product?.sizes ?? const <ProductSize>[])
           SelectableChipFactory.size(
             label: size.code,
+            caption: size.ml == null ? null : '${size.ml} ml',
             isSelected: size.code == _selectedSize,
             onSelected: () => selectSize(size.code),
           ),
       ];
+
+  /// Cartão "GRÃO"; café sem grão não mostra o cartão.
+  BeanCardViewModel? get beanCard {
+    final bean = _product?.bean;
+    if (bean == null) return null;
+    return BeanCardFactory.make(
+      name: bean.name,
+      origin: bean.origin,
+      roast: switch (bean.roast) {
+        BeanRoast.light => 'torra clara',
+        BeanRoast.medium => 'torra média',
+        BeanRoast.dark => 'torra escura',
+      },
+      artKey: bean.illustration,
+    );
+  }
+
+  /// Os 4 índices; o ausente (`null`) não vira linha (0 aparece com 5 grãos claros).
+  List<BeanScaleViewModel> get sensoryScales {
+    final p = _product?.profile;
+    if (p == null) return const [];
+    return [
+      for (final (label, value) in [
+        ('Amargor', p.bitterness),
+        ('Doçura', p.sweetness),
+        ('Acidez', p.acidity),
+        ('Corpo', p.body),
+      ])
+        if (value != null) BeanScaleFactory.index(label: label, value: value),
+    ];
+  }
+
+  /// `null` até a primeira página chegar.
+  RatingSummaryViewModel? get ratingSummary => !_reviewsLoaded
+      ? null
+      : RatingSummaryFactory.make(average: _reviewAverage, count: _reviewTotal);
+
+  List<ReviewTileViewModel> get reviewTiles => [
+        for (final r in _reviews)
+          ReviewTileFactory.make(
+            authorName: r.authorName,
+            rating: r.rating,
+            dateLabel: Formatters.date(r.createdAt.toLocal()),
+            comment: r.comment,
+          ),
+      ];
+
+  ActionButtonViewModel get moreReviewsButton => ActionButtonFactory.outline(
+        label: 'Ver mais',
+        onPressed: canLoadMoreReviews ? () => loadReviews(more: true) : null,
+      );
+
+  ActionButtonViewModel get retryReviewsButton => ActionButtonFactory.outline(
+        label: InterScreenTexts.retry,
+        onPressed: () => loadReviews(more: _reviewsLoaded),
+      );
 
   ActionButtonViewModel get buyButton {
     final available = _product?.isAvailable ?? false;

@@ -44,10 +44,22 @@ class SelectableChipComponent extends StatelessWidget {
             onTap: viewModel.isEnabled ? viewModel.onSelected : null,
             child: Container(
               width: isSize ? 96 : null,
-              height: isSize ? 41 : 29,
+              height: isSize ? (viewModel.caption != null ? 52 : 41) : 29,
               padding: EdgeInsets.symmetric(horizontal: isSize ? 0 : AppSpacing.xs),
               alignment: Alignment.center,
-              child: Text(viewModel.label, style: textStyle),
+              child: isSize && viewModel.caption != null
+                  ? Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(viewModel.label, style: textStyle.copyWith(height: 1.2)),
+                        Text(viewModel.caption!,
+                            style: AppTypography.caption.copyWith(
+                              fontSize: 10,
+                              color: selected ? c.primary : c.textSecondary,
+                            )),
+                      ],
+                    )
+                  : Text(viewModel.label, style: textStyle),
             ),
           ),
         ),

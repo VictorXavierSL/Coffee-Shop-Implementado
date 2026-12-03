@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import 'bottom_nav_bar_view_model.dart';
 
 /// Abas do app, na ordem do Figma.
-enum CoffeeTab { home, favorites, bag, notifications }
+enum CoffeeTab { home, catalog, favorites, bag, notifications }
 
 abstract final class BottomNavBarFactory {
-  /// Barra do app: Home, Favoritos, Sacola (com contador) e Notificações.
+  /// Barra do app (031 R9): Início, Catálogo, Favoritos, Sacola (com contador) e Notificações.
   static BottomNavBarViewModel coffeeShop({
     required CoffeeTab selected,
     int bagCount = 0,
@@ -21,6 +21,11 @@ abstract final class BottomNavBarFactory {
           icon: Icons.home_outlined,
           activeIcon: Icons.home_rounded,
           label: 'Início',
+        ),
+        const BottomNavItem(
+          icon: Icons.menu_book_outlined,
+          activeIcon: Icons.menu_book_rounded,
+          label: 'Catálogo',
         ),
         const BottomNavItem(
           icon: Icons.favorite_border_rounded,

@@ -1,0 +1,16 @@
+import 'review_tile_view_model.dart';
+
+abstract final class ReviewTileFactory {
+  static ReviewTileViewModel make({
+    required String authorName,
+    required int rating,
+    required String dateLabel,
+    String? comment,
+  }) =>
+      ReviewTileViewModel(
+        authorName: authorName,
+        rating: rating.clamp(1, 5),
+        dateLabel: dateLabel,
+        comment: (comment == null || comment.trim().isEmpty) ? null : comment,
+      );
+}

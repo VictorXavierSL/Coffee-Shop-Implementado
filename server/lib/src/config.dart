@@ -21,6 +21,7 @@ class Config {
     this.mailer = 'demo',
     this.externalAuth = 'simulated',
     this.cepProvider = 'viacep',
+    this.recommendationChance = 0.25,
   });
 
   final int port;
@@ -52,8 +53,11 @@ class Config {
   /// Serviço de CEP: `viacep` ou `simulated` (014-A R1).
   final String cepProvider;
 
-  static const contractVersion = '1.1.0';
-  static const serverVersion = '1.1.0';
+  /// Chance (0 a 1) de o app mostrar o popup da indicação do dia (`RECOMMENDATION_CHANCE`, 006 R7).
+  final double recommendationChance;
+
+  static const contractVersion = '1.2.0';
+  static const serverVersion = '1.2.0';
 
   /// Lê o ambiente. [envFile] padrão: `.env` na pasta atual (rode dentro de `server/`).
   /// Valor inválido → [ConfigException] citando a variável, sem mostrar segredos.
@@ -93,6 +97,16 @@ class Config {
       return v;
     }
 
+    double chance(String name, double fallback) {
+      final raw = values[name];
+      if (raw == null || raw.trim().isEmpty) return fallback;
+      final v = double.tryParse(raw.trim());
+      if (v == null || v < 0 || v > 1) {
+        throw ConfigException('$name deve ser um número de 0 a 1 (veio "${raw.trim()}").');
+      }
+      return v;
+    }
+
     final password = values['DATABASE_PASSWORD'] ?? '';
     if (password.trim().isEmpty) {
       throw ConfigException('DATABASE_PASSWORD não foi definida. Copie server/.env.example para server/.env.');
@@ -120,6 +134,7 @@ class Config {
       mailer: choice('MAILER', 'demo', {'demo', 'smtp'}),
       externalAuth: choice('EXTERNAL_AUTH', 'simulated', {'simulated', 'real'}),
       cepProvider: choice('CEP_PROVIDER', 'viacep', {'viacep', 'simulated'}),
+      recommendationChance: chance('RECOMMENDATION_CHANCE', 0.25),
     );
   }
 
@@ -134,6 +149,7 @@ class Config {
     String? mailer,
     String? externalAuth,
     String? cepProvider,
+    double? recommendationChance,
   }) =>
       Config(
         port: port,
@@ -152,6 +168,7 @@ class Config {
         mailer: mailer ?? this.mailer,
         externalAuth: externalAuth ?? this.externalAuth,
         cepProvider: cepProvider ?? this.cepProvider,
+        recommendationChance: recommendationChance ?? this.recommendationChance,
       );
 
   /// Carregador simples de `.env` (sem pacote): `CHAVE=valor`, linhas `#` ignoradas.

@@ -146,10 +146,10 @@ ActionButtonComponent(viewModel: vm.buyButton)
 |---|---|---|
 | **ActionButton** | `primary`, `secondary`, `outline`, `addItem`, `filter`, `back`, `favorite`, `ghostIcon`, `heroIcon`, `milk` (leite; `onSmoke` sobre a fumaça), `glass` (vidro sobre o palco) · estados: habilitado, desabilitado, carregando | Get Started, Buy Now, Order, "+", Filter, Back, Favourite, Edit Address |
 | **AppTextField** | `email`, `password` (mostrar/ocultar), `text`, `identifier` ("E-mail ou usuário", 005), `number` (só dígitos e hífen, CEP da 014-A), `search` · estado de erro | Search coffee (+ Login, criado com o DS) |
-| **SelectableChip** | `category`, `size` · selecionado / normal / desabilitado | All Coffee · Machiato…, S/M/L |
+| **SelectableChip** | `category`, `size` (com a legenda do volume, "250 ml", 006) · selecionado / normal / desabilitado | All Coffee · Machiato…, S/M/L |
 | **CategoryTabs** | `make` (composto de SelectableChip) | Category |
 | **SegmentedControl** | `deliveryType`, `options` | Deliver / Pick Up |
-| **BottomNavBar** | `coffeeShop` (Home, Favoritos, Sacola com contador, Notificações) | Button Icon |
+| **BottomNavBar** | `coffeeShop` (5 abas desde a 031: Início, Catálogo, Favoritos, Sacola com contador, Notificações) | Button Icon |
 | **TopBar** | `back`, `detail` | Detail / Order header |
 | **ProductCard** | `make`, `unavailable` | Product |
 | **PromoBanner** | `make` | Banner |
@@ -168,7 +168,17 @@ ActionButtonComponent(viewModel: vm.buyButton)
 | **PasswordRules** | `forPassword(senha)`: 8 a 72 caracteres, uma letra, um número; cada regra marcada quando cumprida | Cadastro e nova senha (005) |
 | **ProviderButton** | `google`, `apple` · estado carregando | "Continuar com Google/Apple" (005, simulado) |
 | **CodeInput** | `sixDigits` (6 dígitos, só números) · estado de erro | Código da recuperação de senha (005) |
+| **BeanScale** | `index(label, value)`: rótulo, 5 grãos (cheio, meio, vazio) e o valor ("3,5") | Índices dos detalhes (006, prévia 04) |
+| **BeanCard** | `make(name, origin, roast, artKey)`: saco de grãos, "GRÃO", nome e "Origem: MG · torra média" | Cartão do grão (006) |
+| **RatingSummary** | `make(average, count)`, `empty()` ("Ainda sem avaliações") | Resumo das avaliações (006) |
+| **ReviewTile** | `make(authorName, rating, dateLabel, comment)`: o texto aparece literalmente | Avaliação (006) |
+| **RecommendationDialog** | `make(productName, basedOn, relation, ...)`: "INDICAÇÃO DO DIA", café, motivo, "Ver café" e "Agora não" | Popup da Home (006) |
+| **ProductListTile** | `make` (coração com `isFavorite`, "+" com `onAdd`), `unavailable` (esmaecido, sem "+") | Favoritos (006), busca e catálogo (031) |
+| **SearchBar** | `homeTrigger` (só aparência, abre a busca), `active` (voltar, "×", até 50 caracteres) | Barra de busca (031) |
+| **SearchHistoryList** | `recent(entries, onSelected, onClear)`: "Buscas recentes" e "Limpar" | Histórico da busca (031) |
 | **StudyFooter** | `make(onTerms, onPrivacy, onCredits)`: "Projeto de estudo · sem fins comerciais" e os links Termos, Privacidade e Créditos | Rodapé do login, do cadastro e do aceite (021-A) |
+
+Ilustrações **BeanGlyph** e **BeanBagArt** (com o `BeanBagRegistry`): ver [ASSETS.md](ASSETS.md).
 
 Primitiva **CoffeeArt** (`CoffeeArt(variant, rings)` e `CoffeeArt.forKey(key)`): o café visto de
 cima, com anéis, da prévia 04. É o placeholder do `ProductImage` e a xícara do `PromoBanner`.

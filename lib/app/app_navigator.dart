@@ -13,6 +13,9 @@ abstract final class AppNavigator {
   /// Abre uma tela e espera um resultado ao voltar (`push<bool>` etc.).
   static Future<T?> push<T>(Widget screen) => _nav.push<T>(_route<T>(screen));
 
+  /// Abre uma rota com transição própria (ex.: a barra de busca que sobe, 031).
+  static Future<T?> pushRoute<T>(Route<T> route) => _nav.push<T>(route);
+
   /// Troca a tela atual pela nova.
   static Future<void> replace(Widget screen) => _nav.pushReplacement(_route<void>(screen));
 

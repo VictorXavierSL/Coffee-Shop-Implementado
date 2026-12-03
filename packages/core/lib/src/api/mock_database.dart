@@ -1,8 +1,9 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:math';
 
 import '../models/models.dart';
 import 'mock_accounts.dart';
+import 'mock_catalog.dart';
 
 /// "Banco de dados" em memória do simulador ([MockApiClient]), usado **só nos testes**.
 ///
@@ -30,6 +31,9 @@ class MockDatabase {
 
   /// Rotas e estado da onda 2 (contas, termos, endereço).
   late final MockAccounts accounts = MockAccounts(this);
+
+  /// Grãos, avaliações, favoritos, indicação e busca da onda 3 (006 e 031).
+  late final MockCatalog catalog = MockCatalog(this);
 
   /// Taxa de entrega em centavos: cheia R$ 7,00, cobrada R$ 5,00.
   static const deliveryFeeOriginalCents = 700;
@@ -105,11 +109,12 @@ class MockDatabase {
     ];
     accounts.reset();
     products = _seedProducts();
-    _orders = {};
+    catalog.reset();
+    _orders = {for (final o in _seedOrders()) o['id'] as String: o};
     _sessions = {};
     _attempts = {};
     _idempotency = {};
-    _orderSeq = 1000;
+    _orderSeq = 1002; // o próximo é ord_1003, como no servidor
   }
 
   // ------------------------------------------------------------ usuários
@@ -216,6 +221,9 @@ class MockDatabase {
 
   Json? findOrder(String id) => _orders[id];
 
+  /// Todos os pedidos (contagem dos mais pedidos e indicação do dia).
+  Iterable<Json> get allOrders => _orders.values;
+
   /// Pedidos do cliente (usado pelos testes de idempotência).
   List<Json> ordersOf(String userId) =>
       _orders.values.where((o) => o['userId'] == userId).toList();
@@ -280,21 +288,89 @@ class MockDatabase {
   // ------------------------------------------------------------------ seed
 
   static List<Json> _sizes(int s, int m, int l) => [
-        {'code': 'S', 'price': s / 100},
-        {'code': 'M', 'price': m / 100},
-        {'code': 'L', 'price': l / 100},
+        {'code': 'S', 'price': s / 100, 'ml': 150},
+        {'code': 'M', 'price': m / 100, 'ml': 250},
+        {'code': 'L', 'price': l / 100, 'ml': 350},
       ];
+
+  /// Pedidos do seed, iguais aos do servidor: o histórico da Ana (ord_1001 e ord_1002) e os
+  /// dos clientes de demonstração das avaliações (ord_0901–ord_0906, retirada; 006 data-model).
+  static List<Json> _seedOrders() {
+    Json item(String id, String name, String size, int qty, int cents) =>
+        {'productId': id, 'name': name, 'size': size, 'quantity': qty, 'unitPrice': cents / 100};
+    Json order(String id, String user, String at, List<Json> items, {bool deliver = false}) {
+      final subtotal = items.fold<int>(0, (a, i) => a + ((i['unitPrice'] as num) * 100).round() * (i['quantity'] as int));
+      final fee = deliver ? deliveryFeeCents : 0;
+      final original = deliver ? deliveryFeeOriginalCents : 0;
+      return {
+        'id': id,
+        'userId': user,
+        'status': OrderStatus.delivered.apiValue,
+        'deliveryType': deliver ? DeliveryType.deliver.apiValue : DeliveryType.pickUp.apiValue,
+        'address': deliver
+            ? {'title': 'Casa', 'line': 'Quadra 104 Norte, Alameda 5, Lote 10, Plano Diretor Norte, Palmas-TO'}
+            : null,
+        'paymentMethod': deliver ? 'pix' : 'debit',
+        'items': items,
+        'summary': {
+          'subtotal': subtotal / 100,
+          'deliveryFeeOriginal': original / 100,
+          'deliveryFee': fee / 100,
+          'discount': (original - fee) / 100,
+          'discountLabel': original > fee ? '1 desconto aplicado' : null,
+          'total': (subtotal + fee) / 100,
+        },
+        'createdAt': at,
+        'estimatedMinutes': 0,
+        'courier': deliver ? courier : null,
+      };
+    }
+
+    const mocha = 'p_caffe_mocha', flat = 'p_flat_white', fusi = 'p_mocha_fusi';
+    const panna = 'p_caffe_panna', caramel = 'p_caramel_machiato', americano = 'p_americano';
+    return [
+      order('ord_0901', 'u_r1', '2026-11-05T14:00:00Z',
+          [item(mocha, 'Caffe Mocha', 'M', 2, 1490), item(flat, 'Flat White', 'M', 1, 1290)]),
+      order('ord_0902', 'u_r1', '2026-11-08T16:00:00Z',
+          [item(caramel, 'Caramel Machiato', 'M', 1, 1590), item(panna, 'Caffe Panna', 'M', 1, 1590)]),
+      order('ord_0903', 'u_r2', '2026-11-06T09:30:00Z', [
+        item(mocha, 'Caffe Mocha', 'L', 1, 1790),
+        item(americano, 'Americano', 'M', 2, 990),
+        item(flat, 'Flat White', 'M', 1, 1290),
+      ]),
+      order('ord_0904', 'u_r3', '2026-11-07T17:15:00Z', [
+        item(fusi, 'Mocha Fusi', 'M', 1, 1890),
+        item(panna, 'Caffe Panna', 'S', 1, 1390),
+        item(mocha, 'Caffe Mocha', 'M', 1, 1490),
+        item(caramel, 'Caramel Machiato', 'M', 1, 1590),
+      ]),
+      order('ord_0905', 'u_r4', '2026-11-09T10:45:00Z', [
+        item(flat, 'Flat White', 'M', 2, 1290),
+        item(caramel, 'Caramel Machiato', 'L', 1, 1890),
+        item(fusi, 'Mocha Fusi', 'M', 1, 1890),
+        item(americano, 'Americano', 'L', 1, 1290),
+      ]),
+      order('ord_0906', 'u_r5', '2026-11-09T19:20:00Z', [
+        item(panna, 'Caffe Panna', 'M', 1, 1590),
+        item(fusi, 'Mocha Fusi', 'L', 1, 2190),
+        item(mocha, 'Caffe Mocha', 'S', 1, 1290),
+        item(americano, 'Americano', 'M', 1, 990),
+      ]),
+      order('ord_1001', 'u_1', '2026-11-20T15:30:00Z', [item(mocha, 'Caffe Mocha', 'M', 2, 1490)], deliver: true),
+      order('ord_1002', 'u_1', '2026-11-25T09:10:00Z', [item(americano, 'Americano', 'M', 1, 990)]),
+    ];
+  }
 
   static List<Json> _seedProducts() => [
         {
           'id': 'p_caffe_mocha',
+          'beanId': 'bean_cerrado',
+          'profile': {'bitterness': 3.5, 'sweetness': 3.0, 'acidity': 1.0, 'body': 4.5},
           'name': 'Caffe Mocha',
           'subtitle': 'Espuma cremosa',
           'description': 'Espresso com chocolate e leite vaporizado, coberto por uma espuma '
               'cremosa e acabamento em latte art.',
           'categoryId': 'latte',
-          'rating': 4.8,
-          'reviewCount': 230,
           'imageUrl': 'assets/images/coffee_1.png',
           'sizes': _sizes(1290, 1490, 1790),
           'features': ['fast_delivery', 'quality_bean', 'extra_milk'],
@@ -302,12 +378,12 @@ class MockDatabase {
         },
         {
           'id': 'p_flat_white',
+          'beanId': 'bean_sul_minas',
+          'profile': {'bitterness': 3.0, 'sweetness': 1.5, 'acidity': 2.0, 'body': 3.5},
           'name': 'Flat White',
           'subtitle': 'Espresso',
           'description': 'Espresso duplo com uma fina camada de leite vaporizado e microespuma aveludada.',
           'categoryId': 'latte',
-          'rating': 4.8,
-          'reviewCount': 184,
           'imageUrl': 'assets/images/coffee_2.png',
           'sizes': _sizes(1090, 1290, 1590),
           'features': ['fast_delivery', 'quality_bean'],
@@ -315,12 +391,12 @@ class MockDatabase {
         },
         {
           'id': 'p_mocha_fusi',
+          'beanId': 'bean_mogiana',
+          'profile': {'bitterness': 4.0, 'sweetness': 2.5, 'acidity': 1.0, 'body': 4.0},
           'name': 'Mocha Fusi',
           'subtitle': 'Gelado ou quente',
           'description': 'Fusão de espresso, chocolate meio amargo e leite, servido quente ou gelado.',
           'categoryId': 'machiato',
-          'rating': 4.8,
-          'reviewCount': 97,
           'imageUrl': 'assets/images/coffee_3.png',
           'sizes': _sizes(1690, 1890, 2190),
           'features': ['quality_bean', 'extra_milk'],
@@ -328,12 +404,12 @@ class MockDatabase {
         },
         {
           'id': 'p_caffe_panna',
+          'beanId': 'bean_conilon',
+          'profile': {'bitterness': 4.5, 'sweetness': 3.5, 'acidity': 0.5, 'body': 4.0},
           'name': 'Caffe Panna',
           'subtitle': 'Com chantilly',
           'description': 'Espresso coberto com chantilly fresco — doce, intenso e cremoso.',
           'categoryId': 'americano',
-          'rating': 4.8,
-          'reviewCount': 121,
           'imageUrl': 'assets/images/coffee_4.png',
           'sizes': _sizes(1390, 1590, 1890),
           'features': ['fast_delivery', 'extra_milk'],
@@ -341,12 +417,12 @@ class MockDatabase {
         },
         {
           'id': 'p_caramel_machiato',
+          'beanId': 'bean_chapada',
+          'profile': {'bitterness': 2.0, 'sweetness': 4.5, 'acidity': 1.5, 'body': 3.0},
           'name': 'Caramel Machiato',
           'subtitle': 'Calda de caramelo',
           'description': 'Leite vaporizado com baunilha, marcado com espresso e finalizado com calda de caramelo.',
           'categoryId': 'machiato',
-          'rating': 4.7,
-          'reviewCount': 152,
           'imageUrl': 'assets/images/coffee_1.png',
           'sizes': _sizes(1390, 1590, 1890),
           'features': ['quality_bean', 'extra_milk'],
@@ -354,12 +430,12 @@ class MockDatabase {
         },
         {
           'id': 'p_americano',
+          'beanId': 'bean_conilon',
+          'profile': {'bitterness': 4.0, 'sweetness': 0.0, 'acidity': 2.5, 'body': 3.0},
           'name': 'Americano',
           'subtitle': 'Café longo',
           'description': 'Espresso diluído em água quente: encorpado, aromático e sem leite.',
           'categoryId': 'americano',
-          'rating': 4.6,
-          'reviewCount': 88,
           'imageUrl': 'assets/images/coffee_2.png',
           'sizes': _sizes(790, 990, 1290),
           'features': ['fast_delivery', 'quality_bean'],
@@ -367,12 +443,12 @@ class MockDatabase {
         },
         {
           'id': 'p_iced_latte',
+          'beanId': 'bean_sul_minas',
+          'profile': {'bitterness': 2.5, 'sweetness': 2.0, 'acidity': null, 'body': 2.5},
           'name': 'Iced Latte',
           'subtitle': 'Com leite de aveia',
           'description': 'Espresso sobre gelo com leite de aveia cremoso.',
           'categoryId': 'latte',
-          'rating': 4.5,
-          'reviewCount': 64,
           'imageUrl': 'assets/images/coffee_3.png',
           'sizes': _sizes(1190, 1390, 1690),
           'features': ['extra_milk'],

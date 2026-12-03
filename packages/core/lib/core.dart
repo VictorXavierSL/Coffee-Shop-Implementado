@@ -14,3 +14,5 @@ export 'src/repositories/repositories.dart';
 export 'src/session/remember_vault.dart';
 export 'src/session/session_store.dart';
 export 'src/utils/validators.dart';
+export 'src/search/search_text.dart';
+export 'src/search/search_history_store.dart';

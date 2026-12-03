@@ -49,7 +49,8 @@ rota simulada aparece no contrato com `x-simulated: true` e "Simulado" no resumo
   usa os mesmos dados em `MockDatabase`).
 - **Conteúdo:** categorias Machiato, Latte e Americano; 7 cafés com preços em R$ (Iced Latte
   indisponível); a promoção "Leve 2, pague 1"; dois pedidos de histórico já entregues
-  (`ord_1001` entrega e `ord_1002` retirada) e o entregador Carlos Lima. A taxa de entrega é
+  (`ord_1001` entrega e `ord_1002` retirada; na onda 3 entram também os `ord_0901` a `ord_0906`
+  dos clientes de demonstração, ver abaixo) e o entregador Carlos Lima. A taxa de entrega é
   R$ 7,00 cheia e R$ 5,00 cobrada (tabela `settings`). O próximo pedido é o `ord_1003`.
 - **Contas** (todas já aceitaram os Termos e a Política 1.0):
 
@@ -166,6 +167,47 @@ rota simulada aparece no contrato com `x-simulated: true` e "Simulado" no resumo
 - **Como trocar de serviço:** escrever outro `CepProvider` (ex.: BrasilAPI,
   `https://brasilapi.com.br/api/cep/v1/{cep}`) que devolva cidade, estado, rua e setor, e
   escolhê-lo no `CEP_PROVIDER`. O contrato e o app não mudam.
+
+## Catálogo da onda 3 (specs 006 e 031)
+
+### Avaliações e clientes de demonstração
+
+- **O que é:** as notas dos cafés agora são **calculadas** das avaliações (média com 1 casa e o
+  total). Para haver o que mostrar, o seed traz **5 clientes de demonstração** (Carla M., e outros
+  quatro, `u_r1` a `u_r5`) que **não entram no app** (a senha guardada não é um hash válido), com
+  pedidos de retirada já entregues (`ord_0901` a `ord_0906`) e **19 avaliações**. O Iced Latte fica
+  sem avaliações, para mostrar "Ainda sem avaliações".
+- **Por quê:** avaliar é da spec 019 (onda 5); até lá a seção dos detalhes é só leitura.
+- **Como remover:** tirar `_reviewers`, `_reviewerOrders` e `_reviews` de
+  `server/lib/src/seed/seed_base.dart` (e o espelho em `packages/core/lib/src/api/mock_catalog.dart`).
+
+### Indicação do dia (`GET /me/recommendation`)
+
+- **Regra** (função pura `Recommender.pick`, `server/lib/src/catalog/recommender.dart`; o
+  simulador tem a mesma em `MockRecommender`):
+  1. sem pedidos, o café disponível **mais pedido da loja** (empate: ordem do cardápio);
+  2. com pedidos, para cada café pedido (do mais recente, últimos 5 pedidos), um café disponível
+     da **mesma categoria** e depois do **mesmo grão** que a conta ainda não pediu;
+  3. se todos os relacionados já foram pedidos, o relacionado mais pedido;
+  4. nenhum café disponível: `204` (o app não mostra nada).
+- Com o seed: **Ana** recebe o Caffe Panna (mesma categoria do Americano que ela pediu); **Davi**
+  recebe o Caffe Mocha (o mais pedido).
+- **Sorteio:** a resposta traz `chance`, lida de `RECOMMENDATION_CHANCE` (padrão `0.25`). O app
+  sorteia uma vez por abertura, depois que a Home carrega sem erro. Para ver o popup sempre, suba o
+  servidor com `RECOMMENDATION_CHANCE=1`; para nunca, `0`.
+- **Como remover:** tirar a chamada `_drawRecommendation()` da `HomeViewModel`; a rota pode ficar.
+
+### Mais pedidos (`GET /catalog/popular`)
+
+Até 5 cafés disponíveis, ordenados pela soma das quantidades de todos os pedidos da loja (com o
+seed: Caffe Mocha, Americano, Flat White, Mocha Fusi, Caffe Panna). Aparece na busca com o campo
+vazio.
+
+### Histórico de buscas
+
+As últimas 5 buscas ficam **só no aparelho** (cofre do sistema pelo `flutter_secure_storage`, chave
+`coffee.search_history`; na web e com o simulador, em memória) e são apagadas no logout. Nunca vão
+ao servidor.
 
 ## Outras simulações
 

@@ -60,8 +60,11 @@ O repositório é dividido em três partes independentes:
 | **Aceite dos termos** | Aparece quando há versão nova dos Termos ou da Política, ou no primeiro acesso pelo Google/Apple. "Aceitar" segue; "Sair" / "Agora não" sai da conta |
 | **Documento legal** | Termos de Uso, Política de Privacidade e Créditos, em texto puro, com a versão e a data de vigência |
 | **Endereço** | Obrigatório no primeiro acesso: CEP (busca rua e setor), quadra, lote, complemento e referência. Só Palmas-TO |
-| **Home** | Localização, busca, filtro, banner promocional, abas de categoria, grade de produtos, botão "+" que adiciona ao carrinho, favoritos, sacola com contador, tema claro/escuro e sair |
-| **Detalhes** | Foto, avaliação, diferenciais, descrição com "Ler mais", tamanhos S/M/L com preço por tamanho, favoritar, "Comprar agora" |
+| **Home** | Localização, barra de busca (abre a tela de busca), filtro e "Ver todos" (abrem o catálogo), banner promocional, abas de categoria, grade de produtos, botão "+" que adiciona ao carrinho, barra inferior com 5 abas (Início, Catálogo, Favoritos, Sacola com contador, Notificações), popup "Indicação do dia", tema claro/escuro e sair |
+| **Busca** | A barra sobe ao topo (380 ms); busca por nome, descrição, grão e origem, sem diferenciar acentos, depois de 300 ms sem digitar e com 2 a 50 caracteres; últimas 5 buscas guardadas só no aparelho; "Mais pedidos" com o campo vazio; sem resultado, "Ver catálogo" |
+| **Catálogo** | Todos os cafés, com as categorias do servidor, o total ("7 cafés") e a lista paginada; aberto já filtrado pelo "Ver todos" |
+| **Favoritos** | Os favoritos da conta, guardados no servidor (o mesmo em qualquer aparelho); o coração muda na hora e volta se a gravação falhar |
+| **Detalhes** | Foto, avaliação, diferenciais, descrição com "Ler mais", cartão do **grão** (nome, origem e torra), índices de amargor, doçura, acidez e corpo em grãos (o índice ausente some), tamanhos com o volume em ml e preço por tamanho, **avaliações** (média, total, as 5 mais recentes e "Ver mais", só leitura nesta onda), favoritar, "Comprar agora" |
 | **Pedido** | Entregar ou retirar, endereço, itens com controle de quantidade, desconto, resumo recalculado pela API a cada mudança, forma de pagamento, "Fazer pedido" |
 | **Acompanhamento** | Tempo restante, barra de 4 etapas, status do pedido e card do entregador. "Atualizar status" avança o pedido pela rota de demonstração (`POST /demo/orders/{id}/advance`) |
 
@@ -83,6 +86,13 @@ comerciais. Os Termos de Uso, a Política de Privacidade e os Créditos 1.0 fica
 (`GET /v1/legal`) e aparecem no cadastro, no aceite e no rodapé "Projeto de estudo · sem fins
 comerciais". São textos de um projeto acadêmico, não um parecer jurídico. Quando uma versão nova é
 publicada (rota de demonstração), toda conta precisa aceitar de novo antes de continuar.
+
+**Notas e indicação do dia (spec 006):** a nota e o total de avaliações de cada café são
+calculados pelo servidor a partir das avaliações (café sem avaliação mostra "Ainda sem
+avaliações"). Depois que a Home carrega sem erro, o app pede a indicação do dia ao servidor (café
+da mesma categoria ou do mesmo grão de um pedido seu, ou o mais pedido da loja) e mostra o popup
+com a chance que vem do servidor (`RECOMMENDATION_CHANCE`, padrão 25%), uma vez por abertura do
+app. Regras em [docs/SIMULACOES.md](docs/SIMULACOES.md).
 
 **Inter telas (specs 003 e 004):** toda espera que bloqueia a tela mostra o café fumegante com a
 frase do fluxo ("Entrando…", "Preparando seu cardápio…"); cada erro previsto tem a sua tela
@@ -223,7 +233,7 @@ em memória (`MockApiClient`) fica só para os testes, e os dois passam pela mes
 testes de contrato.
 
 - **Fonte única:** [`packages/api_contract/openapi.yaml`](packages/api_contract/openapi.yaml)
-  (OpenAPI 3.0.3) · **versão 1.1.0** (onda 2: contas, termos e endereço) · histórico em
+  (OpenAPI 3.0.3) · **versão 1.2.0** (onda 3: grão, avaliações, favoritos, indicação do dia, busca e catálogo) · histórico em
   [docs/API_CHANGELOG.md](docs/API_CHANGELOG.md).
 - **Endereço base:** `http://localhost:8080/v1` (web e iOS) · `http://10.0.2.2:8080/v1` (emulador Android).
 - **Autenticação:** `Authorization: Bearer <token>` em todas as rotas, menos as marcadas "não";
@@ -259,8 +269,14 @@ testes de contrato.
 | GET | `/cep/{cep}` | sim | Endereço (busca o CEP pelo servidor) | [ver](docs/API.md#get-cepcep) |
 | PUT | `/me/address` | sim | Endereço (salvar) | [ver](docs/API.md#put-meaddress) |
 | GET | `/categories` | sim | Home (abas) | [ver](docs/API.md#get-categories) |
-| GET | `/products?categoryId=&q=` | sim | Home (grade e busca) | [ver](docs/API.md#get-products) |
+| GET | `/products?categoryId=&q=` | sim | Home (grade por categoria) | [ver](docs/API.md#get-products) |
 | GET | `/products/{id}` | sim | Detalhes | [ver](docs/API.md#get-productsid) |
+| GET | `/products/{id}/reviews?limit=&offset=` | sim | Detalhes (avaliações, "Ver mais") | [ver](docs/API.md#get-productsidreviews) |
+| GET | `/me/favorites` | sim | Favoritos, Home (corações) | [ver](docs/API.md#get-mefavorites) |
+| PUT, DELETE | `/me/favorites/{productId}` | sim | Coração nos Detalhes e nos Favoritos | [ver](docs/API.md#put-mefavoritesproductid) |
+| GET | `/me/recommendation` | sim | Home (popup "Indicação do dia"; `204` sem indicação) | [ver](docs/API.md#get-merecommendation) |
+| GET | `/catalog/products?q=&categoryId=&offset=` | sim | Busca e Catálogo | [ver](docs/API.md#get-catalogproducts) |
+| GET | `/catalog/popular` | sim | Busca ("Mais pedidos") | [ver](docs/API.md#get-catalogpopular) |
 | GET | `/promotions` | sim | Home (banner) | [ver](docs/API.md#get-promotions) |
 | POST | `/orders/quote` | sim | Pedido (resumo) | [ver](docs/API.md#post-ordersquote) |
 | POST | `/orders` | sim | Pedido ("Fazer pedido"; exige `Idempotency-Key`) | [ver](docs/API.md#post-orders) |
@@ -343,7 +359,7 @@ flutter run
 ## 8. Servidor de demonstração
 
 O servidor (`server/`, spec 002) é um programa **separado do app**: Dart + `shelf` + **Postgres**,
-atendendo o contrato 1.1.0 (seção 5). Os dados de demonstração ficam em Palmas-TO, com preços em
+atendendo o contrato 1.2.0 (seção 5). Os dados de demonstração ficam em Palmas-TO, com preços em
 R$ e a loja na Praça dos Girassóis. Nada pede administrador.
 
 **Pré-requisitos:** Flutter/Dart (o mesmo do app) e o **PostgreSQL 16+**. Sugestão sem
@@ -363,7 +379,7 @@ powershell -ExecutionPolicy Bypass -File tool/pg_local.ps1 start    # start | st
 dart run bin/server.dart        # migra, aplica o seed se o banco estiver vazio e sobe em :8080
 ```
 
-Ao subir, o terminal mostra `Coffee Shop API 1.1.0 em http://0.0.0.0:8080/v1`. Sem banco, o
+Ao subir, o terminal mostra `Coffee Shop API 1.2.0 em http://0.0.0.0:8080/v1`. Sem banco, o
 servidor sai com código 1 e a mensagem "Banco de dados indisponível em HOST:PORTA".
 
 | Ação | Comando |
@@ -387,6 +403,7 @@ do git. Variáveis da onda 2:
 | `MAILER` | `demo` | `demo`: código na caixa de demonstração e no terminal; `smtp`: esqueleto, não grava na caixa |
 | `EXTERNAL_AUTH` | `simulated` | Google/Apple simulados; `real` fica para a implementação real |
 | `CEP_PROVIDER` | `viacep` | `viacep`: consulta real e gratuita, com cache de 30 dias; `simulated`: sem internet |
+| `RECOMMENDATION_CHANCE` | `0.25` | Onda 3: chance (0 a 1) de o app mostrar o popup da indicação do dia; `1` mostra sempre, `0` nunca. Fora da faixa, o servidor não sobe |
 
 **CEP (ViaCEP e plano B):** o app nunca chama o serviço de CEP; o servidor consulta o ViaCEP e
 guarda o resultado por 30 dias. Se o ViaCEP não responder em 5 s, o servidor aceita o CEP pela
@@ -432,6 +449,10 @@ cd server && dart test                # servidor: unidade, integração e a bate
 - Nenhum teste do app nem do `core` precisa de servidor. Sem Postgres, os testes do `server/`
   que pedem banco ficam pulados ("Postgres não disponível").
 
+**Nas ondas 3 a 6** ficam só os testes que mostram que o app não quebrou (ViewModels, contrato e
+componentes montando); os testes de ponta a ponta e os mais robustos foram deixados para a onda 7
+(decisão do dono, 2026-12-03).
+
 Os testes trocam o Server e o Coordinator reais por *fakes*, o que só é possível porque as
 ViewModels dependem de interfaces.
 
@@ -450,6 +471,11 @@ A versão anterior deste repositório era só um catálogo de componentes (`lib/
   usuário, cadastro com foto, Google/Apple simulados, conta lembrada com boas-vindas, recuperação
   de senha com código, Termos/Política/Créditos com aceite e o endereço obrigatório em Palmas
   (ViaCEP com plano B).
+- 2026-12-03: **onda 3** (specs 006 e 031), contrato 1.2.0, constitution 2.1.1: grão e índices
+  nos detalhes, ml nos tamanhos, notas calculadas pelas avaliações (só leitura), favoritos no
+  servidor com tela própria, popup da indicação do dia, busca com histórico no aparelho
+  (`flutter_secure_storage`, decisão D-A; memória na web), catálogo e a barra inferior com 5 abas.
+  Testes de ponta a ponta e os mais robustos ficam para depois (ver a nota em "Testes").
 
 ## Créditos
 

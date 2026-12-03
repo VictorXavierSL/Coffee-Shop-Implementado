@@ -72,6 +72,15 @@ abstract final class InterScreenTexts {
   static const outsideServiceArea = 'Entregamos apenas em Palmas - TO.';
   static const cepFallback = 'Não conseguimos buscar a rua agora. Digite a rua e o setor.';
 
+  // ----------------------------------------------------------------- onda 3 (006, 031)
+  static const favoritesLoad = 'Buscando seus favoritos…';
+  static const favoriteFailed = 'Não foi possível salvar o favorito.';
+  static const reviewsFailed = 'Não foi possível carregar as avaliações.';
+  static const catalogLoad = 'Abrindo o catálogo…';
+  static const noResults = 'Nenhum café encontrado';
+  static const noResultsMessage = 'Tente outro nome ou veja o catálogo.';
+  static const emptyCategory = 'Nenhum café deste tipo no momento';
+
   /// "Muitas tentativas. Tente novamente em X minutos." — X arredondado para cima; o mesmo texto
   /// para qualquer e-mail (001 R11 L2).
   static String accountLocked(int? retryAfterSeconds) {

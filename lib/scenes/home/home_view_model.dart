@@ -1,9 +1,8 @@
-import 'dart:async';
-
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 
+import '../../app/recommendation_lottery.dart';
 import '../../app/safe_change_notifier.dart';
 import '../../app/inter_screens/error_catalog.dart';
 import '../../app/inter_screens/inter_screen_controller.dart';
@@ -14,7 +13,7 @@ import 'home_server.dart';
 
 enum HomeStatus { loading, ready, error }
 
-/// Área do loading compacto da grade (trocar categoria ou buscar, spec 004 FR-002).
+/// Área do loading compacto da grade (trocar categoria, spec 004 FR-002).
 const homeGridArea = 'grid';
 
 class HomeViewModel extends ChangeNotifier
@@ -25,12 +24,13 @@ class HomeViewModel extends ChangeNotifier
     required CartStore cartStore,
     required FavoritesStore favoritesStore,
     required ThemeController themeController,
-    this.searchDebounce = const Duration(milliseconds: 300),
+    RecommendationLottery? lottery,
   })  : _server = server,
         _coordinator = coordinator,
         _cart = cartStore,
         _favorites = favoritesStore,
-        _theme = themeController {
+        _theme = themeController,
+        _lottery = lottery {
     _cart.addListener(notifyListeners);
     _favorites.addListener(notifyListeners);
     _theme.addListener(notifyListeners);
@@ -41,7 +41,9 @@ class HomeViewModel extends ChangeNotifier
   final CartStore _cart;
   final FavoritesStore _favorites;
   final ThemeController _theme;
-  final Duration searchDebounce;
+
+  /// `null` = sem popup (testes antigos).
+  final RecommendationLottery? _lottery;
 
   HomeStatus _status = HomeStatus.loading;
   String _errorMessage = '';
@@ -50,21 +52,12 @@ class HomeViewModel extends ChangeNotifier
   Promotion? _promotion;
   List<Product> _products = const [];
   int _selectedCategory = 0;
-  String _query = '';
-  CoffeeTab _tab = CoffeeTab.home;
-  Timer? _debounce;
 
   HomeStatus get status => _status;
 
-  /// Loading compacto na grade (categoria ou busca).
+  /// Loading compacto na grade (categoria).
   bool get isRefreshing => isCompactLoading(homeGridArea);
-  CoffeeTab get tab => _tab;
-  String get query => _query;
   List<Product> get products => _products;
-
-  List<Product> get visibleProducts => _tab == CoffeeTab.favorites
-      ? _products.where((p) => _favorites.contains(p.id)).toList()
-      : _products;
 
   String get locationLabel => _user?.address?.title ?? 'Definir endereço';
 
@@ -93,6 +86,39 @@ class HomeViewModel extends ChangeNotifier
     _products = data.products;
     _status = HomeStatus.ready;
     notifyListeners();
+    _afterReady();
+  }
+
+  /// Depois da Home pronta, em segundo plano: favoritos da conta (006 R5) e a indicação do dia
+  /// (006 R7). Falhas aqui são silenciosas (a Home já está na tela).
+  void _afterReady() {
+    _favorites.load().catchError((Object _) {});
+    _drawRecommendation();
+  }
+
+  Future<void> _drawRecommendation() async {
+    final lottery = _lottery;
+    if (lottery == null || !lottery.claim()) return;
+    final Recommendation? rec;
+    try {
+      rec = await _server.recommendation();
+    } catch (_) {
+      return;
+    }
+    if (rec == null || isDisposed || _status != HomeStatus.ready || isBlockingLoading) return;
+    if (!lottery.wins(rec.chance)) return;
+    final product = rec.product;
+    _coordinator.showRecommendation((close) => RecommendationDialogFactory.make(
+          productName: product.name,
+          basedOn: rec!.reason == RecommendationReason.yourOrders ? rec.basedOnName : null,
+          relation: rec.relation,
+          imageSource: product.imageUrl,
+          onView: () {
+            close();
+            openProduct(product);
+          },
+          onDismiss: close,
+        ));
   }
 
   @override
@@ -107,11 +133,11 @@ class HomeViewModel extends ChangeNotifier
     _reloadProducts();
   }
 
-  void onSearchChanged(String value) {
-    _query = value;
-    _debounce?.cancel();
-    _debounce = Timer(searchDebounce, _reloadProducts);
-  }
+  /// A barra da Home abre a busca (031 FR-015).
+  void openSearch({Rect? barRect}) => _coordinator.goToSearch(barRect: barRect);
+
+  /// Filtro e "Ver todos": catálogo já filtrado pela categoria escolhida (031 R9).
+  void openCatalog() => _coordinator.goToCatalog(categoryId: _selectedCategoryId);
 
   void openProduct(Product product) =>
       _coordinator.goToProductDetail(product.id);
@@ -129,35 +155,34 @@ class HomeViewModel extends ChangeNotifier
 
   void selectTab(CoffeeTab tab) {
     switch (tab) {
+      case CoffeeTab.home:
+        break;
+      case CoffeeTab.catalog:
+        _coordinator.goToCatalog();
+      case CoffeeTab.favorites:
+        _coordinator.goToFavorites();
       case CoffeeTab.bag:
         _coordinator.goToOrder();
       case CoffeeTab.notifications:
         _coordinator.showMessage(
             AppMessageFactory.info('Nenhuma notificação por enquanto.'));
-      case CoffeeTab.home:
-      case CoffeeTab.favorites:
-        _tab = tab;
-        notifyListeners();
     }
   }
-
-  void openFilters() => _coordinator.showMessage(
-        AppMessageFactory.info('Filtros avançados chegam na próxima versão.'),
-      );
 
   void toggleTheme() => _theme.toggle();
 
   Future<void> logout() async {
     await _server.logout();
     _cart.clear();
+    _favorites.clear();
     _coordinator.goToLogin();
   }
 
-  /// Categoria ou busca: loading compacto só na grade; a busca mais nova vence.
+  /// Categoria: loading compacto só na grade; o pedido mais novo vence.
   Future<void> _reloadProducts() async {
     final error = await runCompact(
       homeGridArea,
-      () => _server.products(categoryId: _selectedCategoryId, query: _query),
+      () => _server.products(categoryId: _selectedCategoryId),
       (List<Product> list) {
         _products = list;
         notifyListeners();
@@ -171,11 +196,11 @@ class HomeViewModel extends ChangeNotifier
 
   // ------------------------------------- ViewModels dos componentes do DS
 
-  late final AppTextFieldViewModel searchField =
-      AppTextFieldFactory.search(onChanged: onSearchChanged);
+  SearchBarViewModel searchBar({Rect? Function()? barRect}) =>
+      SearchBarFactory.homeTrigger(onTap: () => openSearch(barRect: barRect?.call()));
 
   ActionButtonViewModel get filterButton =>
-      ActionButtonFactory.filter(onPressed: openFilters);
+      ActionButtonFactory.filter(onPressed: openCatalog);
 
   ActionButtonViewModel get themeButton => ActionButtonFactory.heroIcon(
         icon: _theme.isDark
@@ -206,7 +231,7 @@ class HomeViewModel extends ChangeNotifier
       );
 
   List<ProductCardViewModel> get productCards => [
-        for (final p in visibleProducts)
+        for (final p in _products)
           p.isAvailable
               ? ProductCardFactory.make(
                   title: p.name,
@@ -228,7 +253,7 @@ class HomeViewModel extends ChangeNotifier
       ];
 
   BottomNavBarViewModel get bottomNav => BottomNavBarFactory.coffeeShop(
-        selected: _tab,
+        selected: CoffeeTab.home,
         bagCount: _cart.count,
         onSelected: selectTab,
       );
@@ -241,17 +266,12 @@ class HomeViewModel extends ChangeNotifier
       return StateViewFactory.error(
           message: _errorMessage, onAnimatedRetry: _retryLoad);
     }
-    if (visibleProducts.isNotEmpty) return null;
-    return _tab == CoffeeTab.favorites
-        ? StateViewFactory.empty(
-            title: 'Nenhum favorito ainda',
-            message:
-                'Toque no coração na página de um café para salvá-lo aqui.',
-          )
-        : StateViewFactory.empty(
-            title: 'Nenhum café encontrado',
-            message: 'Tente outra categoria ou outro termo de busca.',
-          );
+    if (_products.isNotEmpty) return null;
+    return StateViewFactory.empty(
+      title: InterScreenTexts.emptyCategory,
+      actionLabel: 'Ver catálogo',
+      onAction: openCatalog,
+    );
   }
 
   Future<bool> _retryLoad() async {
@@ -261,7 +281,6 @@ class HomeViewModel extends ChangeNotifier
 
   @override
   void dispose() {
-    _debounce?.cancel();
     _cart.removeListener(notifyListeners);
     _favorites.removeListener(notifyListeners);
     _theme.removeListener(notifyListeners);

@@ -19,12 +19,14 @@ abstract final class SelectableChipFactory {
     );
   }
 
-  /// Opção de tamanho do Detail (96×41, raio 12, contorno marrom quando ativa).
+  /// Opção de tamanho do Detail (96×41, raio 12, contorno marrom quando ativa). [caption] mostra
+  /// o volume abaixo ("250 ml"), e o chip cresce para 96×52.
   static SelectableChipViewModel size({
     required String label,
     required bool isSelected,
     bool isEnabled = true,
     VoidCallback? onSelected,
+    String? caption,
   }) {
     return SelectableChipViewModel(
       label: label,
@@ -32,6 +34,7 @@ abstract final class SelectableChipFactory {
       isSelected: isSelected,
       isEnabled: isEnabled,
       onSelected: onSelected,
+      caption: caption,
     );
   }
 }

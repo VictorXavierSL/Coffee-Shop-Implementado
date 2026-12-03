@@ -88,6 +88,12 @@ flowchart LR
   Terms --> Router
   Address --> Router
   Home -->|card| Detail[Product Detail]
+  Home -->|barra de busca| Search[Busca]
+  Home -->|filtro, Ver todos, aba Catálogo| Catalog[Catálogo]
+  Home -->|aba Favoritos| Favorites[Favoritos]
+  Home -.->|popup Ver café| Detail
+  Search & Catalog & Favorites -->|item| Detail
+  Search -->|Ver catálogo| Catalog
   Home -->|aba Sacola| Order
   Detail -->|Comprar agora| Order
   Order -->|Fazer pedido| Tracking[Order Tracking]
@@ -107,8 +113,11 @@ flowchart LR
 | Aceite dos termos | `GET /legal`, `POST /me/legal-acceptance`, `POST /auth/logout` | → `PostLoginRouter`, documento legal, Login |
 | Documento legal | `GET /legal/{type}` | ← voltar |
 | Endereço | `GET /cep/{cep}`, `PUT /me/address`, `POST /auth/logout` | → `PostLoginRouter`, Login |
-| Home | `GET /me`, `/categories`, `/promotions`, `/products`, `POST /auth/logout` | → Detail, Order, Login |
-| Product Detail | `GET /products/{id}` | ← voltar, → Order |
+| Home | `GET /me`, `/categories`, `/promotions`, `/products`, `/me/favorites`, `/me/recommendation`, `POST /auth/logout` | → Detail, Busca, Catálogo, Favoritos, Order, Login, popup da indicação |
+| Product Detail | `GET /products/{id}`, `/products/{id}/reviews`, `PUT`/`DELETE /me/favorites/{id}` | ← voltar, → Order |
+| Busca (031) | `GET /catalog/products?q=`, `/catalog/popular`; histórico no aparelho | ← voltar, → Detail, Catálogo |
+| Catálogo (031) | `GET /categories`, `/catalog/products?categoryId=` | ← voltar, → Detail |
+| Favoritos (006) | `GET /me/favorites`, `DELETE /me/favorites/{id}` | ← voltar ("Ver cardápio"), → Detail |
 | Order | `POST /orders/quote`, `POST /orders` | ← voltar, → Tracking |
 | Order Tracking | `GET /orders/{id}`, `POST /demo/orders/{id}/advance` (Simulado) | → Home |
 
@@ -231,6 +240,21 @@ LoginStep` e em `stepsFor`.
   `401` ao mesmo tempo esperam a mesma reautenticação. Sem conta lembrada → login completo.
 - `acceptTerms`: um `403 terms_acceptance_required` abre o aceite por cima, com "Agora não"
   (que sai da conta); ao aceitar, a ação é repetida.
+
+## Onda 3: favoritos, indicação e busca
+
+- **Favoritos** (`FavoritesStore`, Observer): carrega os ids do servidor quando a Home fica pronta;
+  cada toque no coração muda na hora (atualização otimista) e volta se o servidor recusar, com o
+  aviso "Não foi possível salvar o favorito.". O logout limpa o store.
+- **Indicação do dia** (`RecommendationLottery` no `AppDependencies`): depois de a Home carregar
+  sem erro, a `HomeViewModel` pede `GET /me/recommendation` em segundo plano, sorteia com o `Random`
+  do sorteio e pede ao `HomeCoordinator` o popup. Uma vez por abertura do app; falha ou `204` não
+  mostram nada.
+- **Busca**: a barra da Home mede a sua posição e o `HomeCoordinator` abre a busca com a
+  `SearchBarRiseRoute` (linha do tempo `search_bar_rise` do DS; o foco no campo vem no marco
+  `keyboard`). A `SearchViewModel` espera 300 ms, busca com 2 ou mais caracteres e a resposta mais
+  nova vence (`runCompact`). O histórico (`SearchHistoryStore`) fica no aparelho:
+  `SecureSearchHistory` no celular, `MemorySearchHistory` na web e nos testes.
 
 ## Padrões de projeto usados
 

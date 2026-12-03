@@ -29,6 +29,20 @@ apenas trocar de um para outro."
 - Q: Qual o limite do comentário? → A: **250 caracteres** (antes, 500), igual ao da avaliação do
   pedido (019).
 
+### Session 2026-12-03 (`/speckit-plan`, onda 3)
+
+- Q: A nota e o total de avaliações de cada café continuam fixos no banco (ex.: 4,8 com 230)? →
+  A: **Não.** O servidor calcula a média e o total a partir das avaliações gravadas. O seed ganha
+  de 3 a 6 avaliações por café, de clientes de demonstração que compraram o café (coerente com a
+  regra da 019), e um café fica sem avaliações para mostrar "Ainda sem avaliações".
+- Q: O que aparece no lugar do "Avaliar este café" na onda 3? → A: **Nada.** As avaliações ficam
+  só de leitura (média, total, as mais recentes e "Ver mais"). O botão "Avaliar este café", o
+  selo "Comprou este café" e o aviso "Só quem comprou pode avaliar." entram com a 019, na onda 5
+  (regra 7 do `ONDAS.md`).
+- Q: Onde fica o sorteio do popup da indicação do dia, e com que chance? → A: O **servidor**
+  devolve a indicação e a **chance** (configurável); o **app** sorteia uma vez por abertura,
+  depois de a Home carregar. A chance passa de ~~50%~~ para **25%** (decisão do dono).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Ver os detalhes do café com índices de grão (Priority: P1)
@@ -206,8 +220,10 @@ ver a indicação baseada nos pedidos; com uma conta nova, ver o mais consumido.
   amargo só olhando os grãos.
 - **SC-002**: A troca de tamanho atualiza ml e preço instantaneamente (sem espera perceptível).
 - **SC-003**: Favoritos permanecem após sair e entrar de novo em 100% dos casos.
-- **SC-004**: Ao longo de 10 aberturas do app, o popup aparece pelo menos 1 vez e não aparece
-  sempre.
+- **SC-004**: ~~Ao longo de 10 aberturas do app, o popup aparece pelo menos 1 vez e não aparece
+  sempre.~~ (2026-12-03, chance de 25%) Com o sorteio controlado nos testes, o popup aparece
+  exatamente quando o sorteio fica abaixo da chance devolvida pelo servidor, no máximo uma vez por
+  abertura; na tela, ao longo de 20 aberturas, ele aparece algumas vezes e não aparece sempre.
 - **SC-005**: Para um cliente com histórico, 100% das indicações têm relação com os pedidos
   (categoria ou grão).
 
@@ -216,7 +232,8 @@ ver a indicação baseada nos pedidos; com uma conta nova, ver o mais consumido.
 - Depende das features 002 (servidor) e 005 (conta logada).
 - Índices adicionais ao amargor (doçura, acidez, corpo) foram adotados a partir da ideia
   "amargura, doce e outros" do protótipo.
-- Probabilidade padrão do popup: 50% por abertura do app, no máximo uma vez por abertura.
+- Probabilidade padrão do popup: ~~50%~~ **25%** por abertura do app (configurável no servidor),
+  no máximo uma vez por abertura (2026-12-03).
 - Volumes padrão: P = 150 ml, M = 250 ml, G = 350 ml, ajustáveis por produto.
 - O conceito visual do índice é original (grãos claros/escuros); não reproduz arte de jogos
   existentes.

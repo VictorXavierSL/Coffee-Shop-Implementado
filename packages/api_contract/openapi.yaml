@@ -1,10 +1,11 @@
 openapi: 3.0.3
 info:
   title: Coffee Shop API
-  version: 1.1.0
+  version: 1.2.0
   description: |
-    Contrato da API do Coffee Shop (Mobile II) — parte BASE (onda 1) e fatia da onda 2
-    (1.1.0: contas e login da 005, termos e créditos da 021-A, endereço da 014-A).
+    Contrato da API do Coffee Shop (Mobile II) — parte BASE (onda 1), fatia da onda 2
+    (1.1.0: contas e login da 005, termos e créditos da 021-A, endereço da 014-A) e fatia da onda 3
+    (1.2.0: grão, índices, ml, avaliações, favoritos e indicação do dia da 006; busca e catálogo da 031).
     Fonte única do contrato; resumo no README e detalhe em docs/API.md.
     - Todos os valores monetários são em real (R$), número com até 2 casas (ex.: 14.90).
     - Datas em ISO 8601, UTC, com "Z".
@@ -26,6 +27,7 @@ tags:
   - name: Demonstração
   - name: Termos
   - name: Endereço
+  - name: Favoritos
 paths:
   /health:
     get:
@@ -610,6 +612,126 @@ paths:
         '404': { $ref: '#/components/responses/CepNotFound' }
         '422': { $ref: '#/components/responses/InvalidAddress' }
         '429': { $ref: '#/components/responses/TooManyAttempts' }
+  /products/{id}/reviews:
+    get:
+      tags: [Catálogo]
+      summary: Avaliações do café, só leitura (006), da mais recente para a mais antiga
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+        - $ref: '#/components/parameters/ReviewLimit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Página de avaliações
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReviewPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/ProductNotFound' }
+  /me/favorites:
+    get:
+      tags: [Favoritos]
+      summary: Favoritos da conta, do mais recente ao mais antigo (inclui indisponíveis)
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Product' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /me/favorites/{productId}:
+    put:
+      tags: [Favoritos]
+      summary: Favorita (idempotente)
+      parameters:
+        - $ref: '#/components/parameters/PathProductId'
+      responses:
+        '204': { description: Favorito gravado (também quando já era) }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/ProductNotFound' }
+    delete:
+      tags: [Favoritos]
+      summary: Desfavorita (idempotente; inexistente também devolve 204)
+      parameters:
+        - $ref: '#/components/parameters/PathProductId'
+      responses:
+        '204': { description: Favorito removido (também quando não era) }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /me/recommendation:
+    get:
+      tags: [Catálogo]
+      summary: Indicação do dia (006) e a chance de o app mostrar o popup
+      description: |
+        Determinística: mesma conta e mesmos dados → mesma indicação. O app sorteia se mostra (random < chance).
+      responses:
+        '200':
+          description: Indicação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Recommendation' }
+        '204': { description: Nenhum café disponível para indicar }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /catalog/products:
+    get:
+      tags: [Catálogo]
+      summary: Busca e catálogo paginados (031)
+      description: |
+        Sem q, lista na ordem do cardápio. Com q (2 a 50 caracteres, sem diferenciar maiúsculas e acentos;
+        % e _ são texto comum), procura no nome, subtítulo, descrição e grão, na ordem: nome que começa,
+        nome que contém, o resto; empates pela nota, depois nome e id.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema: { type: string, minLength: 2, maxLength: 50 }
+        - name: categoryId
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/Id' }
+        - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Página de produtos
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /catalog/popular:
+    get:
+      tags: [Catálogo]
+      summary: Até 5 cafés disponíveis mais pedidos da loja (busca vazia, 031)
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 5
+                    items: { $ref: '#/components/schemas/Product' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
 
 components:
   securitySchemes:
@@ -623,6 +745,26 @@ components:
       in: path
       required: true
       schema: { $ref: '#/components/schemas/Id' }
+    PathProductId:
+      name: productId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    ReviewLimit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 20, default: 5 }
+    PageLimit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 20, default: 20 }
+    Offset:
+      name: offset
+      in: query
+      required: false
+      schema: { type: integer, minimum: 0, maximum: 10000, default: 0 }
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -631,7 +773,7 @@ components:
       schema: { type: string, pattern: '^[A-Za-z0-9_-]{16,64}$' }
   headers:
     X-Contract-Version:
-      schema: { type: string, example: 1.1.0 }
+      schema: { type: string, example: 1.2.0 }
   schemas:
     Id:
       type: string
@@ -862,14 +1004,90 @@ components:
         name: { type: string }
     ProductSize:
       type: object
-      required: [code, price]
+      required: [code, price, ml]
       properties:
         code: { $ref: '#/components/schemas/SizeCode' }
         price: { $ref: '#/components/schemas/Money' }
+        ml: { type: integer, minimum: 30, maximum: 1000, description: "volume do tamanho (1.2.0)" }
+    SensoryIndex:
+      type: number
+      nullable: true
+      minimum: 0
+      maximum: 5
+      multipleOf: 0.5
+      description: "0 a 5 em passos de 0,5; null = índice ausente (o app oculta)"
+    SensoryProfile:
+      type: object
+      required: [bitterness, sweetness, acidity, body]
+      properties:
+        bitterness: { $ref: '#/components/schemas/SensoryIndex' }
+        sweetness: { $ref: '#/components/schemas/SensoryIndex' }
+        acidity: { $ref: '#/components/schemas/SensoryIndex' }
+        body: { $ref: '#/components/schemas/SensoryIndex' }
+    Bean:
+      type: object
+      required: [id, name, origin, roast, illustration]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        origin: { type: string }
+        roast: { type: string, enum: [light, medium, dark] }
+        illustration: { $ref: '#/components/schemas/Id' }
+    Review:
+      type: object
+      required: [id, authorName, rating, comment, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        authorName: { type: string, description: "primeiro nome + inicial do sobrenome (Carla M.)" }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, nullable: true, maxLength: 250 }
+        createdAt: { type: string, format: date-time }
+    ReviewPage:
+      type: object
+      required: [average, total, items, nextOffset]
+      properties:
+        average: { type: number, minimum: 0, maximum: 5 }
+        total: { type: integer, minimum: 0 }
+        items:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/Review' }
+        nextOffset: { type: integer, nullable: true, minimum: 1 }
+    ProductPage:
+      type: object
+      required: [items, total, nextOffset]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/Product' }
+        total: { type: integer, minimum: 0 }
+        nextOffset: { type: integer, nullable: true, minimum: 1 }
+    Recommendation:
+      type: object
+      required: [product, reason, basedOn, relation, chance]
+      properties:
+        product: { $ref: '#/components/schemas/Product' }
+        reason: { type: string, enum: [your_orders, most_ordered] }
+        basedOn:
+          type: object
+          nullable: true
+          required: [productId, name]
+          properties:
+            productId: { $ref: '#/components/schemas/Id' }
+            name: { type: string }
+        relation: { type: string, nullable: true, enum: [category, bean] }
+        chance: { type: number, minimum: 0, maximum: 1 }
     Product:
       type: object
-      required: [id, name, subtitle, description, categoryId, rating, reviewCount, imageUrl, sizes, features, isAvailable]
+      required: [id, name, subtitle, description, categoryId, rating, reviewCount, imageUrl, sizes, features, isAvailable, bean, profile]
       properties:
+        bean:
+          allOf: [{ $ref: '#/components/schemas/Bean' }]
+          nullable: true
+        profile:
+          allOf: [{ $ref: '#/components/schemas/SensoryProfile' }]
+          nullable: true
         id: { $ref: '#/components/schemas/Id' }
         name: { type: string }
         subtitle: { type: string }

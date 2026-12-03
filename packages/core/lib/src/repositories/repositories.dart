@@ -265,6 +265,47 @@ class CatalogRepository {
     final json = await _api.get('/promotions');
     return _items(json).map(Promotion.fromJson).toList();
   }
+
+  /// `GET /products/{id}/reviews` — avaliações só de leitura (006 US2), 5 por vez.
+  Future<ReviewPage> reviews(String productId, {int offset = 0, int limit = 5}) async {
+    final json = await _api.get('/products/$productId/reviews', query: {'limit': '$limit', 'offset': '$offset'});
+    return ReviewPage.fromJson(json!);
+  }
+
+  /// `GET /me/recommendation` — indicação do dia, ou `null` (`204`: nada a indicar).
+  Future<Recommendation?> recommendation() async {
+    final json = await _api.get('/me/recommendation');
+    return json == null ? null : Recommendation.fromJson(json);
+  }
+
+  /// `GET /catalog/products` — busca (2 a 50 caracteres) e catálogo, 20 por vez (031).
+  Future<ProductPage> page({String? query, String? categoryId, int offset = 0}) async {
+    final json = await _api.get('/catalog/products', query: {
+      if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+      if (categoryId != null) 'categoryId': categoryId,
+      if (offset > 0) 'offset': '$offset',
+    });
+    return ProductPage.fromJson(json!);
+  }
+
+  /// `GET /catalog/popular` — os mais pedidos da loja (busca vazia sem histórico).
+  Future<List<Product>> popular() async => _items(await _api.get('/catalog/popular')).map(Product.fromJson).toList();
+}
+
+/// Favoritos na conta (006 US3).
+class FavoritesRepository {
+  FavoritesRepository({required ApiClient api}) : _api = api;
+
+  final ApiClient _api;
+
+  /// `GET /me/favorites` — do mais recente ao mais antigo.
+  Future<List<Product>> list() async => _items(await _api.get('/me/favorites')).map(Product.fromJson).toList();
+
+  /// `PUT /me/favorites/{id}` (idempotente).
+  Future<void> add(String productId) => _api.put('/me/favorites/$productId');
+
+  /// `DELETE /me/favorites/{id}` (idempotente).
+  Future<void> remove(String productId) => _api.delete('/me/favorites/$productId');
 }
 
 class OrderRepository {
