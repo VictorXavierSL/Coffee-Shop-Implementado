@@ -836,27 +836,27 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 ### 2026-12-03 — 60. Onda 3 implementada (006 e 031), sem commit
 - Ciclo completo com aprovação do dono ("pode iniciar a onda 3 inteira"): plano da 031, tarefas
   da 006 e da 031, /speckit-analyze sem nada crítico e o implement.
-- Decisão D-A do dono: histórico de buscas no lutter_secure_storage (o mesmo da conta lembrada),
-  chave coffee.search_history; na web e com o simulador, em memória.
+- Decisão D-A do dono: histórico de buscas no `flutter_secure_storage` (o mesmo da conta
+  lembrada), chave `coffee.search_history`; na web e com o simulador, em memória.
 - **Pedido do dono sobre testes:** durante as ondas, nada de testes de ponta a ponta; ficam só os
   que mostram que o app não quebrou. Os robustos vão para a **onda 7** (constitution PATCH
   **2.1.1**; tarefas de teste robusto marcadas como adiadas). Obs.: ONDAS.md e a constitution
   ainda põem a esteira (009) na onda 8; a confirmar com o dono se a 009 muda de onda.
 - Contrato **1.2.0**: grão e perfil no produto, ml nos tamanhos, notas calculadas das avaliações,
-  GET /products/{id}/reviews, favoritos na conta (/me/favorites), GET /me/recommendation
-  (RECOMMENDATION_CHANCE, padrão 0,25), GET /catalog/products e GET /catalog/popular.
-  Migrações  05_catalog e  06_search; seed com 5 grãos, 5 clientes de demonstração que não
+  `GET /products/{id}/reviews`, favoritos na conta (`/me/favorites`), `GET /me/recommendation`
+  (`RECOMMENDATION_CHANCE`, padrão 0,25), `GET /catalog/products` e `GET /catalog/popular`.
+  Migrações `005_catalog` e `006_search`; seed com 5 grãos, 5 clientes de demonstração que não
   entram e 19 avaliações.
-- Design System: ilustrações BeanGlyph e BeanBagArt (com registro), componentes BeanScale,
-  BeanCard, RatingSummary, ReviewTile, RecommendationDialog, ProductListTile,
-  SearchBar e SearchHistoryList; chip de tamanho com ml; barra inferior com 5 abas; linha do
-  tempo search_bar_rise (380 ms).
-- App: detalhes com grão, índices e avaliações; cenas novas avorites, search e catalog;
+- Design System: ilustrações `BeanGlyph` e `BeanBagArt` (com registro), componentes `BeanScale`,
+  `BeanCard`, `RatingSummary`, `ReviewTile`, `RecommendationDialog`, `ProductListTile`,
+  `SearchBar` e `SearchHistoryList`; chip de tamanho com ml; barra inferior com 5 abas; linha do
+  tempo `search_bar_rise` (380 ms).
+- App: detalhes com grão, índices e avaliações; cenas novas `favorites`, `search` e `catalog`;
   Home com a barra que abre a busca, "Ver todos", filtro e aba levando ao catálogo e o popup da
   indicação do dia.
 - Testes: app 162, core 168, design_system 48, api_contract 21, servidor 232 (com Postgres),
-  analisadores limpos. Docs (API.md, API_CHANGELOG.md, SIMULACOES.md, ASSETS.md,
-  DESIGN_SYSTEM.md, ARQUITETURA.md, INTER_TELAS.md) e README atualizados.
+  analisadores limpos. Docs (`API.md`, `API_CHANGELOG.md`, `SIMULACOES.md`, `ASSETS.md`,
+  `DESIGN_SYSTEM.md`, `ARQUITETURA.md`, `INTER_TELAS.md`) e README atualizados.
 - Falta: o dono conferir na tela (quickstart da 006 e da 031) e pedir o commit.
 - Commit `109bff8` na `dev`. O PR `dev` → `main` não foi aberto: a máquina não tem login do
   GitHub nem o `gh` (o push também falhou).
@@ -870,6 +870,40 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
   Sacola e Notificações seguem como antes. "Ver catálogo" da busca volta e abre a aba.
 - Registrado na 013 (FR-002, "Trocar de aba": esmaecer só do conteúdo, barra fixa), em
   `docs/ARQUITETURA.md` e no README. Testes do app: 163.
+- Commit `33530ff` na `dev`, enviado ao GitHub com o login pelo navegador (Git Credential
+  Manager). O PR `dev` → `main` fica para o dono abrir pelo link de comparação.
+
+### 2026-12-03 — 62. Onda 4 planejada (007, 015, 023, 011-A, 022-A), sem implement
+- Pedido do dono: seguir o `specs/ONDAS.md` na onda 4 e **parar antes de implementar**.
+- `plan.md`, `research.md`, `data-model.md`, `contracts/`, `quickstart.md` e `tasks.md` das cinco
+  specs; as partes B (011-B e 022-B) ficam para a onda 6 e vão estender estes planos.
+- **Decisões do dono:**
+  - **Carrinho no servidor**, por conta (007 FR-002): rotas `/me/cart`; o `CartStore` vira espelho.
+  - **QR do Pix pelo pacote `qr` só no servidor**: o app desenha a matriz. Constitution **MINOR
+    2.2.0** (princípio X).
+- Contrato **1.3.0** (MINOR) em cinco fatias: carrinho, pagamento com cartão salvo + CVV,
+  `expectedTotal`/`409 total_changed`, Pix (`/orders/{id}/pix`, código impagável com chave
+  `pix@coffeeshop.invalid`, `PixSettler` de 1 s), personalização (`PUT /me/cart/items/{lineId}`),
+  cadastro de cartão (`POST /me/cards`), promoções e cupons (`/me/coupons`, `/me/cart/coupon`,
+  reserva do cupom na criação do pedido, `BEMVINDO10`). Migrações `007` a `010`.
+- Cenários de pagamento no seed: Caffe Mocha e Americano sempre aprovam, Mocha Fusi sempre
+  recusa, Caffe Panna sempre estorna; demais com 80%.
+- Notas cruzadas para a onda 5: aviso de cancelamento (017), "Acompanhar pedido" → detalhamento
+  (016), resumo da personalização e código do cupom no detalhamento e nos documentos (016, 018),
+  notificação do Pix (020). Sons: onda 8.
+- **A confirmar com o dono:** cartão só por cartão salvo (D-B da 007); lista "Seus cupons" na
+  folha de cupom antes do "Meus cupons" (R2 da 022-A); `LEVE2` como 50% nos cafés da promoção;
+  aba Sacola abre o painel lateral (prévia 04; muda o diagrama do README "Home → sacola →
+  Pedido"); tempo limite de 20 s só no envio do pedido com cartão (R12 da 007; o banco tem até
+  15 s e o app vira "fora do ar" em 10 s); a esteira (009) ir para a onda 7.
+- Achado de manutenção: o ponto 60 desta linha do tempo tinha perdido os acentos graves e três
+  palavras (escape de crase do PowerShell); reescrito.
+
+### 2026-12-03 — 63. Planos da onda 4 commitados
+- A pedido do dono, os artefatos da onda 4 (planos, pesquisas, modelos, contratos, quickstarts e
+  tarefas das cinco specs), a constitution 2.2.0 e os pontos 62 e 63 foram commitados na `dev`,
+  sem push. Nada foi implementado.
+- Os itens "a confirmar" do ponto 62 continuam aguardando o dono, antes do implement.
 
 ---
 
@@ -888,7 +922,7 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Mock em memória | `MockApiClient` só para testes |
 | Testes nas ondas | Só os que mostram que o app não quebrou; ponta a ponta e robustos na onda 7 (pedido do dono, ponto 60) |
 | Histórico de buscas | Só no aparelho, `flutter_secure_storage` (D-A, ponto 60); memória na web |
-| Contrato | Primeiro o contrato; evidente no README; detalhe em `docs/API.md`; ~~OpenAPI a confirmar~~ → **OpenAPI 3.0.3**, ~~versão 1.0.0~~ → ~~1.1.0 (onda 2, ponto 58)~~ → **1.2.0** (onda 3, ponto 60), em `packages/api_contract`, prefixo `/v1`, dinheiro em reais com 2 casas (ponto 46) |
+| Contrato | Primeiro o contrato; evidente no README; detalhe em `docs/API.md`; ~~OpenAPI a confirmar~~ → **OpenAPI 3.0.3**, ~~versão 1.0.0~~ → ~~1.1.0 (onda 2, ponto 58)~~ → **1.2.0** (onda 3, ponto 60; **1.3.0** planejada na onda 4, ponto 62), em `packages/api_contract`, prefixo `/v1`, dinheiro em reais com 2 casas (ponto 46) |
 | Login | E-mail **ou** nome de usuário; bloqueio após 5 erros por 15 min (`429 account_locked`), somando e-mail e usuário da mesma conta, exista a conta ou não; limite por IP (login 20/15 min, recuperação 10/15 min, cadastro 10/h, `429 too_many_attempts`); sessão de 24 h; hash; conta lembrada no aparelho com boas-vindas (pontos 48, 57 e 58) |
 | Pedido | `POST /orders` idempotente por `Idempotency-Key` (ponto 48) |
 | Tempo limite | ~~15 s~~ → **10 s** para virar "fora do ar" (ponto 47) |
@@ -900,7 +934,9 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Detalhamento do pedido | Tela própria (016): 5 barras (3 na retirada), lista de produtos, "Acompanhar pedido" → mapa, "Chat (em breve)" desativado, motinha + buzininha na porta |
 | Confirmação de entrega | Dupla (cliente "Recebi meu café" + entregador); divergência → validação humana; prazos de 1 h; ausente/não atendeu/recusado → cancelado com estorno (016) |
 | Cancelamento pelo cliente | Até antes de sair (entrega) ou de ficar pronto (retirada); reembolso só dos produtos: 100% antes do preparo, 90% depois; taxa de entrega não volta (017) |
-| Cenários de pagamento | Produtos "sempre aprova" e "sempre recusa"; demais com 80% de aprovação |
+| Cenários de pagamento | Produtos "sempre aprova", "sempre recusa" e "sempre estorna" (este último no plano da 007, ponto 62); demais com 80% de aprovação |
+| Carrinho | **No servidor, por conta** (`/me/cart`); o `CartStore` do app é espelho (decisão do dono, ponto 62) |
+| QR do Pix | Pacote `qr` só no servidor; o app desenha a matriz (constitution 2.2.0, ponto 62) |
 | Moeda | Real (R$), obrigatório |
 | Dados de demonstração | Palmas-TO; loja na Praça dos Girassóis |
 | Endereço do cliente | Formulário da 014 (CEP, quadra, lote) + pino no mapa; obrigatório no 1º login e para finalizar; aceita o município de Palmas inteiro (Taquaralto incluso); CEP validado por serviço gratuito real no servidor, com plano B |
@@ -911,7 +947,7 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Avaliações na vitrine | Média e total **calculados** das avaliações gravadas (seed com 3 a 6 por café, de clientes de demonstração que compraram); o "Avaliar" só entra com a 019, na onda 5 (plano da 006, 2026-12-03) |
 | Carrinho lateral | Em todas as telas de compra, menos no mapa (e durante a animação da porta, 016) |
 | Mapa | ~~Desenhado no app, sem pacote~~ → serviço de mapa **real e gratuito** consultado pelo servidor, trajeto pelas ruas, base na Praça dos Girassóis; o desenhado vira plano B (008, 2026-12-02) |
-| Dependências | Só de animação (exceções: foto de perfil, áudio, mapa gratuito 1.2.0, salvar arquivos 1.4.0, GPS e navegação do entregador 1.7.0, `http` 1.7.1) |
+| Dependências | Só de animação (exceções: foto de perfil, áudio, mapa gratuito 1.2.0, salvar arquivos 1.4.0, GPS e navegação do entregador 1.7.0, `http` 1.7.1, `image_picker` e `flutter_secure_storage` 2.1.0/2.1.1; no servidor, `qr` 2.2.0) |
 | Segurança e acesso | Todo texto de fora é não confiável (1.5.0); papéis cliente/adm/entregador conferidos no servidor (1.6.0/1.7.0) |
 | Animações | Separadas e identificadas (`docs/ASSETS.md`); Flutter puro (`CustomPainter`), id + linha do tempo + registro para trocar (ponto 50) |
 | Resultado do pagamento | Tela inteira (celular = xícara): café + "certo" em latte art, ou fumaça vermelha + X; dois botões; saída contínua (o líquido passa) |
@@ -966,8 +1002,10 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 - Branch de trabalho: `dev`. ~~PR `dev` → `main` pendente~~ → PR #1 mesclado (`5a2b5b3`).
 - Máquina atual: ~~`C:\Users\joaov\Downloads\projecto`~~ → `C:\Users\07115605106\project\meu-app`,
   com Flutter 3.50.1, PostgreSQL 18.7 e specify-cli 1.4.5 em `%USERPROFILE%\tools` (ponto 58).
-- Feature ativa: `specs/014-cadastro-endereco` (onda 2) (`.specify/feature.json`, fora do git).
-- **Onda 3 implementada** (ponto 60), **sem commit**; falta a conferência na tela com o dono.
+- Feature ativa: `specs/007-carrinho-pagamento` (onda 4) (`.specify/feature.json`, fora do git).
+- **Onda 4 planejada** (pontos 62 e 63): planos e tarefas commitados na `dev`; **implement
+  aguardando aprovação** e as respostas dos itens "a confirmar".
+- **Onda 3 implementada** (ponto 60) e commitada (`109bff8`, `33530ff`, enviados).
 - **Onda 2 implementada** (pontos 57 e 58): código, testes, docs e README
   prontos; faltam a conferência na tela com o dono e a bateria por HTTP repetida.
 - **Onda 1 implementada** (ponto 50) e ajustada ao padrão da prévia 04 (pontos 51 e 52),
@@ -987,5 +1025,6 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 5. ~~Onda 3 (006 e 031): ciclo plan → tasks → analyze → aprovação → implement~~ → feito (ponto
    60). Falta: o dono conferir na tela e pedir o commit; confirmar se a esteira (009) vai para a
    onda 7.
-6. Onda 4 (007, 015, 023, 011-A, 022-A).
+6. ~~Onda 4: plan → tasks → analyze~~ → feito (ponto 62). Falta: o dono responder os itens "a
+   confirmar" do ponto 62 e aprovar o implement (007 → 015 → 023 → 011-A → 022-A).
 7. **No final do projeto** (depois da onda 8): GIFs das animações no README (ponto 59).
