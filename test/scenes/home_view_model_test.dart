@@ -74,14 +74,14 @@ class FakeHomeCoordinator implements HomeCoordinator {
   @override
   void showMessage(AppMessageViewModel message) => messages.add(message);
 
-  @override
-  void goToSearch({Rect? barRect}) => events.add('search');
+  /// O que a busca devolve ao fechar (`true` = "Ver catálogo").
+  bool searchResult = false;
 
   @override
-  void goToCatalog({String? categoryId}) => events.add('catalog:${categoryId ?? 'todos'}');
-
-  @override
-  void goToFavorites() => events.add('favorites');
+  Future<bool> goToSearch({Rect? barRect}) async {
+    events.add('search');
+    return searchResult;
+  }
 
   RecommendationDialogViewModel? popup;
 
@@ -177,15 +177,32 @@ void main() {
 
   // ------------------------------------------------------------ onda 3 (006, 031)
 
-  test('5 abas: Catálogo e Favoritos abrem as telas; filtro abre o catálogo filtrado', () async {
+  test('5 abas: Início, Catálogo e Favoritos trocam na mesma tela; filtro abre o catálogo filtrado', () async {
     await vm.load();
     expect(vm.bottomNav.items.map((i) => i.label), ['Início', 'Catálogo', 'Favoritos', 'Sacola', 'Notificações']);
+
     vm.selectTab(CoffeeTab.catalog);
+    expect(vm.tab, CoffeeTab.catalog);
+    expect(vm.bottomNav.selectedIndex, CoffeeTab.catalog.index);
+
+    final favorites = vm.favoritesRequest;
     vm.selectTab(CoffeeTab.favorites);
+    expect(vm.favoritesRequest, favorites + 1, reason: 'a lista é relida a cada visita');
+
+    vm.selectTab(CoffeeTab.home);
     vm.selectCategory(1);
+    final request = vm.catalogRequest;
     vm.openCatalog();
-    vm.searchBar().onTap!();
-    expect(coordinator.events, ['catalog:todos', 'favorites', 'catalog:latte', 'search']);
+    expect((vm.tab, vm.catalogCategoryId, vm.catalogRequest), (CoffeeTab.catalog, 'latte', request + 1));
+    expect(coordinator.events, isEmpty, reason: 'nenhuma tela empilhada');
+  });
+
+  test('"Ver catálogo" na busca volta e abre a aba Catálogo com todos', () async {
+    await vm.load();
+    coordinator.searchResult = true;
+    await vm.openSearch();
+    expect(coordinator.events, ['search']);
+    expect((vm.tab, vm.catalogCategoryId), (CoffeeTab.catalog, null));
   });
 
   group('indicação do dia (006 R7)', () {

@@ -22,6 +22,7 @@ class CatalogViewModel extends ChangeNotifier with SafeChangeNotifier, InterScre
   CatalogViewModel({
     required CatalogServer server,
     required CatalogCoordinator coordinator,
+    this.isTab = false,
     required CartStore cartStore,
     String? initialCategoryId,
   })  : _server = server,
@@ -125,7 +126,10 @@ class CatalogViewModel extends ChangeNotifier with SafeChangeNotifier, InterScre
 
   // ------------------------------------- ViewModels dos componentes do DS
 
-  TopBarViewModel get topBar => TopBarFactory.back(title: 'Catálogo', onBack: back);
+  /// Aba da barra inferior: só o título (a barra faz a navegação).
+  final bool isTab;
+
+  TopBarViewModel get topBar => isTab ? TopBarFactory.title(title: 'Catálogo') : TopBarFactory.back(title: 'Catálogo', onBack: back);
 
   CategoryTabsViewModel get categoryTabs => CategoryTabsFactory.make(
         labels: ['Todos', ..._categories.map((c) => c.name)],

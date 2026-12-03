@@ -12,8 +12,13 @@ abstract interface class CatalogCoordinator {
 }
 
 class DefaultCatalogCoordinator implements CatalogCoordinator {
+  /// [exitTab]: aberto como aba da barra inferior; sair volta ao Início em vez de fechar a tela.
+  DefaultCatalogCoordinator({this.exitTab});
+
+  final void Function()? exitTab;
+
   @override
-  void back() => AppNavigator.pop<void>();
+  void back() => exitTab != null ? exitTab!() : AppNavigator.pop<void>();
 
   @override
   void goToProductDetail(String productId) => AppNavigator.push<void>(ProductDetailFactory.make(productId));

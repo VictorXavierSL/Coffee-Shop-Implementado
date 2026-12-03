@@ -89,11 +89,11 @@ flowchart LR
   Address --> Router
   Home -->|card| Detail[Product Detail]
   Home -->|barra de busca| Search[Busca]
-  Home -->|filtro, Ver todos, aba Catálogo| Catalog[Catálogo]
-  Home -->|aba Favoritos| Favorites[Favoritos]
+  Home -.->|aba, filtro, Ver todos: mesma tela, barra fixa| Catalog[Catálogo]
+  Home -.->|aba: mesma tela, barra fixa| Favorites[Favoritos]
   Home -.->|popup Ver café| Detail
   Search & Catalog & Favorites -->|item| Detail
-  Search -->|Ver catálogo| Catalog
+  Search -->|Ver catálogo: volta e abre a aba| Catalog
   Home -->|aba Sacola| Order
   Detail -->|Comprar agora| Order
   Order -->|Fazer pedido| Tracking[Order Tracking]
@@ -242,6 +242,14 @@ LoginStep` e em `stepsFor`.
   (que sai da conta); ao aceitar, a ação é repetida.
 
 ## Onda 3: favoritos, indicação e busca
+
+- **Abas com a barra fixa** (decisão do dono, 2026-12-03): Início, Catálogo e Favoritos são abas
+  da mesma tela (`HomeView`). A `HomeViewModel` guarda a aba atual; a barra inferior fica parada e
+  só o conteúdo troca, com esmaecer cruzado de 220 ms (013, "Trocar de aba"; direto com "reduzir
+  movimento"). Cada aba é criada na primeira visita e mantida; Favoritos relê a lista a cada
+  visita, e o filtro e o "Ver todos" reabrem o Catálogo na categoria escolhida. Dentro das abas,
+  Catálogo e Favoritos não têm seta de voltar ("Ver cardápio" volta ao Início). Sacola e
+  Notificações continuam abrindo como antes.
 
 - **Favoritos** (`FavoritesStore`, Observer): carrega os ids do servidor quando a Home fica pronta;
   cada toque no coração muda na hora (atualização otimista) e volta se o servidor recusar, com o

@@ -53,11 +53,29 @@ class HomeViewModel extends ChangeNotifier
   List<Product> _products = const [];
   int _selectedCategory = 0;
 
+  // Abas da barra inferior (Início, Catálogo, Favoritos): a barra fica fixa e só o conteúdo troca.
+  CoffeeTab _tab = CoffeeTab.home;
+  String? _catalogCategoryId;
+  int _catalogRequest = 0;
+  int _favoritesRequest = 0;
+
   HomeStatus get status => _status;
 
   /// Loading compacto na grade (categoria).
   bool get isRefreshing => isCompactLoading(homeGridArea);
   List<Product> get products => _products;
+
+  /// Aba visível (só Início, Catálogo ou Favoritos; Sacola e Notificações não são abas).
+  CoffeeTab get tab => _tab;
+
+  /// Categoria com que o catálogo abre (filtro e "Ver todos").
+  String? get catalogCategoryId => _catalogCategoryId;
+
+  /// Muda quando o catálogo deve abrir de novo (outra categoria).
+  int get catalogRequest => _catalogRequest;
+
+  /// Muda a cada vez que a aba Favoritos é aberta (a lista é relida do servidor).
+  int get favoritesRequest => _favoritesRequest;
 
   String get locationLabel => _user?.address?.title ?? 'Definir endereço';
 
@@ -133,11 +151,21 @@ class HomeViewModel extends ChangeNotifier
     _reloadProducts();
   }
 
-  /// A barra da Home abre a busca (031 FR-015).
-  void openSearch({Rect? barRect}) => _coordinator.goToSearch(barRect: barRect);
+  /// A barra da Home abre a busca (031 FR-015); "Ver catálogo" na busca volta e abre a aba.
+  Future<void> openSearch({Rect? barRect}) async {
+    final wantsCatalog = await _coordinator.goToSearch(barRect: barRect);
+    if (wantsCatalog) _showCatalog(null);
+  }
 
-  /// Filtro e "Ver todos": catálogo já filtrado pela categoria escolhida (031 R9).
-  void openCatalog() => _coordinator.goToCatalog(categoryId: _selectedCategoryId);
+  /// Filtro e "Ver todos": aba Catálogo já filtrada pela categoria escolhida (031 R9).
+  void openCatalog() => _showCatalog(_selectedCategoryId);
+
+  void _showCatalog(String? categoryId) {
+    _catalogCategoryId = categoryId;
+    _catalogRequest++;
+    _tab = CoffeeTab.catalog;
+    notifyListeners();
+  }
 
   void openProduct(Product product) =>
       _coordinator.goToProductDetail(product.id);
@@ -156,11 +184,14 @@ class HomeViewModel extends ChangeNotifier
   void selectTab(CoffeeTab tab) {
     switch (tab) {
       case CoffeeTab.home:
-        break;
       case CoffeeTab.catalog:
-        _coordinator.goToCatalog();
+        if (_tab == tab) return;
+        _tab = tab;
+        notifyListeners();
       case CoffeeTab.favorites:
-        _coordinator.goToFavorites();
+        if (_tab != tab) _favoritesRequest++;
+        _tab = tab;
+        notifyListeners();
       case CoffeeTab.bag:
         _coordinator.goToOrder();
       case CoffeeTab.notifications:
@@ -253,7 +284,7 @@ class HomeViewModel extends ChangeNotifier
       ];
 
   BottomNavBarViewModel get bottomNav => BottomNavBarFactory.coffeeShop(
-        selected: CoffeeTab.home,
+        selected: _tab,
         bagCount: _cart.count,
         onSelected: selectTab,
       );

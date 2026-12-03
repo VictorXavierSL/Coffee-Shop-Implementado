@@ -7,13 +7,15 @@ import 'favorites_view.dart';
 import 'favorites_view_model.dart';
 
 abstract final class FavoritesFactory {
-  static Widget make() {
+  /// [exitTab]: dentro da barra inferior (sem voltar; "Ver cardápio" vai ao Início).
+  static Widget make({void Function()? exitTab, Key? key}) {
     final deps = AppDependencies.instance;
     final viewModel = FavoritesViewModel(
       server: DefaultFavoritesServer(repository: deps.favoritesRepository),
-      coordinator: DefaultFavoritesCoordinator(),
+      coordinator: DefaultFavoritesCoordinator(exitTab: exitTab),
+      isTab: exitTab != null,
       favoritesStore: deps.favoritesStore,
     );
-    return FavoritesView(viewModel: viewModel);
+    return FavoritesView(key: key, viewModel: viewModel);
   }
 }

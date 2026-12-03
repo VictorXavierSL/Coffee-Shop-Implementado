@@ -18,6 +18,7 @@ class FavoritesViewModel extends ChangeNotifier with SafeChangeNotifier, InterSc
   FavoritesViewModel({
     required FavoritesServer server,
     required FavoritesCoordinator coordinator,
+    this.isTab = false,
     required FavoritesStore favoritesStore,
   })  : _server = server,
         _coordinator = coordinator,
@@ -73,7 +74,10 @@ class FavoritesViewModel extends ChangeNotifier with SafeChangeNotifier, InterSc
 
   // ------------------------------------- ViewModels dos componentes do DS
 
-  TopBarViewModel get topBar => TopBarFactory.back(title: 'Favoritos', onBack: back);
+  /// Aba da barra inferior: só o título (a barra faz a navegação).
+  final bool isTab;
+
+  TopBarViewModel get topBar => isTab ? TopBarFactory.title(title: 'Favoritos') : TopBarFactory.back(title: 'Favoritos', onBack: back);
 
   List<ProductListTileViewModel> get tiles => [
         for (final p in visible)

@@ -8,14 +8,16 @@ import 'catalog_view_model.dart';
 
 abstract final class CatalogFactory {
   /// [categoryId]: aberto pelo "Ver todos" ou pelo filtro da Home, já filtrado.
-  static Widget make({String? categoryId}) {
+  /// [exitTab]: dentro da barra inferior (sem voltar; sair vai ao Início).
+  static Widget make({String? categoryId, void Function()? exitTab, Key? key}) {
     final deps = AppDependencies.instance;
     final viewModel = CatalogViewModel(
       server: DefaultCatalogServer(catalogRepository: deps.catalogRepository),
-      coordinator: DefaultCatalogCoordinator(),
+      coordinator: DefaultCatalogCoordinator(exitTab: exitTab),
+      isTab: exitTab != null,
       cartStore: deps.cartStore,
       initialCategoryId: categoryId,
     );
-    return CatalogView(viewModel: viewModel);
+    return CatalogView(key: key, viewModel: viewModel);
   }
 }

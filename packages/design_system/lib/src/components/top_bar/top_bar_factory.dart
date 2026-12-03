@@ -9,6 +9,9 @@ abstract final class TopBarFactory {
     return TopBarViewModel(title: title, leading: ActionButtonFactory.back(onPressed: onBack));
   }
 
+  /// Só o título: telas de aba (Catálogo, Favoritos), em que a barra inferior faz a navegação.
+  static TopBarViewModel title({required String title}) => TopBarViewModel(title: title);
+
   /// Voltar + título + favoritar (tela Detail).
   static TopBarViewModel detail({
     required String title,

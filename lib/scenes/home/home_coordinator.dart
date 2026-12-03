@@ -4,8 +4,6 @@ import 'package:flutter/material.dart';
 import '../../app/app_navigator.dart';
 import '../../app/session_expired.dart';
 import '../../app/transitions/search_bar_rise_route.dart';
-import '../catalog/catalog_factory.dart';
-import '../favorites/favorites_factory.dart';
 import '../login/login_factory.dart';
 import '../order/order_factory.dart';
 import '../product_detail/product_detail_factory.dart';
@@ -16,14 +14,9 @@ abstract interface class HomeCoordinator {
   void goToOrder();
   void goToLogin();
 
-  /// Busca (031): a barra sobe ao topo ([barRect] = posição da barra na Home).
-  void goToSearch({Rect? barRect});
-
-  /// Catálogo (031), já filtrado quando [categoryId] vem.
-  void goToCatalog({String? categoryId});
-
-  /// Favoritos da conta (006 US3).
-  void goToFavorites();
+  /// Busca (031): a barra sobe ao topo ([barRect] = posição da barra na Home). Devolve `true`
+  /// quando a pessoa tocou em "Ver catálogo" (a Home abre a aba Catálogo).
+  Future<bool> goToSearch({Rect? barRect});
 
   /// Popup "INDICAÇÃO DO DIA" (006 US4).
   void showRecommendation(RecommendationDialogViewModel Function(VoidCallback close) build);
@@ -45,15 +38,9 @@ class DefaultHomeCoordinator implements HomeCoordinator {
   void goToLogin() => AppNavigator.resetTo(LoginFactory.make());
 
   @override
-  void goToSearch({Rect? barRect}) =>
-      AppNavigator.pushRoute<void>(SearchBarRiseRoute(barRect: barRect, page: SearchFactory.make()));
-
-  @override
-  void goToCatalog({String? categoryId}) =>
-      AppNavigator.push<void>(CatalogFactory.make(categoryId: categoryId));
-
-  @override
-  void goToFavorites() => AppNavigator.push<void>(FavoritesFactory.make());
+  Future<bool> goToSearch({Rect? barRect}) async =>
+      await AppNavigator.pushRoute<bool>(SearchBarRiseRoute<bool>(barRect: barRect, page: SearchFactory.make())) ??
+      false;
 
   @override
   void showRecommendation(RecommendationDialogViewModel Function(VoidCallback close) build) {

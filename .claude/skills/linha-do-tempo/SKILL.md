@@ -858,6 +858,18 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
   analisadores limpos. Docs (API.md, API_CHANGELOG.md, SIMULACOES.md, ASSETS.md,
   DESIGN_SYSTEM.md, ARQUITETURA.md, INTER_TELAS.md) e README atualizados.
 - Falta: o dono conferir na tela (quickstart da 006 e da 031) e pedir o commit.
+- Commit `109bff8` na `dev`. O PR `dev` → `main` não foi aberto: a máquina não tem login do
+  GitHub nem o `gh` (o push também falhou).
+
+### 2026-12-03 — 61. Barra inferior fixa e esmaecer entre as abas
+- Ponto levantado pelo dono ao testar: a barra de navegação ficava ancorada só na Home (Catálogo
+  e Favoritos abriam por cima, sem a barra, deslizando). Como ela serve para navegar, deve ficar
+  fixa e a troca de aba deve ter a transição.
+- **Decisão do dono:** corrigir já na onda 3. Início, Catálogo e Favoritos viraram abas da mesma
+  tela; a barra fica parada e só o conteúdo esmaece (220 ms; direto com "reduzir movimento").
+  Sacola e Notificações seguem como antes. "Ver catálogo" da busca volta e abre a aba.
+- Registrado na 013 (FR-002, "Trocar de aba": esmaecer só do conteúdo, barra fixa), em
+  `docs/ARQUITETURA.md` e no README. Testes do app: 163.
 
 ---
 

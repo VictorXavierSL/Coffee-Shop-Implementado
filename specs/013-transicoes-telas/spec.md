@@ -108,7 +108,7 @@ desligado, não ouvir nada.
   |---|---|---|
   | Avançar para uma tela | Entra pela direita; a anterior recua levemente | Sim |
   | Voltar | Inverso do avanço | Sim |
-  | Trocar de aba | Esmaecer cruzado | Não |
+  | Trocar de aba | Esmaecer cruzado **só do conteúdo**: a barra inferior fica fixa na tela, sem se mover nem piscar (decisão do dono, 2026-12-03; já feito na onda 3 para Início, Catálogo e Favoritos) | Não |
   | Abrir popup, janela ou confirmação | Sobe de baixo, fundo escurece | Sim |
   | Carrinho lateral | Desliza da lateral (já definido na 007) | Sim |
   | Produto da Home → Detalhes | A foto do produto cresce até a posição nos detalhes | Sim |

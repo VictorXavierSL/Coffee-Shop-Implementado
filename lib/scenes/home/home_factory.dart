@@ -1,6 +1,9 @@
+import 'package:design_system/design_system.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app/app_dependencies.dart';
+import '../catalog/catalog_factory.dart';
+import '../favorites/favorites_factory.dart';
 import 'home_coordinator.dart';
 import 'home_server.dart';
 import 'home_view.dart';
@@ -23,6 +26,11 @@ abstract final class HomeFactory {
       themeController: deps.themeController,
       lottery: deps.recommendationLottery,
     );
-    return HomeView(viewModel: viewModel);
+    void backHome() => viewModel.selectTab(CoffeeTab.home);
+    return HomeView(
+      viewModel: viewModel,
+      catalogTab: (categoryId, key) => CatalogFactory.make(categoryId: categoryId, exitTab: backHome, key: key),
+      favoritesTab: (key) => FavoritesFactory.make(exitTab: backHome, key: key),
+    );
   }
 }
