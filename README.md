@@ -679,6 +679,17 @@ A versão anterior deste repositório era só um catálogo de componentes (`lib/
 - 2026-12-03: **onda 6, spec 022-B**, contrato 1.5.0: "Meus cupons" no perfil (Disponíveis com "Vence
   hoje" e "Usar"; Usados e expirados de 90 dias), `history` e `expiresToday` em `GET /me/coupons`,
   componente `CouponTile`. **Onda 6 concluída.**
+- 2026-12-03: **onda 7 em planejamento** (024–030 e a esteira 009, contrato 1.6.0). Decisões do
+  dono: a taxa de entrega continua **pela distância** e o ADM configura os 3 valores (base até 3 km,
+  valor por km e teto; ajusta a 025); ações sensíveis do ADM pedem a senha **a cada ação**; conta de
+  demonstração **`admin` / `admin@coffee.dev` / `123456`**; as **funções de demonstração** saem das
+  telas do cliente ("Atualizar status" do acompanhamento e a resposta do banco simulado no Pix) e vão
+  para a aba **Demonstração** do Painel de ADM, com botões que forçam cada inter tela de erro (024 US4).
+- 2026-12-04: **onda 7 planejada** e respostas do dono: **Política de Privacidade 3.0** (localização do
+  entregador e guarda do chat por 6 meses; contas demo já aceitas, as outras aceitam no próximo
+  login); o **painel do entregador abre também no navegador**, com a posição simulada (GPS real só no
+  celular; ajusta a 028); a esteira (009) testa a ponta a ponta pelas ViewModels contra o servidor
+  real e roda no **GitHub Actions** a cada push na `dev` e em pull request para a `main`.
 - 2026-12-03: correções da onda 5 achadas no teste do dono: o aviso curto não usa mais tooltip
   (ficava acima do Navigator, sem `Overlay`, e quebrava a tela do mapa) e o download pelo navegador
   voltou a funcionar (o `Blob` do JavaScript precisava do nome certo).

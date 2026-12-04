@@ -39,6 +39,18 @@ taxas, status do servidor e dashboard de lucros."
   o e-mail da conta; ao tentar entrar pelo Google/Apple, ela vê "Contas ADM entram só com senha.
   Enviamos um código para você criar a sua." e define a senha pelo fluxo da 005.
 
+### Session 2026-12-03 (plan da onda 7, respostas do dono)
+
+- Q: Quando pedir a senha de novo nas ações sensíveis? → A: **A cada ação** (sem janela de tempo).
+- Q: Conta ADM de demonstração? → A: **`admin` / `admin@coffee.dev`**, senha demo `123456`,
+  documentada no README.
+- Q: (pedido do dono) → A: As **funções de teste da demonstração** que hoje aparecem para o cliente
+  ("Atualizar status" no acompanhamento, 016; "o banco simulado responde agora" no Pix, 015) **saem
+  das telas do cliente** e passam para uma aba **Demonstração** do Painel de ADM, junto com as
+  outras operações de demonstração (entregador, revisão, estorno, nota, Pix a vencer, nova versão dos
+  termos, reset) e com **botões que forçam as inter telas de erro** (004) para mostrar cada uma.
+  Ver US4 e FR-013.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Entrar como ADM (Priority: P1)
@@ -124,6 +136,34 @@ de ações e ver as duas entradas com o ADM, a hora, o antes e o depois.
 3. **Given** uma entrada do registro, **When** qualquer ADM tenta mudar ou apagar, **Then** não
    há como: o registro só aceita acréscimos.
 
+### User Story 4 - Aba Demonstração (Priority: P2)
+
+O ADM tem a aba **Demonstração**, que junta as operações de teste do sistema de demonstração: num
+pedido escolhido, avançar etapa, responder o Pix (aprovado ou negado), marcar o entregador, decidir o
+estorno do cancelamento e emitir a nota; e, no geral, varrer as entregas, avisar Pix a vencer,
+publicar uma nova versão dos termos e restaurar os dados. Também tem botões que **forçam cada inter
+tela de erro** (fora do ar, sem internet, algo deu errado, café indisponível, sessão expirada e as
+demais da 004) para mostrar como ficam.
+
+**Why this priority**: o cliente vê só o que um cliente real veria; a demonstração continua possível
+(decisão do dono, 2026-12-03).
+
+**Independent Test**: com o cliente num pedido em "Preparando", o ADM toca "Avançar etapa" na aba
+Demonstração e o acompanhamento do cliente muda sozinho; a tela do Pix do cliente não tem mais o
+botão de responder; "Forçar: fora do ar" mostra a inter tela e "Tentar novamente" volta à aba.
+
+**Acceptance Scenarios**:
+
+1. **Given** o servidor com `DEMO_MODE=true`, **When** o ADM abre o painel, **Then** vê a aba
+   Demonstração; com `DEMO_MODE=false`, a aba não aparece e as rotas `/demo/*` respondem `403`.
+2. **Given** um pedido escolhido na aba, **When** o ADM toca uma operação, **Then** ela é aplicada
+   pelo servidor, registrada na auditoria e o cliente vê o efeito na próxima consulta.
+3. **Given** as telas do cliente, **When** ele acompanha o pedido ou paga com Pix, **Then** não
+   aparece "Atualizar status" nem o botão do banco simulado (o selo "Pix de demonstração, nada é
+   cobrado" continua).
+4. **Given** um botão "Forçar: <inter tela>", **When** o ADM toca, **Then** a inter tela aparece
+   no app do ADM com o texto e a animação da 004, e a ação dela volta à aba.
+
 ### Edge Cases
 
 - Conta ADM excluída ou suspensa (026, 021): as entradas antigas do registro continuam, com o
@@ -177,6 +217,11 @@ de ações e ver as duas entradas com o ADM, a hora, o antes e o depois.
   senha, hash, tokens, número de cartão nem código de segurança.
 - **FR-011**: Loading e erros MUST seguir a 004; o Painel de ADM segue o Design System (tokens,
   componentes por Factory, temas claro e escuro).
+- **FR-013** (dono, 2026-12-03): As operações de demonstração MUST ficar só na aba **Demonstração**
+  do Painel de ADM (rotas `/demo/*` passam a exigir papel ADM, além de `DEMO_MODE=true`; exceções: `/demo/inbox`, da recuperação de senha, e `/demo/reset`, que também aceita a chave de reset usada pelas suítes de teste), MUST ser
+  registradas na auditoria e MUST sair das telas do cliente (015 e 016). A aba MUST ter um botão por
+  inter tela de erro da 004, mostrado só no app do ADM. A caixa de demonstração da recuperação de
+  senha (005) continua na tela do cliente, porque quem esqueceu a senha não tem sessão de ADM.
 - **FR-012** (segurança de texto — **verificar no `/speckit-plan`**, portão da constitution
   1.5.0): filtros e buscas do registro e das listas de pedidos MUST ser validados no servidor e
   usados só em consultas parametrizadas; textos guardados no registro (antes/depois) MUST ser

@@ -29,6 +29,13 @@ preços de taxas de recusa e taxa de entrega."
 - Q: Compatibilidade de cupons? → A: Por **tipo** (categoria), por **tamanho** (P/M/G) e por
   **produto específico**, combináveis. Amplia a 022, que só tinha "cafés participantes".
 
+### Session 2026-12-03 (plan da onda 7, divergência com o README)
+
+- Q: A spec dizia "taxa de entrega única para toda Palmas", mas o README (onda 5, 008 A-3) diz que a
+  taxa é **pela distância** (R$ 5,00 até 3 km, + R$ 1,00 por km, teto R$ 15,00). O que o ADM
+  configura? → A: **Os 3 valores da distância**: base até 3 km, valor por km e teto. A regra da
+  distância continua; a taxa única sai da spec.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Cadastro de cardápio (Priority: P1)
@@ -90,18 +97,18 @@ um gelado G (aceito) e um gelado M (recusado: "Nenhum café do carrinho particip
 
 ### User Story 3 - Configurar taxas (Priority: P2)
 
-O ADM define a **taxa de entrega** (R$) e a **taxa de cancelamento depois do preparo** (% dos
+O ADM define a **taxa de entrega pela distância** (base até 3 km, valor por km e teto, em R$) e a **taxa de cancelamento depois do preparo** (% dos
 produtos, padrão 10%), que vale também para recusa e ausência (016).
 
 **Why this priority**: tira os valores fixos das specs 007, 016 e 017 e os põe na mão da loja.
 
-**Independent Test**: mudar a taxa de entrega para R$ 7,00 e a de cancelamento para 15%; fazer
-um pedido novo e ver R$ 7,00 no resumo e "15%" no aviso de cancelamento (017); um pedido feito
+**Independent Test**: mudar a base da entrega para R$ 7,00 e a de cancelamento para 15%; fazer
+um pedido novo até 3 km e ver R$ 7,00 no resumo e "15%" no aviso de cancelamento (017); um pedido feito
 antes continua com os valores antigos.
 
 **Acceptance Scenarios**:
 
-1. **Given** a tela de taxas, **When** o ADM salva valores válidos (entrega de R$ 0,00 a R$ 50,00;
+1. **Given** a tela de taxas, **When** o ADM salva valores válidos (base, por km e teto da entrega de R$ 0,00 a R$ 50,00, teto ≥ base;
    cancelamento de 0% a 50%) e confirma a senha, **Then** os valores valem para pedidos novos.
 2. **Given** um pedido já pago, **When** as taxas mudam, **Then** o pedido mantém as taxas do
    momento da compra (no resumo, no reembolso e nos documentos da 018).
@@ -173,7 +180,8 @@ integral.
 - **FR-004**: Promoções e cupons da 022 MUST ser criados e editados aqui; a compatibilidade do
   cupom MUST aceitar **tipos**, **tamanhos** e **produtos específicos**, combinados por "e"
   (sem restrição marcada = todos). Cupom já usado MUST ter desconto e compatibilidade travados.
-- **FR-005**: A tela de taxas MUST definir a **taxa de entrega** (R$ 0,00 a R$ 50,00) e a **taxa
+- **FR-005** (ajustada 2026-12-03): A tela de taxas MUST definir a **taxa de entrega pela distância**
+  (base até 3 km, valor por km e teto; cada um de R$ 0,00 a R$ 50,00, teto ≥ base) e a **taxa
   de cancelamento depois do preparo** (0% a 50%, padrão 10%), que substitui o valor fixo da 017
   (FR-006) e vale para recusa e ausência (016, FR-026 e FR-027). Cada pedido MUST guardar as taxas
   do momento da compra.
@@ -221,7 +229,8 @@ integral.
 
 - Depende da 024 (acesso e auditoria), da 006 e da 023 (produto e adicionais), da 022 (cupons),
   da 007, da 016 e da 017 (pedido, fila e reembolso), da 018 (documentos) e da 020 (notificações).
-- Taxa de entrega única para toda Palmas-TO; taxa por distância fica fora do escopo.
+- ~~Taxa de entrega única para toda Palmas-TO~~ → taxa pela distância da 008, com os 3 valores
+  configuráveis (decisão do dono, 2026-12-03).
 - O seed (002) continua trazendo o cardápio, os cupons e as taxas iniciais (R$ de entrega atual e
   10%), agora com custos de demonstração.
 - A foto do produto usa a mesma escolha de imagem já liberada para a foto de perfil (princípio X).

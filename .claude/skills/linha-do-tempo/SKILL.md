@@ -1091,6 +1091,62 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
   da `dev` ao GitHub (leva junto a onda 5, `7c92ca8`, que estava só local). A `main` não foi tocada.
 - `specs/ONDAS.md`: onda 6 marcada como concluída no checklist.
 
+
+### 2026-12-03 — 73. Onda 7: planejamento em andamento
+- Pedido do dono: iniciar o planejamento da onda 7 (024–030 e a esteira 009 no fim). Planejar uma
+  spec por vez, na ordem 024 → 025 → 026 → 027 → 028 → 029 → 030 → 009, e parar para aprovação no
+  fim. Regra dos 90% de contexto continua valendo.
+- Contrato da onda: **1.6.0** (não confundir com o "portão de acesso 1.6.0" da constitution).
+
+#### Andamento do planejamento da onda 7
+- 024 planejada: `plan.md`, `research.md` (R1–R8), `data-model.md` (migração `019_admin_base`),
+  `contracts/adm-base-1.6.0.md` (regras 1–8), `tasks.md` (T001–T017). Respostas do dono: **A-1** senha a
+  cada ação sensível; **A-2** `admin` / `admin@coffee.dev` / `123456`; **A-3 (pedido novo)**: as
+  funções de demonstração saem das telas do cliente e vão para a aba **Demonstração** do ADM, com
+  botões que forçam cada inter tela de erro (spec 024 ganhou US4 e FR-013; tarefas T018–T020;
+  regras 9–10 no contrato). Exceções: `/demo/inbox` (recuperação de senha) e `/demo/reset` (chave
+  das suítes).
+- **Divergência resolvida (025 × README)**: a taxa de entrega continua pela distância; o ADM
+  configura base até 3 km, valor por km e teto (spec 025 ajustada: clarify, US3, FR-005, Assumptions).
+  README ganhou a entrada "onda 7 em planejamento" com as decisões.
+- 025 planejada: `plan.md`, `research.md` (R1–R8), `data-model.md` (migração
+  `020_admin_operation`: status do produto, custo por tamanho e adicional, compatibilidade por
+  tipo e tamanho, custo do momento da compra, nota da revisão), `contracts/adm-operation-1.6.0.md`
+  (regras 1–10), `tasks.md` (T001–T016). Sem pendências com o dono.
+- 026 planejada: `plan.md`, `research.md` (R1–R7), `data-model.md` (migração `021_admin_people`:
+  `users.status` com `under_review` para a 030, motivo, `last_login_at`; destaque e motivo nas
+  avaliações, mantendo o `hidden` da 019), `contracts/adm-people-1.6.0.md` (regras 1–9), `tasks.md`
+  (T001–T014). Pendência com o dono: **P-1** (entregador de demonstração `carlos` /
+  `carlos@coffee.dev` / `123456`).
+- 027 planejada: `plan.md`, `research.md` (R1–R7, fórmulas do lucro), `data-model.md` (migração
+  `022_admin_monitoring`: bairro no pedido, centro dos bairros, erros e saúde de 24 h),
+  `contracts/adm-monitoring-1.6.0.md` (regras 1–7), `tasks.md` (T001–T011). Gráficos no DS sem
+  dependência nova. Sem pendências com o dono.
+- 028 planejada: `plan.md`, `research.md` (R1–R8), `data-model.md` (migração `023_courier`),
+  `contracts/courier-1.6.0.md` (regras 1–11), `tasks.md` (T001–T015). Pacotes `geolocator` e
+  `url_launcher` (exceção 1.7.0 da constitution). Código único `staff_password_only` para ADM e
+  entregador (024 ajustada). A pendência P-1 da 026 saiu: a 028 já define a conta `entregador`.
+  Pendências com o dono: **E-1** (Política 3.0 citando a localização do entregador, com o aceite das
+  contas demo no seed) e **E-2** (teste do painel no celular Android).
+- 029 planejada: `plan.md`, `research.md` (R1–R7; consulta a cada 2 s, sem pacote novo),
+  `data-model.md` (migração `024_chat`), `contracts/chat-1.6.0.md` (regras 1–9), `tasks.md`
+  (T001–T011). Sem pendência nova (a Política 3.0 da E-1 também cita a guarda de 6 meses).
+- 030 planejada: `plan.md`, `research.md` (R1–R5, marcos das animações), `data-model.md`
+  (migração `025_account_review`: `review_note` separado do motivo), `contracts/account-state-1.6.0.md`
+  (regras 1–6), `tasks.md` (T001–T009). Sem pendências.
+- 009 planejada: `plan.md` (comando único `tool/esteira.ps1`/`.sh`, relatório com fluxo e passo,
+  textos maliciosos em todo campo, matriz de acesso negado, fluxos de ponta a ponta por grupo,
+  GitHub Actions com Postgres) e `tasks.md` (T001–T015). Sem rotas novas no contrato.
+- Conferência cruzada (analyze): migrações 019–025 em ordem; código único `staff_password_only`;
+  lacuna corrigida (decisões do "Cliente ausente" na revisão viraram a T016 da 028); `review_note`
+  separado do motivo da suspensão (026 × 030).
+- **Onda 7 planejada (2026-12-04).** Respostas do dono: **E-1** Política 3.0 com o aceite das contas
+  demo no seed; **E-2** o painel do entregador abre **também no navegador**, com a posição simulada
+  (spec 028 ajustada: clarify, FR-002, edge case; plan, research R8 e T010); **G-1** ponta a ponta
+  pelas ViewModels contra o servidor real; **G-2** GitHub Actions a cada push na `dev` e em PR para a
+  `main`. README atualizado. Falta só a **aprovação** para `/speckit-implement` na ordem 024 → 025 →
+  026 → 027 → 028 → 029 → 030 → 009. `.specify/feature.json` aponta para `specs/024-adm-base`.
+
 ## Decisões vigentes
 
 | Tema | Decisão |
@@ -1194,6 +1250,7 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 - Máquinas: `C:\Users\07115605106\project\meu-app` (ponto 58) e `C:\Users\joaov\Downloads\projecto`
   (ponto 64), com Flutter, PostgreSQL e specify-cli em `%USERPROFILE%\tools`.
 - Feature ativa: `specs/010-tela-usuario` (onda 6 implementada; a próxima é a onda 7) (`.specify/feature.json`, fora do git).
+- **Onda 7 planejada** (ponto 73): 024–030 e 009, contrato 1.6.0; respostas dadas, aguardando a aprovação.
 - **Onda 6 implementada** (ponto 71): 010, 011-B, 014-C, 021-B, 022-B, contrato 1.5.0; testada pelo dono, commitada e enviada (ponto 72).
 - **Onda 5 implementada** (ponto 68): 008, 014-B, 016, 017, 018, 019 e 020, contrato 1.4.0; commitada (`7c92ca8`, ponto 70) e enviada (ponto 72).
 - **Onda 4 implementada** (ponto 65), testada no celular pelo dono e corrigida (ponto 66);
@@ -1222,5 +1279,5 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 7. Onda 5: ~~plan → tasks → analyze~~ → feito (ponto 67) → ~~implement~~ → feito (ponto 68).
    Conferida pelo dono, corrigida (ponto 69) e commitada (`7c92ca8`, ponto 70).
 8. Onda 6 (perfil: 010, 011-B, 014-C, 021-B, 022-B): ~~plan → tasks → analyze~~ → feito (ponto 69) → ~~implement~~ → feito (ponto 71). Testada, commitada e enviada (ponto 72).
-9. Onda 7 (ADM e entregador: 024–030, esteira 009 no fim): plan → tasks → analyze → aprovação → implement.
+9. Onda 7 (ADM e entregador: 024–030, esteira 009 no fim): ~~plan → tasks → analyze~~ → feito (ponto 73). Respostas dadas (ponto 73). Falta: aprovação; depois implement.
 10. **No final do projeto** (depois da onda 8): GIFs das animações no README (ponto 59).

@@ -38,6 +38,14 @@ comuns."
   entregando uma de cada vez.
 - Q: Em que onda entra? → A: **Onda 7**, depois das specs de ADM (024–027).
 
+### Session 2026-12-04 (plan da onda 7, respostas do dono)
+
+- Q: O painel abre só no celular? → A: **Também no navegador**, para a demonstração no computador. No
+  navegador, o painel usa a **posição simulada** da 008 (plano B) e mostra o selo "Posição simulada";
+  o GPS real fica no celular. Ajusta a FR-002 e a edge case do aparelho.
+- Q: A Política de Privacidade cita a localização (FR-012)? → A: **Política 3.0**, com o aceite das
+  contas de demonstração no seed (como a 2.0); as outras contas aceitam de novo no próximo login.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Pegar entregas disponíveis e sair (Priority: P1)
@@ -161,8 +169,8 @@ pedido aparecer em "Minhas entregas" dele com o aviso.
 
 ### Edge Cases
 
-- Aparelho que não é celular (navegador, computador): o painel não abre e mostra "O painel do
-  entregador funciona só no celular.".
+- ~~Aparelho que não é celular: o painel não abre~~ → no navegador o painel abre com a posição
+  simulada e o selo "Posição simulada" (dono, 2026-12-04).
 - Pedido de **retirada na loja**: nunca aparece para entregadores.
 - Cliente cancela (017) enquanto a entrega está pega e não iniciada: ela some da lista do
   entregador com aviso. Depois de "Saiu para entrega", o cancelamento já não é possível (017).
@@ -186,8 +194,8 @@ pedido aparecer em "Minhas entregas" dele com o aviso.
 - **FR-001**: O sistema MUST ter o papel **entregador** (além de cliente e ADM, 024). A conta
   entregadora MUST entrar **só com usuário ou e-mail + senha**, como o ADM (024, FR-002a), e ir
   ao Painel do entregador, sem funções de cliente nem de ADM.
-- **FR-002**: O painel MUST abrir **só no celular** (Android e iOS); em outras plataformas, mostrar
-  o aviso da edge case.
+- **FR-002** (ajustada 2026-12-04): O painel MUST abrir no celular (Android e iOS, com GPS real) e
+  no navegador (posição simulada da 008, com o selo "Posição simulada").
 - **FR-003**: "Disponíveis" MUST listar os pedidos de entrega em "Aguardando entregador" sem dados
   pessoais (bairro, distância, itens, tempo de espera). "Pegar entrega" MUST ser atômico (um
   pedido, um entregador) e limitado a **3 entregas** por entregador.
