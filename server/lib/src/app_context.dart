@@ -8,6 +8,7 @@ import 'map/map_provider.dart';
 import 'map/map_service.dart';
 import 'map/osm_map_provider.dart';
 import 'db/database.dart';
+import 'http/metrics.dart';
 import 'payments/payment_gateway.dart';
 import 'payments/pix_gateway.dart';
 
@@ -26,7 +27,9 @@ class AppContext {
     PixGateway? pixGateway,
     MapProvider? mapProvider,
     FiscalIssuer? fiscalIssuer,
-  })  : externalProvider = externalProvider ??
+    Metrics? metrics,
+  })  : metrics = metrics ?? Metrics(now: now),
+        externalProvider = externalProvider ??
             (config.externalAuth == 'real' ? const RealProviderPlaceholder() : const SimulatedProvider()),
         cepProvider = cepProvider ?? (config.cepProvider == 'simulated' ? SimulatedCepProvider() : ViaCepProvider()),
         paymentGateway = paymentGateway ??
@@ -56,7 +59,9 @@ class AppContext {
                     )),
           cacheDays: config.mapCacheDays,
           now: now,
-        );
+        ) {
+    mapService.report = (state, ms) => this.metrics.reportExternal('map', state, latencyMs: ms);
+  }
 
   final Config config;
   final Database db;
@@ -87,4 +92,7 @@ class AppContext {
 
   /// Mapa (008): provedor (OSRM + Nominatim ou o simulado), cache e plano B.
   final MapService mapService;
+
+  /// Status do servidor (027): tempo de resposta, pedidos por minuto e serviços externos.
+  final Metrics metrics;
 }

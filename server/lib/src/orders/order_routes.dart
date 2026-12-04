@@ -387,11 +387,12 @@ class OrderRoutes {
       INSERT INTO orders (id, user_id, status, delivery_type, address_title, address_line, payment_method,
                           subtotal, delivery_fee_original, delivery_fee, discount, discount_label, total,
                           estimated_minutes, courier_name, courier_phone, created_at, coupon_code, coupon_discount,
-                          dest_lat, dest_lng, distance_m, cancellation_fee_percent)
+                          dest_lat, dest_lng, distance_m, cancellation_fee_percent, address_district)
       VALUES (@id, @user, @status, @type, @atitle, @aline, @payment,
               @subtotal, @feeOriginal, @fee, @discount, @label, @total,
               @minutes, @courierName, @courierPhone, @now, @couponCode, @couponDiscount,
-              @destLat, @destLng, @distance, @cancelPercent)''', {
+              @destLat, @destLng, @distance, @cancelPercent,
+              CASE WHEN @type = 'deliver' THEN (SELECT district FROM addresses WHERE user_id = @user) END)''', {
       'destLat': point?.point.lat,
       'destLng': point?.point.lng,
       'distance': distance,

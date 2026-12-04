@@ -61,7 +61,15 @@ class AddressRoutes {
       source = 'cache';
     } else {
       try {
-        lookup = await ctx.cepProvider.lookup(cep);
+        final watch = Stopwatch()..start();
+        try {
+          lookup = await ctx.cepProvider.lookup(cep);
+        } on CepUnavailable {
+          ctx.metrics.reportExternal('cep', 'fallback', latencyMs: watch.elapsedMilliseconds); // 027
+          rethrow;
+        }
+        final ms = watch.elapsedMilliseconds;
+        ctx.metrics.reportExternal('cep', ms > 1000 ? 'slow' : 'ok', latencyMs: ms); // 027
         source = 'viacep';
         await ctx.db.query('''
           INSERT INTO cep_lookups (cep, found, street, district, city, state, fetched_at, expires_at)

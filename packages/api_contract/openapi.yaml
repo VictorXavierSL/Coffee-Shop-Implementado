@@ -11,7 +11,7 @@ info:
     cadastro de cartão de demonstração da 011-A;
     promoções e cupons da 022-A) e fatia da onda 5 (1.4.0: mapa de entrega com trajeto da 008;
     ponto do endereço da 014-B; detalhamento e encerramento do pedido da 016; cancelamento e
-    reembolso da 017; comprovante e NFC-e simulada da 018; avaliações da 019; notificações da 020) e fatia da onda 6 (1.5.0: perfil, edição e histórico de compras da 010; Meus cartões da 011-B; baixar meus dados e excluir conta da 021-B; Meus cupons da 022-B) e fatia da onda 7 (1.6.0: Painel de ADM, base, da 024; as rotas /demo/* passam a exigir papel ADM, exceto /demo/inbox, /demo/nfce e o reset e a nova versão dos termos, que aceitam a chave das suítes; perfil em análise e bloqueado da 030: 403 account_under_review e account_suspended no login e em qualquer rota com sessão; Painel de ADM, operação, da 025: cardápio com preço, custo e foto, categorias, adicionais, promoções e cupons com compatibilidade, taxas com senha a cada salvamento e fila de revisão; Painel de ADM, pessoas, da 026: usuários, entregadores, suspensão, análise da 030, papéis e moderação das avaliações).
+    reembolso da 017; comprovante e NFC-e simulada da 018; avaliações da 019; notificações da 020) e fatia da onda 6 (1.5.0: perfil, edição e histórico de compras da 010; Meus cartões da 011-B; baixar meus dados e excluir conta da 021-B; Meus cupons da 022-B) e fatia da onda 7 (1.6.0: Painel de ADM, base, da 024; as rotas /demo/* passam a exigir papel ADM, exceto /demo/inbox, /demo/nfce e o reset e a nova versão dos termos, que aceitam a chave das suítes; perfil em análise e bloqueado da 030: 403 account_under_review e account_suspended no login e em qualquer rota com sessão; Painel de ADM, operação, da 025: cardápio com preço, custo e foto, categorias, adicionais, promoções e cupons com compatibilidade, taxas com senha a cada salvamento e fila de revisão; Painel de ADM, pessoas, da 026: usuários, entregadores, suspensão, análise da 030, papéis e moderação das avaliações; Painel de ADM, monitoramento, da 027: dashboard de lucros com rankings e regiões por bairro, e status do servidor).
     Fonte única do contrato; resumo no README e detalhe em docs/API.md.
     - Todos os valores monetários são em real (R$), número com até 2 casas (ex.: 14.90).
     - Datas em ISO 8601, UTC, com "Z".
@@ -1721,6 +1721,86 @@ paths:
               schema: { $ref: '#/components/schemas/AdminDashboard' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/dashboard/summary:
+    get:
+      tags: [ADM]
+      summary: "Resumo do período (1.6.0, 027): faturamento, descontos, reembolsos, taxas retidas, custo, lucro, pedidos, ticket médio e série"
+      description: |
+        Calculado pelo servidor (027 FR-002, FR-006): pedidos com pagamento aprovado e criados no
+        período (fuso de Palmas-TO); lucro = faturamento − reembolsos − custo; o custo é o do momento
+        da compra e não conta os pedidos cancelados antes do preparo. Reembolsos pela data da conclusão.
+        A série tem um ponto por hora no "Hoje" e um por dia nos outros períodos.
+      parameters:
+        - $ref: '#/components/parameters/DashboardPeriod'
+        - $ref: '#/components/parameters/DashboardFrom'
+        - $ref: '#/components/parameters/DashboardTo'
+      responses:
+        '200':
+          description: Resumo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DashboardSummary' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/dashboard/rankings:
+    get:
+      tags: [ADM]
+      summary: "Cafés mais pedidos no período e mais bem avaliados (1.6.0, 027): top 10"
+      description: |
+        Mais pedidos: unidades vendidas no período, sem os pedidos cancelados antes do preparo.
+        Mais bem avaliados: média das avaliações visíveis (as bloqueadas não contam), com no mínimo 3
+        avaliações, de todo o tempo.
+      parameters:
+        - $ref: '#/components/parameters/DashboardPeriod'
+        - $ref: '#/components/parameters/DashboardFrom'
+        - $ref: '#/components/parameters/DashboardTo'
+      responses:
+        '200':
+          description: Rankings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DashboardRankings' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/dashboard/regions:
+    get:
+      tags: [ADM]
+      summary: "Bairros com mais pedidos de entrega no período (1.6.0, 027) e a retirada à parte"
+      description: |
+        Agregado por bairro do momento da compra; sem bairro → "Outros". Nunca traz endereço nem o
+        ponto de um pedido (LGPD): só o centro do bairro (nulo quando não é conhecido) e as contagens.
+      parameters:
+        - $ref: '#/components/parameters/DashboardPeriod'
+        - $ref: '#/components/parameters/DashboardFrom'
+        - $ref: '#/components/parameters/DashboardTo'
+      responses:
+        '200':
+          description: Regiões
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DashboardRegions' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/status:
+    get:
+      tags: [ADM]
+      summary: "Status do servidor (1.6.0, 027): serviços em verde, amarelo ou vermelho, números e erros das últimas 24 h"
+      description: |
+        state: ok (verde), slow ou fallback (amarelo: lento ou no plano B), down (vermelho). Os
+        simulados aparecem com simulated true. Verificado a cada 30 s; amostras e erros guardados
+        por 24 h. errors24h traz só o código do contrato e a contagem, sem dados pessoais.
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServerStatus' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /admin/orders:
     get:
       tags: [ADM]
@@ -2350,6 +2430,24 @@ components:
       required: true
       description: Chave aleatória da tentativa de compra; ausente ou fora do formato → 400 validation_error.
       schema: { type: string, pattern: '^[A-Za-z0-9_-]{16,64}$' }
+    DashboardPeriod:
+      name: period
+      in: query
+      required: false
+      description: Hoje, últimos 7 ou 30 dias (incluindo hoje) ou intervalo (custom), no fuso de Palmas-TO
+      schema: { type: string, enum: [today, 7d, 30d, custom], default: today }
+    DashboardFrom:
+      name: from
+      in: query
+      required: false
+      description: Só com period=custom (obrigatório). Data AAAA-MM-DD de Palmas-TO.
+      schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+    DashboardTo:
+      name: to
+      in: query
+      required: false
+      description: Só com period=custom (obrigatório). Inclusivo; no máximo 366 dias desde from; antes de from → 400.
+      schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
   headers:
     X-Contract-Version:
       schema: { type: string, example: 1.3.0 }
@@ -2687,6 +2785,139 @@ components:
         ordersToday: { type: integer, minimum: 0 }
         openOrders: { type: integer, minimum: 0 }
         pendingReviews: { type: integer, minimum: 0 }
+        computedAt: { type: string, format: date-time }
+    DashboardPeriodInfo:
+      type: object
+      required: [period, from, to, granularity]
+      properties:
+        period: { type: string, enum: [today, 7d, 30d, custom] }
+        from: { type: string, format: date-time, description: Início do período (meia-noite de Palmas, em UTC) }
+        to: { type: string, format: date-time, description: Fim do período (exclusivo) }
+        granularity: { type: string, enum: [hour, day] }
+    DashboardSummary:
+      allOf:
+        - $ref: '#/components/schemas/DashboardPeriodInfo'
+        - type: object
+          required: [revenue, discounts, refunds, retainedFees, cost, profit, orders, averageTicket, missingCostProducts, series, computedAt]
+          properties:
+            revenue: { type: number, multipleOf: 0.01 }
+            discounts: { type: number, multipleOf: 0.01 }
+            refunds: { type: number, multipleOf: 0.01 }
+            retainedFees: { type: number, multipleOf: 0.01 }
+            cost: { type: number, multipleOf: 0.01 }
+            profit: { type: number, multipleOf: 0.01, description: Pode ser negativo }
+            orders: { type: integer, minimum: 0 }
+            averageTicket: { type: number, multipleOf: 0.01 }
+            missingCostProducts: { type: integer, minimum: 0, description: 'Produtos sem custo em algum tamanho: "o lucro pode estar maior que o real"' }
+            series:
+              type: array
+              items:
+                type: object
+                required: [at, revenue, profit]
+                properties:
+                  at: { type: string, format: date-time }
+                  revenue: { type: number, multipleOf: 0.01 }
+                  profit: { type: number, multipleOf: 0.01 }
+            computedAt: { type: string, format: date-time }
+    DashboardRankings:
+      allOf:
+        - $ref: '#/components/schemas/DashboardPeriodInfo'
+        - type: object
+          required: [mostOrdered, bestRated]
+          properties:
+            mostOrdered:
+              type: array
+              maxItems: 10
+              items:
+                type: object
+                required: [productId, name, units, revenue]
+                properties:
+                  productId: { $ref: '#/components/schemas/Id' }
+                  name: { type: string }
+                  units: { type: integer, minimum: 1 }
+                  revenue: { $ref: '#/components/schemas/Money' }
+            bestRated:
+              type: array
+              maxItems: 10
+              items:
+                type: object
+                required: [productId, name, average, count]
+                properties:
+                  productId: { $ref: '#/components/schemas/Id' }
+                  name: { type: string }
+                  average: { type: number, minimum: 1, maximum: 5 }
+                  count: { type: integer, minimum: 3 }
+    DashboardRegions:
+      allOf:
+        - $ref: '#/components/schemas/DashboardPeriodInfo'
+        - type: object
+          required: [districts, pickUp]
+          properties:
+            districts:
+              type: array
+              items:
+                type: object
+                required: [name, orders, customers, revenue, center]
+                properties:
+                  name: { type: string, description: 'Bairro do momento da compra, ou "Outros"' }
+                  orders: { type: integer, minimum: 1 }
+                  customers: { type: integer, minimum: 1 }
+                  revenue: { $ref: '#/components/schemas/Money' }
+                  center:
+                    type: object
+                    nullable: true
+                    required: [lat, lng]
+                    properties:
+                      lat: { type: number }
+                      lng: { type: number }
+            pickUp:
+              type: object
+              required: [orders, customers, revenue]
+              properties:
+                orders: { type: integer, minimum: 0 }
+                customers: { type: integer, minimum: 0 }
+                revenue: { $ref: '#/components/schemas/Money' }
+            tileUrl: { type: string, nullable: true, description: 'Modelo das imagens do mapa (008); nulo = só a lista e o mapa simplificado' }
+            attribution: { type: string, nullable: true }
+    ServerStatus:
+      type: object
+      required: [services, averageResponseMs, ordersPerMinute, upSince, serverVersion, contractVersion, reviewQueue, errors24h, computedAt]
+      properties:
+        services:
+          type: array
+          items:
+            type: object
+            required: [id, label, state, latencyMs, simulated, checkedAt, history24h]
+            properties:
+              id: { type: string, enum: [server, database, map, cep, payment, pix, nfce, email] }
+              label: { type: string }
+              state: { type: string, enum: [ok, slow, fallback, down] }
+              latencyMs: { type: integer, minimum: 0, nullable: true }
+              simulated: { type: boolean }
+              checkedAt: { type: string, format: date-time }
+              history24h:
+                type: object
+                description: Quantas verificações das últimas 24 h deram cada estado
+                required: [ok, slow, fallback, down]
+                properties:
+                  ok: { type: integer, minimum: 0 }
+                  slow: { type: integer, minimum: 0 }
+                  fallback: { type: integer, minimum: 0 }
+                  down: { type: integer, minimum: 0 }
+        averageResponseMs: { type: integer, minimum: 0, description: Média dos últimos 5 minutos }
+        ordersPerMinute: { type: number, minimum: 0, description: Média dos últimos 5 minutos }
+        upSince: { type: string, format: date-time }
+        serverVersion: { type: string }
+        contractVersion: { type: string }
+        reviewQueue: { type: integer, minimum: 0, description: Pedidos na fila de análise humana }
+        errors24h:
+          type: array
+          items:
+            type: object
+            required: [code, count]
+            properties:
+              code: { type: string }
+              count: { type: integer, minimum: 1 }
         computedAt: { type: string, format: date-time }
     AdminOrderSummary:
       type: object

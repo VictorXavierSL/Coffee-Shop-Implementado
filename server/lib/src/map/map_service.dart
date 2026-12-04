@@ -26,6 +26,22 @@ class MapService {
   final DateTime Function() now;
   final _random = Random.secure();
 
+  /// 027: avisa o status do servidor de cada consulta ao provedor (`ok`, `slow` ou `fallback`).
+  void Function(String state, int? latencyMs)? report;
+
+  Future<T> _timed<T>(Future<T> Function() call) async {
+    final watch = Stopwatch()..start();
+    try {
+      final result = await call();
+      final ms = watch.elapsedMilliseconds;
+      report?.call(ms > 1000 ? 'slow' : 'ok', ms);
+      return result;
+    } on MapUnavailable {
+      report?.call('fallback', watch.elapsedMilliseconds);
+      rethrow;
+    }
+  }
+
   static double _round5(double v) => (v * 1e5).roundToDouble() / 1e5;
 
   /// Ponto do endereço da conta, sem rede: confirmado (014-B), cache de endereço, ou o
@@ -83,7 +99,7 @@ class MapService {
     }
     final MapRoute? found;
     try {
-      found = await provider.route(store, dest);
+      found = await _timed(() => provider.route(store, dest));
     } on MapUnavailable {
       // Plano B: não entra no cache, para o real voltar sozinho (R4).
       return ResolvedRoute(SimulatedMapProvider.approximate(store, dest), 'fallback');
@@ -120,7 +136,7 @@ class MapService {
     if (provider.simulated) return (point: SimulatedMapProvider.approximatePoint(address), source: 'fallback');
     GeoPoint? found;
     try {
-      found = await provider.geocode(address);
+      found = await _timed(() => provider.geocode(address));
     } on MapUnavailable {
       return (point: SimulatedMapProvider.approximatePoint(address), source: 'fallback');
     }

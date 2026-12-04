@@ -1130,6 +1130,72 @@ class _AccountPageState extends State<AccountPage> {
           ],
         ),
         ShowcaseSection(
+          title: 'Painel de ADM: monitoramento (027)',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Resumo do período',
+              child: SizedBox(
+                width: 340,
+                child: MoneySummaryCardComponent(
+                  viewModel: MoneySummaryCardFactory.make(
+                    title: 'Últimos 7 dias',
+                    rows: const [
+                      MoneySummaryRow(label: 'Faturamento', value: r'R$ 412,80'),
+                      MoneySummaryRow(label: 'Reembolsos', value: r'R$ 14,90'),
+                      MoneySummaryRow(label: 'Custo', value: r'R$ 141,30'),
+                      MoneySummaryRow(label: 'Lucro', value: r'R$ 256,60', strong: true),
+                    ],
+                    warning: '1 produto sem custo: o lucro pode estar maior que o real.',
+                  ),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Gráfico (faturamento e lucro)',
+              child: SizedBox(
+                width: 340,
+                child: BarChartComponent(
+                  viewModel: BarChartFactory.make(points: [
+                    for (final (i, v) in const [(0, 0.0), (1, 29.8), (2, 59.6), (3, 14.9), (4, 0.0), (5, 44.7), (6, 32.7)].indexed)
+                      BarChartPoint(
+                        label: '0${i + 1}/12',
+                        primary: v.$2,
+                        secondary: v.$2 * 0.6,
+                        primaryText: 'R\$ ${v.$2.toStringAsFixed(2)}',
+                        secondaryText: 'R\$ ${(v.$2 * 0.6).toStringAsFixed(2)}',
+                      ),
+                  ]),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Ranking',
+              child: SizedBox(
+                width: 340,
+                child: RankingListComponent(
+                  viewModel: RankingListFactory.make(title: 'Mais pedidos', entries: const [
+                    RankingEntry(title: 'Caffe Mocha', detail: r'R$ 119,20', value: '8 un.'),
+                    RankingEntry(title: 'Americano', detail: r'R$ 49,50', value: '5 un.'),
+                    RankingEntry(title: 'Flat White', detail: r'R$ 38,70', value: '3 un.'),
+                  ]),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Status do serviço',
+              child: SizedBox(
+                width: 340,
+                child: Column(children: [
+                  HealthRowComponent(viewModel: HealthRowFactory.make(label: 'Banco de dados', state: 'ok', latencyMs: 3)),
+                  HealthRowComponent(viewModel: HealthRowFactory.make(label: 'Serviço de CEP', state: 'fallback')),
+                  HealthRowComponent(viewModel: HealthRowFactory.make(label: 'Serviço de mapa', state: 'down')),
+                ]),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
           title: 'Painel de ADM: pessoas (026)',
           wrap: false,
           items: [

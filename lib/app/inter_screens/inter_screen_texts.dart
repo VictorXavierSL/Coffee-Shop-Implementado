@@ -78,6 +78,9 @@ abstract final class InterScreenTexts {
   static const adminReviews = 'Abrindo a fila de revisão…';
   static const adminUsers = 'Buscando as contas…';
   static const adminRatings = 'Buscando as avaliações…';
+  static const adminDashboard = 'Somando o período…'; // 027
+  static const adminRegions = 'Buscando as regiões…';
+  static const adminStatus = 'Conferindo os serviços…';
 
   // ----------------------------------------------------------------- onda 2 (005, 021-A, 014-A)
   static const register = 'Criando sua conta…';

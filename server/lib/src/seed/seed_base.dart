@@ -453,6 +453,14 @@ class SeedBase {
         FROM orders''', {});
     await run("UPDATE orders SET payment_attempt_id = 'pay_' || id", {});
 
+    // 027: custo do momento da compra (o do tamanho no seed) e o bairro dos pedidos de entrega.
+    await run('''
+      UPDATE order_items i SET unit_cost = s.cost FROM product_sizes s
+       WHERE s.product_id = i.product_id AND s.code = i.size AND i.unit_cost = 0''', {});
+    await run('''
+      UPDATE orders o SET address_district = a.district FROM addresses a
+       WHERE a.user_id = o.user_id AND o.delivery_type = 'deliver' ''', {});
+
     // O próximo pedido continua depois do histórico do seed: ord_1003.
     await run("SELECT setval('order_seq', 1002, true)", {});
 

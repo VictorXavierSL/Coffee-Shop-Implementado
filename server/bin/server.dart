@@ -37,7 +37,8 @@ Future<void> main() async {
   final deliverySweeper = DeliverySweeper(ctx)..start(); // 016: prazos da entrega
   final cancellationSettler = CancellationSettler(ctx)..start(); // 017: banco simulado do cancelamento
   final invoiceRetrier = InvoiceRetrier(ctx)..start(); // 018: notas pendentes e as que faltam
-  final server = await io.serve(buildHandler(ctx), InternetAddress.anyIPv4, config.port);
+  final status = StatusRoutes(ctx)..start(); // 027: saúde dos serviços a cada 30 s
+  final server = await io.serve(buildHandler(ctx, status: status), InternetAddress.anyIPv4, config.port);
   print('Coffee Shop API ${Config.contractVersion} em http://0.0.0.0:${server.port}/v1'
       '${config.demoMode ? ' (modo de demonstração ligado)' : ''}');
 

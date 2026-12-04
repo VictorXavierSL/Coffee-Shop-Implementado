@@ -3,6 +3,8 @@ import 'package:core/core.dart';
 import '../../app/app_navigator.dart';
 import '../../app/session_expired.dart';
 import '../admin_audit/admin_audit_factory.dart';
+import '../admin_dashboard/admin_dashboard_factory.dart';
+import '../admin_status/admin_status_factory.dart';
 import '../admin_demo/admin_demo_factory.dart';
 import '../admin_fees/admin_fees_factory.dart';
 import '../admin_menu_items/admin_menu_items_factory.dart';
@@ -23,6 +25,8 @@ abstract interface class AdminHomeCoordinator {
   void openReviews();
   void openUsers({bool couriers = false});
   void openRatings();
+  void openDashboard();
+  void openStatus();
   void loggedOut();
   void accessDenied();
   void sessionExpired();
@@ -55,6 +59,12 @@ class DefaultAdminHomeCoordinator implements AdminHomeCoordinator {
 
   @override
   void openRatings() => AppNavigator.push<void>(AdminRatingsFactory.make());
+
+  @override
+  void openDashboard() => AppNavigator.push<void>(AdminDashboardFactory.make());
+
+  @override
+  void openStatus() => AppNavigator.push<void>(AdminStatusFactory.make());
 
   @override
   void loggedOut() => AppNavigator.resetTo(LoginFactory.make());

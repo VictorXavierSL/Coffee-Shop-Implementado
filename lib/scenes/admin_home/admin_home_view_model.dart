@@ -103,13 +103,17 @@ class AdminHomeViewModel extends ChangeNotifier with SafeChangeNotifier, InterSc
 
   TopBarViewModel get topBar => TopBarFactory.title(title: 'Painel ADM');
 
-  /// Ordem do FR-003. "Vendas do dia" (dashboard, 027) fica sem toque até a tela dela existir;
-  /// "Análises humanas" abre a fila de revisão (025).
+  /// Ordem do FR-003. "Vendas do dia" abre o dashboard no "Hoje" (027); "Análises humanas" abre a
+  /// fila de revisão (025).
   List<StatTileViewModel> get stats {
     final d = _dashboard;
     if (d == null) return const [];
     return [
-      StatTileFactory.make(value: Formatters.money(d.salesToday), label: 'Vendas do dia', icon: Icons.payments_outlined),
+      StatTileFactory.make(
+          value: Formatters.money(d.salesToday),
+          label: 'Vendas do dia',
+          icon: Icons.payments_outlined,
+          onTap: _coordinator.openDashboard),
       StatTileFactory.make(
           value: '${d.ordersToday}',
           label: 'Pedidos do dia',
@@ -130,6 +134,11 @@ class AdminHomeViewModel extends ChangeNotifier with SafeChangeNotifier, InterSc
   }
 
   List<AdminMenuTileViewModel> get menu => [
+        AdminMenuTileFactory.make(
+            icon: Icons.insights_outlined,
+            title: 'Dashboard',
+            subtitle: 'Lucro, mais pedidos, mais bem avaliados e regiões',
+            onTap: _coordinator.openDashboard),
         AdminMenuTileFactory.make(
             icon: Icons.receipt_long_outlined,
             title: 'Pedidos',
@@ -171,6 +180,11 @@ class AdminHomeViewModel extends ChangeNotifier with SafeChangeNotifier, InterSc
             title: 'Avaliações',
             subtitle: 'Bloquear, destacar e excluir',
             onTap: _coordinator.openRatings),
+        AdminMenuTileFactory.make(
+            icon: Icons.monitor_heart_outlined,
+            title: 'Status do servidor',
+            subtitle: 'Serviços, números e erros das últimas 24 horas',
+            onTap: _coordinator.openStatus),
         AdminMenuTileFactory.make(
             icon: Icons.history_rounded,
             title: 'Registro de ações',

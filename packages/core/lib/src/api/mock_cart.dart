@@ -466,6 +466,12 @@ class MockCart {
       idempotencyKey: key,
       requestHash: requestHash,
       status: orderStatus,
+      // 027: custo do momento da compra (tamanho e adicionais), como `order_items.unit_cost`.
+      costCents: lines.fold<int>(
+          0,
+          (a, l) => a +
+              _db.monitoring.lineCost(l['productId'] as String, l['size'] as String, l['quantity'] as int,
+                  (l['customization'] as Map?)?['extras'] as List?)),
       payment: {
         'attemptId': 'pay_${++_attemptSeq}',
         'method': payment,

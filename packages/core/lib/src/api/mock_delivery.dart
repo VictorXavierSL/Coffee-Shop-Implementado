@@ -271,6 +271,7 @@ class MockDelivery {
     final percent = (order['cancellationFeePercent'] as num?) ?? 10;
     final cancelFee = full || stage == 'placed' ? 0 : (paidProducts * percent / 100).round();
     final payment = order['payment'] as Json?;
+    _db.monitoring.onCancelled(order, stage); // 027
     order['status'] = 'cancelled';
     order['cancellation'] = {
       'reason': reason,
@@ -374,6 +375,7 @@ class MockDelivery {
       });
     }
     r!['status'] = 'refunded';
+    _db.monitoring.onRefunded(order); // 027
     _db.notifications.emit(order, 'refund_completed', amount: r['amount'] as num); // 020
     return ApiResponse(200, order);
   }

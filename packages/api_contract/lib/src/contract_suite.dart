@@ -3260,6 +3260,181 @@ void runContractSuite(ContractTarget target) {
     });
   });
 
+  group('adm monitoramento 1.6.0 (027)', () {
+    const routes = ['/admin/dashboard/summary', '/admin/dashboard/rankings', '/admin/dashboard/regions', '/admin/status'];
+    const periods = ['today', '7d', '30d'];
+
+    Future<Map> get(String path, [Map<String, String> query = const {}]) async {
+      final r = await call('GET', path, token: await admin(), query: query);
+      expect(r.statusCode, 200, reason: '$path $query ${r.body}');
+      return r.body!;
+    }
+
+    Future<Map<String, Map>> summaries() async => {for (final p in periods) p: await get('/admin/dashboard/summary', {'period': p})};
+
+    int cents(Object? v) => ((v as num) * 100).round();
+
+    /// Custo do tamanho M de [product] agora (o pedido guarda o custo do momento da compra).
+    Future<int> costM(String product) async {
+      final p = await get('/admin/products/$product');
+      return cents((p['sizes'] as List).cast<Map>().firstWhere((s) => s['code'] == 'M')['cost']);
+    }
+
+    int units(Map rankings, String product) =>
+        ((rankings['mostOrdered'] as List).cast<Map>().where((r) => r['productId'] == product).firstOrNull?['units'] as int?) ?? 0;
+
+    test('regra 1: o resumo bate com a soma direta do pedido novo em Hoje, 7 e 30 dias; lucro e série fecham', () async {
+      final token = await login();
+      final before = await summaries();
+      final rankBefore = await get('/admin/dashboard/rankings');
+      final regionBefore = await get('/admin/dashboard/regions');
+      final cost = await costM('p_caffe_mocha') * 2;
+      final r = await placeOrder(token, deliverOrder(quantity: 2));
+      expect(r.statusCode, 201, reason: '${r.body}');
+      expect((r.body!['payment'] as Map?)?['status'] ?? 'approved', 'approved');
+      final total = cents((r.body!['summary'] as Map)['total']);
+      final after = await summaries();
+      for (final p in periods) {
+        final a = after[p]!, b = before[p]!;
+        expect(cents(a['revenue']) - cents(b['revenue']), total, reason: '$p faturamento');
+        expect(cents(a['cost']) - cents(b['cost']), cost, reason: '$p custo');
+        expect(cents(a['profit']) - cents(b['profit']), total - cost, reason: '$p lucro');
+        expect((a['orders'] as int) - (b['orders'] as int), 1, reason: '$p pedidos');
+        expect(cents(a['profit']), cents(a['revenue']) - cents(a['refunds']) - cents(a['cost']), reason: '$p fórmula');
+        final series = (a['series'] as List).cast<Map>();
+        expect(series.length, p == 'today' ? 24 : (p == '7d' ? 7 : 30));
+        expect(series.fold<int>(0, (s, x) => s + cents(x['revenue'])), cents(a['revenue']), reason: '$p série');
+        expect(series.fold<int>(0, (s, x) => s + cents(x['profit'])), cents(a['profit']), reason: '$p série do lucro');
+        expect(cents(a['averageTicket']), ((cents(a['revenue'])) / (a['orders'] as int)).round());
+      }
+      expect(units(await get('/admin/dashboard/rankings'), 'p_caffe_mocha') - units(rankBefore, 'p_caffe_mocha'), 2);
+      int district(Map regions) =>
+          ((regions['districts'] as List).cast<Map>().where((d) => d['name'] == 'Plano Diretor Norte').firstOrNull?['orders']
+              as int?) ??
+          0;
+      expect(district(await get('/admin/dashboard/regions')) - district(regionBefore), 1);
+    });
+
+    test('regra 2: cancelado antes do preparo fica fora do custo e do "mais pedidos"; depois do preparo, entra', () async {
+      final token = await login();
+      Future<({int total, int fee, String id})> cancelled({required bool prepared}) async {
+        final r = await placeOrder(token, deliverOrder(product: 'p_americano'));
+        expect(r.statusCode, 201, reason: '${r.body}');
+        final id = r.body!['id'] as String;
+        if (prepared) await call('POST', '/demo/orders/$id/advance', token: await admin());
+        expect((await call('POST', '/orders/$id/cancel', token: token)).statusCode, 200);
+        await call('POST', '/demo/orders/$id/cancellation/settle', token: await admin());
+        final refund = await call('POST', '/orders/$id/refund', token: token, headers: {'Idempotency-Key': key()});
+        expect(((refund.body!['cancellation'] as Map)['refund'] as Map)['status'], 'refunded');
+        final s = r.body!['summary'] as Map;
+        return (total: cents(s['total']), fee: cents(s['deliveryFee']), id: id);
+      }
+
+      final b = await get('/admin/dashboard/summary');
+      final rb = await get('/admin/dashboard/rankings');
+      final early = await cancelled(prepared: false);
+      final a = await get('/admin/dashboard/summary');
+      expect(cents(a['revenue']) - cents(b['revenue']), early.total);
+      expect(cents(a['cost']) - cents(b['cost']), 0, reason: 'cancelado antes do preparo: sem custo');
+      expect(cents(a['refunds']) - cents(b['refunds']), early.total - early.fee, reason: '100% dos produtos');
+      expect(cents(a['retainedFees']) - cents(b['retainedFees']), early.fee, reason: 'a taxa de entrega fica');
+      expect(units(await get('/admin/dashboard/rankings'), 'p_americano'), units(rb, 'p_americano'));
+
+      final late = await cancelled(prepared: true);
+      final c = await get('/admin/dashboard/summary');
+      expect(cents(c['cost']) - cents(a['cost']), await costM('p_americano'), reason: 'o café foi feito');
+      expect(cents(c['retainedFees']) - cents(a['retainedFees']), greaterThan(late.fee), reason: 'taxa de cancelamento');
+    });
+
+    test('regra 3: mais bem avaliados só com 3 ou mais avaliações visíveis; bloqueada não conta', () async {
+      final adm = await admin();
+      final best = ((await get('/admin/dashboard/rankings'))['bestRated'] as List).cast<Map>();
+      expect(best, isNotEmpty);
+      for (final b in best) {
+        expect(b['count'] as int, greaterThanOrEqualTo(3));
+      }
+      final target = best.last;
+      final pid = target['productId'] as String;
+      final ratings = ((await call('GET', '/admin/ratings', token: adm, query: {'productId': pid})).body!['items'] as List)
+          .cast<Map>()
+          .where((r) => r['blocked'] != true)
+          .toList();
+      final toBlock = ratings.take(ratings.length - 2).toList();
+      for (final r in toBlock) {
+        await call('POST', '/admin/ratings/${r['id']}/block', token: adm, body: {'reason': 'Teste do dashboard'});
+      }
+      final after = ((await get('/admin/dashboard/rankings'))['bestRated'] as List).cast<Map>();
+      expect(after.any((b) => b['productId'] == pid), isFalse, reason: 'só 2 visíveis');
+      for (final r in toBlock) {
+        await call('POST', '/admin/ratings/${r['id']}/unblock', token: adm);
+      }
+    });
+
+    test('regra 4: regiões só com bairro, contagens e o centro do bairro; nunca o endereço', () async {
+      final r = await get('/admin/dashboard/regions', {'period': '30d'});
+      final districts = (r['districts'] as List).cast<Map>();
+      expect(districts, isNotEmpty, reason: 'seed com entrega no Plano Diretor Norte');
+      for (final d in districts) {
+        expect(d.keys.toSet(), {'name', 'orders', 'customers', 'revenue', 'center'});
+        if (d['center'] != null) expect((d['center'] as Map).keys.toSet(), {'lat', 'lng'});
+      }
+      expect((r['pickUp'] as Map).keys.toSet(), {'orders', 'customers', 'revenue'});
+      final text = jsonEncode(r);
+      for (final leak in const ['Alameda', 'Quadra', 'Lote', 'address', 'userId', 'ord_']) {
+        expect(text.contains(leak), isFalse, reason: leak);
+      }
+    });
+
+    test('regra 5: datas inválidas, fim antes do início, mais de 366 dias ou período estranho → 400', () async {
+      final adm = await admin();
+      for (final q in const [
+        {'period': 'custom', 'from': '2026-13-40', 'to': '2026-12-01'},
+        {'period': 'custom', 'from': '2026-12-01', 'to': '2026-11-01'},
+        {'period': 'custom', 'from': '2016-01-01', 'to': '2026-01-01'},
+        {'period': 'custom', 'from': '2026-11-01'},
+        {'period': "' OR 1=1"},
+        {'period': 'today', 'from': '2026-11-01'},
+        {'period': 'custom', 'from': "2026-11-01' OR '1'='1", 'to': '2026-11-02'},
+        {'cidade': 'Palmas'},
+      ]) {
+        for (final path in routes.take(3)) {
+          final r = await call('GET', path, token: adm, query: q);
+          expect((r.statusCode, code(r)), (400, 'validation_error'), reason: '$path $q');
+        }
+      }
+      final ok = await get('/admin/dashboard/summary', {'period': 'custom', 'from': '2026-11-01', 'to': '2026-11-30'});
+      expect(((ok['series'] as List).length, ok['granularity']), (30, 'day'));
+    });
+
+    test('regra 6: status com servidor, banco, mapa, CEP e os simulados; erros só com código e contagem', () async {
+      await call('GET', '/admin/status', token: await login()); // um 403 forbidden para a contagem
+      final s = await get('/admin/status');
+      final services = (s['services'] as List).cast<Map>();
+      expect(services.map((x) => x['id']).toSet(), {'server', 'database', 'map', 'cep', 'payment', 'pix', 'nfce', 'email'});
+      for (final x in services) {
+        expect(const {'ok', 'slow', 'fallback', 'down'}.contains(x['state']), isTrue);
+      }
+      expect(services.firstWhere((x) => x['id'] == 'database')['state'], isNot('down'));
+      for (final id in const ['payment', 'pix']) {
+        expect(services.firstWhere((x) => x['id'] == id)['simulated'], isTrue, reason: id);
+      }
+      expect(s['contractVersion'], contract.version);
+      final errors = (s['errors24h'] as List).cast<Map>();
+      for (final e in errors) {
+        expect(e.keys.toSet(), {'code', 'count'});
+      }
+      expect(errors.any((e) => e['code'] == 'forbidden'), isTrue);
+    });
+
+    test('regra 7: cliente recebe 403 em toda rota da fatia', () async {
+      final client = await login();
+      for (final path in routes) {
+        final r = await call('GET', path, token: client);
+        expect((r.statusCode, code(r)), (403, 'forbidden'), reason: path);
+      }
+    });
+  });
+
   // -- fim da onda 5 --
 }
 

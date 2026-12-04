@@ -431,6 +431,23 @@ LoginStep` e em `stepsFor`.
   `packages/core/lib/src/api/mock_admin_operation.dart`; as taxas dele valem no carrinho, na cotação, no
   pedido e na política de cancelamento, como no servidor.
 
+## Onda 7: Painel de ADM, monitoramento (027)
+
+- **Cenas** (cinco papéis cada): `admin_dashboard` (períodos em chips, intervalo pelo
+  `showDateRangePicker` do Coordinator, resumo, gráfico, rankings e atalhos), `admin_regions` (lista
+  por bairro e "Ver no mapa": `flutter_map` com um `CircleLayer` por centro de bairro quando o servidor
+  manda as imagens; senão, o mapa simplificado desenhado na própria cena) e `admin_status` (`Timer` de
+  30 s, sem loading; falha de rede mantém o último valor). Abertas pelo menu do início e pelo índice
+  "Vendas do dia" (dashboard no "Hoje"). Rótulos no fuso de Palmas em `lib/app/dashboard_format.dart`.
+- Todas usam o `AdminMonitoringRepository` (`packages/core`). Simulador:
+  `packages/core/lib/src/api/mock_admin_monitoring.dart` (guarda o custo, o bairro, a etapa do
+  cancelamento e a data do reembolso fora do JSON do pedido, como colunas internas).
+- **Servidor**: `DashboardRoutes` (`server/lib/src/admin/dashboard_routes.dart`, somas em centavos),
+  `StatusRoutes` (verificação a cada 30 s ligada no `bin/server.dart`) e o middleware
+  `metricsMiddleware` (`server/lib/src/http/metrics.dart`), logo depois do log: mede o tempo de
+  resposta, conta os pedidos criados e grava o código de cada erro em `error_events`. O `MapService` e
+  a consulta de CEP avisam o `Metrics` do resultado de cada chamada real (ok, lento ou plano B).
+
 ## Onda 7: perfil em análise e bloqueado (030)
 
 - **Servidor**: `AccountState` (`server/lib/src/auth/account_state.dart`) confere `users.status` no

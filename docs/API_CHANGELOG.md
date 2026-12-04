@@ -55,6 +55,13 @@ As fatias 025 a 030 entram nesta mesma versão.
   pública. Erros novos: `409 no_password`, `target_is_admin`, `not_suspended`, `not_under_review`,
   `last_admin`, `rating_not_blocked`, `rating_blocked`, `404 user_not_found`, `rating_not_found`.
   Migração `021_admin_people` (`last_login_at` e a moderação das avaliações).
+- **027 — Painel de ADM (monitoramento)**: `GET /admin/dashboard/summary`, `/admin/dashboard/rankings`
+  e `/admin/dashboard/regions` (período `today`, `7d`, `30d` ou `custom` com `from`/`to`, até 366 dias,
+  fuso de Palmas) e `GET /admin/status` (serviços em verde, amarelo ou vermelho, números e erros das
+  últimas 24 h por código). Lucro = faturamento − reembolsos − custo do momento da compra; pedido
+  cancelado antes do preparo fora do custo. Regiões só por bairro, com o centro do bairro (nunca o
+  endereço). Migração `022_admin_monitoring` (`orders.address_district`, `orders.cancelled_stage`,
+  `district_centers`, `error_events`, `health_samples`).
 
 ## 1.5.0 — 2026-12-03 (onda 6: 010, 011-B, 014-C, 021-B, 022-B)
 

@@ -90,7 +90,8 @@ class DeliveryRoutes {
   static Future<void> cancel(QueryFn q, String id, String stage, String reason, DateTime now, {bool full = false}) async {
     await q('''
       UPDATE orders SET status = 'cancelled', cancel_reason = @reason, cancelled_at = @now,
-             closed_by = 'cancelled', closed_at = @now WHERE id = @id''', {'id': id, 'reason': reason, 'now': now});
+             closed_by = 'cancelled', closed_at = @now, cancelled_stage = @stage WHERE id = @id''',
+        {'id': id, 'reason': reason, 'now': now, 'stage': stage}); // 027: etapa do cancelamento
     await NotificationService.emit(q, id, reason == 'customer' ? 'order_cancelled' : 'delivery_cancelled', now); // 020
     final r = await q('''
       SELECT payment_attempt_id, (total * 100)::int, (delivery_fee * 100)::int, cancellation_fee_percent

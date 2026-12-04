@@ -214,6 +214,10 @@ Pix" + "Voltar ao carrinho"; destino `PaymentDestination.renewPix`), 015.
 | **UserRowTile** | `make(name, username, email, status, role, locked, onTap)`: conta na lista de usuários ou de entregadores, com os selos | Usuários e Entregadores (026) |
 | **RatingModerationTile** | `make(title, author, date, stars, comment, blocked, featured, blockReason, actions)`: avaliação na moderação com selos, motivo interno e ações | Avaliações (026) |
 | **ReviewTile `featured`** | "Em destaque" na avaliação escolhida pela loja | Detalhes do produto (026) |
+| **MoneySummaryCard** | `make(title, rows, warning)`: resumo em R$ com linhas (`MoneySummaryRow`: rótulo, valor, `strong`, `negative`) e aviso opcional | Dashboard (027) |
+| **BarChart** | `make(points, primaryLabel, secondaryLabel, emptyText, showTable)`: barras de faturamento e lucro (CustomPainter, sem pacote), semântica por barra e tabela com os números dos pontos com movimento | Dashboard (027) |
+| **RankingList** | `make(title, entries, emptyText, subtitle)`: posições com nome (sempre texto), detalhe e o número principal | Mais pedidos, mais bem avaliados e regiões (027) |
+| **HealthRow** | `make(label, state, latencyMs, simulated, extra)`: serviço com a cor e o texto ("No ar", "Lento", "Usando plano B", "Fora do ar") | Status do servidor (027) |
 
 Ilustrações **BeanGlyph**, **BeanBagArt** (com o `BeanBagRegistry`) e **ProfileMugPainter** (`profile_mug`, 010): ver [ASSETS.md](ASSETS.md).
 

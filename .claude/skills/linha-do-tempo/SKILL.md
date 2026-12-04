@@ -1389,6 +1389,41 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 - **Bloco B:** falta só a **027** (monitoramento, 11 tarefas), com `.specify/feature.json` →
   `specs/027-adm-monitoramento`. Depois, blocos C (028, 029) e D (009).
 
+### 2026-12-04 — 84. 027 implementada (fecha o bloco B), sem commit
+- Máquina `C:\Users\joaov\Downloads\projecto`: `dev` atualizada até `a612839`; o dono pediu para seguir
+  as próximas etapas. `.specify/feature.json` → `specs/027-adm-monitoramento`. Checklist 16/16; 11/11 tarefas.
+- **Servidor**: migração `022_admin_monitoring` (`orders.address_district` gravado na criação,
+  `orders.cancelled_stage`, `district_centers`, `error_events`, `health_samples`; itens antigos ganham o
+  custo do tamanho de hoje); `dashboard_routes.dart` (resumo, série, rankings e regiões, somas em
+  centavos); `status_routes.dart` (verificação a cada 30 s ligada no `bin/server.dart`); `metrics.dart`
+  (tempo de resposta, pedidos por minuto e o código de cada erro, sem dados pessoais). O `MapService` e
+  a rota de CEP avisam o status do resultado de cada consulta real.
+- **Contrato**: fatia 027 no `openapi.yaml` (136 operações) e bateria "adm monitoramento 1.6.0 (027)"
+  com 7 regras, verde no servidor e no simulador na primeira rodada.
+- **Core**: `mock_admin_monitoring.dart`, `admin_monitoring_models.dart`, `AdminMonitoringRepository`.
+- **DS**: `MoneySummaryCard`, `BarChart` (CustomPainter, números em texto), `RankingList`, `HealthRow`;
+  teste e Sample App.
+- **App**: cenas `admin_dashboard`, `admin_regions` (mapa por centro de bairro; sem imagens, mapa
+  simplificado) e `admin_status` (30 s); "Vendas do dia" abre o dashboard no Hoje; menu com Dashboard e
+  Status do servidor.
+- **Desvios aprovados pelo dono** (questionário, todas as respostas recomendadas; registrados no `tasks.md` da 027): centro do bairro não é
+  geocodificado (só os bairros conhecidos; os outros ficam só na lista); "mais bem avaliados" usa todas
+  as avaliações visíveis, não só as do período; mapa e CEP no status mostram o último resultado real (sem
+  chamar os serviços públicos a cada 30 s); campos a mais (`cancelled_stage`, `tileUrl` nas regiões,
+  `history24h`).
+- Suítes: servidor 444, core 350, app 296, DS 92, api_contract 23; analisadores limpos. Docs: API,
+  API_CHANGELOG, ARQUITETURA, DESIGN_SYSTEM, README e `specs/ONDAS.md` (bloco B concluído).
+- **Para continuar**: o dono testa a 027 (conta `admin` / `123456`: Dashboard, Regiões, Status; o
+  servidor aplica a migração 022 ao subir) e pede o commit. Depois, bloco C
+  (028 + 029), com `.specify/feature.json` → `specs/028-painel-entregador`.
+
+### 2026-12-04 — 85. 027 testada pelo dono e commitada; bloco B fechado
+- O dono testou a 027 no Chrome (Dashboard, Regiões e Status): tudo certo. Ao subir, o servidor
+  desta máquina aplicou as migrações 019–026 e restaurou a base ao seed atual.
+- Commit da 027 na `dev`, enviado ao GitHub. A `main` não foi tocada.
+- **Próximo:** bloco C (028 painel do entregador, 029 chat da entrega), com `.specify/feature.json` →
+  `specs/028-painel-entregador`.
+
 ## Decisões vigentes
 
 | Tema | Decisão |
@@ -1494,8 +1529,8 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 ## Estado atual (em 2026-12-04)
 
 - **Onda 7, bloco A implementado** (ponto 75): 024 completa e 030 sem a T007 (fica para o bloco B); contrato 1.6.0; commitado e enviado (`528800c`, ponto 77), junto com o gateway, as inter telas forçadas e o painel compacto (ponto 76).
-- **Bloco B:** 025 (pontos 79 e 80) e 026 com a T007 da 030 (ponto 82) concluídas, testadas pelo dono e commitadas (ponto 83); falta a **027**. Depois, blocos C (028, 029) e D (009).
-- Feature ativa: ~~`specs/025-adm-operacao`~~ → `specs/026-adm-pessoas` (próxima: `specs/027-adm-monitoramento`).
+- **Bloco B concluído:** 025 (pontos 79 e 80) e 026 com a T007 da 030 (ponto 82) testadas e commitadas (ponto 83); **027 implementada** (ponto 84), testada e commitada (ponto 85). Próximo: bloco C (028, 029), depois D (009).
+- Feature ativa: `specs/027-adm-monitoramento` (próxima: `specs/028-painel-entregador`).
 
 - Branch de trabalho: `dev`. ~~PR `dev` → `main` pendente~~ → PR #1 mesclado (`5a2b5b3`).
 - Máquinas: `C:\Users\07115605106\project\meu-app` (ponto 58) e `C:\Users\joaov\Downloads\projecto`

@@ -50,6 +50,7 @@ class MockApiClient implements ApiClient {
   Future<ApiResponse> send(ApiRequest request) async {
     if (latency > Duration.zero) await Future<void>.delayed(latency);
     final response = _route(request);
+    _db.monitoring.onResponse(response); // 027: erros por código
     final body = response.body == null ? null : jsonDecode(jsonEncode(response.body)) as Json;
     return ApiResponse(response.statusCode, body, response.headers, response.bytes);
   }
@@ -142,6 +143,11 @@ class MockApiClient implements ApiClient {
         (HttpMethod.delete, ['admin', 'products', final id]) => _db.operation.deleteProduct(userId, id),
         (HttpMethod.put, ['admin', 'products', final id, 'image']) => _db.operation.uploadImage(userId, id, r.bytes),
         (HttpMethod.get, ['admin', 'beans']) => _db.operation.beans(),
+        // 027: monitoramento.
+        (HttpMethod.get, ['admin', 'dashboard', 'summary']) => _db.monitoring.summary(r.query),
+        (HttpMethod.get, ['admin', 'dashboard', 'rankings']) => _db.monitoring.rankings(r.query),
+        (HttpMethod.get, ['admin', 'dashboard', 'regions']) => _db.monitoring.regions(r.query),
+        (HttpMethod.get, ['admin', 'status']) => _db.monitoring.status(r.query, contractVersion: contractVersion),
         // 026: pessoas e moderação (e a análise da 030).
         (HttpMethod.get, ['admin', 'users']) => _db.people.list(r.query),
         (HttpMethod.get, ['admin', 'users', final id]) => _db.people.get(id),
@@ -316,6 +322,7 @@ class MockApiClient implements ApiClient {
         ['me', 'notifications', _, 'read'] || ['demo', 'pix', _, 'expiring'] => true,
         ['admin', 'dashboard' || 'orders' || 'audit' || 'demo'] || ['admin', 'orders', _] => true, // 024
         ['admin', 'beans'] => true,
+        ['admin', 'status'] || ['admin', 'dashboard', 'summary' || 'rankings' || 'regions'] => true, // 027
         ['admin', 'users' || 'couriers' || 'ratings'] || ['admin', 'users' || 'couriers' || 'ratings', _] => true, // 026
         ['admin', 'users', _, 'password-reset' || 'unlock' || 'suspend' || 'reactivate' || 'review' || 'role'] => true,
         ['admin', 'users', _, 'review', 'end'] || ['admin', 'ratings', _, 'block' || 'unblock' || 'feature'] => true,

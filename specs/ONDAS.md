@@ -73,9 +73,12 @@ Estado em 2026-12-03 (atualize a cada onda; detalhes em `/linha-do-tempo`).
   - [x] 021-B Termos no perfil, baixar meus dados e excluir conta — 10/10 (T084 adiada para a onda 7)
   - [x] 022-B Meus cupons — 6/6
 - [ ] **Onda 7 — ADM, entregador e esteira** (024, 025, 026, 027, 028, 029, 030, 009 no fim):
-  **planejada** (plan e tasks de todas, contrato 1.6.0, migrações 019–025); respostas do dono dadas
-  (2026-12-04); aguardando a aprovação para implementar. Recebe os
-  testes robustos adiados das ondas 3 a 6 (maliciosos, acesso negado, ponta a ponta).
+  planejada (contrato 1.6.0) e em implementação. Recebe os testes robustos adiados das ondas 3 a 6
+  (maliciosos, acesso negado, ponta a ponta).
+  - [x] Bloco A: 024 Painel de ADM base — 20/20; 030 Perfil em análise e bloqueado — 9/9 (T007 no bloco B)
+  - [x] Bloco B: 025 operação — 16/16; 026 pessoas — 14/14; 027 monitoramento — 11/11 (2026-12-04)
+  - [ ] Bloco C: 028 painel do entregador, 029 chat da entrega
+  - [ ] Bloco D: 009 esteira
 - [ ] **Onda 8 — Acabamento** (012 sons, 013 bônus opcional): não iniciada.
 
 ## Partes

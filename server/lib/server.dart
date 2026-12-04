@@ -9,6 +9,8 @@ import 'src/admin/admin_guard.dart';
 import 'src/auth/account_state.dart';
 import 'src/admin/admin_routes.dart';
 import 'src/admin/coupon_admin_routes.dart';
+import 'src/admin/dashboard_routes.dart';
+import 'src/admin/status_routes.dart';
 import 'src/admin/fee_admin_routes.dart';
 import 'src/admin/user_admin_routes.dart';
 import 'src/admin/courier_admin_routes.dart';
@@ -40,6 +42,7 @@ import 'src/http/cors.dart';
 import 'src/http/debug_delay.dart';
 import 'src/http/error_boundary.dart';
 import 'src/http/json_only.dart';
+import 'src/http/metrics.dart';
 import 'src/http/request_log.dart';
 import 'src/http/responses.dart';
 import 'src/legal/legal_routes.dart';
@@ -56,6 +59,8 @@ export 'src/address/cep_provider.dart';
 export 'src/admin/admin_guard.dart';
 export 'src/auth/account_state.dart';
 export 'src/admin/audit_log.dart';
+export 'src/admin/status_routes.dart';
+export 'src/http/metrics.dart';
 export 'src/cart/customization.dart';
 export 'src/coupons/coupon_pricing.dart';
 export 'src/coupons/coupon_service.dart';
@@ -171,6 +176,9 @@ final _known = <RegExp>[
     r'admin/reviews/[^/]+/decision',
     r'product-images/[^/]+',
     r'admin/orders/[^/]+',
+    // 027: monitoramento.
+    r'admin/dashboard/(summary|rankings|regions)',
+    r'admin/status',
   ])
     RegExp('^v1/$p\$'),
 ];
@@ -206,7 +214,7 @@ bool _isAvatarUpload(Request r) =>
 
 /// Monta o handler completo na ordem da 002 research S2:
 /// log → erro → CORS → versão → atraso → limite de corpo → JSON → sessão → aceite dos termos → rotas.
-Handler buildHandler(AppContext ctx) {
+Handler buildHandler(AppContext ctx, {StatusRoutes? status}) {
   final auth = AuthRoutes(ctx);
   final catalog = CatalogRoutes(ctx);
   final orders = OrderRoutes(ctx);
@@ -237,6 +245,8 @@ Handler buildHandler(AppContext ctx) {
   final userAdmin = UserAdminRoutes(ctx, guard); // 026
   final courierAdmin = CourierAdminRoutes(ctx, userAdmin);
   final ratingAdmin = RatingAdminRoutes(ctx);
+  final dashboard = DashboardRoutes(ctx); // 027
+  final statusRoutes = status ?? StatusRoutes(ctx);
 
   final router = Router(notFoundHandler: (Request request) {
     return _isKnown(request.url.path)
@@ -331,6 +341,11 @@ Handler buildHandler(AppContext ctx) {
     ..post('/v1/demo/legal/<type>/publish', demo.publishLegal)
     // 024: Painel de ADM (o papel é conferido pelo AdminGuard).
     ..get('/v1/admin/dashboard', admin.dashboard)
+    // 027: monitoramento.
+    ..get('/v1/admin/dashboard/summary', dashboard.summary)
+    ..get('/v1/admin/dashboard/rankings', dashboard.rankings)
+    ..get('/v1/admin/dashboard/regions', dashboard.regions)
+    ..get('/v1/admin/status', statusRoutes.status)
     ..get('/v1/admin/orders', admin.orders)
     ..get('/v1/admin/orders/<id>', admin.order)
     ..get('/v1/admin/audit', admin.audit)
@@ -381,6 +396,7 @@ Handler buildHandler(AppContext ctx) {
 
   return const Pipeline()
       .addMiddleware(requestLog(out: ctx.log))
+      .addMiddleware(metricsMiddleware(ctx.metrics, ctx.db, ctx.now)) // 027: tempo e erros por código
       .addMiddleware(errorBoundary(out: ctx.log))
       .addMiddleware(cors())
       .addMiddleware(contractVersion())

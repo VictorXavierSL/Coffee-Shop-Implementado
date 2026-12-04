@@ -1282,6 +1282,49 @@ Para o cliente: `GET /products/{id}/reviews` traz `featured` e a avaliação em 
 ("Em destaque"). A própria avaliação bloqueada continua aparecendo para o autor como "Oculta pela
 moderação" (019). O login grava `users.last_login_at` (migração `021_admin_people`).
 
+## Painel de ADM: monitoramento (027)
+
+Contrato 1.6.0. Mesmo portão da 024 (cliente → `403 forbidden`). Todo cálculo é do servidor, em
+centavos; o app só exibe.
+
+**Período** (`summary`, `rankings` e `regions`): `period=today|7d|30d|custom` (padrão `today`), no fuso
+de Palmas-TO. "7d" e "30d" terminam hoje e incluem hoje. `custom` pede `from` e `to` como datas
+`AAAA-MM-DD` (inclusivas, no máximo 366 dias). Data que não existe (`2026-13-40`), `to` antes de
+`from`, intervalo maior que 1 ano, `from`/`to` fora do `custom`, `period` fora da lista ou parâmetro
+desconhecido → `400 validation_error`. Toda resposta repete o período (`period`, `from`, `to` em UTC e
+`granularity`: `hour` no "Hoje", `day` nos outros).
+
+| Rota | O que faz |
+|---|---|
+| `GET /admin/dashboard/summary` | `DashboardSummary`: faturamento, descontos, reembolsos, taxas retidas, custo, lucro, pedidos, ticket médio, `missingCostProducts` e a série (`series`: um ponto por hora ou por dia, com `revenue` e `profit`) |
+| `GET /admin/dashboard/rankings` | `mostOrdered` (top 10 por unidades no período) e `bestRated` (top 10 pela média, só avaliações visíveis, mínimo 3, de todo o tempo) |
+| `GET /admin/dashboard/regions` | `districts` (bairro, pedidos de entrega, clientes diferentes, faturamento e o **centro do bairro**), `pickUp` ("Retirada na loja") e `tileUrl`/`attribution` do mapa (nulos = mapa simplificado) |
+| `GET /admin/status` | `ServerStatus`: serviços (`server`, `database`, `map`, `cep`, `payment`, `pix`, `nfce`, `email`) com `state` `ok`/`slow`/`fallback`/`down`, `latencyMs`, `simulated` e `history24h`; tempo de resposta médio e pedidos por minuto (últimos 5 minutos), ligado desde, versões, fila de análise e `errors24h` (código e contagem) |
+
+**Fórmulas** (027 FR-002, research R1):
+
+- Pedidos do período: pagamento aprovado e criados no período.
+- Faturamento: valor pago. Descontos: desconto da taxa de entrega + cupom.
+- Reembolsos: reembolsos de cancelamento **concluídos** no período (pela data da conclusão).
+- Taxas retidas: taxa de cancelamento + taxa de entrega que ficaram com a loja nos pedidos do período.
+- Custo: custo **do momento da compra** (`order_items.unit_cost` e `extras_cost`, 025) dos pedidos que
+  não foram cancelados antes do preparo. Pedido cancelado depois do preparo entra no custo.
+- **Lucro = faturamento − reembolsos − custo.** A soma da série bate com o total.
+- `missingCostProducts`: produtos não arquivados com algum tamanho sem custo ("o lucro pode estar
+  maior que o real").
+
+**Regiões e LGPD**: o bairro é o do endereço no momento da compra (`orders.address_district`); sem
+bairro → "Outros". A resposta nunca traz endereço nem o ponto de um pedido: só o centro do bairro
+(`district_centers`, preenchido pela migração com os bairros conhecidos; bairro sem centro vem com
+`center: null` e fica só na lista). Pedidos de conta excluída continuam nos totais.
+
+**Status**: o servidor verifica a cada 30 s (banco com `SELECT 1`; mapa e CEP pelo último resultado das
+consultas reais, sem chamar os serviços públicos à toa) e guarda as amostras por 24 h. Amarelo: acima
+de 1 s ou no plano B; com `MAP_PROVIDER=simulated` ou `CEP_PROVIDER=simulated`, mapa e CEP ficam no
+plano B. Os simulados (banco de pagamento, Pix, NFC-e e e-mail da demonstração) aparecem com
+`simulated: true`. Cada resposta de erro grava só o código e o status em `error_events` (sem conta,
+rota nem corpo), apagados depois de 24 h. Migração `022_admin_monitoring`.
+
 ## Perfil em análise e bloqueado (030)
 
 Contrato 1.6.0. A situação da conta é conferida **depois das credenciais certas** no login, no

@@ -50,6 +50,10 @@ class _Coordinator
   @override
   void openRatings() => events.add('ratings');
   @override
+  void openDashboard() => events.add('dashboard');
+  @override
+  void openStatus() => events.add('status');
+  @override
   void openOrder(String id) => events.add('order:$id');
   @override
   void loggedOut() => events.add('logged_out');
@@ -127,10 +131,12 @@ void main() {
     expect(vm.stats.map((s) => s.label), ['Vendas do dia', 'Pedidos do dia', 'Pedidos em aberto', 'Análises humanas']);
     expect(vm.updatedLabel, startsWith('Atualizado às '));
     expect(vm.menu.map((m) => m.title),
-        ['Pedidos', 'Revisões', 'Cardápio', 'Promoções e cupons', 'Taxas', 'Usuários', 'Entregadores', 'Avaliações',
-          'Registro de ações', 'Demonstração']);
+        ['Dashboard', 'Pedidos', 'Revisões', 'Cardápio', 'Promoções e cupons', 'Taxas', 'Usuários', 'Entregadores',
+          'Avaliações', 'Status do servidor', 'Registro de ações', 'Demonstração']);
     vm.stats[3].onTap!();
     expect(coordinator.events.last, 'reviews');
+    vm.stats[0].onTap!(); // 027: "Vendas do dia" abre o dashboard no Hoje
+    expect(coordinator.events.last, 'dashboard');
 
     final before = vm.dashboard;
     server.fail = const ApiException(statusCode: 0, code: 'network_error', message: 'x');

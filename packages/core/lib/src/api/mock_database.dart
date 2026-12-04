@@ -7,6 +7,7 @@ import 'mock_accounts.dart';
 import 'mock_admin.dart';
 import 'mock_admin_operation.dart';
 import 'mock_admin_people.dart';
+import 'mock_admin_monitoring.dart';
 import 'mock_cart.dart';
 import 'mock_coupons.dart';
 import 'mock_catalog.dart';
@@ -77,6 +78,7 @@ class MockDatabase {
   late final MockAdmin admin = MockAdmin(this);
   late final MockAdminOperation operation = MockAdminOperation(this); // 025
   late final MockAdminPeople people = MockAdminPeople(this); // 026
+  late final MockAdminMonitoring monitoring = MockAdminMonitoring(this); // 027
 
   /// Taxa de entrega em centavos: cheia R$ 7,00, cobrada R$ 5,00.
   static const deliveryFeeOriginalCents = 700;
@@ -166,6 +168,7 @@ class MockDatabase {
     notifications.reset();
     privacy.reset();
     admin.reset();
+    monitoring.reset();
     _orders = {for (final o in _seedOrders(now().toUtc())) o['id'] as String: o};
     for (final o in _orders.values) {
       MockDelivery.decorate(o, products);
@@ -413,6 +416,7 @@ class MockDatabase {
     required String requestHash,
     Json? address,
     String? status,
+    int? costCents,
     Json? payment,
   }) {
     final id = 'ord_${++_orderSeq}';
@@ -450,6 +454,7 @@ class MockDatabase {
     }
     documents.ensure(order);
     // Pedido e chave gravados juntos (no servidor, na mesma transação — research R11 L1).
+    monitoring.onOrderCreated(order, costCents: costCents); // 027: custo e bairro do momento da compra
     _orders[id] = order;
     _idempotency['$userId|$idempotencyKey'] =
         _IdempotencyRecord(requestHash, id, now().toUtc());
