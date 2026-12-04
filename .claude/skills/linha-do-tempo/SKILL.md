@@ -1147,6 +1147,21 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
   `main`. README atualizado. Falta só a **aprovação** para `/speckit-implement` na ordem 024 → 025 →
   026 → 027 → 028 → 029 → 030 → 009. `.specify/feature.json` aponta para `specs/024-adm-base`.
 
+
+### 2026-12-04 — 74. Planos da onda 7 enviados; fim da sessão
+- Commit `3a452ae` (planos da onda 7, 024–030 e 009) enviado à `dev`. O PR `dev` → `main` **não foi
+  aberto**: o `gh` desta máquina não está logado (`gh auth login`); o dono preferiu só subir para a
+  `dev`. Quando abrir, o PR leva as ondas 5 e 6 e os planos da onda 7.
+- Estimativa dada ao dono para implementar a onda 7: 10–15 h de trabalho, 5–7 sessões, em 4 blocos:
+  A (024 + 030), B (025 + 026 + 027), C (028 + 029), D (009), com teste do dono ao fim de cada bloco.
+- O dono cogitou remover o GPS da 028 e voltou atrás: **fica com GPS** (celular com GPS real,
+  navegador com a posição simulada). A edição da spec foi desfeita; o git já estava certo.
+- Servidor (:8080) e app (:5000) desligados no fim da sessão.
+- **Para continuar**: o dono aprovar a implementação; começar pelo bloco A com
+  `/speckit-implement` na 024 (`.specify/feature.json` já aponta para `specs/024-adm-base`). Subir o
+  servidor com `cd server && dart run bin/server.dart` e o app com
+  `flutter run -d web-server --web-hostname 0.0.0.0 --web-port 5000`.
+
 ## Decisões vigentes
 
 | Tema | Decisão |
@@ -1279,5 +1294,5 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 7. Onda 5: ~~plan → tasks → analyze~~ → feito (ponto 67) → ~~implement~~ → feito (ponto 68).
    Conferida pelo dono, corrigida (ponto 69) e commitada (`7c92ca8`, ponto 70).
 8. Onda 6 (perfil: 010, 011-B, 014-C, 021-B, 022-B): ~~plan → tasks → analyze~~ → feito (ponto 69) → ~~implement~~ → feito (ponto 71). Testada, commitada e enviada (ponto 72).
-9. Onda 7 (ADM e entregador: 024–030, esteira 009 no fim): ~~plan → tasks → analyze~~ → feito (ponto 73). Respostas dadas (ponto 73). Falta: aprovação; depois implement.
+9. Onda 7 (ADM e entregador: 024–030, esteira 009 no fim): ~~plan → tasks → analyze~~ → feito (ponto 73). Respostas dadas (ponto 73), planos enviados (ponto 74). Falta: aprovação; depois implement pelo bloco A (024 + 030).
 10. **No final do projeto** (depois da onda 8): GIFs das animações no README (ponto 59).
