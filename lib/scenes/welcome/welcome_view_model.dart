@@ -50,7 +50,8 @@ class WelcomeViewModel extends ChangeNotifier with SafeChangeNotifier, InterScre
         notifyListeners();
         await _sessionEnded(expired: true);
         return;
-      } else if (error.code == 'remembered_not_found') {
+      } else if (error.code == 'remembered_not_found' || error.code == 'staff_password_only') {
+        // 024: conta que virou ADM ou entregador não entra pela boas-vindas; o aparelho já a esqueceu.
         _coordinator.goToLogin();
       } else {
         _message = ErrorCatalog.resolve(error).title;

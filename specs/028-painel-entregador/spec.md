@@ -270,3 +270,7 @@ pedido aparecer em "Minhas entregas" dele com o aviso.
   as 3 entregas ficam **fora do escopo**.
 - O pacote de localização e o de abrir o app de navegação são exceções ao princípio X, aprovadas
   na constitution 1.7.0.
+- Nota cruzada (024, decisão do dono de 2026-12-04): as inter telas que o ADM força chegam a todas
+  as contas de cliente e entregador pelo campo `demoInterScreen` de
+  `GET /me/notifications/unread-count`. O painel do entregador MUST manter essa consulta ligada
+  (o `NotificationPoller`) para que a inter tela apareça também para ele.

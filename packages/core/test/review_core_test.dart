@@ -48,11 +48,13 @@ void main() {
       paymentMethod: PaymentMethod.pix,
       idempotencyKey: OrderRepository.newIdempotencyKey(),
     );
-    await orders.settlePixDemo(order.id);
+    // 024: as operações de demonstração são do ADM.
+    final admin = await AdminRepository.signInDemo(MockApiClient(database: db, latency: Duration.zero, demoMode: true));
+    await admin.settlePix(order.id);
     await expectLater(reviews.saveOrderRating(order.id, rating: 5),
         throwsA(isA<ApiException>().having((e) => e.code, 'code', 'order_not_received')));
     for (var i = 0; i < 4; i++) {
-      await orders.advanceDemo(order.id);
+      await admin.advance(order.id);
     }
     final received = await orders.order(order.id);
     expect(received.status, OrderStatus.pickedUp);

@@ -101,7 +101,8 @@ void main() {
 
   test('019: "Só quem comprou" antes; depois de receber, "Avaliar este café" e o selo', () async {
     final session = InMemorySessionStore();
-    final api = AuthorizedApiClient(inner: MockApiClient(latency: Duration.zero, demoMode: true), sessionStore: session);
+    final mock = MockApiClient(latency: Duration.zero, demoMode: true);
+    final api = AuthorizedApiClient(inner: mock, sessionStore: session);
     await AuthRepository(api: api, sessionStore: session).login(identifier: 'ana@coffee.dev', password: '123456');
     final detailServer = DefaultProductDetailServer(catalogRepository: CatalogRepository(api: api));
     final reviewServer = DefaultProductReviewServer(reviewRepository: ReviewRepository(api: api));
@@ -122,9 +123,10 @@ void main() {
     final orders = OrderRepository(api: api);
     final order = await orders.checkout(
         deliveryType: DeliveryType.pickUp, paymentMethod: PaymentMethod.pix, idempotencyKey: OrderRepository.newIdempotencyKey());
-    await orders.settlePixDemo(order.id);
+    final admin = await AdminRepository.signInDemo(mock); // 024: demonstração é do ADM
+    await admin.settlePix(order.id);
     for (var i = 0; i < 4; i++) {
-      await orders.advanceDemo(order.id);
+      await admin.advance(order.id);
     }
 
     final vm = make();

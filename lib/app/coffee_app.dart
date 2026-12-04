@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../scenes/launch/launch_factory.dart';
 import 'app_dependencies.dart';
 import 'app_navigator.dart';
+import 'inter_screens/forced_inter_screen_host.dart';
 import 'notifications/notification_banner_host.dart';
 import 'notifications/notification_destinations.dart';
 import 'notifications/screen_tracker.dart';
@@ -55,10 +56,13 @@ class _CoffeeAppState extends State<CoffeeApp> {
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
         themeMode: mode,
-        builder: (context, child) => NotificationBannerHost(
-          notifications: deps.notificationPoller.fresh,
-          onOpen: _open,
-          child: child ?? const SizedBox.shrink(),
+        builder: (context, child) => ForcedInterScreenHost(
+          codes: deps.notificationPoller.interScreens,
+          child: NotificationBannerHost(
+            notifications: deps.notificationPoller.fresh,
+            onOpen: _open,
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
         home: LaunchFactory.make(),
       ),

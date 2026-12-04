@@ -108,6 +108,9 @@ Os erros de formulário ficam na própria cena; só a sessão e os termos abrem 
 | `409 email_taken` | Mensagem no campo | "Este e-mail já tem conta. Entre ou recupere a senha." | — |
 | `409 username_taken` | Mensagem no campo | "Este nome de usuário já está em uso. Escolha outro." | — |
 | `401 invalid_grant` | Mensagem na tela | "Não foi possível entrar com essa conta. Tente de novo." | — |
+| `403 staff_password_only` (024) | Mensagem no login (Google/Apple); na abertura do app e na boas-vindas, o aparelho esquece a conta e abre o login completo | "Contas ADM entram só com senha." (com `codeSent`: "... Enviamos um código para você criar a sua.") | — |
+| `403 forbidden` (024) | Nas telas do Painel de ADM: apaga a sessão e volta ao login | "Acesso negado." | — |
+| `403 reauth_required` (024, usado na 026) | Erro no campo de senha da ação sensível | "Confirme sua senha para continuar." | — |
 | `400 invalid_code` (errado, vencido, usado ou esgotado) | Mensagem no campo | "Código inválido ou vencido. Peça um novo." | "Pedir outro código" (liberado depois de 60 s) |
 | `413` / `415` na foto de perfil | Mensagem na foto (a conta não se perde) | "A foto passa de 5 MB. Escolha outra." / "Envie uma foto JPG ou PNG." | — |
 | `400 invalid_cep` | Mensagem no campo | "Informe um CEP com 8 dígitos." | — |
@@ -181,6 +184,8 @@ está ligada (`DEMO_MODE=true`).
 | Contador da aba "Notificações" (020) | Falha ao buscar mantém o último número, **sem** tela de erro (FR-013); `401` para a busca |
 | Notificação que não existe mais (`404 notification_not_found`, 020) | "Esta notificação não existe mais. Atualize a lista." |
 | Aviso curto no topo (020) | 4 s, tocável, só a mais recente com "+N"; não aparece na Home, na lista nem na tela do mesmo assunto; espera a pessoa sair do resultado do pagamento (tela inteira) |
+| Perfil em análise (030, `403 account_under_review`) | Tela inteira `account_review`: "Seu perfil está em análise" / "Estamos revisando sua conta. Tente entrar de novo mais tarde."; "Tentar de novo" (só vindo do login: refaz a entrada; se continuar, a chave dá mais uma volta) e "Voltar ao login". A sessão e a conta lembrada são esquecidas |
+| Perfil bloqueado (030, `403 account_suspended`) | Tela inteira `account_blocked`: "Seu perfil foi bloqueado", "Motivo: <motivo>." (texto puro, rola se for longo), "Se você acha que foi um engano, fale com a loja." e "Voltar ao login" |
 | Pedido cancelado (017) | Tela inteira `order_cancelled` com "Pedido cancelado com sucesso.", "Ver pedido" e "Voltar ao cardápio" |
 
 Regras dos textos: nenhum código HTTP nem texto técnico (FR-007); sobre o servidor, "não

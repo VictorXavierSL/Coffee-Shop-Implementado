@@ -27,6 +27,11 @@ class NotificationPoller {
   /// Novas notificações, da mais nova para a mais antiga.
   Stream<List<AppNotification>> get fresh => _fresh.stream;
 
+  final _interScreens = StreamController<String>.broadcast();
+
+  /// Inter tela que o ADM mandou mostrar a todos (024, só na demonstração; nunca chega a um ADM).
+  Stream<String> get interScreens => _interScreens.stream;
+
   Timer? _timer;
   bool _busy = false;
   bool _primed = false;
@@ -85,7 +90,10 @@ class NotificationPoller {
     if (_busy || _paused) return;
     _busy = true;
     try {
-      final count = await _repository.unreadCount();
+      final summary = await _repository.unreadSummary();
+      final count = summary.count;
+      final forced = summary.demoInterScreen;
+      if (forced != null && !_interScreens.isClosed) _interScreens.add(forced);
       final before = unread.value;
       unread.value = count;
       if (!_primed) {
@@ -110,5 +118,6 @@ class NotificationPoller {
   void dispose() {
     stop();
     _fresh.close();
+    _interScreens.close();
   }
 }

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:qr/qr.dart';
 
 import 'br_code.dart';
+import 'gateway_confirmation.dart';
 import 'payment_scenario.dart';
 
 /// Resultado que o banco simulado vai dar ao Pix, sorteado na criação (015 research R3).
@@ -40,13 +41,19 @@ class SimulatedPixGateway implements PixGateway {
   final Random _random;
   final double approvalRate;
   final String mode;
+  late final GatewayConfirmation _confirmation = GatewayConfirmation(random: _random, approvalRate: approvalRate);
   final Duration settleMin;
   final Duration settleMax;
 
   @override
   PixIssue issue({required int amountCents, required List<String?> scenarios}) {
     final txid = BrCode.newTxid(_random);
-    final decided = PaymentScenario.decide(scenarios, random: _random, approvalRate: approvalRate, mode: mode);
+    // Cafés de cenário primeiro; os comuns vão ao bloco de confirmação do gateway (simulado,
+    // `gateway_confirmation.dart`), o mesmo do cartão.
+    final decided = PaymentScenario.decideWith(scenarios,
+        confirmation: _confirmation,
+        request: GatewayConfirmationRequest(reference: txid, amountCents: amountCents, method: 'pix'),
+        mode: mode);
     final outcome = switch (decided) {
       PaymentOutcome.decline => PixOutcome.declined,
       PaymentOutcome.refundAfterApproval => PixOutcome.refunded,

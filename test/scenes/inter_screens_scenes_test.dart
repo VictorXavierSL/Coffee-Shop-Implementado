@@ -77,9 +77,6 @@ class FakeTrackingServer implements OrderTrackingServer {
   }
 
   @override
-  Future<Order> advanceDemo(String id) => order(id);
-
-  @override
   Future<DeliveryMap> map(String id) async => throw error ?? StateError('não usado');
 }
 

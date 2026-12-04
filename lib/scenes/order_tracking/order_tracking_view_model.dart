@@ -171,18 +171,6 @@ class OrderTrackingViewModel extends ChangeNotifier
     }
   }
 
-  /// "Atualizar status": na demonstração, avança uma etapa pelo
-  /// `POST /demo/orders/{id}/advance` (a consulta `GET` nunca muda o pedido).
-  Future<void> refresh() async {
-    if (isRefreshing || _order == null) return load();
-    final error = await runCompact(
-        trackingStatusArea, () => _server.advanceDemo(orderId), _apply);
-    if (error == null) await loadMap();
-    if (error != null) {
-      _coordinator.showMessage(
-          AppMessageFactory.error(ErrorCatalog.resolve(error).title));
-    }
-  }
 
   void goToHome() => _coordinator.goToHome();
 
@@ -283,12 +271,8 @@ class OrderTrackingViewModel extends ChangeNotifier
     );
   }
 
-  ActionButtonViewModel get mainButton => isDelivered
-      ? ActionButtonFactory.primary(
-          label: 'Voltar ao início', onPressed: goToHome)
-      : ActionButtonFactory.secondary(
-          label: isRefreshing ? 'Atualizando...' : 'Atualizar status',
-          isEnabled: !isRefreshing,
-          onPressed: refresh,
-        );
+  /// 024 FR-013: o cliente não tem mais "Atualizar status" (a tela se atualiza sozinha a cada
+  /// [pollInterval]; o avanço de demonstração fica na aba Demonstração do ADM).
+  ActionButtonViewModel? get mainButton =>
+      isDelivered ? ActionButtonFactory.primary(label: 'Voltar ao início', onPressed: goToHome) : null;
 }

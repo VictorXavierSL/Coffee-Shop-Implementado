@@ -69,9 +69,11 @@ O repositório é dividido em três partes independentes:
 | **Pedido** | Entregar ou retirar, endereço (sem endereço, "Cadastrar endereço" e o pedido com entrega fica bloqueado), itens com controle de quantidade, desconto, **cupom** ("Adicionar cupom" com o código ou "Seus cupons"; "Desconto (CAFE10) − R$ 2,98" no resumo; um por pedido), resumo do servidor, forma de pagamento (**Pix, cartão de crédito ou débito**, sem dinheiro; no cartão, o cartão salvo e o código de segurança, nunca guardado; "Adicionar cartão" abre o **cadastro de cartão de demonstração**, com a imagem do cartão tomando forma enquanto se digita), "Fazer pedido" com "Processando pagamento…" e o **resultado do pagamento** em tela inteira (aprovado, recusado ou estornado) |
 | **Promoções** | Promoções ativas com a do banner em destaque, regra, validade e cupom; "Salvar cupom" ("Salvo") e "Ver cafés" com os cafés participantes; sem promoção, "Nenhuma promoção agora. Volte em breve!" |
 | **Pix** | Tela própria (sem o loading de tela inteira): valor, **QR Code** e **código copia e cola** do servidor, "Copiar código" ("Código copiado!"), "Aguardando pagamento…", tempo restante (10 min) e a etiqueta "Demonstração". Vai sozinha ao resultado; expirado oferece "Gerar novo Pix"; "Escolher outra forma de pagamento" cancela; sair e voltar não perde o Pix ("Ver Pix" no pedido e no painel). O código **não pode ser pago** em banco nenhum |
-| **Acompanhamento** | Tempo restante, barra de 4 etapas, status do pedido e card do entregador. "Atualizar status" avança o pedido pela rota de demonstração (`POST /demo/orders/{id}/advance`) |
+| **Acompanhamento** | Tempo restante, barra de 4 etapas, status do pedido e card do entregador. A tela se atualiza sozinha a cada 5 s (o "Atualizar status" saiu na 024: avançar o pedido é da aba Demonstração do ADM) |
 | **Detalhamento do pedido** | Barras das etapas (5 na entrega, 3 na retirada), itens do momento da compra, resumo com cupom e cartão mascarado, "Recebi meu café", "Seu café está na porta!", "Acompanhar pedido" (mapa), "Cancelar pedido" com reembolso e, com pagamento aprovado, **"Baixar comprovante"** e **"Nota fiscal"** (situação "(demonstração)", PDF do DANFE e XML; salvos no aparelho ou compartilhados) |
 | **Avaliar pedido** | Aberta pelo "Avaliar pedido" ou pelo cartão "Avalie seu pedido" do detalhamento (só pedido recebido): "Como foi o pedido?" (só para a loja) e cada café do pedido, um por vez, com 1 a 5 estrelas e comentário opcional de até 250 caracteres ("N/250"); "Obrigado pela avaliação!", marcado como avaliado e "Editar avaliação" |
+| **Painel de ADM** (024) | Só para a conta ADM, que entra **só com senha** (o login mostra "Contas ADM entram só com senha."; Google/Apple, boas-vindas e conta lembrada são recusados). Quatro índices do dia em Palmas-TO (vendas em R$, pedidos do dia, em aberto e análises humanas), atualizados a cada 30 s com "Atualizado às HH:MM" (sem rede, fica o último valor); Pedidos (do dia, em aberto, todos e por etapa, 20 por vez) com detalhe só de leitura; Registro de ações (período, só as minhas e tipo; antes e depois em texto); aba **Demonstração** (só com `DEMO_MODE=true`) e Sair. O início é compacto: largura máxima de 480, índices 2 x 2 baixos e o menu logo abaixo. Os botões "Forçar para todos: <inter tela>" mostram a inter tela a todos os clientes e entregadores, nunca ao ADM. Sem a função de ADM, o servidor responde "Acesso negado." e o app volta ao login |
+| **Perfil em análise / bloqueado** (030) | Telas inteiras abertas quando o servidor recusa a conta (no login, na abertura do app ou no meio do uso). Em análise: café de rosto neutro com uma chave girando, "Tentar de novo" (vindo do login) e "Voltar ao login". Bloqueado: café triste atrás das grades, "Motivo: <motivo>." e "Voltar ao login". O app esquece a sessão e a conta lembrada |
 | **Perfil** | Aberto pela foto no topo da Home: a foto do cliente dentro de uma **caneca vista de cima** (iniciais sem foto), nome, @usuário, e-mail (com Google/Apple), endereço padrão e "Cliente desde"; **histórico de compras** (10 por vez, rolagem infinita; tocar abre o detalhamento; sem pedidos: "Você ainda não fez pedidos" e "Ver cardápio"); atalhos Favoritos, **Meus cartões** (lista com bandeira, 4 últimos, nome e validade; "＋ Adicionar cartão" pela tela de cadastro; remover com confirmação; vazio com "Adicionar cartão"), **Meus cupons** (Disponíveis com "Vence hoje" e "Usar", que aplica no carrinho e abre o pedido ou mostra o motivo; Usados e expirados dos últimos 90 dias), Tema escuro e Sair (com confirmação); **Termos, privacidade e dados**: Termos de Uso, Política de Privacidade (versão 2.0), Créditos, **Baixar meus dados** (um JSON formatado, pede a senha, 1 por hora) e **Excluir conta** (mostra o que apaga e o que guarda; senha ou "EXCLUIR" em conta Google/Apple; com pedido em andamento não deixa; reembolso disponível pede para abrir mão; "Sua conta foi excluída." e volta ao login). "Editar perfil": nome e usuário (descartar ao sair sem salvar), foto (galeria, câmera ou remover), endereço (tela da 014), e-mail (com a senha) e "Alterar senha" (pede a atual e encerra as outras sessões) ou "Criar senha" em conta Google/Apple |
 | **Notificações** | Aberta pela aba "Notificações" da barra inferior: avisos do pedido criados pelo servidor (confirmado, pronto, saiu, na porta, entregue, estorno, cancelado, reembolso, Pix a 2 minutos de expirar, nota emitida, "Conte como foi seu pedido"), mais nova primeiro, 20 por vez ("Ver mais"), últimos 30 dias; não lidas destacadas, "há 5 min", "Marcar todas como lidas"; tocar marca como lida e abre o detalhamento, o Pix ou a avaliação. Vazia: "Nenhuma notificação por enquanto." Fora da Home, uma nova aparece como **aviso curto no topo** por 4 s (tocável, "+N"), menos na tela do mesmo assunto e durante o resultado do pagamento |
 
@@ -83,6 +85,9 @@ O repositório é dividido em três partes independentes:
 | **Bia Google** | "Continuar com Google" (simulado) | entrada pelo Google |
 | **Caio Apple** | "Continuar com Apple" (simulado) | entrada pela Apple |
 | **Davi Sem Endereço** | `davi@coffee.dev` ou `davi`, senha `123456` | o cadastro obrigatório do endereço |
+| **ADM** | `admin@coffee.dev` ou `admin`, senha `123456` (só com senha) | o Painel de ADM e a aba Demonstração (024) |
+| **Cliente em análise** | `cliente_analise@coffee.dev` ou `cliente_analise`, senha `123456` | a tela "Seu perfil está em análise" (030) |
+| **Cliente bloqueado** | `cliente_bloqueado@coffee.dev` ou `cliente_bloqueado`, senha `123456` | a tela "Seu perfil foi bloqueado", com o motivo (030) |
 
 A senha `123456` existe **só nesta demonstração**: contas novas precisam de 8 a 72 caracteres,
 com letra e número. Valores em **R$**, dados de demonstração em **Palmas-TO** (loja na Praça dos
@@ -265,7 +270,7 @@ em memória (`MockApiClient`) fica só para os testes, e os dois passam pela mes
 testes de contrato.
 
 - **Fonte única:** [`packages/api_contract/openapi.yaml`](packages/api_contract/openapi.yaml)
-  (OpenAPI 3.0.3) · **versão 1.5.0** (onda 6: perfil, edição e histórico de compras; antes, 1.4.0 da onda 5: mapa da entrega, detalhamento, cancelamento e reembolso, comprovante e nota, avaliações e notificações) · histórico em
+  (OpenAPI 3.0.3) · **versão 1.6.0** (onda 7, primeiras fatias: Painel de ADM, 024, e perfil em análise e bloqueado, 030; antes, 1.5.0 da onda 6: perfil, edição e histórico de compras; antes, 1.4.0 da onda 5: mapa da entrega, detalhamento, cancelamento e reembolso, comprovante e nota, avaliações e notificações) · histórico em
   [docs/API_CHANGELOG.md](docs/API_CHANGELOG.md).
 - **Endereço base:** `http://localhost:8080/v1` (web e iOS) · `http://10.0.2.2:8080/v1` (emulador Android).
 - **Autenticação:** `Authorization: Bearer <token>` em todas as rotas, menos as marcadas "não";
@@ -324,19 +329,19 @@ testes de contrato.
 | GET | `/orders/{id}/pix` | sim | Tela do Pix (consulta; só lê) | [ver](docs/API.md#pix-015) |
 | POST | `/orders/{id}/pix/renew` | sim | "Gerar novo Pix" | [ver](docs/API.md#pix-015) |
 | POST | `/orders/{id}/pix/cancel` | sim | "Escolher outra forma de pagamento" | [ver](docs/API.md#pix-015) |
-| POST | `/demo/orders/{id}/pix/settle` | sim | "Simular pagamento agora" — **Simulado** | [ver](docs/API.md#pix-015) |
+| POST | `/demo/orders/{id}/pix/settle` | ADM | Aba Demonstração: o banco responde o Pix agora (resultado sorteado) — **Simulado** | [ver](docs/API.md#pix-015) |
 | POST | `/orders/quote` | sim | **Obsoleta desde a 1.3.0** (o resumo vem do carrinho) | [ver](docs/API.md#post-ordersquote) |
 | POST | `/orders` | sim | Pedido ("Fazer pedido": o carrinho, pago no banco simulado; exige `Idempotency-Key`) | [ver](docs/API.md#post-orders) |
 | GET | `/orders/{id}` | sim | Detalhamento e acompanhamento (só leitura; prazos da entrega aplicados na leitura) | [ver](docs/API.md#get-ordersid) |
 | GET | `/orders/{id}/map` | sim | Acompanhamento: mapa da entrega (1.4.0, 008) | [ver](docs/API.md#get-ordersidmap) |
 | POST | `/orders/{id}/received` | sim | Detalhamento: "Recebi meu café" (1.4.0, 016) | [ver](docs/API.md#detalhamento-e-encerramento-da-entrega-016) |
 | POST | `/orders/{id}/door-seen` | sim | Detalhamento: a animação "Seu café está na porta!" já tocou (016) | [ver](docs/API.md#detalhamento-e-encerramento-da-entrega-016) |
-| POST | `/demo/orders/{id}/courier`, `/demo/orders/{id}/review` | sim | **Não utilizadas pelo app**: marcação do entregador e decisão do ADM até a 028/025 — **Simulado** | [ver](docs/API.md#detalhamento-e-encerramento-da-entrega-016) |
-| POST | `/demo/deliveries/sweep` | sim | **Não utilizada pelo app**: aplica os prazos da entrega — **Simulado** | [ver](docs/API.md#detalhamento-e-encerramento-da-entrega-016) |
+| POST | `/demo/orders/{id}/courier`, `/demo/orders/{id}/review` | ADM | Aba Demonstração: marcação do entregador e decisão da análise até a 028/025 — **Simulado** | [ver](docs/API.md#detalhamento-e-encerramento-da-entrega-016) |
+| POST | `/demo/deliveries/sweep` | ADM | Aba Demonstração: aplica os prazos da entrega — **Simulado** | [ver](docs/API.md#detalhamento-e-encerramento-da-entrega-016) |
 | GET | `/orders/{id}/cancellation` | sim | Detalhamento: prévia do "Cancelar pedido" (1.4.0, 017) | [ver](docs/API.md#cancelar-pedido-e-reembolso-017) |
 | POST | `/orders/{id}/cancel` | sim | Detalhamento: "Sim, cancelar" (017) | [ver](docs/API.md#cancelar-pedido-e-reembolso-017) |
 | POST | `/orders/{id}/refund` | sim | Detalhamento: "Solicitar reembolso" (exige `Idempotency-Key`, 017) | [ver](docs/API.md#cancelar-pedido-e-reembolso-017) |
-| POST | `/demo/orders/{id}/cancellation/settle` | sim | **Não utilizada pelo app**: o banco confirma o cancelamento agora — **Simulado** | [ver](docs/API.md#cancelar-pedido-e-reembolso-017) |
+| POST | `/demo/orders/{id}/cancellation/settle` | ADM | Aba Demonstração: o banco confirma o cancelamento agora — **Simulado** | [ver](docs/API.md#cancelar-pedido-e-reembolso-017) |
 | GET | `/orders/{id}/receipt` | sim | Detalhamento: "Baixar comprovante" (PDF, 1.4.0, 018) | [ver](docs/API.md#comprovante-e-nota-fiscal-de-demonstra%C3%A7%C3%A3o-018) |
 | GET | `/orders/{id}/invoice`, `/invoice/pdf`, `/invoice/xml` | sim | Detalhamento: "Nota fiscal" (situação, DANFE e XML de demonstração, 018) | [ver](docs/API.md#comprovante-e-nota-fiscal-de-demonstra%C3%A7%C3%A3o-018) |
 | GET | `/demo/nfce?chave=` | não | **Não utilizada pelo app**: página aberta pelo QR da NFC-e — **Simulado** | [ver](docs/API.md#comprovante-e-nota-fiscal-de-demonstra%C3%A7%C3%A3o-018) |
@@ -354,11 +359,17 @@ testes de contrato.
 | GET | `/me/notifications/unread-count` | sim | Contador da aba "Notificações" (a cada 5 s) | [ver](docs/API.md#notifica%C3%A7%C3%B5es-no-app-020) |
 | POST | `/me/notifications/{id}/read` | sim | Tocar numa notificação | [ver](docs/API.md#notifica%C3%A7%C3%B5es-no-app-020) |
 | POST | `/me/notifications/read-all` | sim | "Marcar todas como lidas" | [ver](docs/API.md#notifica%C3%A7%C3%B5es-no-app-020) |
-| POST | `/demo/pix/{orderId}/expiring` | sim | **Simulado**: aviso "Seu Pix expira em 2 minutos" agora (020) | [ver](docs/API.md#notifica%C3%A7%C3%B5es-no-app-020) |
-| POST | `/demo/orders/{id}/advance` | sim | Acompanhamento ("Atualizar status") — **Simulado** | [ver](docs/API.md#post-demoordersidadvance) |
-| POST | `/demo/reset` | chave | **Não utilizada pelo app** — só demonstração, **Simulado** | [ver](docs/API.md#post-demoreset) |
+| POST | `/demo/pix/{orderId}/expiring` | ADM | Aba Demonstração: aviso "Seu Pix expira em 2 minutos" agora (020) — **Simulado** | [ver](docs/API.md#notifica%C3%A7%C3%B5es-no-app-020) |
+| POST | `/demo/orders/{id}/advance` | ADM | Aba Demonstração: avança uma etapa (saiu do acompanhamento do cliente na 024) — **Simulado** | [ver](docs/API.md#post-demoordersidadvance) |
+| POST | `/demo/inter-screens` | ADM | Aba Demonstração: força uma inter tela de erro para todos os clientes e entregadores, nunca para o ADM (o app recebe pelo contador de notificações) — **Simulado** | [ver](docs/API.md#post-demointer-screens) |
+| POST | `/demo/reset` | chave ou ADM | Aba Demonstração: "Restaurar os dados" (a sessão do ADM acaba junto) — **Simulado** | [ver](docs/API.md#post-demoreset) |
 | GET | `/demo/inbox?to=` | não | Recuperar senha (aviso "Caixa de demonstração") — **Simulado** | [ver](docs/API.md#get-demoinbox) |
-| POST | `/demo/legal/{type}/publish` | chave | **Não utilizada pelo app** — publica versão nova dos termos, **Simulado** | [ver](docs/API.md#post-demolegaltypepublish) |
+| POST | `/demo/legal/{type}/publish` | chave ou ADM | Aba Demonstração: publica versão nova dos termos — **Simulado** |
+| GET | `/admin/dashboard` | ADM | Painel de ADM: os quatro índices do dia (1.6.0, 024) | [ver](docs/API.md#painel-de-adm-024) |
+| GET | `/admin/orders?filter=&status=&cursor=` | ADM | Pedidos do ADM (do dia, em aberto, todos; 20 por vez) | [ver](docs/API.md#painel-de-adm-024) |
+| GET | `/admin/orders/{id}` | ADM | Detalhe do pedido, só leitura (cliente, marcação do entregador, análise, etapas) | [ver](docs/API.md#painel-de-adm-024) |
+| GET | `/admin/audit?from=&to=&adminId=&type=&cursor=` | ADM | Registro de ações (mais novo primeiro, 20 por vez) | [ver](docs/API.md#painel-de-adm-024) |
+| GET | `/admin/demo` | ADM | Mostra a aba Demonstração só com `DEMO_MODE=true` | [ver](docs/API.md#painel-de-adm-024) | [ver](docs/API.md#post-demolegaltypepublish) |
 
 ## 6. Estrutura de pastas
 
@@ -433,7 +444,7 @@ flutter run
 ## 8. Servidor de demonstração
 
 O servidor (`server/`, spec 002) é um programa **separado do app**: Dart + `shelf` + **Postgres**,
-atendendo o contrato 1.4.0 (seção 5). Os dados de demonstração ficam em Palmas-TO, com preços em
+atendendo o contrato 1.6.0 (seção 5). Os dados de demonstração ficam em Palmas-TO, com preços em
 R$ e a loja na Praça dos Girassóis. Nada pede administrador. Pacotes do servidor: `shelf`,
 `shelf_router`, `postgres`, `bcrypt`, `crypto`, `http` (ViaCEP, 014-A), `qr` (o QR Code do Pix,
 015; constitution 2.2.0) e `characters` (comentário das avaliações contado como o cliente vê, 019
@@ -464,10 +475,10 @@ servidor sai com código 1 e a mensagem "Banco de dados indisponível em HOST:PO
 |---|---|
 | Só migrar | `dart run bin/migrate.dart` |
 | Restaurar o banco ao seed (apaga pedidos e sessões) | `dart run bin/reset.dart` |
-| Restaurar pela API (só com `DEMO_MODE=true`) | `POST /v1/demo/reset` com o cabeçalho `X-Demo-Key: <DEMO_RESET_KEY>` |
+| Restaurar pela API (só com `DEMO_MODE=true`) | `POST /v1/demo/reset` com o cabeçalho `X-Demo-Key: <DEMO_RESET_KEY>`, ou pela aba Demonstração do Painel de ADM |
 | Ver o loading (004) com atraso artificial | `SERVER_DEBUG_DELAY_MS=1500` no `.env` (só com `DEMO_MODE=true`) |
 
-**Contas de demonstração:** Ana, Bia Google, Caio Apple e Davi Sem Endereço (tabela na seção 2).
+**Contas de demonstração:** Ana, Bia Google, Caio Apple, Davi Sem Endereço, ADM (`admin`, 024), `cliente_analise` e `cliente_bloqueado` (030) (tabela na seção 2). As operações `/demo/*` exigem a sessão de ADM desde a 024 (menos `/demo/inbox` e `/demo/nfce`, que o cliente abre, e `/demo/reset` e `/demo/legal/*/publish`, que também aceitam a chave).
 5 senhas erradas bloqueiam a conta por 15 minutos, somando as tentativas pelo e-mail e pelo
 usuário; o mesmo IP tem limites próprios (login 20 em 15 min, recuperação 10 em 15 min, cadastro
 10 por hora). As variáveis estão em [server/.env.example](server/.env.example); o `.env` fica fora
@@ -684,12 +695,38 @@ A versão anterior deste repositório era só um catálogo de componentes (`lib/
   valor por km e teto; ajusta a 025); ações sensíveis do ADM pedem a senha **a cada ação**; conta de
   demonstração **`admin` / `admin@coffee.dev` / `123456`**; as **funções de demonstração** saem das
   telas do cliente ("Atualizar status" do acompanhamento e a resposta do banco simulado no Pix) e vão
-  para a aba **Demonstração** do Painel de ADM, com botões que forçam cada inter tela de erro (024 US4).
+  para a aba **Demonstração** do Painel de ADM, com botões que forçam cada inter tela de erro (024 US4; desde 2026-12-04, para todos os clientes e entregadores, nunca para o ADM).
 - 2026-12-04: **onda 7 planejada** e respostas do dono: **Política de Privacidade 3.0** (localização do
   entregador e guarda do chat por 6 meses; contas demo já aceitas, as outras aceitam no próximo
   login); o **painel do entregador abre também no navegador**, com a posição simulada (GPS real só no
   celular; ajusta a 028); a esteira (009) testa a ponta a ponta pelas ViewModels contra o servidor
   real e roda no **GitHub Actions** a cada push na `dev` e em pull request para a `main`.
+- 2026-12-04: **onda 7, spec 030**, contrato 1.6.0: perfil em análise e bloqueado. O servidor confere a
+  situação da conta no login (depois das credenciais certas) e em toda chamada (`403
+  account_under_review` / `account_suspended` com o motivo) e encerra as sessões da conta; o app abre
+  as telas inteiras (`account_review`, `account_blocked`) e esquece a conta lembrada. Contas
+  `cliente_analise` e `cliente_bloqueado` no seed (migração `025_account_review`). **Decisão do dono:**
+  a 030 entrou no bloco A sem a parte do ADM; os botões "Colocar em análise" e "Encerrar análise"
+  (030 T007) vão para o bloco B, com a ficha do usuário da 026. Desvio a confirmar: "Tentar de novo"
+  só aparece quando a tela vem do login (fora dele, o app não tem as credenciais para entrar de novo).
+- 2026-12-04: decisões do dono no teste do bloco A: (1) **forçar inter tela** é só para os clientes e
+  entregadores, nunca para o ADM. O botão da aba Demonstração chama `POST /demo/inter-screens`, e
+  cada conta que não é ADM recebe a inter tela uma vez, em até 2 minutos, pelo campo
+  `demoInterScreen` do contador de notificações (consultado a cada 5 s); ela aparece por cima da
+  tela atual. A sessão expirada saiu da lista, porque tiraria todo mundo da conta. Migração
+  `026_demo_inter_screens`. (2) **início do Painel de ADM compacto**: largura máxima de 480, índices
+  2 x 2 com altura fixa baixa e o menu logo abaixo.
+- 2026-12-04: **onda 7, spec 024**, contrato **1.6.0** (primeira fatia): Painel de ADM (início com os
+  quatro índices, pedidos com detalhe só de leitura, registro de ações e a aba Demonstração com as
+  operações `/demo/*` e os botões "Forçar: <inter tela>"). Conta ADM entra só com senha (servidor
+  recusa Google/Apple, boas-vindas e conta lembrada com `403 staff_password_only`; conta sem senha
+  recebe o código para criar a sua) e nunca é lembrada. Rotas `/admin/*` exigem o papel ADM, lido do
+  banco em toda chamada; sem ele, `403 forbidden` ("Acesso negado."), a tentativa vai para
+  `access_denials` e o app volta ao login. Registro de ações só de acréscimo (gatilho no Postgres,
+  migração `019_admin_base`). O cliente perdeu "Atualizar status" e "Simular pagamento agora".
+  Desvios da spec, a confirmar com o dono: `/demo/nfce` continua aberta (o cliente a abre pelo QR
+  da nota); o Pix de demonstração continua com resultado sorteado (o contrato não deixa escolher
+  aprovado ou negado); "emitir a nota" não tem botão (a nota sai sozinha na aprovação).
 - 2026-12-03: correções da onda 5 achadas no teste do dono: o aviso curto não usa mais tooltip
   (ficava acima do Navigator, sem `Overlay`, e quebrava a tela do mapa) e o download pelo navegador
   voltou a funcionar (o `Blob` do JavaScript precisava do nome certo).

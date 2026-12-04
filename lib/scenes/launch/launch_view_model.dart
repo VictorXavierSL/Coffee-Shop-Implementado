@@ -26,6 +26,18 @@ class GoOnboarding extends LaunchDestination {
   const GoOnboarding();
 }
 
+/// Conta lembrada que virou ADM ou entregador (024 FR-002a): o aparelho a esquece e abre o login
+/// completo.
+class GoLogin extends LaunchDestination {
+  const GoLogin();
+}
+
+/// Perfil em análise ou bloqueado (030): a tela da situação, com a conta já esquecida.
+class GoAccountState extends LaunchDestination {
+  const GoAccountState(this.error);
+  final ApiException error;
+}
+
 /// "Tela invisível": não tem interação. Só decide para onde o app vai.
 ///
 /// - Há sessão salva e o token é válido → fila pós-login (termos, endereço, Home).
@@ -66,7 +78,11 @@ class LaunchViewModel extends ChangeNotifier with SafeChangeNotifier, InterScree
         GoSignedIn(:final user) => _coordinator.signedIn(user),
         GoWelcome(:final account) => _coordinator.goToWelcome(account),
         GoOnboarding() => _coordinator.goToOnboarding(),
+        GoLogin() => _coordinator.goToLogin(),
+        GoAccountState(:final error) => _coordinator.goToAccountState(error),
       });
+
+  static const _accountCodes = {'account_under_review', 'account_suspended'}; // 030
 
   /// Lança [ApiException] só quando não dá para falar com o servidor.
   Future<LaunchDestination> _resolve() async {
@@ -75,6 +91,7 @@ class LaunchViewModel extends ChangeNotifier with SafeChangeNotifier, InterScree
         return GoSignedIn(await _server.validateSession());
       } on ApiException catch (e) {
         if (e.isServerDown || e.isNoInternet) rethrow;
+        if (_accountCodes.contains(e.code)) return GoAccountState(e);
         _server.discardSession();
       }
     }
@@ -83,6 +100,8 @@ class LaunchViewModel extends ChangeNotifier with SafeChangeNotifier, InterScree
       return account == null ? const GoOnboarding() : GoWelcome(account);
     } on ApiException catch (e) {
       if (e.isServerDown || e.isNoInternet) rethrow;
+      if (e.code == 'staff_password_only') return const GoLogin();
+      if (_accountCodes.contains(e.code)) return GoAccountState(e);
       return const GoOnboarding();
     }
   }

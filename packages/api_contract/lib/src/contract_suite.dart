@@ -11,6 +11,10 @@ const demoEmail = 'ana@coffee.dev';
 const demoPassword = '123456';
 const demoUsername = 'ana';
 
+/// Conta ADM de demonstração (024 FR-009, A-2).
+const adminEmail = 'admin@coffee.dev';
+const adminUsername = 'admin';
+
 /// Requisição da bateria, sem depender do app (Flutter) nem do servidor.
 class ContractRequest {
   ContractRequest({
@@ -61,6 +65,9 @@ class ContractTarget {
     this.otherUserToken,
     this.prepare,
     this.runJobs,
+    this.setRole,
+    this.deniedCount,
+    this.setStatus,
   });
 
   /// Cliente "cru" (sem sessão salva): a bateria manda o `Authorization` ela mesma.
@@ -84,6 +91,16 @@ class ContractTarget {
   /// Roda uma vez as tarefas de fundo do alvo (015: o `PixSettler`, que liquida e expira o Pix).
   /// `null` = pula os casos que dependem delas.
   final Future<void> Function()? runJobs;
+
+  /// Troca o papel de uma conta pelo e-mail (024: a 026 ainda não existe). `null` = pula.
+  final Future<void> Function(String email, String role)? setRole;
+
+  /// Quantas tentativas negadas de ADM o alvo registrou (024 FR-007). `null` = pula.
+  final Future<int> Function()? deniedCount;
+
+  /// Troca a situação de uma conta pelo e-mail (030: as ações da 026 vêm no bloco B): `active`,
+  /// `under_review` ou `suspended` com o motivo. `null` = pula.
+  final Future<void> Function(String email, String status, {String? reason})? setStatus;
 }
 
 /// Textos maliciosos do portão de segurança de texto (constitution 1.5.0; 001 research R8).
@@ -111,9 +128,12 @@ void runContractSuite(ContractTarget target) {
   late ContractCaller api;
   final random = Random();
 
+  String? adminToken;
+
   setUp(() async {
     await target.prepare?.call();
     api = target.makeClient();
+    adminToken = null;
   });
 
   /// Envia, valida contra o contrato e devolve a resposta.
@@ -160,6 +180,9 @@ void runContractSuite(ContractTarget target) {
     expect(r.statusCode, 200);
     return r.body!['token'] as String;
   }
+
+  /// Sessão da conta ADM (024): as rotas /demo/* passam a exigir o papel.
+  Future<String> admin() async => adminToken ??= await login(adminEmail);
 
   Map<String, dynamic> deliverOrder({String product = 'p_caffe_mocha', int quantity = 1, String payment = 'pix'}) => {
         'deliveryType': 'deliver',
@@ -256,8 +279,9 @@ void runContractSuite(ContractTarget target) {
 
       final read = await call('GET', '/orders/$id', token: other);
       expect((read.statusCode, code(read)), (404, 'order_not_found'));
+      // 1.6.0 (024 FR-013): só o ADM chama /demo/*; o cliente recebe a recusa genérica.
       final advance = await call('POST', '/demo/orders/$id/advance', token: other);
-      expect((advance.statusCode, code(advance)), (404, 'order_not_found'));
+      expect((advance.statusCode, code(advance)), (403, 'forbidden'));
 
       final mine = await call('GET', '/orders/$id', token: token);
       expect(mine.body!['status'], 'placed');
@@ -282,7 +306,7 @@ void runContractSuite(ContractTarget target) {
       final r = await call('POST', '/demo/reset',
           headers: {'X-Demo-Key': target.demoKey ?? 'qualquer'}, client: off);
       expect((r.statusCode, code(r)), (403, 'demo_disabled'));
-      final adv = await call('POST', '/demo/orders/$id/advance', token: token, client: off);
+      final adv = await call('POST', '/demo/orders/$id/advance', token: await admin(), client: off);
       expect((adv.statusCode, code(adv)), (403, 'demo_disabled'));
     }, skip: target.makeDemoOffClient == null ? 'sem alvo com o modo desligado' : false);
   });
@@ -484,7 +508,7 @@ void runContractSuite(ContractTarget target) {
         final r = await call('GET', '/orders/$id', token: token);
         expect(r.body!['status'], 'placed');
       }
-      final advanced = await call('POST', '/demo/orders/$id/advance', token: token);
+      final advanced = await call('POST', '/demo/orders/$id/advance', token: await admin());
       expect(advanced.body!['status'], 'preparing');
     });
 
@@ -492,7 +516,7 @@ void runContractSuite(ContractTarget target) {
       final deliver = (await placeOrder(token, deliverOrder())).body!['id'] as String;
       final seen = <String>[];
       for (var i = 0; i < 5; i++) {
-        final r = await call('POST', '/demo/orders/$deliver/advance', token: token);
+        final r = await call('POST', '/demo/orders/$deliver/advance', token: await admin());
         seen.add(r.body!['status'] as String);
       }
       expect(seen, ['preparing', 'awaiting_courier', 'on_the_way', 'at_door', 'at_door']);
@@ -507,7 +531,7 @@ void runContractSuite(ContractTarget target) {
           .body!['id'] as String;
       final picked = <String>[];
       for (var i = 0; i < 4; i++) {
-        final r = await call('POST', '/demo/orders/$pick/advance', token: token);
+        final r = await call('POST', '/demo/orders/$pick/advance', token: await admin());
         picked.add(r.body!['status'] as String);
       }
       expect(picked, ['preparing', 'ready_for_pickup', 'picked_up', 'picked_up']);
@@ -1670,7 +1694,7 @@ void runContractSuite(ContractTarget target) {
 
     /// Espera a cobrança sair de `awaiting` (até 2 s; o atalho já responde decidido).
     Future<Map<String, dynamic>> settled(String orderId) async {
-      final settle = await call('POST', '/demo/orders/$orderId/pix/settle', token: token);
+      final settle = await call('POST', '/demo/orders/$orderId/pix/settle', token: await admin());
       expect(settle.statusCode, 200);
       var pix = settle.body!;
       for (var i = 0; i < 20 && pix['status'] == 'awaiting'; i++) {
@@ -1735,7 +1759,7 @@ void runContractSuite(ContractTarget target) {
       expect(order.body!['status'], 'not_paid');
       expect((order.body!['payment'] as Map)['status'], 'declined');
       expect((await cartOf(token))['count'], 1);
-      final again = await call('POST', '/demo/orders/$id/pix/settle', token: token);
+      final again = await call('POST', '/demo/orders/$id/pix/settle', token: await admin());
       expect((again.statusCode, code(again)), (409, 'pix_not_awaiting'));
     });
 
@@ -1778,11 +1802,13 @@ void runContractSuite(ContractTarget target) {
         ('GET', '/orders/$id/pix'),
         ('POST', '/orders/$id/pix/renew'),
         ('POST', '/orders/$id/pix/cancel'),
-        ('POST', '/demo/orders/$id/pix/settle'),
       ]) {
         final r = await call(method, path, token: other);
         expect((r.statusCode, code(r)), (404, 'order_not_found'), reason: '$method $path');
       }
+      // 1.6.0 (024): o atalho de demonstração é só do ADM.
+      final demo = await call('POST', '/demo/orders/$id/pix/settle', token: other);
+      expect((demo.statusCode, code(demo)), (403, 'forbidden'));
       expect((await pixOf(id))['status'], 'awaiting');
     }, skip: target.otherUserToken == null ? 'sem segundo cliente' : false);
 
@@ -1804,7 +1830,7 @@ void runContractSuite(ContractTarget target) {
 
     test('atalho com o modo de demonstração desligado → 403 demo_disabled', () async {
       final id = (await pixOrder()).body!['id'] as String;
-      final r = await call('POST', '/demo/orders/$id/pix/settle', token: token, client: target.makeDemoOffClient!());
+      final r = await call('POST', '/demo/orders/$id/pix/settle', token: await admin(), client: target.makeDemoOffClient!());
       expect((r.statusCode, code(r)), (403, 'demo_disabled'));
     }, skip: target.makeDemoOffClient == null ? 'sem cliente com o demo desligado' : false);
   });
@@ -1874,7 +1900,7 @@ void runContractSuite(ContractTarget target) {
       final line = (map['route'] as Map)['points'] as List;
       expect((map['courier'] as Map)['position'], map['store']);
       for (var i = 0; i < 6; i++) {
-        final adv = await call('POST', '/demo/orders/$id/advance', token: token);
+        final adv = await call('POST', '/demo/orders/$id/advance', token: await admin());
         map = await mapOf(id);
         final courier = map['courier'] as Map?;
         if (courier == null) continue;
@@ -1946,13 +1972,13 @@ void runContractSuite(ContractTarget target) {
     Future<String> atDoor() async {
       final id = (await placeOrder(token, deliverOrder())).body!['id'] as String;
       for (var i = 0; i < 4; i++) {
-        await call('POST', '/demo/orders/$id/advance', token: token);
+        await call('POST', '/demo/orders/$id/advance', token: await admin());
       }
       return id;
     }
 
     Future<Map<String, dynamic>> courier(String id, String mark) async {
-      final r = await call('POST', '/demo/orders/$id/courier', token: token, body: {'mark': mark});
+      final r = await call('POST', '/demo/orders/$id/courier', token: await admin(), body: {'mark': mark});
       expect(r.statusCode, 200, reason: '$mark: ${r.body}');
       return r.body!;
     }
@@ -1970,7 +1996,7 @@ void runContractSuite(ContractTarget target) {
       final id = await atDoor();
       final absent = await courier(id, 'absent');
       expect((absent['status'], (absent['delivery'] as Map)['notice']), ('at_door', 'absent_retry'));
-      final retry = await call('POST', '/demo/orders/$id/review', token: token, body: {'decision': 'retry'});
+      final retry = await call('POST', '/demo/orders/$id/review', token: await admin(), body: {'decision': 'retry'});
       expect((retry.body!['status'], (retry.body!['delivery'] as Map)['notice']), ('on_the_way', null));
     });
 
@@ -1994,9 +2020,9 @@ void runContractSuite(ContractTarget target) {
     test('regra 8: prazos pela varredura (61 min → delivered; mais 61 → completed)', () async {
       final id = await atDoor();
       final at = DateTime.parse(((await call('GET', '/orders/$id', token: token)).body!['delivery'] as Map)['atDoorAt'] as String);
-      await call('POST', '/demo/deliveries/sweep', token: token, body: {'now': at.add(const Duration(minutes: 61)).toIso8601String()});
+      await call('POST', '/demo/deliveries/sweep', token: await admin(), body: {'now': at.add(const Duration(minutes: 61)).toIso8601String()});
       expect((await call('GET', '/orders/$id', token: token)).body!['status'], 'delivered');
-      final s = await call('POST', '/demo/deliveries/sweep', token: token,
+      final s = await call('POST', '/demo/deliveries/sweep', token: await admin(),
           body: {'now': at.add(const Duration(minutes: 123)).toIso8601String()});
       expect(s.statusCode, 200);
       expect((await call('GET', '/orders/$id', token: token)).body!['status'], 'completed');
@@ -2041,7 +2067,7 @@ void runContractSuite(ContractTarget target) {
       }
       final id = (await placeOrder(token, body)).body!['id'] as String;
       for (var i = 0; i < advance; i++) {
-        await call('POST', '/demo/orders/$id/advance', token: token);
+        await call('POST', '/demo/orders/$id/advance', token: await admin());
       }
       return id;
     }
@@ -2057,7 +2083,7 @@ void runContractSuite(ContractTarget target) {
       expect((q['allowed'], q['retainedCancellationFee']), (true, 0));
       expect(q['refundAmount'] as num, closeTo(products, 0.001));
       expect(q['retainedDeliveryFee'] as num, closeTo(s['deliveryFee'] as num, 0.001));
-      await call('POST', '/demo/orders/$id/advance', token: token);
+      await call('POST', '/demo/orders/$id/advance', token: await admin());
       final q2 = await quote(id);
       expect(q2['refundAmount'] as num, closeTo(products - (q2['retainedCancellationFee'] as num), 0.001));
       expect(q2['retainedCancellationFee'] as num, closeTo(products * 0.1, 0.011));
@@ -2087,7 +2113,7 @@ void runContractSuite(ContractTarget target) {
       expect(((again.body!['cancellation'] as Map)['refund'] as Map)['status'], 'processing');
       final early = await call('POST', '/orders/$id/refund', token: token, headers: {'Idempotency-Key': key()});
       expect((early.statusCode, code(early)), (409, 'refund_not_available'));
-      final settled = await call('POST', '/demo/orders/$id/cancellation/settle', token: token);
+      final settled = await call('POST', '/demo/orders/$id/cancellation/settle', token: await admin());
       expect(((settled.body!['cancellation'] as Map)['refund'] as Map)['status'], 'available');
       final k = key();
       final r1 = await call('POST', '/orders/$id/refund', token: token, headers: {'Idempotency-Key': k});
@@ -2210,7 +2236,7 @@ void runContractSuite(ContractTarget target) {
     Future<String> received({String product = 'p_caffe_mocha'}) async {
       final id = (await placeOrder(token, deliverOrder(product: product))).body!['id'] as String;
       for (var i = 0; i < 4; i++) {
-        await call('POST', '/demo/orders/$id/advance', token: token);
+        await call('POST', '/demo/orders/$id/advance', token: await admin());
       }
       final r = await call('POST', '/orders/$id/received', token: token);
       expect(r.statusCode, 200, reason: '${r.body}');
@@ -2319,7 +2345,7 @@ void runContractSuite(ContractTarget target) {
       }
       final id = (await placeOrder(token, body)).body!['id'] as String;
       for (var i = 0; i < advance; i++) {
-        await call('POST', '/demo/orders/$id/advance', token: token);
+        await call('POST', '/demo/orders/$id/advance', token: await admin());
       }
       return id;
     }
@@ -2348,17 +2374,17 @@ void runContractSuite(ContractTarget target) {
       final a = await placed(advance: 4);
       await call('POST', '/orders/$a/received', token: token);
       final before = (await typesOf(a)).length;
-      expect((await call('POST', '/demo/orders/$a/courier', token: token, body: {'mark': 'absent'})).statusCode, 200);
+      expect((await call('POST', '/demo/orders/$a/courier', token: await admin(), body: {'mark': 'absent'})).statusCode, 200);
       expect((await typesOf(a)).length, before);
       final b = await placed(advance: 4);
-      expect((await call('POST', '/demo/orders/$b/courier', token: token, body: {'mark': 'absent'})).statusCode, 200);
+      expect((await call('POST', '/demo/orders/$b/courier', token: await admin(), body: {'mark': 'absent'})).statusCode, 200);
       expect(await typesOf(b), contains('courier_absent_retry'));
     });
 
     test('regra 6: cancelar → order_cancelled; settle → refund_available; refund → refund_completed', () async {
       final id = await placed(advance: 1);
       expect((await call('POST', '/orders/$id/cancel', token: token)).statusCode, 200);
-      await call('POST', '/demo/orders/$id/cancellation/settle', token: token);
+      await call('POST', '/demo/orders/$id/cancellation/settle', token: await admin());
       final r = await call('POST', '/orders/$id/refund', token: token, headers: {'Idempotency-Key': key()});
       expect(r.statusCode, 200);
       final types = await typesOf(id);
@@ -2387,13 +2413,13 @@ void runContractSuite(ContractTarget target) {
     test('regra 8: Pix pendente → pix_expiring para a tela do Pix (uma vez); Pix pago → nenhum', () async {
       await addToCart(token, 'p_caffe_mocha');
       final id = (await placeOrder(token, cartOrder(payment: 'pix'))).body!['id'] as String;
-      final first = await call('POST', '/demo/pix/$id/expiring', token: token);
+      final first = await call('POST', '/demo/pix/$id/expiring', token: await admin());
       expect((first.statusCode, first.body!['notified']), (200, true));
-      expect((await call('POST', '/demo/pix/$id/expiring', token: token)).body!['notified'], isFalse);
+      expect((await call('POST', '/demo/pix/$id/expiring', token: await admin())).body!['notified'], isFalse);
       final n = (await all()).firstWhere((n) => n['type'] == 'pix_expiring');
       expect(((n['link'] as Map)['screen'], n['title']), ('pix', 'Seu Pix expira em 2 minutos'));
-      await call('POST', '/demo/orders/$id/pix/settle', token: token);
-      expect((await call('POST', '/demo/pix/$id/expiring', token: token)).body!['notified'], isFalse);
+      await call('POST', '/demo/orders/$id/pix/settle', token: await admin());
+      expect((await call('POST', '/demo/pix/$id/expiring', token: await admin())).body!['notified'], isFalse);
       expect((await typesOf(id)).where((t) => t == 'pix_expiring').length, 1);
     });
 
@@ -2682,6 +2708,218 @@ void runContractSuite(ContractTarget target) {
       final used = (after.body!['history'] as List).cast<Map>().singleWhere((c) => c['code'] == 'BEMVINDO10');
       expect((used['status'], used['orderId']), ('used', paid.body!['id']));
     });
+  });
+
+  // -- onda 7 (1.6.0) --
+
+  group('adm base 1.6.0 (024)', () {
+    const adminRoutes = ['/admin/dashboard', '/admin/orders', '/admin/orders/ord_1001', '/admin/audit', '/admin/demo'];
+
+    /// Todas as páginas de uma lista do ADM.
+    Future<List<Map>> allPages(String token, String path, Map<String, String> query) async {
+      final items = <Map>[];
+      String? cursor;
+      do {
+        final r = await call('GET', path, token: token, query: {...query, if (cursor != null) 'cursor': cursor});
+        expect(r.statusCode, 200, reason: '${r.body}');
+        items.addAll((r.body!['items'] as List).cast<Map>());
+        cursor = r.body!['nextCursor'] as String?;
+      } while (cursor != null);
+      return items;
+    }
+
+    test('regra 1: sem token → 401; cliente → 403 forbidden, e a tentativa fica registrada', () async {
+      final client = await login();
+      final before = await target.deniedCount?.call();
+      for (final path in adminRoutes) {
+        final none = await call('GET', path);
+        expect((none.statusCode, code(none)), (401, 'unauthorized'), reason: path);
+        final r = await call('GET', path, token: client);
+        expect((r.statusCode, code(r)), (403, 'forbidden'), reason: path);
+        expect((r.body!['error'] as Map)['message'], 'Acesso negado.');
+      }
+      if (before != null) expect(await target.deniedCount!(), before + adminRoutes.length);
+    });
+
+    test('regra 2: admin → 200 em todas as rotas; índices batem com as listas', () async {
+      final token = await admin();
+      for (final path in adminRoutes) {
+        final r = await call('GET', path, token: token);
+        expect(r.statusCode, 200, reason: '$path ${r.body}');
+      }
+      final d = (await call('GET', '/admin/dashboard', token: token)).body!;
+      final today = await allPages(token, '/admin/orders', {'filter': 'today'});
+      final approved = today.where((o) => !const {'awaiting_payment', 'not_paid'}.contains(o['status']));
+      expect(d['ordersToday'], approved.length);
+      expect(d['ordersToday'], greaterThanOrEqualTo(3), reason: 'seed com pedidos do dia');
+      final open = await allPages(token, '/admin/orders', {'filter': 'open'});
+      expect(d['openOrders'], open.length);
+      expect((d['salesToday'] as num) > 0, isTrue);
+      expect(d['pendingReviews'], greaterThanOrEqualTo(0));
+    });
+
+    test('detalhe: cliente pelo nome e @usuário, só os 4 últimos do cartão; inexistente → 404', () async {
+      final token = await admin();
+      final r = await call('GET', '/admin/orders/ord_1001', token: token);
+      expect(r.statusCode, 200);
+      expect((r.body!['customer'] as Map)['username'], demoUsername);
+      final text = jsonEncode(r.body);
+      for (final secret in const ['"number":"4', 'cvv', 'passwordHash', 'token']) {
+        expect(text.contains(secret), isFalse, reason: secret);
+      }
+      final missing = await call('GET', '/admin/orders/ord_inexistente', token: token);
+      expect((missing.statusCode, code(missing)), (404, 'order_not_found'));
+    });
+
+    test('regra 3: conta Google que virou ADM → 403 staff_password_only no Google, com o código enviado', () async {
+      await target.setRole!('bia.google@coffee.dev', 'adm');
+      final r = await call('POST', '/auth/external', body: {'provider': 'google', 'grant': 'demo-google'});
+      expect((r.statusCode, code(r)), (403, 'staff_password_only'));
+      final details = (r.body!['error'] as Map)['details'] as Map;
+      expect((details['role'], details['codeSent']), ('adm', true));
+    }, skip: target.setRole == null ? 'sem troca de papel no alvo' : false);
+
+    test('regra 4: login de ADM com "lembrar" → sem lembrete', () async {
+      final r = await call('POST', '/auth/login', body: {'identifier': adminUsername, 'password': demoPassword, 'remember': 'body'});
+      expect(r.statusCode, 200);
+      expect(r.body!.containsKey('rememberToken'), isFalse);
+      expect(r.headers['set-cookie'], isNull);
+      expect((r.body!['user'] as Map)['role'], 'adm');
+    });
+
+    test('regra 5: conta rebaixada com a sessão aberta → a próxima chamada de ADM dá 403', () async {
+      await target.setRole!(demoEmail, 'adm');
+      final token = await login();
+      expect((await call('GET', '/admin/dashboard', token: token)).statusCode, 200);
+      await target.setRole!(demoEmail, 'cliente');
+      final r = await call('GET', '/admin/dashboard', token: token);
+      expect((r.statusCode, code(r)), (403, 'forbidden'));
+    }, skip: target.setRole == null ? 'sem troca de papel no alvo' : false);
+
+    test('regra 6: filtro desconhecido, cursor adulterado ou tipo fora da lista → 400', () async {
+      final token = await admin();
+      for (final (path, query) in [
+        ('/admin/orders', {'filter': "' OR '1'='1"}),
+        ('/admin/orders', {'status': '<script>'}),
+        ('/admin/orders', {'cursor': 'nao-e-cursor!'}),
+        ('/admin/audit', {'type': 'drop'}),
+        ('/admin/audit', {'from': 'ontem'}),
+        ('/admin/audit', {'cursor': 'x' * 200}),
+      ]) {
+        final r = await call('GET', path, token: token, query: query);
+        expect((r.statusCode, code(r)), (400, 'validation_error'), reason: '$path $query');
+      }
+    });
+
+    test('regras 7 e 9: avanço pelo ADM → 200 e entra no registro, mais novo primeiro, 20 por vez', () async {
+      final ana = await login();
+      final id = (await placeOrder(ana, deliverOrder())).body!['id'] as String;
+      final token = await admin();
+      for (var i = 0; i < 21; i++) {
+        final r = await call('POST', '/demo/orders/$id/advance', token: token);
+        expect(r.statusCode, 200);
+      }
+      expect((await call('GET', '/orders/$id', token: ana)).body!['status'], 'at_door');
+      final page = await call('GET', '/admin/audit', token: token, query: {'type': 'demo'});
+      final items = (page.body!['items'] as List).cast<Map>();
+      expect(items, hasLength(20));
+      expect(page.body!['nextCursor'], isNotNull);
+      expect((items.first['action'], items.first['targetId'], items.first['adminUsername']), ('demo.advance', id, adminUsername));
+      final times = items.map((e) => DateTime.parse(e['createdAt'] as String)).toList();
+      for (var i = 1; i < times.length; i++) {
+        expect(!times[i].isAfter(times[i - 1]), isTrue, reason: 'mais novo primeiro');
+      }
+      final next = await call('GET', '/admin/audit',
+          token: token, query: {'type': 'demo', 'cursor': page.body!['nextCursor'] as String});
+      expect((next.body!['items'] as List), isNotEmpty);
+      final text = jsonEncode(items);
+      for (final secret in const ['password', 'token', 'cvv']) {
+        expect(text.contains('"$secret"'), isFalse, reason: secret);
+      }
+    });
+
+    test('regra 9: cliente chamando /demo/* → 403 forbidden; sem sessão → 401', () async {
+      final ana = await login();
+      final id = (await placeOrder(ana, deliverOrder())).body!['id'] as String;
+      for (final path in ['/demo/orders/$id/advance', '/demo/deliveries/sweep', '/demo/orders/$id/pix/settle']) {
+        final r = await call('POST', path, token: ana);
+        expect((r.statusCode, code(r)), (403, 'forbidden'), reason: path);
+        final none = await call('POST', path);
+        expect((none.statusCode, code(none)), (401, 'unauthorized'), reason: path);
+      }
+      expect((await call('GET', '/orders/$id', token: ana)).body!['status'], 'placed');
+    });
+
+    test('regra 10: GET /demo/inbox continua sem sessão; /admin/demo lista as operações', () async {
+      final inbox = await call('GET', '/demo/inbox', query: {'to': demoUsername});
+      expect(inbox.statusCode, 200);
+      final demo = await call('GET', '/admin/demo', token: await admin());
+      expect(demo.body!['enabled'], isTrue);
+      expect((demo.body!['operations'] as List), contains('order.advance'));
+    });
+
+    test('modo de demonstração desligado → /admin/demo com enabled false', () async {
+      final off = target.makeDemoOffClient!();
+      final token = await admin();
+      final r = await call('GET', '/admin/demo', token: token, client: off);
+      expect(r.statusCode, 200);
+      expect(r.body!['enabled'], isFalse);
+      expect(r.body!['operations'] as List, isEmpty);
+    }, skip: target.makeDemoOffClient == null ? 'sem alvo com o modo desligado' : false);
+
+    test('inter tela forçada: o ADM envia, o cliente vê uma vez, o ADM nunca vê', () async {
+      final adm = await admin();
+      final client = await login();
+      await call('GET', '/me/notifications/unread-count', token: client); // limpa envios antigos
+      final denied = await call('POST', '/demo/inter-screens', token: client, body: {'screen': 'server_down'});
+      expect((denied.statusCode, code(denied)), (403, 'forbidden'));
+      final bad = await call('POST', '/demo/inter-screens', token: adm, body: {'screen': 'session_expired'});
+      expect((bad.statusCode, code(bad)), (400, 'validation_error'));
+      final sent = await call('POST', '/demo/inter-screens', token: adm, body: {'screen': 'server_down'});
+      expect(sent.statusCode, 201, reason: '${sent.body}');
+      expect(sent.body!['screen'], 'server_down');
+      final first = (await call('GET', '/me/notifications/unread-count', token: client)).body!;
+      expect((first['demoInterScreen'] as Map)['screen'], 'server_down');
+      final again = (await call('GET', '/me/notifications/unread-count', token: client)).body!;
+      expect(again.containsKey('demoInterScreen'), isFalse, reason: 'cada conta vê cada envio uma vez');
+      final own = (await call('GET', '/me/notifications/unread-count', token: adm)).body!;
+      expect(own.containsKey('demoInterScreen'), isFalse, reason: 'nunca para o ADM');
+    });
+  });
+
+  group('conta em análise e bloqueada 1.6.0 (030)', () {
+    Future<ContractResponse> signIn(String email, String password) =>
+        call('POST', '/auth/login', body: {'email': email, 'password': password});
+
+    test('regra 1: em análise com a senha certa → 403 sem motivo; senha errada → 401', () async {
+      final ok = await signIn('cliente_analise@coffee.dev', demoPassword);
+      expect((ok.statusCode, code(ok)), (403, 'account_under_review'));
+      expect((ok.body!['error'] as Map)['details'], isNull);
+      final wrong = await signIn('cliente_analise@coffee.dev', 'errada123');
+      expect((wrong.statusCode, code(wrong)), (401, 'invalid_credentials'));
+    });
+
+    test('regra 2: bloqueada com a senha certa → 403 com o motivo; senha errada → 401', () async {
+      final ok = await signIn('cliente_bloqueado@coffee.dev', demoPassword);
+      expect((ok.statusCode, code(ok)), (403, 'account_suspended'));
+      expect(((ok.body!['error'] as Map)['details'] as Map)['reason'], 'Uso indevido de cupons');
+      final wrong = await signIn('cliente_bloqueado@coffee.dev', 'errada123');
+      expect((wrong.statusCode, code(wrong)), (401, 'invalid_credentials'));
+    });
+
+    test('regras 3 e 4: o token da conta em análise recebe 403 e acaba; bloqueada vence; ativa entra de novo', () async {
+      final token = await login();
+      await target.setStatus!(demoEmail, 'under_review');
+      final me = await call('GET', '/me', token: token);
+      expect((me.statusCode, code(me)), (403, 'account_under_review'));
+      await target.setStatus!(demoEmail, 'suspended', reason: 'Teste da bateria');
+      final blocked = await signIn(demoEmail, demoPassword);
+      expect((blocked.statusCode, code(blocked)), (403, 'account_suspended'));
+      await target.setStatus!(demoEmail, 'active');
+      final old = await call('GET', '/me', token: token);
+      expect(old.statusCode, 401, reason: 'as sessões da conta foram encerradas');
+      expect((await call('GET', '/me', token: await login())).statusCode, 200);
+    }, skip: target.setStatus == null ? 'sem troca de situação no alvo' : false);
   });
 
   // -- fim da onda 5 --

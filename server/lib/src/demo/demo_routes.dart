@@ -7,6 +7,7 @@ import '../http/body_limit.dart';
 import '../http/responses.dart';
 import '../legal/legal_routes.dart';
 import '../seed/seed_base.dart';
+import '../admin/audit_log.dart';
 import '../validation/validator.dart';
 
 /// Rotas de demonstração (simuladas, `docs/SIMULACOES.md`): `POST /demo/reset`,
@@ -23,15 +24,32 @@ class DemoRoutes {
     return ctx.config.demoMode && expected.isNotEmpty && given != null && constantTimeEquals(given, expected);
   }
 
-  /// Só com `DEMO_MODE=true`, `DEMO_RESET_KEY` não vazio e `X-Demo-Key` igual.
+  /// ADM pela sessão (aba Demonstração, 024 FR-013): o id da conta, ou `null`.
+  Future<String?> _admin(Request request) async {
+    if (!ctx.config.demoMode) return null;
+    final header = request.headers['authorization'] ?? '';
+    if (!header.startsWith('Bearer ') || header.length > 200) return null;
+    final userId = await ctx.sessions.resolve(header.substring(7).trim());
+    if (userId == null) return null;
+    final r = await ctx.db.query('SELECT role FROM users WHERE id = @id', {'id': userId});
+    return r.isNotEmpty && r.first[0] == 'adm' ? userId : null;
+  }
+
+  /// Só com `DEMO_MODE=true` e, além disso, `X-Demo-Key` igual ao `DEMO_RESET_KEY` (não vazio) ou
+  /// uma sessão de ADM (024). O reset do ADM entra no registro (a conta `admin` volta com o seed).
   Future<Response> reset(Request request) async {
-    if (!_keyOk(request)) {
+    final byKey = _keyOk(request);
+    final adminId = byKey ? null : await _admin(request);
+    if (!byKey && adminId == null) {
       ctx.log('${utc(DateTime.now())} reset de demonstração recusado');
       return demoDisabled();
     }
     final took = await seed.reset();
     await ctx.db.cleanup(ctx.now());
     ctx.log('${utc(DateTime.now())} banco restaurado ao seed em ${took.inMilliseconds} ms');
+    if (adminId != null) {
+      await AuditLog.record(ctx.db.query, adminId: adminId, action: 'demo.reset', targetType: 'system', now: ctx.now());
+    }
     return noContent();
   }
 
@@ -55,7 +73,8 @@ class DemoRoutes {
 
   /// `POST /demo/legal/{type}/publish` — versão + 0.1, vigente agora, com o resumo das mudanças.
   Future<Response> publishLegal(Request request, String type) async {
-    if (!_keyOk(request)) return demoDisabled();
+    final adminId = _keyOk(request) ? null : await _admin(request);
+    if (!_keyOk(request) && adminId == null) return demoDisabled();
     if (!Validator.legalTypes.contains(type)) return apiError(404, 'not_found', 'Documento não encontrado.');
     final parsed = jsonBody(request);
     if (parsed.error != null) return parsed.error!;
@@ -83,6 +102,10 @@ class DemoRoutes {
       'now': now,
     });
     ctx.log('${now.toIso8601String()} versão $major.$minor de $type publicada (demonstração)');
+    if (adminId != null) {
+      await AuditLog.record(ctx.db.query,
+          adminId: adminId, action: 'demo.legal_publish', targetType: 'legal', targetId: type, after: {'version': '$major.$minor'}, now: now);
+    }
     return jsonOk((await legal.documentJson(type))!);
   }
 

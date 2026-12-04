@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'gateway_confirmation.dart';
 import 'payment_scenario.dart';
 
 /// O que o servidor manda ao banco. Nunca o número completo nem o código de segurança do cartão
@@ -62,6 +63,7 @@ class SimulatedPaymentGateway implements PaymentGateway {
   final Random _random;
   final double approvalRate;
   final String mode;
+  late final GatewayConfirmation _confirmation = GatewayConfirmation(random: _random, approvalRate: approvalRate);
   final Duration delayMin;
   final Duration delayMax;
   final Future<void> Function(Duration) _wait;
@@ -75,8 +77,13 @@ class SimulatedPaymentGateway implements PaymentGateway {
     final spread = delayMax.inMilliseconds - delayMin.inMilliseconds;
     final delay = delayMin + Duration(milliseconds: spread <= 0 ? 0 : _random.nextInt(spread + 1));
     if (delay > Duration.zero) await _wait(delay);
-    final outcome = PaymentScenario.decide(request.scenarios,
-        random: _random, approvalRate: approvalRate, mode: mode);
+    // Cafés de cenário primeiro; os comuns vão ao bloco de confirmação do gateway (simulado,
+    // `gateway_confirmation.dart`).
+    final outcome = PaymentScenario.decideWith(request.scenarios,
+        confirmation: _confirmation,
+        request: GatewayConfirmationRequest(
+            reference: request.attemptId, amountCents: request.amountCents, method: request.method),
+        mode: mode);
     return outcome == PaymentOutcome.decline
         ? const GatewayResult(GatewayStatus.declined, reason: declinedReason)
         : const GatewayResult(GatewayStatus.approved);

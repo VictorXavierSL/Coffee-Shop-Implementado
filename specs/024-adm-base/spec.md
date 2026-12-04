@@ -161,8 +161,12 @@ botão de responder; "Forçar: fora do ar" mostra a inter tela e "Tentar novamen
 3. **Given** as telas do cliente, **When** ele acompanha o pedido ou paga com Pix, **Then** não
    aparece "Atualizar status" nem o botão do banco simulado (o selo "Pix de demonstração, nada é
    cobrado" continua).
-4. **Given** um botão "Forçar: <inter tela>", **When** o ADM toca, **Then** a inter tela aparece
-   no app do ADM com o texto e a animação da 004, e a ação dela volta à aba.
+4. ~~**Given** um botão "Forçar: <inter tela>", **When** o ADM toca, **Then** a inter tela aparece
+   no app do ADM com o texto e a animação da 004, e a ação dela volta à aba.~~ Substituído em 2026-12-04
+   (dono): **Given** um botão "Forçar para todos: <inter tela>", **When** o ADM toca, **Then** a inter
+   tela aparece, com o texto e a animação da 004, para todas as contas de cliente e entregador (uma
+   vez por envio, em até 2 minutos), **nunca** no app do ADM, e "Tentar novamente" devolve a pessoa à
+   tela em que estava.
 
 ### Edge Cases
 
@@ -220,7 +224,8 @@ botão de responder; "Forçar: fora do ar" mostra a inter tela e "Tentar novamen
 - **FR-013** (dono, 2026-12-03): As operações de demonstração MUST ficar só na aba **Demonstração**
   do Painel de ADM (rotas `/demo/*` passam a exigir papel ADM, além de `DEMO_MODE=true`; exceções: `/demo/inbox`, da recuperação de senha, e `/demo/reset`, que também aceita a chave de reset usada pelas suítes de teste), MUST ser
   registradas na auditoria e MUST sair das telas do cliente (015 e 016). A aba MUST ter um botão por
-  inter tela de erro da 004, mostrado só no app do ADM. A caixa de demonstração da recuperação de
+  inter tela de erro da 004 (~~mostrado só no app do ADM~~; desde 2026-12-04, decisão do dono: mostrado
+  a todas as contas de cliente e entregador, nunca ao ADM, por `POST /demo/inter-screens`). A caixa de demonstração da recuperação de
   senha (005) continua na tela do cliente, porque quem esqueceu a senha não tem sessão de ADM.
 - **FR-012** (segurança de texto — **verificar no `/speckit-plan`**, portão da constitution
   1.5.0): filtros e buscas do registro e das listas de pedidos MUST ser validados no servidor e

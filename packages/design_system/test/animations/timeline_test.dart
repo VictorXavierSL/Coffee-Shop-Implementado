@@ -39,6 +39,9 @@ void main() {
     expect(paymentExitTimeline.durationMs, 800);
     expect(ms(StateAnimationId.deliveryAtDoor), [0, 750, 950, 1900]); // 016 R7
     expect(ms(StateAnimationId.orderCancelled), [0, 600, 900, 1800, 2000]); // 017 R7
+    expect(ms(StateAnimationId.accountReview), [0, 400, 1000, 1600, 1800]); // 030 R4
+    expect(ms(StateAnimationId.accountReviewRetry), [0, 600]);
+    expect(ms(StateAnimationId.accountBlocked), [0, 300, 500, 1300, 1400]);
   });
 
   test('o café passa por 1900 ms em todas as recuperações', () {

@@ -4,6 +4,7 @@ import 'dart:math';
 import '../models/models.dart';
 import 'api_client.dart';
 import 'mock_accounts.dart';
+import 'mock_admin.dart';
 import 'mock_cart.dart';
 import 'mock_coupons.dart';
 import 'mock_catalog.dart';
@@ -37,6 +38,8 @@ class MockDatabase {
   static const googleEmail = 'bia.google@coffee.dev';
   static const appleEmail = 'caio.apple@coffee.dev';
   static const noAddressEmail = 'davi@coffee.dev';
+  static const adminId = 'u_admin';
+  static const adminEmail = 'admin@coffee.dev';
 
   /// Rotas e estado da onda 2 (contas, termos, endereço).
   late final MockAccounts accounts = MockAccounts(this);
@@ -67,6 +70,9 @@ class MockDatabase {
 
   /// Baixar meus dados e excluir conta (021-B).
   late final MockPrivacy privacy = MockPrivacy(this);
+
+  /// Painel de ADM, base (024).
+  late final MockAdmin admin = MockAdmin(this);
 
   /// Taxa de entrega em centavos: cheia R$ 7,00, cobrada R$ 5,00.
   static const deliveryFeeOriginalCents = 700;
@@ -130,6 +136,20 @@ class MockDatabase {
       user('u_caio', 'Caio Apple', appleEmail, 'caio', 'apple', false, '2026-07-01T10:00:00Z',
           'ACSU SO 20, Avenida NS 1, Lote 3, Plano Diretor Sul, Palmas-TO'),
       user('u_davi', 'Davi Sem Endereço', noAddressEmail, 'davi', 'password', true, '2026-11-01T10:00:00Z', null),
+      // 024: conta ADM de demonstração (só entra com senha).
+      {...user(adminId, 'Admin Coffee', adminEmail, 'admin', 'password', true, '2026-01-10T10:00:00Z', null), 'role': 'adm'},
+      // 030: contas das inter telas de conta (senha 123456).
+      {
+        ...user('u_cliente_analise', 'Cliente Em Análise', 'cliente_analise@coffee.dev', 'cliente_analise', 'password', true,
+            '2026-09-01T10:00:00Z', null),
+        'status': 'under_review',
+      },
+      {
+        ...user('u_cliente_bloqueado', 'Cliente Bloqueado', 'cliente_bloqueado@coffee.dev', 'cliente_bloqueado', 'password',
+            true, '2026-09-01T10:00:00Z', null),
+        'status': 'suspended',
+        'statusReason': 'Uso indevido de cupons',
+      },
     ];
     accounts.reset();
     products = _seedProducts();
@@ -140,7 +160,8 @@ class MockDatabase {
     ratings.reset();
     notifications.reset();
     privacy.reset();
-    _orders = {for (final o in _seedOrders()) o['id'] as String: o};
+    admin.reset();
+    _orders = {for (final o in _seedOrders(now().toUtc())) o['id'] as String: o};
     for (final o in _orders.values) {
       MockDelivery.decorate(o, products);
       documents.ensure(o);
@@ -206,7 +227,7 @@ class MockDatabase {
     }
     ({DateTime at, String id})? cursor;
     if (query['cursor'] != null) {
-      cursor = _decodeCursor(query['cursor']!);
+      cursor = decodeCursor(query['cursor']!);
       if (cursor == null) problems.add({'field': 'cursor', 'rule': 'format'});
     }
     for (final k in query.keys) {
@@ -241,7 +262,11 @@ class MockDatabase {
     });
   }
 
-  static ({DateTime at, String id})? _decodeCursor(String raw) {
+  /// Cursor opaco `micros|id` (010; também nas listas do ADM, 024).
+  static String encodeCursor(DateTime at, String id) =>
+      base64Url.encode(utf8.encode('${at.toUtc().microsecondsSinceEpoch}|$id')).replaceAll('=', '');
+
+  static ({DateTime at, String id})? decodeCursor(String raw) {
     if (raw.length > 120) return null;
     try {
       final parts = utf8.decode(base64Url.decode(base64Url.normalize(raw))).split('|');
@@ -431,22 +456,23 @@ class MockDatabase {
 
   /// Pedidos do seed, iguais aos do servidor: o histórico da Ana (ord_1001 e ord_1002) e os
   /// dos clientes de demonstração das avaliações (ord_0901–ord_0906, retirada; 006 data-model).
-  static List<Json> _seedOrders() {
+  static List<Json> _seedOrders(DateTime now) {
     Json item(String id, String name, String size, int qty, int cents) =>
         {'productId': id, 'name': name, 'size': size, 'quantity': qty, 'unitPrice': cents / 100};
-    Json order(String id, String user, String at, List<Json> items, {bool deliver = false}) {
+    Json order(String id, String user, String at, List<Json> items,
+        {bool deliver = false, String status = 'completed', String? payment}) {
       final subtotal = items.fold<int>(0, (a, i) => a + ((i['unitPrice'] as num) * 100).round() * (i['quantity'] as int));
       final fee = deliver ? deliveryFeeCents : 0;
       final original = deliver ? deliveryFeeOriginalCents : 0;
       return {
         'id': id,
         'userId': user,
-        'status': OrderStatus.completed.apiValue,
+        'status': status,
         'deliveryType': deliver ? DeliveryType.deliver.apiValue : DeliveryType.pickUp.apiValue,
         'address': deliver
             ? {'title': 'Casa', 'line': 'Quadra 104 Norte, Alameda 5, Lote 10, Plano Diretor Norte, Palmas-TO'}
             : null,
-        'paymentMethod': deliver ? 'pix' : 'debit',
+        'paymentMethod': payment ?? (deliver ? 'pix' : 'debit'),
         'items': items,
         'summary': {
           'subtotal': subtotal / 100,
@@ -461,7 +487,7 @@ class MockDatabase {
         'courier': deliver ? courier : null,
         'payment': {
           'attemptId': 'pay_$id',
-          'method': deliver ? 'pix' : 'debit',
+          'method': payment ?? (deliver ? 'pix' : 'debit'),
           'status': 'approved',
           'reason': null,
           'cardBrand': null,
@@ -502,6 +528,13 @@ class MockDatabase {
       ]),
       order('ord_1001', 'u_1', '2026-11-20T15:30:00Z', [item(mocha, 'Caffe Mocha', 'M', 2, 1490)], deliver: true),
       order('ord_1002', 'u_1', '2026-11-25T09:10:00Z', [item(americano, 'Americano', 'M', 1, 990)]),
+      // 024 FR-009: pedidos do dia para os índices do Painel de ADM (iguais aos do servidor).
+      for (final t in [
+        ('ord_0951', 'u_r1', 'preparing', 'credit', item(mocha, 'Caffe Mocha', 'M', 2, 1490), 15),
+        ('ord_0952', 'u_r2', 'placed', 'pix', item(americano, 'Americano', 'M', 1, 990), 10),
+        ('ord_0953', 'u_r3', 'ready_for_pickup', 'debit', item(flat, 'Flat White', 'M', 1, 1290), 5),
+      ])
+        order(t.$1, t.$2, now.subtract(Duration(minutes: t.$6)).toIso8601String(), [t.$5], status: t.$3, payment: t.$4),
     ];
   }
 

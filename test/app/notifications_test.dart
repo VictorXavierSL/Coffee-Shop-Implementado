@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:coffee_shop/app/notifications/banner_rule.dart';
 import 'package:coffee_shop/app/notifications/notification_poller.dart';
 import 'package:coffee_shop/app/notifications/screen_tracker.dart';
+import 'package:coffee_shop/app/inter_screens/forced_inter_screen_host.dart';
+import 'package:coffee_shop/app/inter_screens/inter_screen_priority.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -25,6 +27,17 @@ class _Repo implements NotificationRepository {
     );
     items.insert(0, n);
     return n;
+  }
+
+  /// Inter tela que o ADM forçou (024): entregue na próxima volta e esquecida.
+  String? forced;
+
+  @override
+  Future<UnreadSummary> unreadSummary() async {
+    final count = await unreadCount();
+    final screen = forced;
+    forced = null;
+    return UnreadSummary(count: count, demoInterScreen: screen);
   }
 
   @override
@@ -116,6 +129,21 @@ void main() {
       repo.fail = const ApiException(statusCode: 0, code: 'network_error', message: 'x');
       await poller.poll();
       expect(poller.unread.value, 2);
+    });
+
+    test('inter tela forçada pelo ADM (024) sai em interScreens e aparece por cima do app', () async {
+      final codes = <String>[];
+      poller.interScreens.listen(codes.add);
+      final host = ForcedInterScreenController(poller.interScreens);
+      repo.forced = 'server_down';
+      await poller.poll();
+      await Future<void>.delayed(Duration.zero);
+      expect(codes, ['server_down']);
+      expect(host.interScreen?.kind, InterScreenKind.serverDown);
+      await poller.poll();
+      await Future<void>.delayed(Duration.zero);
+      expect(codes, ['server_down'], reason: 'cada envio aparece uma vez');
+      host.dispose();
     });
 
     test('pausado não busca; 401 e "Sair" param e zeram', () async {

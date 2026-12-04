@@ -120,6 +120,28 @@ enum StateAnimationId {
     TimelineMark('puddle_full', 1800),
     TimelineMark('message', 2000),
   ])),
+  /// Perfil em análise (030 R4): o café de rosto neutro, a chave encosta, dá duas voltas e fica
+  /// dentro da xícara. Uma vez, parada no quadro final.
+  accountReview('account_review', AnimationTimeline(durationMs: 1800, marks: [
+    TimelineMark('appears', 0),
+    TimelineMark('key_touches', 400),
+    TimelineMark('turn_1', 1000),
+    TimelineMark('turn_2', 1600),
+    TimelineMark('key_in', 1800),
+  ])),
+  /// "Tentar de novo" sem sucesso na análise (030 R4): só mais uma volta da chave.
+  accountReviewRetry('account_review_retry', AnimationTimeline(durationMs: 600, marks: [
+    TimelineMark('turn_starts', 0),
+    TimelineMark('turn_ends', 600),
+  ])),
+  /// Perfil bloqueado (030 R4): o café fica triste e as grades descem na frente, com a batida.
+  accountBlocked('account_blocked', AnimationTimeline(durationMs: 1400, marks: [
+    TimelineMark('appears', 0),
+    TimelineMark('sad_face', 300),
+    TimelineMark('bars_start', 500),
+    TimelineMark('bars_down', 1300),
+    TimelineMark('slam', 1400),
+  ])),
   /// Barra de busca que sobe ao topo (031 research R7). Não é tela de estado: só a linha do
   /// tempo mora aqui; a transição fica no app (`lib/app/transitions/search_bar_rise_route.dart`).
   searchBarRise('search_bar_rise', AnimationTimeline(durationMs: 380, marks: [

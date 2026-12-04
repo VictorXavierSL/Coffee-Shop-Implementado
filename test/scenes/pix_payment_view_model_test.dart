@@ -60,7 +60,6 @@ class FakePixServer implements PixPaymentServer {
   bool copyWorks = true;
   final calls = <String>[];
   final copied = <String>[];
-  ApiException? failSettle;
 
   @override
   Future<PixCharge> pix(String orderId) async {
@@ -78,14 +77,6 @@ class FakePixServer implements PixPaymentServer {
   Future<PixCharge> cancel(String orderId) async {
     calls.add('cancel');
     return current = charge(status: PixStatus.cancelled, secondsLeft: 0);
-  }
-
-  @override
-  Future<PixCharge> settleDemo(String orderId) async {
-    calls.add('settle');
-    final fail = failSettle;
-    if (fail != null) throw fail;
-    return current = charge(status: PixStatus.paid, secondsLeft: 0);
   }
 
   @override
@@ -264,12 +255,9 @@ void main() {
     expect(coordinator.events, ['exit:null']);
   });
 
-  test('atalho de demonstração: paga já; com o modo desligado, o botão some', () async {
+  test('024: o cliente não tem mais o botão do banco simulado; o selo de demonstração continua', () async {
     await vm.start();
-    expect(vm.simulateButton, isNotNull);
-    server.failSettle = const ApiException(statusCode: 403, code: 'demo_disabled', message: 'x');
-    await vm.simulateNow();
-    expect(vm.simulateButton, isNull);
-    expect(coordinator.events.single, startsWith('message:'));
+    expect(vm.isAwaiting, isTrue);
+    expect(server.calls, isNot(contains('settle')));
   });
 }

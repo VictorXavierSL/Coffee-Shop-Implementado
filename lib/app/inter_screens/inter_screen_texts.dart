@@ -54,6 +54,22 @@ abstract final class InterScreenTexts {
       'Informe um endereço dentro da área de entrega.';
   static const invalidPaymentMethod = 'Escolha Pix ou cartão para pagar.';
   static const demoDisabled = 'Função de demonstração desligada.';
+  // 024: Painel de ADM.
+  static String staffPasswordOnly({required bool codeSent}) => codeSent
+      ? 'Contas ADM entram só com senha. Enviamos um código para você criar a sua.'
+      : 'Contas ADM entram só com senha.';
+  static const forbidden = 'Acesso negado.';
+  static const reauthRequired = 'Confirme sua senha para continuar.';
+  // 030: perfil em análise e bloqueado.
+  static const accountReviewTitle = 'Seu perfil está em análise';
+  static const accountReviewMessage = 'Estamos revisando sua conta. Tente entrar de novo mais tarde.';
+  static const accountBlockedTitle = 'Seu perfil foi bloqueado';
+  static const accountBlockedHelp = 'Se você acha que foi um engano, fale com a loja.';
+  static String accountBlockedReason(String reason) => 'Motivo: ${reason.endsWith('.') ? reason : '$reason.'}';
+  static const adminHome = 'Somando o dia…';
+  static const adminOrders = 'Buscando os pedidos…';
+  static const adminAudit = 'Abrindo o registro…';
+  static const adminDemo = 'Preparando a demonstração…';
 
   // ----------------------------------------------------------------- onda 2 (005, 021-A, 014-A)
   static const register = 'Criando sua conta…';
@@ -118,7 +134,6 @@ abstract final class InterScreenTexts {
   static const pixAwaiting = 'Aguardando pagamento…';
   static const pixCopied = 'Código copiado!';
   static const pixCopyFailed = 'Não foi possível copiar. Toque e segure o código para copiar.';
-  static const pixDemoUnavailable = 'O atalho de demonstração está desligado neste servidor.';
   static const pixPending = 'Você tem um Pix aguardando pagamento';
   static const pixPendingMessage = 'Pague ou desista dele antes de fazer outro pedido.';
   static const pixExpired = 'O Pix expirou. Nenhum valor foi cobrado.';

@@ -39,9 +39,11 @@ void main() {
     await CartRepository(api: api).add('p_flat_white');
     final order = await orders.checkout(
         deliveryType: DeliveryType.pickUp, paymentMethod: PaymentMethod.pix, idempotencyKey: OrderRepository.newIdempotencyKey());
-    await orders.settlePixDemo(order.id);
+    // 024: as operações de demonstração são do ADM.
+    final admin = await AdminRepository.signInDemo(mock);
+    await admin.settlePix(order.id);
     for (var i = 0; i < 3; i++) {
-      await orders.advanceDemo(order.id);
+      await admin.advance(order.id);
     }
   });
 

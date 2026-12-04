@@ -28,6 +28,41 @@ class MockDelivery {
 
   _Closing _of(String id) => _state.putIfAbsent(id, _Closing.new);
 
+  /// Análises sem decisão (índice do Painel de ADM, 024).
+  int get pendingReviews => _reviews.values.where((decided) => !decided).length;
+
+  /// O que só o ADM vê do pedido (024): marcação do entregador, análise e etapas. O motivo da
+  /// análise sai da marcação (o simulador não guarda a fila com o motivo, como o servidor).
+  Json adminExtras(Json order) {
+    final id = order['id'] as String;
+    final c = _state[id];
+    final decided = _reviews[id];
+    final reason = c?.courierMark == 'refused'
+        ? 'refused'
+        : c?.courierMark == 'absent'
+            ? 'not_received'
+            : c?.customerAt != null && c?.courierMark == null
+                ? 'awaiting_confirmation'
+                : 'divergence';
+    String? at(DateTime? d) => d?.toUtc().toIso8601String();
+    final cancellation = order['cancellation'] as Json?;
+    return {
+      'courierMark': c?.courierMark,
+      'review': decided == null ? null : {'reason': reason, 'decided': decided, 'decision': null},
+      'timeline': [
+        for (final s in [
+          ('placed', order['createdAt'] as String?),
+          ('on_the_way', _db.map.outAt[id]),
+          ('at_door', at(c?.atDoorAt)),
+          ('courier_marked', at(c?.courierAt)),
+          ('customer_confirmed', at(c?.customerAt)),
+          ('cancelled', cancellation?['cancelledAt'] as String?),
+        ])
+          if (s.$2 != null) {'step': s.$1, 'at': s.$2},
+      ],
+    };
+  }
+
   /// Campos da 1.4.0 num pedido novo (ou do seed).
   static void decorate(Json order, List<Json> products) {
     order['delivery'] = _publicDelivery(null, order['status'] as String);

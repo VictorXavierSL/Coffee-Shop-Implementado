@@ -34,5 +34,15 @@ Future<void> main() async {
         VALUES ('acc_u_2', 'u_2', '1.0', '2.0', '2026-12-02T00:00:00Z', 'register')''');
       return (await server.ctx.sessions.create('u_2')).token;
     },
+    // 024: troca de papel direto no banco (a tela da 026 ainda não existe) e tentativas negadas.
+    setRole: (email, role) async {
+      await server.ctx.db.query('UPDATE users SET role = @r WHERE email = @e', {'r': role, 'e': email});
+    },
+    deniedCount: () async => (await server.ctx.db.query('SELECT count(*)::int FROM access_denials')).first[0] as int,
+    // 030: troca de situação direto no banco (as ações do ADM vêm com a 026).
+    setStatus: (email, status, {reason}) async {
+      await server.ctx.db.query(
+          'UPDATE users SET status = @s, status_reason = @r WHERE email = @e', {'s': status, 'r': reason, 'e': email});
+    },
   ));
 }

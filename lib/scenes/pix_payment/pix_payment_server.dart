@@ -12,9 +12,6 @@ abstract interface class PixPaymentServer {
   /// `POST /orders/{id}/pix/cancel` — desistir do Pix.
   Future<PixCharge> cancel(String orderId);
 
-  /// `POST /demo/orders/{id}/pix/settle` — **Simulado**: "Simular pagamento agora".
-  Future<PixCharge> settleDemo(String orderId);
-
   /// `GET /orders/{id}` — o pedido com o resultado, para a tela de resultado.
   Future<Order> order(String orderId);
 
@@ -35,9 +32,6 @@ class DefaultPixPaymentServer implements PixPaymentServer {
 
   @override
   Future<PixCharge> cancel(String orderId) => _orders.cancelPix(orderId);
-
-  @override
-  Future<PixCharge> settleDemo(String orderId) => _orders.settlePixDemo(orderId);
 
   @override
   Future<Order> order(String orderId) => _orders.order(orderId);

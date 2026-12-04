@@ -39,9 +39,9 @@ void main() {
         'total': 19.90,
       };
 
-  test('contrato carrega na versão 1.5.0 com as operações da onda 6 (76 até a 1.4.0 + 010, 011-B e 021-B)', () {
-    expect(contract.version, '1.5.0');
-    expect(contract.operations, hasLength(84));
+  test('contrato carrega na versão 1.6.0 com as operações da onda 7 (84 até a 1.5.0 + 5 da 024)', () {
+    expect(contract.version, '1.6.0');
+    expect(contract.operations, hasLength(89));
   });
 
   group('onda 4 (1.3.0, 007)', () {

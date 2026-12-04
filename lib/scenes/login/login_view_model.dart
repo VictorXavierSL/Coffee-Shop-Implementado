@@ -40,7 +40,11 @@ class LoginViewModel extends ChangeNotifier with SafeChangeNotifier, InterScreen
   bool get canSubmit => _identifier.isNotEmpty && _password.isNotEmpty && !isLoading;
 
   final String demoHint = 'Conta de demonstração: ${MockDatabase.demoEmail} ou ${MockDatabase.demoUsername} · '
-      'senha ${MockDatabase.demoPassword}. Google e Apple entram nas contas Bia e Caio.';
+      'senha ${MockDatabase.demoPassword}. Google e Apple entram nas contas Bia e Caio. '
+      'Painel de ADM: admin · senha 123456.';
+
+  /// Aviso fixo do login (024 FR-002a).
+  static const staffNotice = 'Contas ADM entram só com senha.';
 
   // --------------------------------------------------------------- eventos
 
@@ -69,6 +73,9 @@ class LoginViewModel extends ChangeNotifier with SafeChangeNotifier, InterScreen
     _isLoading = true;
     _formError = null;
     notifyListeners();
+    final identifier = _identifier;
+    final password = _password;
+    _lastAttempt = () => _server.login(identifier: identifier, password: password);
     final error = await runBlocking(
       InterScreenTexts.login,
       () => _server.login(identifier: _identifier, password: _password),
@@ -85,6 +92,7 @@ class LoginViewModel extends ChangeNotifier with SafeChangeNotifier, InterScreen
     if (!await _coordinator.authorize(provider)) return;
     _providerLoading = provider;
     _formError = null;
+    _lastAttempt = () => _server.external(provider);
     notifyListeners();
     final error = await runBlocking(
       InterScreenTexts.login,
@@ -95,6 +103,20 @@ class LoginViewModel extends ChangeNotifier with SafeChangeNotifier, InterScreen
     _providerLoading = null;
     if (error != null) _formError = ErrorCatalog.resolve(error).title;
     notifyListeners();
+  }
+
+  /// A última entrada tentada: o "Tentar de novo" da tela de perfil em análise a repete (030).
+  Future<User> Function()? _lastAttempt;
+
+  @override
+  void onAccountRefused(ApiException error) {
+    final hook = InterScreenEnvironment.accountRefused;
+    if (hook == null) {
+      _formError = ErrorCatalog.resolve(error).title;
+      notifyListeners();
+    } else {
+      hook(error, retry: _lastAttempt);
+    }
   }
 
   Future<void> forgotPassword() async {

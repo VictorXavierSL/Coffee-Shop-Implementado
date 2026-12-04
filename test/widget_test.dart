@@ -44,6 +44,12 @@ class FakeLaunchCoordinator implements LaunchCoordinator {
 
   @override
   void goToOnboarding() => destination = 'onboarding';
+
+  @override
+  void goToLogin() => destination = 'login';
+
+  @override
+  void goToAccountState(ApiException error) => destination = 'account:${error.code}';
 }
 
 const rememberedAna = RememberedAccount(

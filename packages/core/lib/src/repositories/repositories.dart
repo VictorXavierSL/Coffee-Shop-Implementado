@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:math';
 
 import '../api/api_client.dart';
+import '../api/authorized_api_client.dart';
+import '../models/admin_models.dart';
 import '../models/models.dart';
 import '../utils/card_format.dart';
 import '../session/remember_vault.dart';
@@ -30,6 +32,16 @@ class AuthRepository {
     final token = result.rememberToken;
     if (token != null) await _vault.write(token);
     return result;
+  }
+
+  /// Recusas em que o aparelho esquece a conta lembrada: conta de equipe (024) e conta em análise ou
+  /// bloqueada (030).
+  static const forgetsDevice = {'staff_password_only', 'account_under_review', 'account_suspended'};
+
+  /// Conta em análise ou bloqueada (030): apaga a sessão local e o lembrete do aparelho.
+  Future<void> forgetAccount() async {
+    _sessionStore.clear();
+    await _vault.clear();
   }
 
   /// `POST /auth/login` por e-mail ou usuário (005 US1). Salva a sessão e o lembrete.
@@ -77,13 +89,23 @@ class AuthRepository {
         await _vault.clear();
         return null;
       }
+      // 024 FR-002a: conta ADM ou entregador não é lembrada; o aparelho a esquece.
+      if (AuthRepository.forgetsDevice.contains(e.code)) await _vault.clear();
       rethrow;
     }
   }
 
   /// `POST /auth/resume` — entra com a sessão ainda válida do aparelho ("Entrar" da boas-vindas).
   /// `401 session_expired` → tela de senha.
-  Future<Session> resume() async => (await _keep(await _api.post('/auth/resume', await _withToken()))).session;
+  /// `403 staff_password_only` (024): o aparelho esquece a conta e a pessoa vai ao login completo.
+  Future<Session> resume() async {
+    try {
+      return (await _keep(await _api.post('/auth/resume', await _withToken()))).session;
+    } on ApiException catch (e) {
+      if (AuthRepository.forgetsDevice.contains(e.code)) await _vault.clear();
+      rethrow;
+    }
+  }
 
   /// `GET /me` — valida o token salvo e devolve o usuário atual.
   Future<User> me() async {
@@ -401,13 +423,6 @@ class OrderRepository {
     return Order.fromJson(json!);
   }
 
-  /// `POST /demo/orders/{id}/advance` — **Simulado**: avança uma etapa do pedido
-  /// (ver `docs/SIMULACOES.md`).
-  Future<Order> advanceDemo(String id) async {
-    final json = await _api.post('/demo/orders/$id/advance');
-    return Order.fromJson(json!);
-  }
-
   /// `GET /orders/{id}/cancellation` (017) — prévia; nada é gravado.
   Future<CancellationQuote> cancellationQuote(String id) async =>
       CancellationQuote.fromJson((await _api.get('/orders/$id/cancellation'))!);
@@ -435,10 +450,6 @@ class OrderRepository {
   /// `POST /orders/{id}/pix/cancel` — desiste do Pix (repetir devolve o mesmo estado).
   Future<PixCharge> cancelPix(String orderId) async =>
       PixCharge.fromJson((await _api.post('/orders/$orderId/pix/cancel'))!);
-
-  /// `POST /demo/orders/{id}/pix/settle` — **Simulado**: "Simular pagamento agora".
-  Future<PixCharge> settlePixDemo(String orderId) async =>
-      PixCharge.fromJson((await _api.post('/demo/orders/$orderId/pix/settle'))!);
 
   /// Chave aleatória de 24 bytes em base64url (32 caracteres), sem pacote extra.
   static String newIdempotencyKey() {
@@ -682,6 +693,15 @@ class ReviewRepository {
 }
 
 /// Notificações da conta (020): lista, contador, lida e todas lidas.
+/// Resposta do contador: não lidas e, só na demonstração, a inter tela que o ADM mandou mostrar
+/// (`no_internet`, `server_down`, `unexpected_error`, `product_unavailable`, `order_not_found` ou
+/// `not_found`).
+class UnreadSummary {
+  const UnreadSummary({required this.count, this.demoInterScreen});
+  final int count;
+  final String? demoInterScreen;
+}
+
 class NotificationRepository {
   NotificationRepository({required ApiClient api}) : _api = api;
 
@@ -692,7 +712,17 @@ class NotificationRepository {
       (await _api.get('/me/notifications', query: {if (cursor != null) 'cursor': cursor}))!);
 
   /// `GET /me/notifications/unread-count`.
-  Future<int> unreadCount() async => ((await _api.get('/me/notifications/unread-count'))!['count'] as num).toInt();
+  Future<int> unreadCount() async => (await unreadSummary()).count;
+
+  /// O mesmo, com a inter tela forçada pelo ADM, quando houver (024, `demoInterScreen`).
+  Future<UnreadSummary> unreadSummary() async {
+    final json = (await _api.get('/me/notifications/unread-count'))!;
+    final forced = json['demoInterScreen'];
+    return UnreadSummary(
+      count: (json['count'] as num).toInt(),
+      demoInterScreen: forced is Map ? forced['screen'] as String? : null,
+    );
+  }
 
   /// As que chegaram depois de [lastId] (para o aviso curto), da mais nova para a mais antiga.
   /// Sem [lastId], a primeira página inteira.
@@ -733,4 +763,101 @@ class ProfileRepository {
   /// `GET /me/orders?cursor=` — mais novo primeiro, 10 por vez.
   Future<OrderHistoryPage> history({String? cursor}) async =>
       OrderHistoryPage.fromJson((await _api.get('/me/orders', query: {if (cursor != null) 'cursor': cursor}))!);
+}
+
+/// Painel de ADM, base (024, contrato 1.6.0): índices, pedidos, registro e a aba Demonstração.
+/// O papel é conferido pelo servidor a cada chamada: `403 forbidden` aqui quer dizer que a conta
+/// perdeu o papel de ADM (o app volta ao login).
+class AdminRepository {
+  AdminRepository({required ApiClient api}) : _api = api;
+
+  final ApiClient _api;
+
+  /// Entra como a conta ADM de demonstração sobre o mesmo [inner] (testes e simulador: as
+  /// operações `/demo/*` passaram a exigir o papel ADM, 024 FR-013).
+  static Future<AdminRepository> signInDemo(ApiClient inner,
+      {String identifier = 'admin', String password = '123456'}) async {
+    final store = InMemorySessionStore();
+    final api = AuthorizedApiClient(inner: inner, sessionStore: store);
+    await AuthRepository(api: api, sessionStore: store).login(identifier: identifier, password: password);
+    return AdminRepository(api: api);
+  }
+
+  /// `POST /demo/inter-screens`: a inter tela [screen] aparece para todas as contas de cliente e
+  /// entregador (nunca para ADM), na próxima consulta do contador de notificações.
+  Future<void> forceInterScreen(String screen) => _api.post('/demo/inter-screens', {'screen': screen});
+
+  /// `GET /admin/dashboard`.
+  Future<AdminDashboard> dashboard() async => AdminDashboard.fromJson((await _api.get('/admin/dashboard'))!);
+
+  /// `GET /admin/orders` — 20 por vez.
+  Future<AdminPage<AdminOrderSummary>> orders({
+    AdminOrderFilter filter = AdminOrderFilter.today,
+    OrderStatus? status,
+    String? cursor,
+  }) async {
+    final json = (await _api.get('/admin/orders', query: {
+      'filter': filter.apiValue,
+      if (status != null) 'status': status.apiValue,
+      if (cursor != null) 'cursor': cursor,
+    }))!;
+    return AdminPage(
+      items: [for (final o in (json['items'] as List).cast<Json>()) AdminOrderSummary.fromJson(o)],
+      nextCursor: json['nextCursor'] as String?,
+    );
+  }
+
+  /// `GET /admin/orders/{id}` — só leitura.
+  Future<AdminOrder> order(String id) async => AdminOrder.fromJson((await _api.get('/admin/orders/$id'))!);
+
+  /// `GET /admin/audit` — mais novo primeiro, 20 por vez.
+  Future<AdminPage<AuditEntry>> audit({DateTime? from, DateTime? to, String? adminId, String? type, String? cursor}) async {
+    final json = (await _api.get('/admin/audit', query: {
+      if (from != null) 'from': from.toUtc().toIso8601String(),
+      if (to != null) 'to': to.toUtc().toIso8601String(),
+      if (adminId != null) 'adminId': adminId,
+      if (type != null) 'type': type,
+      if (cursor != null) 'cursor': cursor,
+    }))!;
+    return AdminPage(
+      items: [for (final a in (json['items'] as List).cast<Json>()) AuditEntry.fromJson(a)],
+      nextCursor: json['nextCursor'] as String?,
+    );
+  }
+
+  /// `GET /admin/demo` — a aba Demonstração aparece só com `enabled`.
+  Future<AdminDemoInfo> demoInfo() async => AdminDemoInfo.fromJson((await _api.get('/admin/demo'))!);
+
+  // ---------------------------------------------------------- aba Demonstração (FR-013)
+
+  /// `POST /demo/orders/{id}/advance`.
+  Future<Order> advance(String orderId) async => Order.fromJson((await _api.post('/demo/orders/$orderId/advance'))!);
+
+  /// `POST /demo/orders/{id}/pix/settle` — o banco do Pix responde agora (resultado sorteado).
+  Future<void> settlePix(String orderId) => _api.post('/demo/orders/$orderId/pix/settle');
+
+  /// `POST /demo/pix/{id}/expiring` — o aviso de 2 minutos agora. `true` se o aviso foi criado.
+  Future<bool> pixExpiring(String orderId) async =>
+      (await _api.post('/demo/pix/$orderId/expiring'))?['notified'] == true;
+
+  /// `POST /demo/orders/{id}/courier` — marcação do entregador: `delivered`, `absent` ou `refused`.
+  Future<Order> courierMark(String orderId, String mark) async =>
+      Order.fromJson((await _api.post('/demo/orders/$orderId/courier', {'mark': mark}))!);
+
+  /// `POST /demo/orders/{id}/review` — decisão da análise: `retry`, `cancel`, `cancel_full_refund`, `close`.
+  Future<void> reviewDecision(String orderId, String decision) =>
+      _api.post('/demo/orders/$orderId/review', {'decision': decision});
+
+  /// `POST /demo/orders/{id}/cancellation/settle` — o banco confirma o cancelamento agora.
+  Future<void> settleCancellation(String orderId) => _api.post('/demo/orders/$orderId/cancellation/settle');
+
+  /// `POST /demo/deliveries/sweep` — aplica os prazos da entrega agora. Devolve quantos mudaram.
+  Future<int> sweepDeliveries() async => ((await _api.post('/demo/deliveries/sweep'))?['closed'] as num?)?.toInt() ?? 0;
+
+  /// `POST /demo/legal/{type}/publish` — nova versão dos termos (`terms`, `privacy`...).
+  Future<void> publishLegal(String type, String changesSummary) =>
+      _api.post('/demo/legal/$type/publish', {'changesSummary': changesSummary});
+
+  /// `POST /demo/reset` — restaura os dados de demonstração (a sessão do ADM também acaba).
+  Future<void> resetDemo() => _api.post('/demo/reset');
 }

@@ -54,9 +54,6 @@ class _Server implements OrderTrackingServer {
   Future<Order> order(String id) async => Order.fromJson(_order(type, 'on_the_way'));
 
   @override
-  Future<Order> advanceDemo(String id) => order(id);
-
-  @override
   Future<DeliveryMap> map(String id) async {
     if (mapError != null) throw mapError!;
     return DeliveryMap.fromJson(_map(type, source: source));

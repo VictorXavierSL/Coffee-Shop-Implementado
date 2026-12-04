@@ -20,7 +20,7 @@
   `password`, `token`, `number`, `cvv`).
 - **R6 — Senha de novo.** Cabeçalho `X-Admin-Password` (nunca no corpo nem no log), conferido com
   o hash e com o limitador da 010 (`pwd:<id>`, 5 erros → `429`). Falta ou erro → `403
-  reauth_required`. (Decisão A-1 pendente com o dono.)
+  reauth_required`. (Decisão A-1: a cada ação sensível, plan.md.)
 - **R7 — Paginação.** Cursor opaco `created_at|id` como o histórico da 010; 20 por vez.
 - **R8 — App.** Mesma app e mesmo login; `PostLoginRouter` decide pela `User.role` (o servidor já
   manda `role` no `User`); cenas de ADM não registram o `NotificationPoller` nem o carrinho.

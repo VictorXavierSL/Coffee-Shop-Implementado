@@ -5,7 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('pedido aprovado gera aviso; since, lida e todas lidas', () async {
     final session = InMemorySessionStore();
-    final api = AuthorizedApiClient(inner: MockApiClient(latency: Duration.zero, demoMode: true), sessionStore: session);
+    final mock = MockApiClient(latency: Duration.zero, demoMode: true);
+    final api = AuthorizedApiClient(inner: mock, sessionStore: session);
     await AuthRepository(api: api, sessionStore: session).login(identifier: 'ana@coffee.dev', password: '123456');
     final repo = NotificationRepository(api: api);
     await repo.markAllRead();
@@ -16,7 +17,7 @@ void main() {
     final orders = OrderRepository(api: api);
     final order = await orders.checkout(
         deliveryType: DeliveryType.pickUp, paymentMethod: PaymentMethod.pix, idempotencyKey: OrderRepository.newIdempotencyKey());
-    await orders.settlePixDemo(order.id);
+    await (await AdminRepository.signInDemo(mock)).settlePix(order.id);
 
     final fresh = await repo.since(last);
     expect(fresh.map((n) => n.type), containsAll(['order_confirmed', 'invoice_issued']));

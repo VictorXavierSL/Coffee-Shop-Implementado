@@ -58,7 +58,6 @@ class PixPaymentViewModel extends ChangeNotifier with SafeChangeNotifier, InterS
   bool _copyFailed = false;
   bool _finishing = false;
   bool _busy = false;
-  bool _demoAvailable = true;
   String? _error;
 
   PixCharge? get charge => _charge;
@@ -205,26 +204,6 @@ class PixPaymentViewModel extends ChangeNotifier with SafeChangeNotifier, InterS
     }
   }
 
-  /// "Simular pagamento agora" (**Simulado**, só com o servidor em modo de demonstração).
-  Future<void> simulateNow() async {
-    if (_busy) return;
-    _busy = true;
-    notifyListeners();
-    final error = await runCompact(pixArea, () => _server.settleDemo(orderId), _apply);
-    _busy = false;
-    if (error != null) {
-      if (error.code == 'demo_disabled') {
-        _demoAvailable = false;
-        _coordinator.showMessage(AppMessageFactory.info(InterScreenTexts.pixDemoUnavailable));
-      } else if (error.code == 'pix_not_awaiting') {
-        await _read();
-      } else {
-        _onError(error);
-      }
-    }
-    notifyListeners();
-  }
-
   /// Seta de voltar: o Pix continua valendo (o pedido e o painel mostram "Ver Pix").
   void leave() => _coordinator.exit(null);
 
@@ -274,8 +253,4 @@ class PixPaymentViewModel extends ChangeNotifier with SafeChangeNotifier, InterS
         onPressed: isAwaiting && !_busy ? giveUp : null,
       );
 
-  /// Atalho de demonstração; some se o servidor disser que o modo está desligado.
-  ActionButtonViewModel? get simulateButton => _demoAvailable && isAwaiting
-      ? ActionButtonFactory.secondary(label: 'Simular pagamento agora', onPressed: simulateNow, isEnabled: !_busy)
-      : null;
 }

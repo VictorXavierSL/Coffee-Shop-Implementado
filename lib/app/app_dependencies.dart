@@ -70,6 +70,7 @@ class AppDependencies {
   late final NotificationRepository notificationRepository = NotificationRepository(api: apiClient);
   late final ProfileRepository profileRepository = ProfileRepository(api: apiClient); // 010
   late final PrivacyRepository privacyRepository = PrivacyRepository(api: apiClient); // 021-B
+  late final AdminRepository adminRepository = AdminRepository(api: apiClient); // 024
 
   /// Contador e novas notificações (020): começa na Home, para no "Sair" e na sessão expirada.
   late final NotificationPoller notificationPoller = NotificationPoller(repository: notificationRepository);

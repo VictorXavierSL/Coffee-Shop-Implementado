@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../models/models.dart';
 import 'api_client.dart';
 import 'mock_accounts.dart';
+import 'mock_admin.dart';
 import 'mock_catalog.dart';
 import 'mock_database.dart';
 import 'mock_validation.dart';
@@ -34,7 +35,7 @@ class MockApiClient implements ApiClient {
   /// `DEMO_RESET_KEY` do servidor.
   final String? demoKey;
 
-  static const contractVersion = '1.5.0';
+  static const contractVersion = '1.6.0';
 
   MockDatabase get database => _db;
   MockAccounts get _accounts => _db.accounts;
@@ -86,11 +87,13 @@ class MockApiClient implements ApiClient {
       case (HttpMethod.post, ['auth', 'password', 'reset']):
         return _accounts.resetPassword(body);
       case (HttpMethod.post, ['demo', 'reset']):
-        return _reset(headers['x-demo-key']);
+        return _reset(headers['x-demo-key'], headers['authorization']);
       case (HttpMethod.get, ['demo', 'inbox']):
         return _accounts.demoInbox(demoMode, r.query);
       case (HttpMethod.post, ['demo', 'legal', final type, 'publish']):
-        return _accounts.publishLegal(_keyOk(headers['x-demo-key']), type, body);
+        return _accounts.publishLegal(
+            _keyOk(headers['x-demo-key']) || _demoAdmin(headers['authorization']) != null, type, body,
+            adminId: _keyOk(headers['x-demo-key']) ? null : _demoAdmin(headers['authorization']));
       case (HttpMethod.get, ['legal']):
         return _accounts.legalVersions();
       case (HttpMethod.get, ['legal', final type]):
@@ -110,6 +113,9 @@ class MockApiClient implements ApiClient {
       return _error(401, 'unauthorized', 'Sessão expirada. Faça login novamente.');
     }
 
+    // 030: conta em análise ou bloqueada recebe o 403 em toda chamada.
+    if (_accounts.accountState(userId) case final refused?) return refused;
+
     // Barreira do aceite dos termos (021-A R2).
     final gate = _accounts.termsGate(userId, m, segments);
     if (gate != null) return gate;
@@ -117,6 +123,45 @@ class MockApiClient implements ApiClient {
     // 015: o simulador não tem tarefa de fundo; o que o PixSettler faria a cada segundo vem aqui.
     _db.cart.tickPix();
 
+    // 024: Painel de ADM. O papel é conferido a cada chamada; a recusa é genérica e registrada.
+    if (segments.first == 'admin') {
+      if (!_db.admin.isAdmin(userId)) return _db.admin.deny(userId, m.name.toUpperCase(), '/v1$path');
+      return switch ((m, segments)) {
+        (HttpMethod.get, ['admin', 'dashboard']) => _db.admin.dashboard(),
+        (HttpMethod.get, ['admin', 'orders']) => _db.admin.orders(r.query),
+        (HttpMethod.get, ['admin', 'orders', final id]) => _db.admin.order(id),
+        (HttpMethod.get, ['admin', 'audit']) => _db.admin.auditPage(r.query),
+        (HttpMethod.get, ['admin', 'demo']) => _db.admin.demo(demoMode: demoMode),
+        _ => _error(405, 'method_not_allowed', 'Método não permitido nesta rota.'),
+      };
+    }
+
+    // 024 FR-013: /demo/* só para ADM. A operação sobre um pedido age em nome do dono do pedido e,
+    // se der certo, entra no registro como demo.<operação>.
+    if (segments.first == 'demo') {
+      if (!demoMode) return _error(403, 'demo_disabled', 'Operação de demonstração indisponível.');
+      if (!_db.admin.isAdmin(userId)) return _db.admin.deny(userId, m.name.toUpperCase(), '/v1$path');
+      String? orderId;
+      var acting = userId;
+      if (segments.length >= 3 && (segments[1] == 'orders' || segments[1] == 'pix')) {
+        orderId = segments[2];
+        final owner = _db.findOrder(orderId)?['userId'] as String?;
+        if (owner == null) return _error(404, 'order_not_found', 'Pedido não encontrado.');
+        acting = owner;
+      }
+      final response = _authed(r, m, segments, acting, token!, headers, body);
+      if (response.statusCode < 400) {
+        _db.admin.record(userId, 'demo.${MockAdmin.demoAction(segments)}', orderId == null ? 'system' : 'order',
+            targetId: orderId);
+      }
+      return response;
+    }
+
+    return _authed(r, m, segments, userId, token!, headers, body);
+  }
+
+  ApiResponse _authed(ApiRequest r, HttpMethod m, List<String> segments, String userId, String? token,
+      Map<String, String> headers, Json body) {
     return switch ((m, segments)) {
       (HttpMethod.post, ['auth', 'logout']) => _accounts.logout(token!),
       (HttpMethod.put, ['me', 'avatar']) => _accounts.uploadAvatar(userId, r.bytes),
@@ -182,6 +227,7 @@ class MockApiClient implements ApiClient {
       (HttpMethod.post, ['demo', 'orders', final id, 'review']) =>
         _demo(() => _withOrder(userId, id, (o) => _db.delivery.review(o, body['decision']))),
       (HttpMethod.post, ['demo', 'deliveries', 'sweep']) => _demo(() => _sweep(body)),
+      (HttpMethod.post, ['demo', 'inter-screens']) => _db.notifications.forceInterScreen(body),
       (HttpMethod.get, ['orders', final id, 'pix']) => _db.cart.getPix(userId, id),
       (HttpMethod.post, ['orders', final id, 'pix', 'renew']) => _db.cart.renewPix(userId, id),
       (HttpMethod.post, ['orders', final id, 'pix', 'cancel']) => _db.cart.cancelPix(userId, id),
@@ -213,6 +259,7 @@ class MockApiClient implements ApiClient {
         ['orders', _, 'map'] || ['orders', _, 'rating'] || ['me', 'reviews', 'products', _] => true,
         ['orders', _, 'received' || 'door-seen'] || ['demo', 'orders', _, 'courier' || 'review'] => true,
         ['demo', 'deliveries', 'sweep'] => true,
+        ['demo', 'inter-screens'] => true,
         ['orders', _, 'receipt' || 'invoice'] || ['orders', _, 'invoice', 'pdf' || 'xml'] => true,
         ['orders', _, 'cancellation' || 'cancel' || 'refund'] || ['demo', 'orders', _, 'cancellation', 'settle'] => true,
         ['orders', _, 'pix'] || ['orders', _, 'pix', 'renew' || 'cancel'] => true,
@@ -222,6 +269,7 @@ class MockApiClient implements ApiClient {
         ['me', 'cards', _] => true,
         ['me', 'data-export' || 'deletion' || 'delete'] => true,
         ['me', 'notifications', _, 'read'] || ['demo', 'pix', _, 'expiring'] => true,
+        ['admin', 'dashboard' || 'orders' || 'audit' || 'demo'] || ['admin', 'orders', _] => true, // 024
         ['promotions', _, 'products'] || ['me', 'coupons'] || ['me', 'coupons', _] || ['me', 'cart', 'coupon'] => true,
         _ => false,
       };
@@ -450,12 +498,24 @@ class MockApiClient implements ApiClient {
 
   // --------------------------------------------------------- demonstração
 
-  ApiResponse _reset(String? key) {
+  /// ADM pela sessão (aba Demonstração, 024): o id da conta, ou `null`.
+  String? _demoAdmin(String? authorization) {
+    if (!demoMode) return null;
+    final token = _bearer(authorization);
+    final userId = token == null ? null : _db.userForToken(token);
+    return userId != null && _db.admin.isAdmin(userId) ? userId : null;
+  }
+
+  /// Chave certa ou sessão de ADM (024). O reset do ADM entra no registro depois de restaurar.
+  ApiResponse _reset(String? key, String? authorization) {
     final expected = demoKey;
-    if (!demoMode || expected == null || key == null || !_constantTimeEquals(key, expected)) {
+    final byKey = demoMode && expected != null && key != null && _constantTimeEquals(key, expected);
+    final adminId = byKey ? null : _demoAdmin(authorization);
+    if (!byKey && adminId == null) {
       return _error(403, 'demo_disabled', 'Operação de demonstração indisponível.');
     }
     _db.reset();
+    if (adminId != null) _db.admin.record(adminId, 'demo.reset', 'system');
     return const ApiResponse(204);
   }
 

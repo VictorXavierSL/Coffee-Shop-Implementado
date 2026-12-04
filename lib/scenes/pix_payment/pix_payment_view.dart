@@ -71,7 +71,6 @@ class _PixBody extends StatelessWidget {
     final c = context.colors;
     final vm = viewModel;
     final charge = vm.charge!;
-    final simulate = vm.simulateButton;
     return ListView(
       padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.xl),
       children: [
@@ -139,16 +138,6 @@ class _PixBody extends StatelessWidget {
         ],
         const SizedBox(height: AppSpacing.md),
         Center(child: ActionButtonComponent(viewModel: vm.giveUpButton)),
-        if (simulate != null) ...[
-          const SizedBox(height: AppSpacing.lg),
-          ActionButtonComponent(viewModel: simulate),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Só na demonstração: o banco simulado responde agora.',
-            textAlign: TextAlign.center,
-            style: AppTypography.caption.copyWith(color: c.textSecondary),
-          ),
-        ],
       ],
     );
   }

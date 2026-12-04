@@ -7,6 +7,8 @@ enum InterScreenKind {
   loadingCompact(0),
   noInternet(70, fullScreen: true),
   serverDown(60, fullScreen: true),
+  /// Perfil em análise ou bloqueado (030): o app esquece a conta e abre a tela própria.
+  accountState(55),
   sessionExpired(50),
   paymentResult(40, fullScreen: true),
   notFound(30, fullScreen: true),

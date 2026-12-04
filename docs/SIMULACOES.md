@@ -5,11 +5,20 @@ rota simulada aparece no contrato com `x-simulated: true` e "Simulado" no resumo
 
 ## Operações de demonstração
 
+**Quem chama (024, contrato 1.6.0):** todas as rotas `/demo/*` exigem a sessão de uma conta **ADM** e
+ficam na aba **Demonstração** do Painel de ADM, menos `/demo/inbox` e `/demo/nfce` (o cliente abre) e
+`/demo/reset` e `/demo/legal/{type}/publish` (aceitam a chave `X-Demo-Key` **ou** a sessão de ADM).
+Cliente → `403 forbidden`. As operações num pedido agem como o dono do pedido (as notificações e os
+efeitos são os mesmos) e cada uma vira uma linha `demo.<operação>` no registro de ações. A aba também
+tem os botões "Forçar: <inter tela>", que mostram cada inter tela de erro da 004 no app do ADM, e só
+aparece com `DEMO_MODE=true` (`GET /admin/demo`).
+
 ### `POST /v1/demo/orders/{id}/advance` — avançar o pedido
 
-- **O que faz:** avança uma etapa do pedido do próprio cliente (`placed → preparing →
+- **O que faz:** avança uma etapa do pedido escolhido na aba Demonstração (`placed → preparing →
   on_the_way → delivered`; na retirada, `preparing → delivered`). Em `delivered`, devolve o
-  pedido igual. É o botão "Atualizar status" do acompanhamento. Só funciona com
+  pedido igual. Desde a 024 o cliente não tem mais o botão "Atualizar status": o acompanhamento se
+  atualiza sozinho a cada 5 s. Só funciona com
   `DEMO_MODE=true`; desligado → `403 demo_disabled`.
 - **Por que existe:** não há loja nem entregador de verdade. Antes, o avanço acontecia
   escondido no `GET /orders/{id}`; agora a leitura nunca muda nada (spec 001, FR-007).
@@ -18,10 +27,10 @@ rota simulada aparece no contrato com `x-simulated: true` e "Simulado" no resumo
   - simulador dos testes: `MockApiClient._advance` e `MockDatabase.advanceOrder`
     (`packages/core/lib/src/api/`);
   - servidor: rota `demo` em `server/` (spec 002);
-  - app: `OrderRepository.advanceDemo` e `OrderTrackingViewModel.refresh`.
+  - app: `AdminRepository.advance` e a cena `admin_demo`.
 - **Como remover:** quando houver avanço real (painel da loja e do entregador, onda 7), apagar a
   rota do contrato (mudança MAJOR, ver `docs/API_CHANGELOG.md`), do simulador e do servidor, e
-  trocar o botão "Atualizar status" por atualização automática (`GET /orders/{id}` periódico).
+  o botão da aba Demonstração.
 
 ### `POST /v1/demo/reset` — restaurar os dados de demonstração
 
@@ -311,9 +320,9 @@ nenhum.
   `PixSettler`, uma tarefa do servidor que roda a cada segundo. A consulta (`GET`) só lê.
 - **Prazo**: 10 minutos (`PIX_EXPIRY_SECONDS`). Vencido, o Pix fica "expirado" e o resultado
   oferece "Gerar novo Pix" (código e prazo novos, mesmo pedido) ou "Voltar ao carrinho".
-- **Atalho "Simular pagamento agora"** (`POST /demo/orders/{id}/pix/settle`, só com
-  `DEMO_MODE=true`): o banco responde já, com o resultado sorteado. Com o modo desligado, o botão
-  some da tela.
+- **"Responder o Pix agora"** (`POST /demo/orders/{id}/pix/settle`, só com `DEMO_MODE=true` e
+  sessão de ADM): o banco responde já, com o resultado sorteado. Desde a 024 o botão fica na aba
+  Demonstração do ADM; a tela do Pix do cliente só mantém a etiqueta "Demonstração".
 
 | Variável | Padrão | Para quê |
 |---|---|---|
@@ -482,5 +491,16 @@ entregador e da tela do ADM, sem mudar o contrato.
   eventos; a bateria de contrato roda nos dois.
 
 ## Outras simulações
+
+- **Conta ADM de demonstração** (024): `admin` / `admin@coffee.dev` / `123456`, papel `adm`, no seed
+  (`SeedBase.adminId`). Entra só com senha e nunca é lembrada. Para remover: apagar a conta do seed
+  e criar o ADM real pela tela de Usuários (026).
+- **Pedidos de hoje no seed** (024): `ord_0951` a `ord_0953`, de contas de avaliadores que não
+  entram, para o início do painel não abrir zerado. Para remover: apagar de `seed_base.dart` e do
+  `MockDatabase._seedOrders`.
+
+- **Contas em análise e bloqueada** (030): `cliente_analise` (em análise) e `cliente_bloqueado`
+  (motivo "Uso indevido de cupons"), senha `123456`, no seed (`SeedBase.reviewEmail`,
+  `SeedBase.blockedEmail`) e no `MockDatabase`. Para remover: apagar as duas contas do seed.
 
 As demais simulações entram aqui nas ondas em que forem implementadas.

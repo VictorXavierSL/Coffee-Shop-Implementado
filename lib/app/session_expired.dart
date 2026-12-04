@@ -2,6 +2,7 @@ import 'package:design_system/design_system.dart';
 
 import 'package:core/core.dart';
 
+import '../scenes/account_state/account_state_factory.dart';
 import '../scenes/login/login_factory.dart';
 import '../scenes/login/provider_sheet.dart';
 import '../scenes/password/password_factory.dart';
@@ -41,6 +42,7 @@ void installSessionHooks() {
     );
   };
   _installAcceptTerms();
+  InterScreenEnvironment.accountRefused = goToAccountState; // 030
 }
 
 /// Volta a entrar sem sair da tela (separado para teste): conta com senha → [askPassword]; conta
@@ -68,4 +70,21 @@ void _installAcceptTerms() {
         TermsAcceptanceFactory.make(onAccepted: (_) => AppNavigator.pop<bool>(true)));
     return ok ?? false;
   };
+}
+
+/// `403 forbidden` numa rota de ADM (024): a conta perdeu o papel ou a sessão não é de ADM. Apaga a
+/// sessão, avisa "Acesso negado." e vai ao login completo.
+void goToLoginAfterAccessDenied() {
+  AppDependencies.instance.authRepository.clearSession();
+  AppNavigator.showAppMessage(AppMessageFactory.error(InterScreenTexts.forbidden));
+  AppNavigator.resetTo(LoginFactory.make());
+}
+
+/// Perfil em análise ou bloqueado (030): esquece a sessão e a conta lembrada, para as notificações
+/// e abre a tela da situação (sem volta).
+void goToAccountState(ApiException error, {Future<User> Function()? retry}) {
+  final deps = AppDependencies.instance;
+  deps.authRepository.forgetAccount();
+  deps.notificationPoller.stop();
+  AppNavigator.resetTo(AccountStateFactory.make(error, retry: retry));
 }

@@ -11,8 +11,9 @@ void main() {
 
   group('no simulador', () {
     late ApiClient api;
+    late MockDatabase db;
     setUp(() async {
-      final db = MockDatabase();
+      db = MockDatabase();
       final store = InMemorySessionStore();
       api = AuthorizedApiClient(inner: MockApiClient(database: db, latency: Duration.zero, demoMode: true), sessionStore: store);
       await AuthRepository(api: api, sessionStore: store).login(identifier: 'ana@coffee.dev', password: '123456');
@@ -29,7 +30,7 @@ void main() {
       final docs = DocumentRepository(api: api);
       await expectLater(docs.receipt(order.id),
           throwsA(isA<ApiException>().having((e) => e.code, 'code', 'receipt_not_available')));
-      await orders.settlePixDemo(order.id);
+      await (await AdminRepository.signInDemo(MockApiClient(database: db, latency: Duration.zero, demoMode: true))).settlePix(order.id);
       final invoice = await docs.invoice(order.id);
       expect((invoice.status, invoice.accessKey?.length), ('issued', 44));
       final receipt = await docs.receipt(order.id);

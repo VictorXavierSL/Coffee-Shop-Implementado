@@ -1,10 +1,13 @@
-/// Servidor de demonstração do Coffee Shop (spec 002). Contrato 1.4.0 (onda 5: 008, 014-B, 016–020).
+/// Servidor de demonstração do Coffee Shop (spec 002). Contrato 1.6.0 (onda 7: 024–030).
 library;
 
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
 import 'src/address/address_routes.dart';
+import 'src/admin/admin_guard.dart';
+import 'src/auth/account_state.dart';
+import 'src/admin/admin_routes.dart';
 import 'src/app_context.dart';
 import 'src/auth/auth_routes.dart';
 import 'src/auth/password_hasher.dart';
@@ -20,6 +23,7 @@ import 'src/privacy/privacy_routes.dart';
 import 'src/orders/order_history.dart';
 import 'src/config.dart';
 import 'src/db/database.dart';
+import 'src/demo/demo_inter_screens.dart';
 import 'src/demo/demo_routes.dart';
 import 'src/health/health_routes.dart';
 import 'src/http/auth.dart';
@@ -42,6 +46,9 @@ import 'src/payments/pix_routes.dart';
 import 'src/seed/seed_base.dart';
 
 export 'src/address/cep_provider.dart';
+export 'src/admin/admin_guard.dart';
+export 'src/auth/account_state.dart';
+export 'src/admin/audit_log.dart';
 export 'src/cart/customization.dart';
 export 'src/coupons/coupon_pricing.dart';
 export 'src/coupons/coupon_service.dart';
@@ -60,6 +67,7 @@ export 'src/map/route_math.dart';
 export 'src/payments/br_code.dart';
 export 'src/payments/card_brand.dart';
 export 'src/payments/card_vault.dart';
+export 'src/payments/gateway_confirmation.dart';
 export 'src/payments/payment_gateway.dart';
 export 'src/payments/pix_gateway.dart';
 export 'src/payments/pix_settler.dart';
@@ -139,7 +147,11 @@ final _known = <RegExp>[
     r'demo/orders/[^/]+/advance',
     r'demo/reset',
     r'demo/inbox',
+    r'demo/inter-screens',
     r'demo/legal/[^/]+/publish',
+    // 024 (1.6.0): Painel de ADM.
+    r'admin/(dashboard|orders|audit|demo)',
+    r'admin/orders/[^/]+',
   ])
     RegExp('^v1/$p\$'),
 ];
@@ -196,6 +208,8 @@ Handler buildHandler(AppContext ctx) {
   final profile = ProfileRoutes(ctx);
   final history = OrderHistoryRoutes(ctx);
   final privacy = PrivacyRoutes(ctx, profile);
+  final admin = AdminRoutes(ctx);
+  final guard = AdminGuard(ctx);
 
   final router = Router(notFoundHandler: (Request request) {
     return _isKnown(request.url.path)
@@ -286,7 +300,14 @@ Handler buildHandler(AppContext ctx) {
     ..post('/v1/demo/orders/<id>/advance', orders.advance)
     ..post('/v1/demo/reset', demo.reset)
     ..get('/v1/demo/inbox', demo.inbox)
-    ..post('/v1/demo/legal/<type>/publish', demo.publishLegal);
+    ..post('/v1/demo/inter-screens', DemoInterScreens(ctx).force)
+    ..post('/v1/demo/legal/<type>/publish', demo.publishLegal)
+    // 024: Painel de ADM (o papel é conferido pelo AdminGuard).
+    ..get('/v1/admin/dashboard', admin.dashboard)
+    ..get('/v1/admin/orders', admin.orders)
+    ..get('/v1/admin/orders/<id>', admin.order)
+    ..get('/v1/admin/audit', admin.audit)
+    ..get('/v1/admin/demo', admin.demo);
 
   return const Pipeline()
       .addMiddleware(requestLog(out: ctx.log))
@@ -301,7 +322,10 @@ Handler buildHandler(AppContext ctx) {
         log: ctx.log,
         needsSession: (r) => _isKnown(r.url.path) && !_isPublic(r),
       ))
+      .addMiddleware(AccountState(ctx).gate()) // 030: em análise ou bloqueada, em toda chamada
       .addMiddleware(termsGate(ctx))
+      .addMiddleware(guard.requireAdmin(applies: (r) => _isKnown(r.url.path) && r.url.path.startsWith('v1/admin/')))
+      .addMiddleware(guard.demoGuard(applies: _isGuardedDemo))
       .addHandler(router.call);
 }
 
@@ -317,4 +341,16 @@ AppContext createContext(Config config, {DateTime Function()? now, void Function
     now: clock,
     log: log ?? print,
   );
+}
+
+/// `/demo/*` que exigem papel ADM (024 FR-013). Ficam de fora: a caixa da recuperação de senha
+/// (sem sessão), a página do QR da NFC-e (aberta pelo cliente), e o reset e a nova versão dos termos,
+/// que aceitam a chave das suítes ou um ADM (conferido na própria rota).
+bool _isGuardedDemo(Request r) {
+  final path = r.url.path;
+  if (!path.startsWith('v1/demo/') || !_isKnown(path)) return false;
+  return !(path == 'v1/demo/inbox' ||
+      path == 'v1/demo/nfce' ||
+      path == 'v1/demo/reset' ||
+      path.startsWith('v1/demo/legal/'));
 }

@@ -1,6 +1,7 @@
 import 'package:shelf/shelf.dart';
 
 import '../app_context.dart';
+import '../demo/demo_inter_screens.dart';
 import '../http/auth.dart';
 import '../http/responses.dart';
 import '../validation/validator.dart';
@@ -60,7 +61,8 @@ class NotificationRoutes {
       SELECT count(*)::int FROM notifications
        WHERE user_id = @user AND read_at IS NULL AND created_at > @since''',
         {'user': request.userId, 'since': ctx.now().toUtc().subtract(retention)});
-    return jsonOk({'count': r.first[0]});
+    final forced = await DemoInterScreens(ctx).takeFor(request.userId);
+    return jsonOk({'count': r.first[0], if (forced != null) 'demoInterScreen': forced});
   }
 
   /// `POST /me/notifications/{id}/read` (idempotente).

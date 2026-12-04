@@ -24,8 +24,24 @@ class SeedBase {
   static const noAddressEmail = 'davi@coffee.dev';
   static const noAddressUsername = 'davi';
 
+  /// Conta ADM de demonstração (024 FR-009, A-2): só entra com senha.
+  static const adminId = 'u_admin';
+  static const adminEmail = 'admin@coffee.dev';
+  static const adminUsername = 'admin';
+
+  /// Contas das inter telas da 030 (senha `123456`): em análise e bloqueada.
+  static const reviewEmail = 'cliente_analise@coffee.dev';
+  static const reviewUsername = 'cliente_analise';
+  static const blockedEmail = 'cliente_bloqueado@coffee.dev';
+  static const blockedUsername = 'cliente_bloqueado';
+  static const blockedReason = 'Uso indevido de cupons';
+
   /// Tabelas de dados (o reset as esvazia; `schema_migrations` fica).
   static const dataTables = [
+    'demo_inter_screen_seen', // 024 (inter telas forçadas)
+    'demo_inter_screens',
+    'access_denials', // 024
+    'audit_log', // 024
     'notifications', // 020
     'order_ratings', // 019
     'invoices',
@@ -101,6 +117,10 @@ class SeedBase {
     final cancelPolicy = await _db.query("SELECT count(*) FROM legal_documents WHERE type = 'cancellation'");
     // 018: base sem o emitente fictício também é restaurada.
     final fiscal = await _db.query("SELECT count(*) FROM settings WHERE key = 'fiscal_cnpj'");
+    // 024: base sem a conta ADM de demonstração também é restaurada.
+    final admin = await _db.query("SELECT count(*) FROM users WHERE id = 'u_admin' AND role = 'adm'");
+    // 030: base sem as contas em análise e bloqueada também é restaurada.
+    final states = await _db.query("SELECT count(*) FROM users WHERE id = 'u_cliente_bloqueado' AND status = 'suspended'");
     if ((docs.first[0] as int) > 0 &&
         (beans.first[0] as int) > 0 &&
         (scenario.first[0] as int) > 0 &&
@@ -108,7 +128,9 @@ class SeedBase {
         (mapFee.first[0] as int) > 0 &&
         (cancelFee.first[0] as int) > 0 &&
         (cancelPolicy.first[0] as int) > 0 &&
-        (fiscal.first[0] as int) > 0) {
+        (fiscal.first[0] as int) > 0 &&
+        (admin.first[0] as int) > 0 &&
+        (states.first[0] as int) > 0) {
       return false;
     }
     await reset();
@@ -162,6 +184,11 @@ class SeedBase {
       ('u_bia', 'Bia Google', googleEmail, 'bia', 'google', false, '2026-06-01T10:00:00Z'),
       ('u_caio', 'Caio Apple', appleEmail, 'caio', 'apple', false, '2026-07-01T10:00:00Z'),
       ('u_davi', 'Davi Sem Endereço', noAddressEmail, noAddressUsername, 'password', true, '2026-11-01T10:00:00Z'),
+      // 024: conta ADM (o papel é trocado logo abaixo); sem endereço, sem cupom de boas-vindas.
+      (adminId, 'Admin Coffee', adminEmail, adminUsername, 'password', true, '2026-01-10T10:00:00Z'),
+      // 030: a situação é trocada logo abaixo.
+      ('u_cliente_analise', 'Cliente Em Análise', reviewEmail, reviewUsername, 'password', true, '2026-09-01T10:00:00Z'),
+      ('u_cliente_bloqueado', 'Cliente Bloqueado', blockedEmail, blockedUsername, 'password', true, '2026-09-01T10:00:00Z'),
     ];
     for (final u in users) {
       await run('''
@@ -177,6 +204,13 @@ class SeedBase {
         'provider': u.$5,
       });
     }
+    await run("UPDATE users SET role = 'adm' WHERE id = @id", {'id': adminId});
+    await run(
+        "UPDATE users SET status = 'under_review', status_by = @adm, status_at = @at, review_note = @note WHERE id = @id",
+        {'id': 'u_cliente_analise', 'adm': adminId, 'at': DateTime.utc(2026, 12, 1), 'note': 'Conta de demonstração da 030.'});
+    await run(
+        "UPDATE users SET status = 'suspended', status_reason = @reason, status_by = @adm, status_at = @at WHERE id = @id",
+        {'id': 'u_cliente_bloqueado', 'reason': blockedReason, 'adm': adminId, 'at': DateTime.utc(2026, 12, 1)});
     for (final e in const [('google', 'demo-google-bia', 'u_bia'), ('apple', 'demo-apple-caio', 'u_caio')]) {
       await run('''
         INSERT INTO external_identities (provider, subject, user_id, created_at)
@@ -201,7 +235,15 @@ class SeedBase {
         'at': LegalTexts.effectiveAt,
       });
     }
-    for (final a in const [('u_1', 'register'), ('u_bia', 'google'), ('u_caio', 'apple'), ('u_davi', 'register')]) {
+    for (final a in const [
+      ('u_1', 'register'),
+      ('u_bia', 'google'),
+      ('u_caio', 'apple'),
+      ('u_davi', 'register'),
+      (adminId, 'register'),
+      ('u_cliente_analise', 'register'),
+      ('u_cliente_bloqueado', 'register'),
+    ]) {
       await run('''
         INSERT INTO legal_acceptances (id, user_id, terms_version, privacy_version, accepted_at, origin)
         VALUES (@id, @user, @v, @pv, @at, @origin)''', {
@@ -363,6 +405,38 @@ class SeedBase {
     await run('''
       INSERT INTO order_items (order_id, line, product_id, name, size, quantity, unit_price)
       VALUES ('ord_1002', 1, 'p_americano', 'Americano', 'M', 1, 9.90)''', {});
+
+    // 024 FR-009: pedidos do dia para os índices do Painel de ADM, de clientes de demonstração que
+    // não entram no app (não mexem no histórico da Ana, Bia e Caio). Datas relativas ao seed.
+    for (final o in const [
+      ('ord_0951', 'u_r1', 'preparing', 'pick_up', 'credit', 'p_caffe_mocha', 'Caffe Mocha', 1490, 2, 15),
+      ('ord_0952', 'u_r2', 'placed', 'pick_up', 'pix', 'p_americano', 'Americano', 990, 1, 10),
+      ('ord_0953', 'u_r3', 'ready_for_pickup', 'pick_up', 'debit', 'p_flat_white', 'Flat White', 1290, 1, 5),
+    ]) {
+      final total = TypedValue(Type.numeric, centsText(o.$8 * o.$9));
+      await run('''
+        INSERT INTO orders (id, user_id, status, delivery_type, payment_method, subtotal, delivery_fee_original,
+                            delivery_fee, discount, discount_label, total, estimated_minutes, created_at)
+        VALUES (@id, @user, @status, @type, @pay, @total, 0, 0, 0, NULL, @total, 5,
+                now() - make_interval(mins => @mins))''', {
+        'id': o.$1,
+        'user': o.$2,
+        'status': o.$3,
+        'type': o.$4,
+        'pay': o.$5,
+        'total': total,
+        'mins': o.$10,
+      });
+      await run('''
+        INSERT INTO order_items (order_id, line, product_id, name, size, quantity, unit_price)
+        VALUES (@id, 1, @product, @name, 'M', @qty, @price)''', {
+        'id': o.$1,
+        'product': o.$6,
+        'name': o.$7,
+        'qty': o.$9,
+        'price': TypedValue(Type.numeric, centsText(o.$8)),
+      });
+    }
 
     // Pedidos do seed já pagos: uma tentativa aprovada para cada (007 data-model, "Seed").
     await run('''

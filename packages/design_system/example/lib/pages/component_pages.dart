@@ -1077,6 +1077,59 @@ class _AccountPageState extends State<AccountPage> {
           ],
         ),
         ShowcaseSection(
+          title: 'Painel de ADM (024)',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Índices do dia',
+              child: SizedBox(
+                width: 340,
+                child: Row(children: [
+                  Expanded(
+                    child: StatTileComponent(
+                      viewModel: StatTileFactory.make(
+                          value: r'R$ 52,60', label: 'Vendas hoje', icon: Icons.payments_outlined, onTap: _noop),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: StatTileComponent(
+                      viewModel: StatTileFactory.make(
+                          value: '2', label: 'Análises pendentes', icon: Icons.fact_check_outlined, highlight: true, onTap: _noop),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Item do menu',
+              child: SizedBox(
+                width: 340,
+                child: AdminMenuTileComponent(
+                  viewModel: AdminMenuTileFactory.make(
+                      icon: Icons.receipt_long_outlined, title: 'Pedidos', subtitle: 'Do dia, em aberto e por etapa', count: 3, onTap: _noop),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Registro de ações',
+              child: SizedBox(
+                width: 340,
+                child: AuditEntryTileComponent(
+                  viewModel: AuditEntryTileFactory.make(
+                    actionLabel: 'Avançou a etapa do pedido',
+                    adminUsername: 'admin',
+                    dateLabel: '04/12 14:30',
+                    targetLabel: 'Pedido 1003',
+                    before: const {'status': 'placed'},
+                    after: const {'status': 'preparing'},
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
           title: 'Código de 6 dígitos',
           wrap: false,
           items: [

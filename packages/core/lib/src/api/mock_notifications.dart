@@ -124,7 +124,53 @@ class MockNotifications {
     });
   }
 
-  ApiResponse unreadCount(String userId) => ApiResponse(200, {'count': _mine(userId).where((n) => n['read'] == false).length});
+  ApiResponse unreadCount(String userId) {
+    final forced = _takeInterScreen(userId);
+    return ApiResponse(200, {
+      'count': _mine(userId).where((n) => n['read'] == false).length,
+      if (forced != null) 'demoInterScreen': forced,
+    });
+  }
+
+  // 024 (dono, 2026-12-04): inter telas forçadas pelo ADM para todas as contas de cliente e
+  // entregador, nunca para ADM. Cada conta vê cada envio uma vez, em até 2 minutos.
+  static const interScreens = {
+    'no_internet',
+    'server_down',
+    'unexpected_error',
+    'product_unavailable',
+    'order_not_found',
+    'not_found',
+  };
+  final _forced = <Json>[];
+  final _seenForced = <String, Set<String>>{};
+  var _forcedSeq = 0;
+
+  /// `POST /demo/inter-screens` (o papel ADM e o `DEMO_MODE` já foram conferidos).
+  ApiResponse forceInterScreen(Json body) {
+    final screen = body['screen'];
+    if (screen is! String || !interScreens.contains(screen)) {
+      return MockDatabase.validation([MockValidation.field('screen', 'invalid')]);
+    }
+    final expires = _db.now().toUtc().add(const Duration(minutes: 2));
+    _forcedSeq++;
+    final item = {'id': 'dis_$_forcedSeq', 'screen': screen, 'expiresAt': expires.toIso8601String()};
+    _forced.add({...item, 'expires': expires});
+    return ApiResponse(201, item);
+  }
+
+  Json? _takeInterScreen(String userId) {
+    if (_db.admin.isAdmin(userId)) return null;
+    final now = _db.now().toUtc();
+    final seen = _seenForced.putIfAbsent(userId, () => {});
+    final open = [
+      for (final f in _forced)
+        if ((f['expires'] as DateTime).isAfter(now) && !seen.contains(f['id'])) f,
+    ];
+    if (open.isEmpty) return null;
+    seen.addAll(open.map((f) => f['id'] as String));
+    return {'id': open.last['id'], 'screen': open.last['screen']};
+  }
 
   ApiResponse read(String userId, String id) {
     final problems = MockValidation.pathId(id);

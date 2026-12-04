@@ -11,6 +11,7 @@ export 'src/api/mock_database.dart';
 export 'src/cart/cart_store.dart';
 export 'src/favorites/favorites_store.dart';
 export 'src/models/models.dart';
+export 'src/models/admin_models.dart';
 export 'src/orders/order_stages.dart';
 export 'src/repositories/repositories.dart';
 export 'src/session/remember_vault.dart';

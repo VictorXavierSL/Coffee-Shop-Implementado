@@ -11,6 +11,7 @@ import '../validation/validator.dart';
 import 'email_confirmer.dart';
 import 'password_recovery.dart';
 import 'rate_limiter.dart';
+import 'account_state.dart';
 import 'remember_service.dart';
 import 'session_service.dart';
 import 'users.dart';
@@ -23,6 +24,7 @@ class AuthRoutes {
         remember = RememberService(ctx),
         legal = LegalService(ctx),
         recovery = PasswordRecovery(ctx),
+        accountState = AccountState(ctx),
         _confirmer = confirmer;
 
   final AppContext ctx;
@@ -30,6 +32,7 @@ class AuthRoutes {
   final RememberService remember;
   final LegalService legal;
   final PasswordRecovery recovery;
+  final AccountState accountState;
   final EmailConfirmer _confirmer;
 
   static const invalidCredentialsMessage = 'Usuário ou senha incorretos.';
@@ -75,10 +78,13 @@ class AuthRoutes {
     }
 
     await limiter.accountClear(key);
-    return _signedIn(userId!, loginHint: raw.trim(), rememberMode: body['remember'] as String?);
+    // 030: credenciais certas, conta em análise ou bloqueada.
+    if (await accountState.refuse(userId!) case final refused?) return refused;
+    return _signedIn(userId, loginHint: raw.trim(), rememberMode: body['remember'] as String?);
   }
 
-  /// Sessão nova + lembrete do aparelho (cookie na web, corpo no celular).
+  /// Sessão nova + lembrete do aparelho (cookie na web, corpo no celular). Conta de equipe (ADM,
+  /// entregador) nunca é lembrada (024 FR-002a).
   Future<Response> _signedIn(
     String userId, {
     required String loginHint,
@@ -87,18 +93,42 @@ class AuthRoutes {
     Map<String, Object?> extra = const {},
   }) async {
     final session = await ctx.sessions.create(userId);
-    final token = await remember.create(userId: userId, sessionToken: session.token, loginHint: loginHint);
+    final user = await userJson(ctx, userId);
+    final staff = staffRoles.contains(user['role']);
+    final token =
+        staff ? null : await remember.create(userId: userId, sessionToken: session.token, loginHint: loginHint);
     final inBody = rememberMode == 'body';
     final body = {
       'token': session.token,
       'expiresAt': utc(session.expiresAt),
-      'user': await userJson(ctx, userId),
-      if (inBody) 'rememberToken': token,
+      'user': user,
+      if (inBody && token != null) 'rememberToken': token,
       ...extra,
     };
-    final headers = inBody ? const <String, String>{} : {'set-cookie': remember.setCookie(token)};
+    final headers = token == null
+        ? const <String, String>{}
+        : inBody
+            ? const <String, String>{}
+            : {'set-cookie': remember.setCookie(token)};
     return status == 201 ? jsonCreated(body, headers: headers) : jsonOk(body, headers: headers);
   }
+
+  /// Papéis que entram só com senha (024 FR-002a; 028).
+  static const staffRoles = {'adm', 'entregador'};
+
+  static const staffPasswordOnlyMessage = 'Contas ADM entram só com senha.';
+
+  Future<String?> _roleOf(String userId) async {
+    final r = await ctx.db.query('SELECT role FROM users WHERE id = @id', {'id': userId});
+    return r.isEmpty ? null : r.first[0] as String;
+  }
+
+  Response _staffPasswordOnly(String role, {bool codeSent = false}) => apiError(
+        403,
+        'staff_password_only',
+        role == 'entregador' ? 'Contas de entregador entram só com senha.' : staffPasswordOnlyMessage,
+        details: {'role': role, 'codeSent': codeSent},
+      );
 
   // -------------------------------------------------------------- cadastro (US2)
 
@@ -211,6 +241,16 @@ class AuthRoutes {
         await CouponService.welcome((sql, [p = const {}]) => tx.execute(Sql.named(sql), parameters: p), userId, now);
       });
     }
+    if (await accountState.refuse(userId) case final refused?) return refused; // 030
+    // 024 FR-002a/b: conta de equipe não entra por Google/Apple. Sem senha, recebe o código da 005
+    // para criar uma.
+    final role = await _roleOf(userId);
+    if (role != null && staffRoles.contains(role)) {
+      final hasPassword = await ctx.db.query('SELECT password_hash IS NOT NULL FROM users WHERE id = @id', {'id': userId});
+      final codeSent = hasPassword.first[0] != true;
+      if (codeSent) await recovery.request(identity.email.toLowerCase());
+      return _staffPasswordOnly(role, codeSent: codeSent);
+    }
     return _signedIn(userId, loginHint: identity.email, rememberMode: body['remember'] as String?);
   }
 
@@ -223,8 +263,10 @@ class AuthRoutes {
     if (problems.isNotEmpty) return validationError(problems);
     final device = await remember.find(RememberService.tokenFrom(request, parsed.json));
     if (device == null) return _rememberedNotFound();
-    final r = await ctx.db.query('SELECT name, avatar_id, provider FROM users WHERE id = @id', {'id': device.userId});
+    final r = await ctx.db.query('SELECT name, avatar_id, provider, role FROM users WHERE id = @id', {'id': device.userId});
     final u = r.first.toColumnMap();
+    if (await accountState.refuse(device.userId) case final refused?) return refused; // 030
+    if (staffRoles.contains(u['role'])) return _staffPasswordOnly(u['role'] as String);
     return jsonOk({
       'name': u['name'],
       'avatarUrl': u['avatar_id'] == null ? null : '/v1/avatars/${u['avatar_id']}',
@@ -243,6 +285,9 @@ class AuthRoutes {
     final fromBody = parsed.json!['rememberToken'] != null;
     final device = await remember.find(RememberService.tokenFrom(request, parsed.json));
     if (device == null) return _rememberedNotFound();
+    if (await accountState.refuse(device.userId) case final refused?) return refused; // 030
+    final role = await _roleOf(device.userId);
+    if (role != null && staffRoles.contains(role)) return _staffPasswordOnly(role);
     if (!await ctx.sessions.isActiveHash(device.sessionTokenHash)) {
       return apiError(401, 'session_expired', 'Sua sessão terminou. Digite a senha para entrar.');
     }

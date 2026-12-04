@@ -83,6 +83,7 @@ Os dois passam pela **mesma bateria de testes**
 | POST | [`/orders`](#post-orders) | sim | Pedido ("Fazer pedido", paga no banco simulado) |
 | GET | [`/orders/{id}`](#get-ordersid) | sim | Acompanhamento |
 | POST | [`/demo/orders/{id}/advance`](#post-demoordersidadvance) | sim | Acompanhamento ("Atualizar status") — **Simulado** |
+| POST | [`/demo/inter-screens`](#post-demointer-screens) | ADM | Forçar inter tela para todos os clientes e entregadores (1.6.0, 024) — **Simulado** |
 | POST | [`/demo/reset`](#post-demoreset) | chave | Só demonstração — **Simulado** |
 | GET | [`/demo/inbox`](#get-demoinbox) | não | Recuperação (aviso "Caixa de demonstração") — **Simulado** |
 | POST | [`/demo/legal/{type}/publish`](#post-demolegaltypepublish) | chave | Publicar versão nova dos termos — **Simulado** |
@@ -877,6 +878,30 @@ banco), e já sai com `payment.status: approved`.
 [Pix](#pix-015)). Já existindo um Pix valendo para a conta → `409 pending_payment` com
 `details.orderId`.
 
+### Bloco de confirmação do gateway de pagamento (simulado)
+
+A API recebe a resposta do gateway de pagamento por um **bloco de confirmação**: para cada
+cobrança (cartão de crédito, débito e Pix), o servidor monta um pedido de confirmação e recebe de
+volta uma decisão, aprovado ou recusado.
+
+| Item | Valor |
+|---|---|
+| O que a API envia | `reference` (no cartão, o `attemptId`; no Pix, o `txid`), `amountCents` (valor em centavos de R$) e `method` (`credit`, `debit` ou `pix`) |
+| O que a API recebe | `approved` ou `declined` |
+| Endpoint do gateway real | `POST https://gateway-de-pagamento.exemplo/v1/confirmations` (fictício, a definir com o gateway escolhido) |
+| Onde fica | `server/lib/src/payments/gateway_confirmation.dart` (`GatewayConfirmation`) |
+
+**Na verdade não há chamada de rede:** o endpoint acima é onde ficaria a API real. Hoje o bloco é
+só um arquivo que **simula a confirmação**: ele apenas sorteia a resposta, aprovando com a
+chance de `PAYMENT_APPROVAL_RATE` (padrão 0,8). Para ligar um gateway real, troca-se só o corpo
+de `GatewayConfirmation.respond` pela chamada HTTP ao endpoint do gateway; o resto do servidor e
+o contrato desta página não mudam.
+
+Os cafés de cenário continuam valendo antes do bloco, só na demonstração: Mocha Fusi sempre
+recusa, Caffe Panna aprova e estorna, Caffe Mocha e Americano sempre aprovam (com
+`PAYMENT_SIMULATION=scenarios`, o padrão). Pedido com cafés comuns, ou com
+`PAYMENT_SIMULATION=random`, vai ao bloco. Isso não muda o formato de nenhuma resposta da API.
+
 ### Pix (015)
 
 `PixCharge` (o mesmo em `Order.pix` e nas rotas abaixo):
@@ -1074,7 +1099,7 @@ lê. Só as da própria conta, últimos 30 dias, mais nova primeiro.
 | Rota | Resposta | Erros |
 |---|---|---|
 | `GET /me/notifications?cursor=&limit=` (1–20, padrão 20) | `200` `NotificationPage` `{ items: Notification[], nextCursor }` | `400 validation_error` |
-| `GET /me/notifications/unread-count` | `200` `{ "count": 3 }` | — |
+| `GET /me/notifications/unread-count` | `200` `{ "count": 3 }`; 1.6.0: mais `demoInterScreen` quando o ADM forçou uma inter tela (ver [`POST /demo/inter-screens`](#post-demointer-screens)) | — |
 | `POST /me/notifications/{id}/read` | `204` (idempotente) | `404 notification_not_found` (inclusive de outra conta) |
 | `POST /me/notifications/read-all` | `204` | — |
 | `POST /demo/pix/{orderId}/expiring` (**Simulado**, DEMO_MODE) | `200` `{ "notified": true }` | `403 demo_disabled`, `404` |
@@ -1185,15 +1210,81 @@ inexistente → `404 order_not_found`.
   fração) acima, com teto de R$ 15,00; o "de" riscado fica R$ 2,00 acima. A distância é a do
   trajeto guardado ou, sem ele, a aproximada; o cálculo nunca chama a rede.
 
+## Painel de ADM (024)
+
+Contrato 1.6.0. Todas as rotas `/admin/*` exigem uma sessão cujo papel, lido do banco **em toda
+chamada**, seja `adm`. Sem o papel: `403 forbidden` ("Acesso negado.", sem dizer o que existe), e a
+tentativa vai para a tabela `access_denials`. O app trata esse `403` como "volta ao login".
+
+| Rota | O que devolve |
+|---|---|
+| `GET /admin/dashboard` | `AdminDashboard`: `salesToday` (R$, pagos aprovados do dia menos os reembolsos do dia), `ordersToday`, `openOrders`, `pendingReviews`, `computedAt`. "Do dia" no fuso de Palmas-TO (UTC−3) |
+| `GET /admin/orders?filter=today\|open\|all&status=&cursor=` | `AdminOrderPage`: 20 `AdminOrderSummary` por vez (`customerName` "Cliente" quando a conta foi excluída) e `nextCursor` |
+| `GET /admin/orders/{id}` | `AdminOrder`: o `Order` como o cliente vê (cartão só com os 4 últimos), mais `customer`, `courierMark`, `review` e `timeline` |
+| `GET /admin/audit?from=&to=&adminId=&type=&cursor=` | `AuditPage`: `AuditEntry` do mais novo para o mais antigo, 20 por vez; `type` é o prefixo da ação (`demo`, `product`, `user`...) |
+| `GET /admin/demo` | `AdminDemo`: `enabled` (`DEMO_MODE`) e a lista de operações |
+
+**Conta ADM só com senha (FR-002a).** `POST /auth/external`, `POST /auth/remembered` e
+`POST /auth/resume` respondem `403 staff_password_only` para contas `adm` e `entregador`, com
+`details.role` e `details.codeSent` (no `external`, conta sem senha recebe o código de recuperação da
+005 para criar a sua). O login dessas contas nunca devolve lembrete nem cookie.
+
+**Senha de novo (FR-008).** As ações sensíveis da 026 levam o cabeçalho `X-Admin-Password`; falta ou
+erro → `403 reauth_required`; 5 erros → `429` (limitador `pwd:<id>`).
+
+**Registro de ações.** A tabela `audit_log` só aceita acréscimos (gatilho no Postgres). Antes e
+depois são montados pelo servidor, sem senhas, tokens nem dados de cartão.
+
+## Perfil em análise e bloqueado (030)
+
+Contrato 1.6.0. A situação da conta é conferida **depois das credenciais certas** no login, no
+`external`, no `remembered` e no `resume`, e **em toda chamada com sessão**. Bloqueada vence em
+análise; credenciais erradas continuam com o `401` da 005, sem revelar a situação.
+
+| Código | Quando | `details` |
+|---|---|---|
+| `403 account_under_review` | conta em análise | nenhum (a nota interna nunca vai ao cliente) |
+| `403 account_suspended` | conta bloqueada | `reason` (até 250 caracteres, mostrado como texto) |
+
+Ao responder um desses códigos, o servidor encerra as sessões e os aparelhos lembrados da conta.
+As ações do ADM ("Colocar em análise" e "Encerrar análise", `POST /admin/users/{id}/review` e
+`/review/end`) chegam com a 026, no bloco B. Contas de demonstração: `cliente_analise` e
+`cliente_bloqueado` (senha `123456`).
+
 ## Demonstração (Simulado)
 
 Detalhes, onde ficam e como remover: [SIMULACOES.md](SIMULACOES.md).
 
+Desde a 1.6.0 (024), as rotas `/demo/*` exigem a sessão de ADM (cliente → `403 forbidden`), menos
+`/demo/inbox` e `/demo/nfce`. `/demo/reset` e `/demo/legal/{type}/publish` aceitam a chave
+`X-Demo-Key` **ou** a sessão de ADM. As operações num pedido agem como o dono do pedido e são
+registradas como `demo.<operação>`.
+
+### `POST /demo/inter-screens`
+
+1.6.0 (024, decisão do dono de 2026-12-04). O ADM força uma inter tela de erro da 004 para **todas
+as contas de cliente e entregador**, nunca para quem é ADM (nem para ele mesmo). Só ADM e
+`DEMO_MODE`; registrada como `demo.interscreens`.
+
+```json
+{ "screen": "server_down" }
+```
+
+| Campo | Regra |
+|---|---|
+| `screen` | `no_internet`, `server_down`, `unexpected_error`, `product_unavailable`, `order_not_found` ou `not_found`; outro valor → `400 validation_error`. A sessão expirada não entra, porque tiraria todo mundo da conta |
+
+Resposta `201 { "id": "dis_...", "screen": "server_down", "expiresAt": "..." }`. Cada conta recebe
+cada envio **uma vez**, em até **2 minutos**, no campo `demoInterScreen` de
+`GET /me/notifications/unread-count` (`{ "count": 3, "demoInterScreen": { "id": "dis_...",
+"screen": "server_down" } }`); o campo não vem para ADM. O app mostra a inter tela por cima da tela
+em que a pessoa está, e "Tentar novamente" a devolve para lá.
+
 ### `POST /demo/orders/{id}/advance`
 
-**Simulado.** Avança **uma** etapa do pedido do próprio cliente e devolve o pedido (`200`). Na 1.4.0 para em
+**Simulado.** Avança **uma** etapa do pedido (sessão de ADM, 1.6.0) e devolve o pedido (`200`). Na 1.4.0 para em
 `at_door` (entrega) ou `picked_up` (retirada) e devolve o pedido igual; o fim vem das
-confirmações (016). Pedido de outro cliente → `404` e nada muda. Só funciona
+confirmações (016). Pedido que não existe → `404` e nada muda. Só funciona
 com o servidor em `DEMO_MODE=true`; desligado → `403 demo_disabled`.
 
 ### `POST /demo/reset`

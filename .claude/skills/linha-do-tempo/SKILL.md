@@ -1162,6 +1162,100 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
   servidor com `cd server && dart run bin/server.dart` e o app com
   `flutter run -d web-server --web-hostname 0.0.0.0 --web-port 5000`.
 
+### 2026-12-04 — 75. Onda 7, bloco A implementado (024 + 030), sem commit
+- Máquina `C:\Users\07115605106\project\meu-app` atualizada com a `dev` e configurada (Postgres
+  portátil rodando; o `pg_local.ps1` foi bloqueado pela política de execução do PowerShell, e o
+  status foi conferido direto pelo `pg_ctl`).
+- **024 — Painel de ADM (base)**, contrato 1.6.0, 20/20 tarefas:
+  - Servidor: `server/lib/src/admin/` (`AdminGuard`: papel lido do banco em toda chamada, `403
+    forbidden` "Acesso negado." e registro em `access_denials`; `AdminRoutes`: dashboard, pedidos,
+    detalhe, registro e `/admin/demo`; `AuditLog`); migração `019_admin_base` (`audit_log` só de
+    acréscimo por gatilho). `/demo/*` exige ADM (menos `inbox` e `nfce`; `reset` e
+    `legal/*/publish` aceitam a chave ou o ADM) e as operações agem como o dono do pedido,
+    auditadas como `demo.<op>`. Conta ADM só com senha (`403 staff_password_only` em external,
+    remembered e resume; sem senha, recebe o código para criar a sua) e nunca lembrada.
+  - Seed: `admin` / `admin@coffee.dev` / `123456` e pedidos de hoje `ord_0951`–`ord_0953`.
+  - Core: `AdminRepository` (as operações de demonstração saíram do `OrderRepository`),
+    `admin_models.dart`, simulador `mock_admin.dart`.
+  - DS: `StatTile`, `AdminMenuTile`, `AuditEntryTile` (teste e Sample App).
+  - App: `PostLoginRouter` manda o ADM para `admin_home`; cenas `admin_home` (índices a cada 30 s),
+    `admin_orders`, `admin_order_detail`, `admin_audit` e `admin_demo` (operações e "Forçar: <inter
+    tela>"); o login mostra "Contas ADM entram só com senha."; o cliente perdeu "Atualizar status"
+    e "Simular pagamento agora".
+- **030 — Perfil em análise e bloqueado**, 8/9 tarefas:
+  - Pergunta ao dono: a 030 depende da 026 (bloco B). **Resposta: fazer a 030 agora, sem a parte
+    do ADM**; a T007 ("Colocar em análise" e "Encerrar análise" na ficha do usuário) vai para o
+    bloco B, com a 026.
+  - Servidor: `AccountState` confere `users.status` no login (depois das credenciais) e em toda
+    chamada (`403 account_under_review` / `account_suspended` com o motivo) e encerra as sessões e
+    os aparelhos lembrados; migração `025_account_review` (as colunas de situação nascem aqui; a
+    `021_admin_people` da 026 não deve recriá-las, nota no data-model da 026).
+  - Seed: `cliente_analise` e `cliente_bloqueado` (motivo "Uso indevido de cupons"), senha `123456`.
+  - DS: animações `account_review`, `account_review_retry` e `account_blocked` (marcos no
+    `docs/ASSETS.md`). App: cena `account_state` (tela inteira, sem volta), aberta pelo login, pela
+    Launch e no meio do uso; o app esquece a sessão e a conta lembrada.
+- Suítes verdes: servidor 422, core 321, app 274, DS 79, api_contract 23; `flutter analyze` e `dart
+  analyze` limpos. Docs: API, API_CHANGELOG 1.6.0, ARQUITETURA, DESIGN_SYSTEM, SIMULACOES,
+  INTER_TELAS, ASSETS e README.
+- **Desvios a confirmar com o dono:**
+  1. `/demo/nfce` continua aberta (o cliente a abre pelo QR da nota), fora da lista literal da 024
+     FR-013.
+  2. O Pix de demonstração continua com o resultado sorteado: o contrato não deixa o ADM escolher
+     aprovado ou negado.
+  3. "Emitir a nota" não tem botão na aba Demonstração: a NFC-e sai sozinha na aprovação.
+  4. "Forçar: sessão expirada" mostra só o aviso, para não encerrar a sessão do ADM.
+  5. Na 030, "Tentar de novo" só aparece quando a tela vem do login (fora dele o app não tem as
+     credenciais para entrar de novo).
+  6. O `403 account_*` em "qualquer rota" foi documentado no contrato só em `GET /me` e nas rotas de
+     entrada; as outras rotas não listam esse 403 no `openapi.yaml`.
+- Nada foi commitado.
+- **Para continuar**: o dono testa o bloco A (servidor `cd server && dart run bin/server.dart`, que
+  aplica as migrações 019 e 025 e restaura o seed; app `flutter run -d web-server --web-hostname
+  0.0.0.0 --web-port 5000`; contas `admin`, `cliente_analise`, `cliente_bloqueado`), responde os
+  desvios e pede o commit. Depois, bloco B (025 + 026 + 027 + a T007 da 030), com
+  `.specify/feature.json` apontando para `specs/025-adm-operacao`.
+
+### 2026-12-04 — 76. Gateway de pagamento, inter telas forçadas para todos e painel compacto, sem commit
+- **Bloco de confirmação do gateway** (pedido do dono: o sistema deve estar pronto para virar real;
+  só o pagamento, sem voltar nas outras simulações). Arquivo novo
+  `server/lib/src/payments/gateway_confirmation.dart` (`GatewayConfirmation`): recebe `reference`
+  (cartão: `attemptId`; Pix: `txid`), `amountCents` e `method` e devolve aprovado ou recusado. Guarda
+  o endpoint que seria o do gateway real (`POST https://gateway-de-pagamento.exemplo/v1/confirmations`,
+  fictício), mas só sorteia a resposta (`PAYMENT_APPROVAL_RATE`). Respostas do dono: vale para
+  **cartão e Pix**; os **cafés de cenário continuam** antes do bloco (`PaymentScenario.forced`).
+  `SimulatedPaymentGateway` e `SimulatedPixGateway` usam o bloco. O formato da API não mudou.
+  - Pedido do dono: documentar **no contrato, não direto no README**. Feito em `docs/API.md`
+    ("Bloco de confirmação do gateway de pagamento (simulado)"), no `openapi.yaml` (`POST /orders`)
+    e no `API_CHANGELOG`.
+- **Inter telas forçadas** (pedido do dono ao testar: "o ADM pode forçar para todos, mas nunca pra
+  ele mesmo"; diverge da 024 US4/FR-013, perguntado antes):
+  - `POST /demo/inter-screens` (só ADM, auditado como `demo.interscreens`) com `screen`
+    (`no_internet`, `server_down`, `unexpected_error`, `product_unavailable`, `order_not_found`,
+    `not_found`). Migração `026_demo_inter_screens`.
+  - Cada conta que não é ADM recebe o envio uma vez, em até 2 minutos, no campo `demoInterScreen` de
+    `GET /me/notifications/unread-count`. O app (`NotificationPoller.interScreens` e
+    `ForcedInterScreenHost` no `builder` do `MaterialApp`) mostra a inter tela por cima da tela atual.
+  - Botões "Forçar para todos: <inter tela>" na aba Demonstração; o ADM vê só a confirmação. A sessão
+    expirada saiu da lista (tiraria todo mundo da conta). Decisões minhas, a confirmar: validade de
+    2 minutos e a sessão expirada fora.
+  - Atualizados: spec 024 (cenário 4 e FR-013 riscados e substituídos), nota cruzada na 028 (o painel
+    do entregador deve manter a consulta do contador), contrato, `docs/API.md`, `API_CHANGELOG` e README.
+- **Início do Painel de ADM compacto** (desenho do dono): largura máxima de 480, índices 2 x 2 com
+  altura fixa de 112 e o menu logo abaixo (`admin_home_view.dart`). No README.
+- Testes verdes: servidor 423, core 321, app 275, api_contract 23; analisadores limpos. Servidor
+  (:8080) e app (:5000) reiniciados com a migração 026.
+- **O que falta da onda 7:**
+  - Bloco A: o dono testar, responder os 6 desvios do ponto 75 e pedir o commit (tudo desde o ponto
+    75 está sem commit, inclusive este ponto).
+  - Bloco B (42 tarefas): 025 operação (16), 026 pessoas (14, com a T007 da 030), 027
+    monitoramento (11).
+  - Bloco C (27 tarefas): 028 painel do entregador (16; também deve receber as inter telas
+    forçadas), 029 chat da entrega (11).
+  - Bloco D: 009 esteira (15 tarefas, testes robustos e ponta a ponta).
+- **Perguntas em aberto com o dono:** (1) link no README para a seção do gateway no contrato ou nada;
+  (2) atualizar o `docs/SIMULACOES.md` com o bloco do gateway; (3) a mensagem de início do servidor
+  ainda cita só "Ana, Bia, Caio e Davi".
+
 ## Decisões vigentes
 
 | Tema | Decisão |
@@ -1216,6 +1310,11 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Sons | Macios, timbre de café real e eco curto; toques `tap_<local>_<tipo>` (5 locais × 10 tipos), spec 012 |
 | Texto do fora do ar | "Nosso servidor não responde" / "Servidor indisponível"; nunca "desligado" (004 FR-015) |
 | Prévia visual vigente | `visual-nao-implementado-04` (constitution **2.0.0**, ponto 53), agora **padrão do projeto** (visual, animações e sons) acima do Figma; o DS fica no git; a prévia decide como fica, as specs o que acontece (`ONDAS.md` regra 8, ponto 51) |
+| Onda 7, ordem dos blocos | A (024 + 030 sem a parte do ADM), B (025 + 026 + 027 + a T007 da 030), C (028 + 029), D (009); teste do dono ao fim de cada bloco (ponto 75) |
+| Conta ADM | Só com senha, nunca lembrada; `403 forbidden` nas rotas de ADM volta ao login; `/demo/*` só com a sessão de ADM (ponto 75) |
+| Gateway de pagamento | Resultado do cartão e do Pix pelo bloco de confirmação simulado (`gateway_confirmation.dart`, endpoint fictício, só sorteia); cafés de cenário antes dele; documentado no contrato, não direto no README (ponto 76) |
+| Forçar inter tela | ~~Mostrada só no app do ADM~~ → o ADM envia, aparece para todos os clientes e entregadores, nunca para o ADM (`POST /demo/inter-screens`, ponto 76) |
+| Início do Painel de ADM | Compacto: largura máxima de 480, índices 2 x 2 baixos e menu abaixo (ponto 76) |
 | CORS do servidor | `localhost`, `127.0.0.1` e a rede local (10.x, 172.16–31.x, 192.168.x), para o celular via link (ponto 51) |
 
 ## Specs
@@ -1259,7 +1358,10 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 
 
 
-## Estado atual (em 2026-12-03)
+## Estado atual (em 2026-12-04)
+
+- **Onda 7, bloco A implementado** (ponto 75): 024 completa e 030 sem a T007 (fica para o bloco B); contrato 1.6.0; sem commit, aguardando o teste do dono.
+- Depois do bloco A (ponto 76): bloco de confirmação do gateway, inter telas forçadas para todos e painel do ADM compacto, também sem commit. Faltam os blocos B (025, 026, 027 e a T007 da 030), C (028, 029) e D (009).
 
 - Branch de trabalho: `dev`. ~~PR `dev` → `main` pendente~~ → PR #1 mesclado (`5a2b5b3`).
 - Máquinas: `C:\Users\07115605106\project\meu-app` (ponto 58) e `C:\Users\joaov\Downloads\projecto`
@@ -1294,5 +1396,5 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 7. Onda 5: ~~plan → tasks → analyze~~ → feito (ponto 67) → ~~implement~~ → feito (ponto 68).
    Conferida pelo dono, corrigida (ponto 69) e commitada (`7c92ca8`, ponto 70).
 8. Onda 6 (perfil: 010, 011-B, 014-C, 021-B, 022-B): ~~plan → tasks → analyze~~ → feito (ponto 69) → ~~implement~~ → feito (ponto 71). Testada, commitada e enviada (ponto 72).
-9. Onda 7 (ADM e entregador: 024–030, esteira 009 no fim): ~~plan → tasks → analyze~~ → feito (ponto 73). Respostas dadas (ponto 73), planos enviados (ponto 74). Falta: aprovação; depois implement pelo bloco A (024 + 030).
+9. Onda 7 (ADM e entregador: 024–030, esteira 009 no fim): ~~plan → tasks → analyze~~ → feito (ponto 73). Respostas dadas (ponto 73), planos enviados (ponto 74). ~~Falta: aprovação; depois implement pelo bloco A (024 + 030)~~ → bloco A feito (ponto 75). Falta: o dono testar o bloco A (com os ajustes do ponto 76), responder os desvios e as perguntas do ponto 76 e pedir o commit; depois os blocos B, C e D.
 10. **No final do projeto** (depois da onda 8): GIFs das animações no README (ponto 59).

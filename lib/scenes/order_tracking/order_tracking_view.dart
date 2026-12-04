@@ -115,8 +115,10 @@ class _TrackingSheet extends StatelessWidget {
                 const SizedBox(height: AppSpacing.md),
                 StatusCardComponent(viewModel: courier),
               ],
-              const SizedBox(height: AppSpacing.lg),
-              ActionButtonComponent(viewModel: viewModel.mainButton),
+              if (viewModel.mainButton case final button?) ...[
+                const SizedBox(height: AppSpacing.lg),
+                ActionButtonComponent(viewModel: button),
+              ],
             ],
           ),
         ),

@@ -397,6 +397,35 @@ LoginStep` e em `stepsFor`.
   local e volta ao login). Servidor: `server/lib/src/privacy/privacy_routes.dart` (transação tudo ou
   nada; as sessões saem em cascata); simulador: `packages/core/lib/src/api/mock_privacy.dart`.
 
+## Onda 7: Painel de ADM (024)
+
+- **Entrada**: o `PostLoginRouter` manda a conta com `role == adm` para `admin_home`, sem o passo
+  do endereço. O servidor recusa a conta ADM por Google/Apple, boas-vindas e conta lembrada
+  (`403 staff_password_only`); o `AuthRepository` esquece o aparelho nesse caso, a Launch abre o
+  login completo (`GoLogin`) e o login mostra "Contas ADM entram só com senha.".
+- **Cenas** (cinco papéis cada): `admin_home` (índices a cada 30 s com `Timer`, sem loading; falha de
+  rede mantém o último valor), `admin_orders` e `admin_order_detail` (só leitura), `admin_audit` e
+  `admin_demo`. Todas usam o `AdminRepository` (`packages/core`). Um `403 forbidden` em qualquer
+  delas chama `goToLoginAfterAccessDenied` (`lib/app/session_expired.dart`). Textos comuns em
+  `lib/app/admin_format.dart`.
+- **Aba Demonstração**: as operações `/demo/*` saíram das telas do cliente (acompanhamento e Pix) e
+  vieram para cá. "Forçar: <inter tela>" usa `InterScreenController.forceInterScreen`, que mostra a
+  inter tela com uma ação vazia: "Tentar novamente" dá certo e a tela volta à aba.
+- **Servidor**: `server/lib/src/admin/` (`AdminGuard` com o papel lido do banco em toda chamada,
+  `AdminRoutes`, `AuditLog.record` e `redact`); migração `019_admin_base` (`audit_log` só de
+  acréscimo por gatilho, `access_denials`). Simulador: `packages/core/lib/src/api/mock_admin.dart`.
+
+## Onda 7: perfil em análise e bloqueado (030)
+
+- **Servidor**: `AccountState` (`server/lib/src/auth/account_state.dart`) confere `users.status` no
+  login (depois das credenciais) e, como middleware logo depois do `requireSession`, em toda chamada;
+  ao recusar, encerra as sessões e os aparelhos lembrados. Simulador: `MockAccounts.accountState`.
+- **App**: novo tipo `InterScreenKind.accountState` no catálogo. O `InterScreenController` chama
+  `onAccountRefused`, que usa o gancho `InterScreenEnvironment.accountRefused` (`goToAccountState`
+  em `lib/app/session_expired.dart`): esquece a conta e abre a cena `account_state` sem volta. O
+  login sobrescreve o gancho para mandar a última entrada como "Tentar de novo"; a Launch abre a
+  mesma cena (`GoAccountState`).
+
 ## Padrões de projeto usados
 
 | Padrão | Onde |

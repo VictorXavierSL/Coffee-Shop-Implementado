@@ -154,6 +154,28 @@ abstract final class ErrorCatalog {
     'terms_acceptance_required': _field(
             'terms_acceptance_required', InterScreenKind.sessionExpired, InterScreenTexts.termsRequired)
         .copyWith(action: InterScreenAction.goLogin),
+    // Onda 7 (024): conta ADM ou entregador só entra com senha; rota de ADM sem o papel volta ao login.
+    'staff_password_only':
+        _field('staff_password_only', InterScreenKind.inlineMessage, InterScreenTexts.staffPasswordOnly(codeSent: false)),
+    'forbidden': _field('forbidden', InterScreenKind.inlineMessage, InterScreenTexts.forbidden),
+    // Onda 7 (030): perfil em análise ou bloqueado; a tela própria abre pelo `accountRefused`.
+    'account_under_review': const InterScreenSpec(
+      code: 'account_under_review',
+      kind: InterScreenKind.accountState,
+      animationId: StateAnimationId.accountReview,
+      title: InterScreenTexts.accountReviewTitle,
+      message: InterScreenTexts.accountReviewMessage,
+      action: InterScreenAction.goLogin,
+    ),
+    'account_suspended': const InterScreenSpec(
+      code: 'account_suspended',
+      kind: InterScreenKind.accountState,
+      animationId: StateAnimationId.accountBlocked,
+      title: InterScreenTexts.accountBlockedTitle,
+      message: InterScreenTexts.accountBlockedHelp,
+      action: InterScreenAction.goLogin,
+    ),
+    'reauth_required': _field('reauth_required', InterScreenKind.fieldError, InterScreenTexts.reauthRequired),
     'invalid_grant': _field('invalid_grant', InterScreenKind.fieldError, InterScreenTexts.invalidGrant),
     'remembered_not_found':
         _field('remembered_not_found', InterScreenKind.inlineMessage, InterScreenTexts.rememberedNotFound),
@@ -216,6 +238,10 @@ abstract final class ErrorCatalog {
   static InterScreenSpec resolve(ApiException error) {
     if (error.code == 'account_locked' || error.code == 'too_many_attempts') {
       return entries[error.code]!.copyWith(title: InterScreenTexts.accountLocked(error.retryAfterSeconds));
+    }
+    if (error.code == 'staff_password_only') {
+      return entries[error.code]!
+          .copyWith(title: InterScreenTexts.staffPasswordOnly(codeSent: error.details?['codeSent'] == true));
     }
     final entry = entries[error.code];
     if (entry != null) return entry;

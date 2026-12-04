@@ -13,6 +13,34 @@ Fonte única: [`packages/api_contract/openapi.yaml`](../packages/api_contract/op
 O app **ignora campos desconhecidos**, então uma mudança MINOR não quebra versões antigas do
 app. A versão vai em `info.version`, em `GET /v1/health` e no cabeçalho `X-Contract-Version`.
 
+## 1.6.0 — 2026-12-04 (onda 7, primeira fatia: 024)
+
+MINOR, em fatias (uma por spec da onda 7). Rotas, campos e códigos de erro novos; nada removido.
+As fatias 025 a 030 entram nesta mesma versão.
+
+- **024 — Painel de ADM (base)**: `GET /admin/dashboard`, `GET /admin/orders`, `GET /admin/orders/{id}`,
+  `GET /admin/audit`, `GET /admin/demo` (`AdminDashboard`, `AdminOrderSummary`, `AdminOrderPage`,
+  `AdminOrder`, `AuditEntry`, `AuditPage`, `AdminDemo`). Erros novos: `403 forbidden` (rota de ADM sem
+  o papel), `403 staff_password_only` (conta ADM ou entregador em `external`, `remembered` e `resume`,
+  com `details.role` e `details.codeSent`) e `403 reauth_required` (senha de novo, usada a partir da 026).
+- **Mudança de regra, sem mudar o formato**: as rotas `/demo/*` passam a exigir a sessão de ADM
+  (antes, qualquer sessão), menos `/demo/inbox` e `/demo/nfce`; `/demo/reset` e
+  `/demo/legal/{type}/publish` aceitam a chave **ou** a sessão de ADM. As operações num pedido agem
+  como o dono e ficam no registro de ações. O app de cliente deixou de chamar essas rotas.
+- Conta ADM de demonstração no seed: `admin` / `admin@coffee.dev` / `123456`.
+- **024 — Inter telas forçadas para todos** (decisão do dono, 2026-12-04): `POST /demo/inter-screens`
+  (só ADM) e o campo opcional `demoInterScreen` em `GET /me/notifications/unread-count`
+  (`DemoInterScreenCode`). A inter tela aparece para os clientes e entregadores, nunca para o ADM.
+- **Bloco de confirmação do gateway** (sem mudar o formato): o resultado do cartão e do Pix vem de
+  um bloco que simula a resposta do gateway real (ver API.md, "Bloco de confirmação do gateway de
+  pagamento").
+- **030 — Perfil em análise e bloqueado**: `403 account_under_review` e `403 account_suspended`
+  (`details.reason`) no login, `external`, `remembered` e `resume` (só com credenciais certas) e em
+  qualquer rota com sessão (documentado em `GET /me`); as sessões da conta acabam. Respostas
+  `AccountState` e `StaffOrAccountState`. Migração `025_account_review` (`users.status`,
+  `status_reason`, `status_by`, `status_at`, `review_note`). As rotas do ADM da 030
+  (`/admin/users/{id}/review`) ficam para o bloco B, com a 026.
+
 ## 1.5.0 — 2026-12-03 (onda 6: 010, 011-B, 014-C, 021-B, 022-B)
 
 MINOR, em fatias (uma por spec). Rotas e campos novos; nada removido.

@@ -202,6 +202,9 @@ Pix" + "Voltar ao carrinho"; destino `PaymentDestination.renewPix`), 015.
 | **ShortcutRow** | `make(icon, label, trailing, destructive, onTap)`: atalho da conta com seta; destrutivo ("Sair") em vermelho, sem seta | Atalhos do perfil (010) |
 | **SavedCardTile** | `make(brandLabel, last4, holderName, expiry, isRemoving, onRemove)`: mini cartão, "Visa •••• 4242", nome e validade e a lixeira ("Remover Visa •••• 4242" no leitor de tela) | Meus cartões (011-B) |
 | **CouponTile** | `available(code, rule, dateLabel, expiresToday, isLoading, onUse)` e `past(code, rule, dateLabel)`: o código em destaque, a regra, a validade, "Vence hoje" e "Usar"; usados e vencidos esmaecidos, sem botão | Meus cupons (022-B) |
+| **StatTile** | `make(value, label, icon, highlight, onTap)`: um índice com valor grande e rótulo; `highlight` em destaque; sem `onTap` não é tocável | Início do Painel de ADM (024) |
+| **AdminMenuTile** | `make(icon, title, subtitle, count, onTap)`: item do menu do ADM com seta e contador (acima de 99 mostra `99+`) | Menu do Painel de ADM (024) |
+| **AuditEntryTile** | `make(actionLabel, adminUsername, dateLabel, targetLabel, before, after)`: linha do registro de ações; antes e depois viram linhas de texto simples (até 600 caracteres) | Registro de ações (024) |
 
 Ilustrações **BeanGlyph**, **BeanBagArt** (com o `BeanBagRegistry`) e **ProfileMugPainter** (`profile_mug`, 010): ver [ASSETS.md](ASSETS.md).
 

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Coffee Shop API
-  version: 1.5.0
+  version: 1.6.0
   description: |
     Contrato da API do Coffee Shop (Mobile II) — parte BASE (onda 1), fatia da onda 2
     (1.1.0: contas e login da 005, termos e créditos da 021-A, endereço da 014-A), fatia da onda 3
@@ -11,7 +11,7 @@ info:
     cadastro de cartão de demonstração da 011-A;
     promoções e cupons da 022-A) e fatia da onda 5 (1.4.0: mapa de entrega com trajeto da 008;
     ponto do endereço da 014-B; detalhamento e encerramento do pedido da 016; cancelamento e
-    reembolso da 017; comprovante e NFC-e simulada da 018; avaliações da 019; notificações da 020) e fatia da onda 6 (1.5.0: perfil, edição e histórico de compras da 010; Meus cartões da 011-B; baixar meus dados e excluir conta da 021-B; Meus cupons da 022-B).
+    reembolso da 017; comprovante e NFC-e simulada da 018; avaliações da 019; notificações da 020) e fatia da onda 6 (1.5.0: perfil, edição e histórico de compras da 010; Meus cartões da 011-B; baixar meus dados e excluir conta da 021-B; Meus cupons da 022-B) e fatia da onda 7 (1.6.0: Painel de ADM, base, da 024; as rotas /demo/* passam a exigir papel ADM, exceto /demo/inbox, /demo/nfce e o reset e a nova versão dos termos, que aceitam a chave das suítes; perfil em análise e bloqueado da 030: 403 account_under_review e account_suspended no login e em qualquer rota com sessão).
     Fonte única do contrato; resumo no README e detalhe em docs/API.md.
     - Todos os valores monetários são em real (R$), número com até 2 casas (ex.: 14.90).
     - Datas em ISO 8601, UTC, com "Z".
@@ -41,6 +41,7 @@ tags:
   - name: Mapa
   - name: Perfil
   - name: Privacidade
+  - name: ADM
 paths:
   /health:
     get:
@@ -78,6 +79,7 @@ paths:
               schema: { $ref: '#/components/schemas/AuthResult' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/InvalidCredentials' }
+        '403': { $ref: '#/components/responses/AccountState' }
         '429': { $ref: '#/components/responses/TooManyAttempts' }
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
@@ -100,6 +102,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AccountState' }
     patch:
       tags: [Perfil]
       summary: "Edita nome e nome de usuário (1.5.0, 010): mesmas regras do cadastro (005)"
@@ -330,6 +333,14 @@ paths:
         payment.status pending e a cobrança em pix (código copia e cola e QR); o banco simulado responde
         depois (GET /orders/{id}/pix). Já existindo um Pix valendo para a conta → 409 pending_payment com
         details.orderId.
+
+        Bloco de confirmação do gateway (cartão e Pix): a decisão do banco chega por um bloco de
+        confirmação que receberia a resposta do gateway real em POST
+        https://gateway-de-pagamento.exemplo/v1/confirmations (fictício). Na verdade é só um arquivo
+        que simula a confirmação (server/lib/src/payments/gateway_confirmation.dart) e apenas sorteia
+        approved ou declined (PAYMENT_APPROVAL_RATE). Os cafés de cenário valem antes dele. Não muda
+        o formato das respostas. Ver docs/API.md, seção "Bloco de confirmação do gateway".
+      x-simulated: true
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -851,10 +862,43 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/DemoDisabledOrTerms' }
+  /demo/inter-screens:
+    post:
+      tags: [Demonstração]
+      summary: "Simulado: força uma inter tela de erro para todos os clientes e entregadores (024, 1.6.0)"
+      description: |
+        Só ADM e DEMO_MODE (registrado na auditoria como demo.interscreens). A inter tela aparece
+        para todas as contas de cliente e entregador, nunca para quem é ADM: cada conta a recebe uma
+        vez, em até 2 minutos, no campo demoInterScreen de GET /me/notifications/unread-count.
+      x-simulated: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [screen]
+              properties:
+                screen: { $ref: '#/components/schemas/DemoInterScreenCode' }
+      responses:
+        '201':
+          description: Envio criado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, screen, expiresAt]
+                properties:
+                  id: { type: string }
+                  screen: { $ref: '#/components/schemas/DemoInterScreenCode' }
+                  expiresAt: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/DemoDisabledOrTerms' }
   /demo/orders/{id}/advance:
     post:
       tags: [Demonstração]
-      summary: "Simulado: avança uma etapa do pedido do próprio cliente"
+      summary: "Simulado: avança uma etapa do pedido (1.6.0: só ADM, pela aba Demonstração)"
       description: |
         Substitui o avanço que antes acontecia no GET. 1.4.0 (016): deliver: placed → preparing →
         awaiting_courier → on_the_way → at_door; pick_up: placed → preparing → ready_for_pickup →
@@ -935,6 +979,7 @@ paths:
               schema: { $ref: '#/components/schemas/AuthResult' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/InvalidGrant' }
+        '403': { $ref: '#/components/responses/StaffOrAccountState' }
         '429': { $ref: '#/components/responses/TooManyAttempts' }
   /auth/remembered:
     post:
@@ -956,6 +1001,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/RememberedAccount' }
         '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/StaffOrAccountState' }
         '404': { $ref: '#/components/responses/RememberedNotFound' }
   /auth/resume:
     post:
@@ -975,6 +1021,7 @@ paths:
               schema: { $ref: '#/components/schemas/AuthResult' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/SessionExpired' }
+        '403': { $ref: '#/components/responses/StaffOrAccountState' }
         '404': { $ref: '#/components/responses/RememberedNotFound' }
   /auth/password/forgot:
     post:
@@ -1658,6 +1705,116 @@ paths:
         '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
         '409': { $ref: '#/components/responses/Conflict' }
         '429': { $ref: '#/components/responses/TooManyAttempts' }
+  # ---------------------------------------------------------------- 1.6.0 (onda 7) — 024 Painel de ADM, base
+  /admin/dashboard:
+    get:
+      tags: [ADM]
+      summary: "Índices do dia no fuso de Palmas-TO (1.6.0, 024): vendas, pedidos, em aberto e análises pendentes"
+      description: Exige papel ADM, lido do banco a cada chamada. Cliente, entregador ou ADM rebaixado → 403 forbidden.
+      responses:
+        '200':
+          description: Índices
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDashboard' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/orders:
+    get:
+      tags: [ADM]
+      summary: "Pedidos para o ADM (1.6.0, 024): do dia, em aberto ou todos, por etapa; 20 por vez"
+      parameters:
+        - name: filter
+          in: query
+          required: false
+          schema: { type: string, enum: [today, open, all], default: today }
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/OrderStatus' }
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string, maxLength: 120 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 20, default: 20 }
+      responses:
+        '200':
+          description: Página
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminOrderPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/orders/{id}:
+    get:
+      tags: [ADM]
+      summary: "Detalhe do pedido, só de leitura (1.6.0, 024): cliente, marcação do entregador, análise e etapas"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Pedido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminOrder' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+  /admin/audit:
+    get:
+      tags: [ADM]
+      summary: "Registro de ações do ADM (1.6.0, 024): só de acréscimo, mais novo primeiro, 20 por vez"
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          required: false
+          schema: { type: string, format: date-time }
+        - name: adminId
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/Id' }
+        - name: type
+          in: query
+          required: false
+          schema: { type: string, enum: [demo, product, promotion, coupon, fee, review, user, rating, courier] }
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string, maxLength: 120 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 20, default: 20 }
+      responses:
+        '200':
+          description: Página
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/demo:
+    get:
+      tags: [ADM]
+      summary: "Operações da aba Demonstração (1.6.0, 024 FR-013); com DEMO_MODE=false, enabled false e lista vazia"
+      responses:
+        '200':
+          description: Operações
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDemo' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 components:
   securitySchemes:
     bearerAuth:
@@ -1710,6 +1867,98 @@ components:
     X-Contract-Version:
       schema: { type: string, example: 1.3.0 }
   schemas:
+    # 1.6.0 (024): Painel de ADM.
+    AdminDashboard:
+      type: object
+      required: [salesToday, ordersToday, openOrders, pendingReviews, computedAt]
+      properties:
+        salesToday: { type: number, multipleOf: 0.01, description: 'Pago nos pedidos aprovados do dia, menos os reembolsos concluídos no dia (pode ser negativo)' }
+        ordersToday: { type: integer, minimum: 0 }
+        openOrders: { type: integer, minimum: 0 }
+        pendingReviews: { type: integer, minimum: 0 }
+        computedAt: { type: string, format: date-time }
+    AdminOrderSummary:
+      type: object
+      required: [id, number, createdAt, status, deliveryType, paymentMethod, total, customerName, itemsSummary]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        number: { type: string }
+        createdAt: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        deliveryType: { $ref: '#/components/schemas/DeliveryType' }
+        paymentMethod: { $ref: '#/components/schemas/PaymentMethod' }
+        total: { $ref: '#/components/schemas/Money' }
+        customerName: { type: string, description: '"Cliente" quando a conta foi excluída' }
+        itemsSummary: { type: string }
+    AdminOrderPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/AdminOrderSummary' }
+        nextCursor: { type: string, nullable: true }
+    AdminOrder:
+      description: O pedido como o cliente vê (sem número de cartão além dos 4 últimos), mais os dados do ADM
+      allOf:
+        - { $ref: '#/components/schemas/Order' }
+        - type: object
+          required: [customer, courierMark, review, timeline]
+          properties:
+            customer:
+              type: object
+              required: [name, username]
+              properties:
+                name: { type: string }
+                username: { type: string, nullable: true }
+            courierMark: { type: string, nullable: true, enum: [delivered, absent, refused] }
+            review:
+              type: object
+              nullable: true
+              required: [reason, decided, decision]
+              properties:
+                reason: { type: string, enum: [divergence, not_received, awaiting_confirmation, refused] }
+                decided: { type: boolean }
+                decision: { type: string, nullable: true, enum: [retry, cancel, cancel_full_refund, close] }
+            timeline:
+              type: array
+              items:
+                type: object
+                required: [step, at]
+                properties:
+                  step: { type: string, enum: [placed, on_the_way, at_door, courier_marked, customer_confirmed, closed, cancelled] }
+                  at: { type: string, format: date-time }
+    AuditEntry:
+      type: object
+      required: [id, adminId, adminUsername, action, targetType, targetId, before, after, createdAt]
+      properties:
+        id: { type: string }
+        adminId: { type: string, nullable: true, description: 'null se a conta do ADM foi excluída' }
+        adminUsername: { type: string, description: 'Copiado no momento da ação' }
+        action: { type: string, pattern: '^[a-z_]+\.[a-z_]+$', example: demo.advance }
+        targetType: { type: string }
+        targetId: { type: string, nullable: true }
+        before: { type: object, nullable: true, description: 'Montado pelo servidor; nunca traz senha, token, número de cartão nem CVV' }
+        after: { type: object, nullable: true }
+        createdAt: { type: string, format: date-time }
+    AuditPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/AuditEntry' }
+        nextCursor: { type: string, nullable: true }
+    AdminDemo:
+      type: object
+      required: [enabled, operations]
+      properties:
+        enabled: { type: boolean }
+        operations:
+          type: array
+          items: { type: string }
     Id:
       type: string
       pattern: '^[a-z0-9_]{1,40}$'
@@ -2211,6 +2460,18 @@ components:
       required: [count]
       properties:
         count: { type: integer, minimum: 0 }
+        demoInterScreen:
+          description: |
+            1.6.0 (024, simulado): inter tela de erro que o ADM forçou para todas as contas de
+            cliente e entregador (POST /demo/inter-screens). Vem uma vez por envio e nunca para ADM.
+          type: object
+          required: [id, screen]
+          properties:
+            id: { type: string }
+            screen: { $ref: '#/components/schemas/DemoInterScreenCode' }
+    DemoInterScreenCode:
+      type: string
+      enum: [no_internet, server_down, unexpected_error, product_unavailable, order_not_found, not_found]
     Promotion:
       type: object
       required: [id, tag, title, imageUrl]
@@ -2691,6 +2952,34 @@ components:
           allOf: [{ $ref: '#/components/schemas/Courier' }]
           nullable: true
   responses:
+    Forbidden:
+      description: "403 forbidden — a conta não tem o papel pedido (1.6.0, 024); a tentativa fica registrada"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: forbidden, message: Acesso negado. } }
+    StaffPasswordOnly:
+      description: "403 staff_password_only — conta ADM ou de entregador entra só com senha (1.6.0, 024 FR-002a); details.role e details.codeSent (conta sem senha recebeu o código da 005)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: staff_password_only, message: Contas ADM entram só com senha., details: { role: adm, codeSent: false } } }
+    AccountState:
+      description: "403 account_under_review (sem motivo) ou account_suspended (details.reason, até 250) — conta em análise ou bloqueada, só depois das credenciais certas; bloqueado vence análise. Qualquer rota com sessão pode responder o mesmo 403, e as sessões da conta são encerradas (1.6.0, 030)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: account_suspended, message: Seu perfil foi bloqueado., details: { reason: Uso indevido de cupons } } }
+    StaffOrAccountState:
+      description: "403 staff_password_only (conta ADM ou entregador, 024 FR-002a; details.role e details.codeSent) ou account_under_review / account_suspended (conta em análise ou bloqueada, 030; details.reason)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ReauthRequired:
+      description: "403 reauth_required — ação sensível sem o cabeçalho X-Admin-Password ou com a senha errada (1.6.0, 024 FR-008)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     ValidationError:
       description: "400 validation_error — campo ausente, tipo errado ou fora do formato"
       content:
@@ -2721,7 +3010,7 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
           example: { error: { code: account_locked, message: Muitas tentativas. Tente novamente em 15 minutos., details: { retryAfterSeconds: 900 } } }
     DemoDisabled:
-      description: "403 demo_disabled — modo de demonstração desligado ou chave ausente/errada"
+      description: "403 demo_disabled — modo de demonstração desligado, ou sem a chave certa e sem sessão de ADM (1.6.0)"
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -2921,7 +3210,7 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     DemoDisabledOrTerms:
-      description: "403 demo_disabled ou terms_acceptance_required"
+      description: "403 demo_disabled, forbidden (a conta não é ADM; 1.6.0, 024 FR-013) ou terms_acceptance_required"
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
