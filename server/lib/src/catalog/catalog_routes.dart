@@ -143,10 +143,11 @@ class CatalogRoutes {
       SELECT r.id, COALESCE(u.name, 'Cliente'), r.rating, r.comment, r.created_at,
              EXISTS (SELECT 1 FROM orders o JOIN order_items i ON i.order_id = o.id
                       WHERE o.user_id = r.user_id AND i.product_id = r.product_id
-                        AND o.status IN ('delivered', 'completed', 'picked_up')) AS verified
+                        AND o.status IN ('delivered', 'completed', 'picked_up')) AS verified,
+             r.featured
         FROM product_reviews r LEFT JOIN users u ON u.id = r.user_id
        WHERE r.product_id = @id AND r.status = 'visible'
-       ORDER BY r.created_at DESC, r.id
+       ORDER BY r.featured DESC, r.created_at DESC, r.id
        LIMIT @limit OFFSET @offset''', {'id': id, 'limit': limit, 'offset': offset});
     final next = offset + rows.length;
     return jsonOk({
@@ -162,6 +163,8 @@ class CatalogRoutes {
             'createdAt': (row[4] as DateTime).toUtc().toIso8601String(),
             // 1.4.0 (019): selo "Comprou este café".
             'verifiedPurchase': row[5] as bool,
+            // 1.6.0 (026): "Em destaque" no topo da lista.
+            'featured': row[6] as bool,
           },
       ],
       'nextOffset': rows.isNotEmpty && next < total ? next : null,

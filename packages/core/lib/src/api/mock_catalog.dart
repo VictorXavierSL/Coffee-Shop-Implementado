@@ -129,6 +129,9 @@ class MockCatalog {
     final offset = int.parse(query['offset'] ?? '0');
     final mine = reviews.where((r) => r['productId'] == productId && _visible(r)).toList()
       ..sort((a, b) {
+        // 026: a avaliação em destaque vem primeiro.
+        final byFeatured = (b['featured'] == true ? 1 : 0) - (a['featured'] == true ? 1 : 0);
+        if (byFeatured != 0) return byFeatured;
         final byDate = (b['createdAt'] as String).compareTo(a['createdAt'] as String);
         return byDate != 0 ? byDate : (a['id'] as String).compareTo(b['id'] as String);
       });
@@ -149,6 +152,7 @@ class MockCatalog {
             'createdAt': r['createdAt'],
             // 1.4.0 (019): selo "Comprou este café".
             'verifiedPurchase': r['userId'] != null && _db.ratings.bought(r['userId'] as String, productId),
+            'featured': r['featured'] == true, // 1.6.0 (026)
           },
       ],
       'nextOffset': page.isNotEmpty && next < mine.length ? next : null,

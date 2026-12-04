@@ -38,6 +38,10 @@ class ReviewTileComponent extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           StarRow(value: viewModel.rating.toDouble(), size: 14),
+          if (viewModel.featured) ...[
+            const SizedBox(height: 2),
+            Text('Em destaque', style: AppTypography.captionStrong.copyWith(color: c.primary)),
+          ],
           if (viewModel.verifiedPurchase || viewModel.hidden) ...[
             const SizedBox(height: 2),
             Text(

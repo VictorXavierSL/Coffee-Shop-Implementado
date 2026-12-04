@@ -1130,6 +1130,39 @@ class _AccountPageState extends State<AccountPage> {
           ],
         ),
         ShowcaseSection(
+          title: 'Painel de ADM: pessoas (026)',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Usuário',
+              child: SizedBox(
+                width: 340,
+                child: UserRowTileComponent(
+                  viewModel: UserRowTileFactory.make(
+                      name: 'Ana Souza', username: 'ana', email: 'ana@coffee.dev', status: 'under_review', role: 'cliente', onTap: _noop),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Moderação',
+              child: SizedBox(
+                width: 340,
+                child: RatingModerationTileComponent(
+                  viewModel: RatingModerationTileFactory.make(
+                    title: 'Caffe Mocha',
+                    author: 'Ana S.',
+                    date: '04/12',
+                    stars: 5,
+                    comment: 'Cremoso e quente.',
+                    featured: true,
+                    actions: const [RatingModerationAction(label: 'Bloquear', onTap: _noop, destructive: true)],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
           title: 'Painel de ADM: operação (025)',
           wrap: false,
           items: [

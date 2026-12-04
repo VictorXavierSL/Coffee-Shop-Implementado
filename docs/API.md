@@ -1258,6 +1258,30 @@ Os textos do cliente que citam a taxa de cancelamento (aviso antes de "Fazer ped
 "Políticas de cancelamento e reembolso") usam o valor configurado: `Cart.cancellationFeePercent`,
 `CancellationQuote.feePercent` e a marcação `{{taxa}}` do documento.
 
+## Painel de ADM: pessoas (026)
+
+Contrato 1.6.0. Mesmo portão da 024; toda ação vai ao registro. ★ = cabeçalho `X-Admin-Password` a
+cada ação (falta ou erro → `403 reauth_required`; 5 erros → `429`).
+
+| Rota | O que faz | Erros |
+|---|---|---|
+| `GET /admin/users?q&status&role&cursor` | `AdminUserPage` (20 por vez). Busca por nome, usuário ou e-mail com `%`, `_` e `\` tratados como texto. `status`: `active`, `suspended`, `under_review` ou `locked` (bloqueada por tentativas) | `400` |
+| `GET /admin/users/{id}` | `AdminUserDetail`: ficha mínima (sem senha, token, cartão nem endereço), último acesso, situação, motivo, nota da análise, pedidos e o histórico de ações de ADM | `404 user_not_found` |
+| `POST /admin/users/{id}/password-reset` | `202`; o código vai pela caixa da 005 (o ADM nunca vê) | `409 no_password` (conta Google/Apple) |
+| `POST /admin/users/{id}/unlock` | `204`; zera o bloqueio por tentativas | `404` |
+| `POST /admin/users/{id}/suspend` ★ `{ reason }` | Suspende (motivo de 1 a 250) e encerra as sessões; o login mostra o motivo só com a senha certa (`403 account_suspended`) | `400`, `409 target_is_admin`, `409 order_in_progress` |
+| `POST /admin/users/{id}/reactivate` ★ | Volta a ativa | `409 not_suspended` |
+| `POST /admin/users/{id}/review` ★ `{ note? }` e `/review/end` ★ | "Colocar em análise" (nota interna até 500, só o ADM vê) e "Encerrar análise" (030) | `409 target_is_admin`, `409 account_suspended`, `409 not_under_review` |
+| `PUT /admin/users/{id}/role` ★ `{ role }` | `cliente`, `adm` ou `entregador`; encerra as sessões; conta de equipe sem senha recebe o código da 005 (`codeSent: true`) | `409 last_admin` (sempre um ADM ativo), `409 order_in_progress` |
+| `GET /admin/couriers`, `GET /admin/couriers/{id}` | Lista e ficha dos entregadores, com `counters` (em andamento, concluídas hoje, "Cliente ausente" em 30 dias; 0 até a 028) | `404` |
+| `GET /admin/ratings?kind&productId&rating&withComment&blocked&featured&cursor` | `AdminRatingPage`: avaliações de café (`kind=product`) ou do pedido (`kind=order`) | `400` |
+| `POST /admin/ratings/{id}/block` `{ reason }`, `/unblock`, `/feature` | Bloquear (sai do público e da média, perde o destaque; motivo interno), desbloquear, destacar (1 por café, troca o atual) | `404`, `409 rating_not_blocked`, `409 rating_blocked` |
+| `DELETE /admin/ratings/{id}` | Exclui a de café (o cliente pode avaliar de novo) ou, com o id do pedido, a do pedido | `404` |
+
+Para o cliente: `GET /products/{id}/reviews` traz `featured` e a avaliação em destaque vem primeiro
+("Em destaque"). A própria avaliação bloqueada continua aparecendo para o autor como "Oculta pela
+moderação" (019). O login grava `users.last_login_at` (migração `021_admin_people`).
+
 ## Perfil em análise e bloqueado (030)
 
 Contrato 1.6.0. A situação da conta é conferida **depois das credenciais certas** no login, no
@@ -1271,7 +1295,7 @@ análise; credenciais erradas continuam com o `401` da 005, sem revelar a situa�
 
 Ao responder um desses códigos, o servidor encerra as sessões e os aparelhos lembrados da conta.
 As ações do ADM ("Colocar em análise" e "Encerrar análise", `POST /admin/users/{id}/review` e
-`/review/end`) chegam com a 026, no bloco B. Contas de demonstração: `cliente_analise` e
+`/review/end`) estão na seção da 026. Contas de demonstração: `cliente_analise` e
 `cliente_bloqueado` (senha `123456`).
 
 ## Demonstração (Simulado)

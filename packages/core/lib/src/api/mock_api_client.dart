@@ -142,6 +142,23 @@ class MockApiClient implements ApiClient {
         (HttpMethod.delete, ['admin', 'products', final id]) => _db.operation.deleteProduct(userId, id),
         (HttpMethod.put, ['admin', 'products', final id, 'image']) => _db.operation.uploadImage(userId, id, r.bytes),
         (HttpMethod.get, ['admin', 'beans']) => _db.operation.beans(),
+        // 026: pessoas e moderação (e a análise da 030).
+        (HttpMethod.get, ['admin', 'users']) => _db.people.list(r.query),
+        (HttpMethod.get, ['admin', 'users', final id]) => _db.people.get(id),
+        (HttpMethod.post, ['admin', 'users', final id, 'password-reset']) => _db.people.passwordReset(userId, id),
+        (HttpMethod.post, ['admin', 'users', final id, 'unlock']) => _db.people.unlock(userId, id),
+        (HttpMethod.post, ['admin', 'users', final id, 'suspend']) => _db.people.suspend(userId, id, body, headers['x-admin-password']),
+        (HttpMethod.post, ['admin', 'users', final id, 'reactivate']) => _db.people.reactivate(userId, id, headers['x-admin-password']),
+        (HttpMethod.post, ['admin', 'users', final id, 'review']) => _db.people.startReview(userId, id, body, headers['x-admin-password']),
+        (HttpMethod.post, ['admin', 'users', final id, 'review', 'end']) => _db.people.endReview(userId, id, headers['x-admin-password']),
+        (HttpMethod.put, ['admin', 'users', final id, 'role']) => _db.people.setRole(userId, id, body, headers['x-admin-password']),
+        (HttpMethod.get, ['admin', 'couriers']) => _db.people.list(r.query, onlyRole: 'entregador'),
+        (HttpMethod.get, ['admin', 'couriers', final id]) => _db.people.courier(id),
+        (HttpMethod.get, ['admin', 'ratings']) => _db.people.ratings(r.query),
+        (HttpMethod.post, ['admin', 'ratings', final id, 'block']) => _db.people.block(userId, id, body),
+        (HttpMethod.post, ['admin', 'ratings', final id, 'unblock']) => _db.people.unblock(userId, id),
+        (HttpMethod.post, ['admin', 'ratings', final id, 'feature']) => _db.people.feature(userId, id),
+        (HttpMethod.delete, ['admin', 'ratings', final id]) => _db.people.delete(userId, id),
         (HttpMethod.get, ['admin', 'categories']) => _db.operation.categories(),
         (HttpMethod.post, ['admin', 'categories']) => _db.operation.saveCategory(userId, body),
         (HttpMethod.put, ['admin', 'categories', final id]) => _db.operation.saveCategory(userId, body, id),
@@ -299,6 +316,9 @@ class MockApiClient implements ApiClient {
         ['me', 'notifications', _, 'read'] || ['demo', 'pix', _, 'expiring'] => true,
         ['admin', 'dashboard' || 'orders' || 'audit' || 'demo'] || ['admin', 'orders', _] => true, // 024
         ['admin', 'beans'] => true,
+        ['admin', 'users' || 'couriers' || 'ratings'] || ['admin', 'users' || 'couriers' || 'ratings', _] => true, // 026
+        ['admin', 'users', _, 'password-reset' || 'unlock' || 'suspend' || 'reactivate' || 'review' || 'role'] => true,
+        ['admin', 'users', _, 'review', 'end'] || ['admin', 'ratings', _, 'block' || 'unblock' || 'feature'] => true,
         ['admin', 'products' || 'categories' || 'extras' || 'promotions' || 'coupons' || 'fees' || 'reviews'] =>
           true, // 025
         ['admin', 'products' || 'categories' || 'extras' || 'promotions' || 'coupons' || 'reviews', _] => true,

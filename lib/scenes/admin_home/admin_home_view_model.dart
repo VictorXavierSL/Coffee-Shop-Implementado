@@ -157,6 +157,21 @@ class AdminHomeViewModel extends ChangeNotifier with SafeChangeNotifier, InterSc
             subtitle: 'Entrega pela distância e cancelamento',
             onTap: _coordinator.openFees),
         AdminMenuTileFactory.make(
+            icon: Icons.people_alt_outlined,
+            title: 'Usuários',
+            subtitle: 'Busca, suspensão, análise e papéis',
+            onTap: _coordinator.openUsers),
+        AdminMenuTileFactory.make(
+            icon: Icons.delivery_dining_outlined,
+            title: 'Entregadores',
+            subtitle: 'Contas de entrega e contadores',
+            onTap: () => _coordinator.openUsers(couriers: true)),
+        AdminMenuTileFactory.make(
+            icon: Icons.star_outline_rounded,
+            title: 'Avaliações',
+            subtitle: 'Bloquear, destacar e excluir',
+            onTap: _coordinator.openRatings),
+        AdminMenuTileFactory.make(
             icon: Icons.history_rounded,
             title: 'Registro de ações',
             subtitle: 'Quem fez o quê, com o antes e o depois',

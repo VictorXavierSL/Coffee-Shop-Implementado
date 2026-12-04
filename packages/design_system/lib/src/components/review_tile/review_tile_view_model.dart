@@ -10,7 +10,11 @@ class ReviewTileViewModel {
     this.comment,
     this.verifiedPurchase = false,
     this.hidden = false,
+    this.featured = false,
   });
+
+  /// 026: "Em destaque" (escolhida pela loja, no topo da lista).
+  final bool featured;
 
   /// 019: selo "Comprou este café".
   final bool verifiedPurchase;

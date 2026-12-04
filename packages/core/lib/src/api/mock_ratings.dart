@@ -14,6 +14,19 @@ class MockRatings {
   final Map<String, Json> _orderRatings = {};
   int _seq = 1000;
 
+  /// 026: avaliações de pedido para a moderação do ADM (mais nova primeiro).
+  List<Json> get orderRatingsList => [
+        for (final e in _orderRatings.entries)
+          {
+            ...e.value,
+            'orderId': e.key,
+            'userId': _db.allOrdersRaw.where((o) => o['id'] == e.key).firstOrNull?['userId'],
+          },
+      ]..sort((a, b) => '${b['createdAt']}'.compareTo('${a['createdAt']}'));
+
+  /// 026: o ADM exclui a avaliação do pedido; devolve a removida ou `null`.
+  Json? removeOrderRating(String orderId) => _orderRatings.remove(orderId);
+
   void reset() {
     _orderRatings.clear();
     _seq = 1000;

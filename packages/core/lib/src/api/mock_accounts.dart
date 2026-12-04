@@ -266,6 +266,15 @@ class MockAccounts {
     return _error(403, 'account_under_review', 'Seu perfil está em análise.');
   }
 
+  /// 026: o ADM suspendeu, colocou em análise ou mudou o papel: as sessões e os aparelhos
+  /// lembrados da conta acabam.
+  void endSessions(String userId) {
+    _db.revokeAllSessions(userId);
+    for (final d in _remembered.values) {
+      if (d.userId == userId) d.revoked = true;
+    }
+  }
+
   /// Papéis que entram só com senha (024 FR-002a; 028).
   static const staffRoles = {'adm', 'entregador'};
 

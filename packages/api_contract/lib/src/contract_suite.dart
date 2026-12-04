@@ -3114,6 +3114,152 @@ void runContractSuite(ContractTarget target) {
     }, skip: target.setStatus == null ? 'sem troca de situação no alvo' : false);
   });
 
+  group('adm pessoas 1.6.0 (026)', () {
+    const pwd = {'X-Admin-Password': demoPassword};
+
+    /// Conta nova (cliente, sem pedidos): id, e-mail e token.
+    Future<({String id, String email, String token})> fresh() async {
+      final body = newAccount();
+      final r = await call('POST', '/auth/register', body: body);
+      expect(r.statusCode, 201, reason: '${r.body}');
+      return (
+        id: (r.body!['user'] as Map)['id'] as String,
+        email: body['email'] as String,
+        token: r.body!['token'] as String,
+      );
+    }
+
+    Future<ContractResponse> signIn(String email) =>
+        call('POST', '/auth/login', body: {'email': email, 'password': 'cafe1234'});
+
+    test('regras 1 e 2: busca por e-mail acha; "%" é texto; ficha sem segredos', () async {
+      final adm = await admin();
+      final found = await call('GET', '/admin/users', token: adm, query: {'q': demoEmail});
+      final items = (found.body!['items'] as List).cast<Map>();
+      expect(items.any((u) => u['email'] == demoEmail), isTrue);
+      final percent = await call('GET', '/admin/users', token: adm, query: {'q': '%'});
+      expect(percent.body!['items'], isEmpty, reason: 'curinga como texto');
+      final detail = (await call('GET', '/admin/users/${items.first['id']}', token: adm)).body!;
+      for (final secret in const ['password', 'passwordHash', 'token', 'cards', 'address']) {
+        expect(detail.containsKey(secret), isFalse, reason: secret);
+      }
+      expect(detail['hasPassword'], isTrue);
+    });
+
+    test('regras 3 e 5: suspender pede senha; sessões acabam; login mostra o motivo; reativar volta', () async {
+      final adm = await admin();
+      final u = await fresh();
+      final none = await call('POST', '/admin/users/${u.id}/suspend', token: adm, body: {'reason': 'Teste'});
+      expect((none.statusCode, code(none)), (403, 'reauth_required'));
+      final ok = await call('POST', '/admin/users/${u.id}/suspend',
+          token: adm, body: {'reason': 'Uso indevido de cupons'}, headers: pwd);
+      expect((ok.statusCode, ok.body!['status']), (200, 'suspended'));
+      expect((await call('GET', '/me', token: u.token)).statusCode, 401);
+      final blocked = await signIn(u.email);
+      expect((blocked.statusCode, code(blocked)), (403, 'account_suspended'));
+      expect(((blocked.body!['error'] as Map)['details'] as Map)['reason'], 'Uso indevido de cupons');
+      final wrong = await call('POST', '/auth/login', body: {'email': u.email, 'password': 'errada123'});
+      expect(wrong.statusCode, 401);
+      final back = await call('POST', '/admin/users/${u.id}/reactivate', token: adm, headers: pwd);
+      expect((back.statusCode, back.body!['status']), (200, 'active'));
+      expect((await signIn(u.email)).statusCode, 200);
+    });
+
+    test('regra 4: conta ADM não se suspende; pedido em andamento recusa', () async {
+      final adm = await admin();
+      final me = (await call('GET', '/me', token: adm)).body!;
+      final self = await call('POST', '/admin/users/${me['id']}/suspend', token: adm, body: {'reason': 'x'}, headers: pwd);
+      expect((self.statusCode, code(self)), (409, 'target_is_admin'));
+      final u = await fresh();
+      await call('PUT', '/me/address', token: u.token, body: {
+        'cep': '77001-002', 'street': 'Avenida JK', 'district': 'Plano Diretor Sul', 'block': 'Quadra 104 Norte', 'lot': 'Lote 10',
+      });
+      final placed = await placeOrder(u.token, deliverOrder());
+      if (placed.statusCode == 201) {
+        final busy = await call('POST', '/admin/users/${u.id}/suspend', token: adm, body: {'reason': 'x'}, headers: pwd);
+        expect((busy.statusCode, code(busy)), (409, 'order_in_progress'));
+      }
+    });
+
+    test('regras 6 e 7: tornar ADM entra no painel; nunca sem ADM ativo; conta Google recebe o código', () async {
+      final adm = await admin();
+      final u = await fresh();
+      final made = await call('PUT', '/admin/users/${u.id}/role', token: adm, body: {'role': 'adm'}, headers: pwd);
+      expect((made.statusCode, made.body!['role'], made.body!['codeSent']), (200, 'adm', false));
+      final asAdmin = (await signIn(u.email)).body!['token'] as String;
+      expect((await call('GET', '/admin/dashboard', token: asAdmin)).statusCode, 200);
+      await call('PUT', '/admin/users/${u.id}/role', token: adm, body: {'role': 'cliente'}, headers: pwd);
+      final me = (await call('GET', '/me', token: adm)).body!;
+      final last = await call('PUT', '/admin/users/${me['id']}/role', token: adm, body: {'role': 'cliente'}, headers: pwd);
+      expect((last.statusCode, code(last)), (409, 'last_admin'));
+
+      final bia = ((await call('GET', '/admin/users', token: adm, query: {'q': 'bia'})).body!['items'] as List)
+          .cast<Map>()
+          .firstWhere((x) => (x['email'] as String).startsWith('bia'));
+      final google = await call('PUT', '/admin/users/${bia['id']}/role', token: adm, body: {'role': 'adm'}, headers: pwd);
+      expect((google.statusCode, google.body!['codeSent']), (200, true));
+      await call('PUT', '/admin/users/${bia['id']}/role', token: adm, body: {'role': 'cliente'}, headers: pwd);
+    });
+
+    test('030 T007: colocar em análise e encerrar', () async {
+      final adm = await admin();
+      final u = await fresh();
+      final r = await call('POST', '/admin/users/${u.id}/review', token: adm, body: {'note': 'Conferir pedidos'}, headers: pwd);
+      expect((r.statusCode, r.body!['status'], r.body!['reviewNote']), (200, 'under_review', 'Conferir pedidos'));
+      expect((await call('GET', '/me', token: u.token)).statusCode, 401);
+      final login = await signIn(u.email);
+      expect((login.statusCode, code(login)), (403, 'account_under_review'));
+      final end = await call('POST', '/admin/users/${u.id}/review/end', token: adm, headers: pwd);
+      expect((end.statusCode, end.body!['status']), (200, 'active'));
+      expect((await signIn(u.email)).statusCode, 200);
+    });
+
+    test('regra 8: bloquear tira do público e da média; destacar troca; excluir apaga', () async {
+      final adm = await admin();
+      final client = await login();
+      final list = ((await call('GET', '/admin/ratings', token: adm)).body!['items'] as List).cast<Map>();
+      final a = list.first;
+      final pid = a['productId'] as String;
+      Future<Map> public() async => (await call('GET', '/products/$pid/reviews', token: client, query: {'limit': '20'})).body!;
+      final before = await public();
+      final blocked = await call('POST', '/admin/ratings/${a['id']}/block', token: adm, body: {'reason': 'Ofensivo'});
+      expect((blocked.statusCode, blocked.body!['blocked']), (200, true));
+      final hidden = await public();
+      expect(hidden['total'], (before['total'] as int) - 1);
+      expect((hidden['items'] as List).any((i) => (i as Map)['id'] == a['id']), isFalse);
+      await call('POST', '/admin/ratings/${a['id']}/unblock', token: adm);
+      expect((await public())['total'], before['total']);
+
+      final same = list.where((r) => r['productId'] == pid).toList();
+      await call('POST', '/admin/ratings/${same.first['id']}/feature', token: adm);
+      final top = await public();
+      expect(((top['items'] as List).first as Map)['id'], same.first['id']);
+      expect(((top['items'] as List).first as Map)['featured'], isTrue);
+      if (same.length > 1) {
+        await call('POST', '/admin/ratings/${same[1]['id']}/feature', token: adm);
+        final featured = ((await call('GET', '/admin/ratings', token: adm, query: {'productId': pid, 'featured': 'true'})).body!['items'] as List);
+        expect(featured.length, 1, reason: 'um destaque por café');
+      }
+
+      final del = await call('DELETE', '/admin/ratings/${list.last['id']}', token: adm);
+      expect(del.statusCode, 204);
+      expect((await call('DELETE', '/admin/ratings/${list.last['id']}', token: adm)).statusCode, 404);
+    });
+
+    test('regra 9: cliente recebe 403 em toda rota da fatia; ações na auditoria', () async {
+      final adm = await admin();
+      final client = await login();
+      for (final path in const ['/admin/users', '/admin/couriers', '/admin/ratings', '/admin/beans']) {
+        final r = await call('GET', path, token: client);
+        expect((r.statusCode, code(r)), (403, 'forbidden'), reason: path);
+      }
+      final u = await fresh();
+      await call('POST', '/admin/users/${u.id}/unlock', token: adm);
+      final audit = ((await call('GET', '/admin/audit', token: adm)).body!['items'] as List).cast<Map>();
+      expect(audit.any((a) => a['action'] == 'user.unlock' && a['targetId'] == u.id), isTrue);
+    });
+  });
+
   // -- fim da onda 5 --
 }
 

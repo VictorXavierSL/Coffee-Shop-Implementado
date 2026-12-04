@@ -314,6 +314,7 @@ class Review {
     required this.createdAt,
     this.comment,
     this.verifiedPurchase = false,
+    this.featured = false,
   });
 
   final String id;
@@ -325,6 +326,9 @@ class Review {
   /// 1.4.0 (019): selo "Comprou este café".
   final bool verifiedPurchase;
 
+  /// 1.6.0 (026): "Em destaque" no topo da lista.
+  final bool featured;
+
   factory Review.fromJson(Json json) => Review(
         id: json['id'] as String,
         authorName: json['authorName'] as String,
@@ -332,6 +336,7 @@ class Review {
         comment: json['comment'] as String?,
         createdAt: DateTime.parse(json['createdAt'] as String),
         verifiedPurchase: json['verifiedPurchase'] as bool? ?? false,
+        featured: json['featured'] as bool? ?? false,
       );
 }
 

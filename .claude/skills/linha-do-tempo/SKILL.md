@@ -1362,6 +1362,32 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 - O item 6 do ponto 75 ("Forçar: sessão expirada" só com aviso) já tinha saído no ponto 76.
 - **Sem pendências de perguntas.** Falta só a implementação: 026 (14) + T007 da 030, 027 (11), 028
   (16), 029 (11) e 009 (15), e o dono testar a 025 na tela.
+- Commit `32511d9` (respostas e docs), enviado. O dono pediu para seguir com a implementação.
+
+### 2026-12-04 — 82. 026 implementada (com a T007 da 030), sem commit
+- `.specify/feature.json` → `specs/026-adm-pessoas`. Checklist 16/16.
+- **Feito:** T002, migração `021_admin_people.sql` (`users.last_login_at`; em `product_reviews`:
+  `featured`, `block_reason`, `moderated_by`, `moderated_at` e índice único parcial do destaque).
+- **Reaproveitar:** `AdminGuard.reauth` (senha a cada ação), `PasswordRecovery.request(identifier)`,
+  `RateLimiter.accountClear('user:<id>')` (desbloquear), `AccountState` (030, já recusa conta
+  suspensa e em análise e encerra as sessões), `_state` da `privacy_routes.dart` (pedido em andamento),
+  `last_admin` como na 021-B.
+- **Feito também (servidor, T001 e T003–T006):** fatia 026 no `openapi.yaml` (16 operações; `featured` na avaliação pública; `response_validator_test` com 132); bateria "adm pessoas 1.6.0 (026)" com 7 testes, **verde no servidor**; `user_admin_routes.dart` (lista com curinga como texto, ficha mínima, recuperação, desbloquear, suspender/reativar, papéis com `last_admin` e `codeSent`, e a análise da 030: `POST /admin/users/{id}/review` e `/review/end`), `courier_admin_routes.dart` (contadores em 0 até a 028), `rating_admin_routes.dart` (bloquear, desbloquear, destacar 1 por café, excluir); destaque no topo de `GET /products/{id}/reviews`; `last_login_at` gravado no `SessionService.create`. Correção: `/admin/beans` (ponto 80) não estava na lista de caminhos conhecidos e ficava sem o portão de ADM; agora está.
+- **Feito também (T007):** simulador `mock_admin_people.dart` (mesmas regras; `MockDatabase.unlock/isLocked`, `MockAccounts.endSessions`, `MockRatings.orderRatingsList/removeOrderRating`, destaque no topo da lista pública, `lastLoginAt`), bateria da 026 **verde no simulador**; core `admin_people_models.dart` e `AdminPeopleRepository` (com `startReview`/`endReview` da 030) e `admin_people_repository_test.dart`.
+- **Feito também (T008):** DS `StatusBadge`, `UserRowTile`, `RatingModerationTile` (um arquivo cada), teste e Sample App.
+- **Feito também (T009–T012 e 030 T007):** cenas `admin_users` (lista de usuários e, com `couriers: true`, a de entregadores; busca com espera curta, filtros, "Ver mais"), `admin_user_detail` (ficha, contadores do entregador, histórico; ações: recuperação, desbloquear, suspender com motivo, reativar, **Colocar em análise** e **Encerrar análise** (030 T007, tarefa marcada), papéis; senha a cada ação), `admin_ratings` (filtros, bloquear com motivo, desbloquear, destacar, excluir; lembrete da política); menu do início com Usuários, Entregadores e Avaliações; rótulos novos no `AdminFormat.action`; "Em destaque" no `Review` e no `ReviewTile` (o "Oculta pela moderação" já existia da 019). **Desvio**: entregadores usam as mesmas cenas de usuários (modo `couriers`), em vez de `admin_couriers` e `admin_courier_detail` separadas.
+- **Feito também (T013–T014):** `admin_people_view_models_test.dart` (6 testes); docs `API.md` (seção da 026), `API_CHANGELOG`, `DESIGN_SYSTEM`, README e `info` do contrato.
+- **026 concluída (14/14) e 030 completa (9/9), sem commit.** Suítes: servidor 437 (com Postgres), app 292, core 341, DS 88, api_contract 23; analisadores limpos.
+- **Para continuar:** o dono confere a 026 na tela (conta `admin` / `123456`: Usuários, Entregadores, Avaliações; a ficha da Ana tem "Colocar em análise") e pede o commit; depois a 027 (monitoramento), com `.specify/feature.json` → `specs/027-adm-monitoramento`.
+
+### 2026-12-04 — 83. 025 e 026 testadas pelo dono; 026 commitada
+- O dono testou na tela a 025 (cardápio, promoções e cupons, taxas, revisões, grão e sabor) e a 026
+  (usuários, entregadores, avaliações e a análise da 030): aprovadas.
+- Desvio da 026 aceito no teste: os entregadores usam as mesmas telas de usuários (modo
+  `couriers`), em vez de cenas separadas.
+- Commit da 026 (com a T007 da 030) na `dev`, a pedido do dono.
+- **Bloco B:** falta só a **027** (monitoramento, 11 tarefas), com `.specify/feature.json` →
+  `specs/027-adm-monitoramento`. Depois, blocos C (028, 029) e D (009).
 
 ## Decisões vigentes
 
@@ -1468,8 +1494,8 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 ## Estado atual (em 2026-12-04)
 
 - **Onda 7, bloco A implementado** (ponto 75): 024 completa e 030 sem a T007 (fica para o bloco B); contrato 1.6.0; commitado e enviado (`528800c`, ponto 77), junto com o gateway, as inter telas forçadas e o painel compacto (ponto 76).
-- **Bloco B em andamento:** ~~025 com servidor e simulador prontos (T001–T008)~~ → **025 concluída** (ponto 79), com o acréscimo de grão, índices e leite em andamento (ponto 80, lista "Falta"); depois commit e push (decisão do dono); faltam 026 (+ T007 da 030) e 027. Depois, blocos C (028, 029) e D (009).
-- Feature ativa: `specs/025-adm-operacao` (`.specify/feature.json`).
+- **Bloco B:** 025 (pontos 79 e 80) e 026 com a T007 da 030 (ponto 82) concluídas, testadas pelo dono e commitadas (ponto 83); falta a **027**. Depois, blocos C (028, 029) e D (009).
+- Feature ativa: ~~`specs/025-adm-operacao`~~ → `specs/026-adm-pessoas` (próxima: `specs/027-adm-monitoramento`).
 
 - Branch de trabalho: `dev`. ~~PR `dev` → `main` pendente~~ → PR #1 mesclado (`5a2b5b3`).
 - Máquinas: `C:\Users\07115605106\project\meu-app` (ponto 58) e `C:\Users\joaov\Downloads\projecto`

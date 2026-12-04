@@ -49,6 +49,12 @@ As fatias 025 a 030 entram nesta mesma versão.
   `020_admin_operation` (situação do produto, custos, compatibilidade do cupom, custo do momento da
   compra em `order_items`, decisão com nota). Produto indisponível no carrinho continua
   `422 product_unavailable` (da 1.3.0).
+- **026 — Painel de ADM (pessoas)**: `/admin/users` (lista, ficha, `password-reset`, `unlock`,
+  `suspend`, `reactivate`, `role`), `/admin/couriers`, `/admin/ratings` (`block`, `unblock`, `feature`,
+  `DELETE`) e as ações da 030 (`/admin/users/{id}/review` e `/review/end`). `featured` na avaliação
+  pública. Erros novos: `409 no_password`, `target_is_admin`, `not_suspended`, `not_under_review`,
+  `last_admin`, `rating_not_blocked`, `rating_blocked`, `404 user_not_found`, `rating_not_found`.
+  Migração `021_admin_people` (`last_login_at` e a moderação das avaliações).
 
 ## 1.5.0 — 2026-12-03 (onda 6: 010, 011-B, 014-C, 021-B, 022-B)
 

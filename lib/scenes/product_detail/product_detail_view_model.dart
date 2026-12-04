@@ -312,6 +312,7 @@ class ProductDetailViewModel extends ChangeNotifier
             dateLabel: Formatters.date(r.createdAt.toLocal()),
             comment: r.comment,
             verifiedPurchase: r.verifiedPurchase,
+            featured: r.featured,
           ),
       ];
 

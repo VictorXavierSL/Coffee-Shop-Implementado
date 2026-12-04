@@ -210,6 +210,10 @@ Pix" + "Voltar ao carrinho"; destino `PaymentDestination.renewPix`), 015.
 | **ReviewQueueTile** | `make(reason, orderLabel, customer, total, waiting, onTap)`: pedido da fila de revisão com a faixa da prioridade (divergência em vermelho, não recebido em âmbar, aguardando em cinza) e "Na fila há ..." | Revisões (025) |
 | **CompatibilityPicker** | `make(groups, locked, warning)`: grupos de opções marcáveis (tipos, tamanhos, produtos) com o resumo por "e"; travado mostra o motivo e não responde | Formulário do cupom (025) |
 | **AppTextField `money`** | `AppTextFieldFactory.money(label, ...)`: teclado decimal, só dígitos e vírgula | Valores do Painel de ADM (025) |
+| **StatusBadge** | `make(label, tone)` e `forAccount(status, role, locked)`: selo de situação (Ativa, Suspensa, Em análise, Bloqueada por tentativas) e papel (ADM, Entregador) | Painel de ADM (026) |
+| **UserRowTile** | `make(name, username, email, status, role, locked, onTap)`: conta na lista de usuários ou de entregadores, com os selos | Usuários e Entregadores (026) |
+| **RatingModerationTile** | `make(title, author, date, stars, comment, blocked, featured, blockReason, actions)`: avaliação na moderação com selos, motivo interno e ações | Avaliações (026) |
+| **ReviewTile `featured`** | "Em destaque" na avaliação escolhida pela loja | Detalhes do produto (026) |
 
 Ilustrações **BeanGlyph**, **BeanBagArt** (com o `BeanBagRegistry`) e **ProfileMugPainter** (`profile_mug`, 010): ver [ASSETS.md](ASSETS.md).
 

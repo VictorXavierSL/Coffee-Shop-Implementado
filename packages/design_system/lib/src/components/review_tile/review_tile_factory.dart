@@ -8,6 +8,7 @@ abstract final class ReviewTileFactory {
     String? comment,
     bool verifiedPurchase = false,
     bool hidden = false,
+    bool featured = false,
   }) =>
       ReviewTileViewModel(
         authorName: authorName,
@@ -16,5 +17,6 @@ abstract final class ReviewTileFactory {
         comment: (comment == null || comment.trim().isEmpty) ? null : comment,
         verifiedPurchase: verifiedPurchase,
         hidden: hidden,
+        featured: featured,
       );
 }

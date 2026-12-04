@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 import 'dart:math';
 
 import '../models/models.dart';
@@ -6,6 +6,7 @@ import 'api_client.dart';
 import 'mock_accounts.dart';
 import 'mock_admin.dart';
 import 'mock_admin_operation.dart';
+import 'mock_admin_people.dart';
 import 'mock_cart.dart';
 import 'mock_coupons.dart';
 import 'mock_catalog.dart';
@@ -75,6 +76,7 @@ class MockDatabase {
   /// Painel de ADM, base (024).
   late final MockAdmin admin = MockAdmin(this);
   late final MockAdminOperation operation = MockAdminOperation(this); // 025
+  late final MockAdminPeople people = MockAdminPeople(this); // 026
 
   /// Taxa de entrega em centavos: cheia R$ 7,00, cobrada R$ 5,00.
   static const deliveryFeeOriginalCents = 700;
@@ -311,6 +313,8 @@ class MockDatabase {
     final token = base64Url.encode(bytes).replaceAll('=', '');
     final expiresAt = now().toUtc().add(sessionTtl);
     _sessions[token] = _MockSession(userId, expiresAt);
+    // 026 R7: último acesso.
+    users.where((u) => u['id'] == userId).firstOrNull?['lastLoginAt'] = now().toUtc().toIso8601String();
     return (token: token, expiresAt: expiresAt);
   }
 
@@ -341,6 +345,12 @@ class MockDatabase {
     }
     return (left.inMilliseconds / 1000).ceil();
   }
+
+  /// 026: o ADM zera o bloqueio por tentativas da conta.
+  void unlock(String key) => _attempts.remove(key);
+
+  /// 026: a chave está bloqueada agora?
+  bool isLocked(String key) => _attempts[key]?.lockedUntil?.isAfter(now().toUtc()) ?? false;
 
   /// Registra uma falha; devolve `true` se esta falha bloqueou.
   bool registerFailure(String email) {

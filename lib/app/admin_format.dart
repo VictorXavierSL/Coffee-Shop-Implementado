@@ -79,6 +79,18 @@ abstract final class AdminFormat {
         'demo.legal_publish' => 'Publicou nova versão dos termos',
         'demo.reset' => 'Restaurou os dados de demonstração',
         'demo.interscreens' => 'Forçou uma inter tela para todos',
+        // 026 e 030 T007.
+        'user.password_reset' => 'Enviou a recuperação de senha',
+        'user.unlock' => 'Desbloqueou as tentativas',
+        'user.suspend' => 'Suspendeu a conta',
+        'user.reactivate' => 'Reativou a conta',
+        'user.review' => 'Colocou em análise',
+        'user.review_end' => 'Encerrou a análise',
+        'user.role' => 'Mudou o papel',
+        'rating.block' => 'Bloqueou uma avaliação',
+        'rating.unblock' => 'Desbloqueou uma avaliação',
+        'rating.feature' => 'Destacou uma avaliação',
+        'rating.delete' => 'Excluiu uma avaliação',
         _ => action,
       };
 }

@@ -11,7 +11,7 @@ info:
     cadastro de cartão de demonstração da 011-A;
     promoções e cupons da 022-A) e fatia da onda 5 (1.4.0: mapa de entrega com trajeto da 008;
     ponto do endereço da 014-B; detalhamento e encerramento do pedido da 016; cancelamento e
-    reembolso da 017; comprovante e NFC-e simulada da 018; avaliações da 019; notificações da 020) e fatia da onda 6 (1.5.0: perfil, edição e histórico de compras da 010; Meus cartões da 011-B; baixar meus dados e excluir conta da 021-B; Meus cupons da 022-B) e fatia da onda 7 (1.6.0: Painel de ADM, base, da 024; as rotas /demo/* passam a exigir papel ADM, exceto /demo/inbox, /demo/nfce e o reset e a nova versão dos termos, que aceitam a chave das suítes; perfil em análise e bloqueado da 030: 403 account_under_review e account_suspended no login e em qualquer rota com sessão; Painel de ADM, operação, da 025: cardápio com preço, custo e foto, categorias, adicionais, promoções e cupons com compatibilidade, taxas com senha a cada salvamento e fila de revisão).
+    reembolso da 017; comprovante e NFC-e simulada da 018; avaliações da 019; notificações da 020) e fatia da onda 6 (1.5.0: perfil, edição e histórico de compras da 010; Meus cartões da 011-B; baixar meus dados e excluir conta da 021-B; Meus cupons da 022-B) e fatia da onda 7 (1.6.0: Painel de ADM, base, da 024; as rotas /demo/* passam a exigir papel ADM, exceto /demo/inbox, /demo/nfce e o reset e a nova versão dos termos, que aceitam a chave das suítes; perfil em análise e bloqueado da 030: 403 account_under_review e account_suspended no login e em qualquer rota com sessão; Painel de ADM, operação, da 025: cardápio com preço, custo e foto, categorias, adicionais, promoções e cupons com compatibilidade, taxas com senha a cada salvamento e fila de revisão; Painel de ADM, pessoas, da 026: usuários, entregadores, suspensão, análise da 030, papéis e moderação das avaliações).
     Fonte única do contrato; resumo no README e detalhe em docs/API.md.
     - Todos os valores monetários são em real (R$), número com até 2 casas (ex.: 14.90).
     - Datas em ISO 8601, UTC, com "Z".
@@ -2031,6 +2031,224 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/CouponNotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /admin/users:
+    get:
+      tags: [ADM]
+      summary: "Usuários com busca (curingas como texto) e filtros, 20 por vez (1.6.0, 026)"
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 80 } }
+        - { name: status, in: query, schema: { type: string, enum: [active, suspended, under_review, locked] } }
+        - { name: role, in: query, schema: { type: string, enum: [cliente, adm, entregador] } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Usuários, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserPage' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/users/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    get:
+      tags: [ADM]
+      summary: "Ficha mínima do usuário (LGPD): sem senha, token, cartão nem endereço (1.6.0, 026)"
+      responses:
+        '200': { description: Ficha, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/users/{id}/password-reset:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    post:
+      tags: [ADM]
+      summary: "Envia o código de recuperação da 005 pela caixa (o ADM nunca vê o código); conta Google/Apple → 409 no_password (1.6.0, 026)"
+      responses:
+        '202': { description: Enviado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /admin/users/{id}/unlock:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    post:
+      tags: [ADM]
+      summary: "Zera o bloqueio por tentativas da 005 (1.6.0, 026)"
+      responses:
+        '204': { description: Desbloqueada }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/users/{id}/suspend:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    post:
+      tags: [ADM]
+      summary: "Suspende com motivo e encerra as sessões; recusa pedido em andamento e conta ADM (1.6.0, 026)"
+      parameters:
+        - { name: X-Admin-Password, in: header, required: true, schema: { type: string, maxLength: 72 } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminReasonInput' } } } }
+      responses:
+        '200': { description: Ficha, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserDetail' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ReauthRequired' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/AccountLocked' }
+  /admin/users/{id}/reactivate:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    post:
+      tags: [ADM]
+      summary: "Reativa conta suspensa (1.6.0, 026)"
+      parameters:
+        - { name: X-Admin-Password, in: header, required: true, schema: { type: string, maxLength: 72 } }
+      responses:
+        '200': { description: Ficha, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ReauthRequired' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/AccountLocked' }
+  /admin/users/{id}/review:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    post:
+      tags: [ADM]
+      summary: "Coloca em análise com nota interna opcional (até 500) e encerra as sessões (1.6.0, 030 T007)"
+      parameters:
+        - { name: X-Admin-Password, in: header, required: true, schema: { type: string, maxLength: 72 } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminReviewNoteInput' } } } }
+      responses:
+        '200': { description: Ficha, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserDetail' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ReauthRequired' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/AccountLocked' }
+  /admin/users/{id}/review/end:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    post:
+      tags: [ADM]
+      summary: "Encerra a análise (1.6.0, 030 T007)"
+      parameters:
+        - { name: X-Admin-Password, in: header, required: true, schema: { type: string, maxLength: 72 } }
+      responses:
+        '200': { description: Ficha, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ReauthRequired' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/AccountLocked' }
+  /admin/users/{id}/role:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    put:
+      tags: [ADM]
+      summary: "Muda o papel (sempre um ADM ativo; encerra as sessões; sem senha → codeSent) (1.6.0, 026)"
+      parameters:
+        - { name: X-Admin-Password, in: header, required: true, schema: { type: string, maxLength: 72 } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminRoleInput' } } } }
+      responses:
+        '200': { description: Ficha (com codeSent), content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserDetail' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ReauthRequired' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/AccountLocked' }
+  /admin/couriers:
+    get:
+      tags: [ADM]
+      summary: "Entregadores (papel entregador), mesmos filtros da lista de usuários (1.6.0, 026)"
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 80 } }
+        - { name: status, in: query, schema: { type: string, enum: [active, suspended, under_review, locked] } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Entregadores, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserPage' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/couriers/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    get:
+      tags: [ADM]
+      summary: "Ficha do entregador com os contadores da 028 (0 até a 028) (1.6.0, 026)"
+      responses:
+        '200': { description: Ficha, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/ratings:
+    get:
+      tags: [ADM]
+      summary: "Avaliações de café (kind=product) ou do pedido (kind=order) com filtros (1.6.0, 026)"
+      parameters:
+        - { name: kind, in: query, schema: { type: string, enum: [product, order] } }
+        - { name: productId, in: query, schema: { type: string } }
+        - { name: rating, in: query, schema: { type: integer, minimum: 1, maximum: 5 } }
+        - { name: withComment, in: query, schema: { type: boolean } }
+        - { name: blocked, in: query, schema: { type: boolean } }
+        - { name: featured, in: query, schema: { type: boolean } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Avaliações, content: { application/json: { schema: { $ref: '#/components/schemas/AdminRatingPage' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/ratings/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    delete:
+      tags: [ADM]
+      summary: "Exclui a avaliação (de café ou, com o id do pedido, a do pedido); o cliente pode avaliar de novo (1.6.0, 026)"
+      responses:
+        '204': { description: Excluída }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/ratings/{id}/block:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    post:
+      tags: [ADM]
+      summary: "Bloqueia com motivo interno: sai do público e da média; perde o destaque (1.6.0, 026)"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminReasonInput' } } } }
+      responses:
+        '200': { description: Avaliação, content: { application/json: { schema: { $ref: '#/components/schemas/AdminRating' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/ratings/{id}/unblock:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    post:
+      tags: [ADM]
+      summary: "Desbloqueia (1.6.0, 026)"
+      responses:
+        '200': { description: Avaliação, content: { application/json: { schema: { $ref: '#/components/schemas/AdminRating' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /admin/ratings/{id}/feature:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    post:
+      tags: [ADM]
+      summary: "Destaca (1 por café; troca a atual) (1.6.0, 026)"
+      responses:
+        '200': { description: Avaliação, content: { application/json: { schema: { $ref: '#/components/schemas/AdminRating' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /admin/fees:
     get:
       tags: [ADM]
@@ -2189,6 +2407,96 @@ components:
         beanId: { type: string, nullable: true }
         profile: { allOf: [ { $ref: '#/components/schemas/SensoryProfile' } ], nullable: true }
         hasMilk: { type: boolean }
+    AdminUserRow:
+      type: object
+      required: [id, name, username, email, role, status, locked]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        username: { type: string }
+        email: { type: string }
+        role: { type: string, enum: [cliente, adm, entregador] }
+        status: { type: string, enum: [active, suspended, under_review] }
+        locked: { type: boolean, description: "bloqueada por tentativas (005)" }
+    AdminUserPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminUserRow' } }
+        nextCursor: { type: string, nullable: true }
+    AdminUserDetail:
+      type: object
+      required: [id, name, username, email, provider, createdAt, status, role, orders, hasPassword, locked, history]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        username: { type: string }
+        email: { type: string }
+        provider: { type: string }
+        createdAt: { type: string, format: date-time }
+        lastLoginAt: { type: string, format: date-time, nullable: true }
+        status: { type: string, enum: [active, suspended, under_review] }
+        statusReason: { type: string, nullable: true }
+        statusBy: { type: string, nullable: true }
+        statusAt: { type: string, format: date-time, nullable: true }
+        reviewNote: { type: string, nullable: true, description: "nota interna da análise (030), só no ADM" }
+        role: { type: string, enum: [cliente, adm, entregador] }
+        orders: { type: integer }
+        hasPassword: { type: boolean }
+        locked: { type: boolean }
+        codeSent: { type: boolean, description: "PUT role: conta de equipe sem senha recebeu o código da 005" }
+        counters:
+          type: object
+          description: "só na ficha do entregador (028)"
+          properties:
+            inProgress: { type: integer }
+            deliveredToday: { type: integer }
+            absent30d: { type: integer }
+        history:
+          type: array
+          items:
+            type: object
+            required: [action, createdAt]
+            properties:
+              action: { type: string }
+              adminUsername: { type: string, nullable: true }
+              createdAt: { type: string, format: date-time }
+    AdminReasonInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 250 }
+    AdminReviewNoteInput:
+      type: object
+      properties:
+        note: { type: string, maxLength: 500, nullable: true }
+    AdminRoleInput:
+      type: object
+      required: [role]
+      properties:
+        role: { type: string, enum: [cliente, adm, entregador] }
+    AdminRating:
+      type: object
+      required: [id, kind, authorName, rating, createdAt, blocked, featured]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [product, order] }
+        productId: { type: string }
+        productName: { type: string }
+        orderId: { type: string }
+        authorName: { type: string }
+        rating: { type: integer }
+        comment: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        blocked: { type: boolean }
+        featured: { type: boolean }
+        blockReason: { type: string, nullable: true, description: "motivo interno, só no ADM" }
+    AdminRatingPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminRating' } }
+        nextCursor: { type: string, nullable: true }
     AdminBeanList:
       type: object
       required: [items]
@@ -2820,6 +3128,7 @@ components:
         comment: { type: string, nullable: true, description: "até 250 caracteres como o cliente vê (graphemes)" }
         createdAt: { type: string, format: date-time }
         verifiedPurchase: { type: boolean, description: "1.4.0 (019): selo \"Comprou este café\"" }
+        featured: { type: boolean, description: "1.6.0 (026): \"Em destaque\" no topo da lista" }
     ReviewPage:
       type: object
       required: [average, total, items, nextOffset]

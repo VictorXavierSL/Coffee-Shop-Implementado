@@ -10,6 +10,9 @@ import 'src/auth/account_state.dart';
 import 'src/admin/admin_routes.dart';
 import 'src/admin/coupon_admin_routes.dart';
 import 'src/admin/fee_admin_routes.dart';
+import 'src/admin/user_admin_routes.dart';
+import 'src/admin/courier_admin_routes.dart';
+import 'src/admin/rating_admin_routes.dart';
 import 'src/admin/menu_admin_routes.dart';
 import 'src/admin/review_admin_routes.dart';
 import 'src/app_context.dart';
@@ -156,7 +159,13 @@ final _known = <RegExp>[
     // 024 (1.6.0): Painel de ADM.
     r'admin/(dashboard|orders|audit|demo)',
     // 025 (1.6.0): operação.
-    r'admin/(products|categories|extras|promotions|coupons|fees|reviews)',
+    r'admin/(products|categories|extras|promotions|coupons|fees|reviews|beans)',
+    // 026: pessoas e moderação (e a análise da 030).
+    r'admin/(users|couriers|ratings)',
+    r'admin/(users|couriers|ratings)/[^/]+',
+    r'admin/users/[^/]+/(password-reset|unlock|suspend|reactivate|review|role)',
+    r'admin/users/[^/]+/review/end',
+    r'admin/ratings/[^/]+/(block|unblock|feature)',
     r'admin/(products|categories|extras|promotions|coupons|reviews)/[^/]+',
     r'admin/products/[^/]+/image',
     r'admin/reviews/[^/]+/decision',
@@ -225,6 +234,9 @@ Handler buildHandler(AppContext ctx) {
   final couponAdmin = CouponAdminRoutes(ctx);
   final feeAdmin = FeeAdminRoutes(ctx, guard);
   final reviewAdmin = ReviewAdminRoutes(ctx);
+  final userAdmin = UserAdminRoutes(ctx, guard); // 026
+  final courierAdmin = CourierAdminRoutes(ctx, userAdmin);
+  final ratingAdmin = RatingAdminRoutes(ctx);
 
   final router = Router(notFoundHandler: (Request request) {
     return _isKnown(request.url.path)
@@ -345,6 +357,22 @@ Handler buildHandler(AppContext ctx) {
     ..post('/v1/admin/coupons', (Request r) => couponAdmin.saveCoupon(r))
     ..get('/v1/admin/coupons/<id>', couponAdmin.coupon)
     ..put('/v1/admin/coupons/<id>', (Request r, String id) => couponAdmin.saveCoupon(r, id))
+    ..get('/v1/admin/users', (Request r) => userAdmin.list(r))
+    ..get('/v1/admin/users/<id>', userAdmin.get)
+    ..post('/v1/admin/users/<id>/password-reset', userAdmin.passwordReset)
+    ..post('/v1/admin/users/<id>/unlock', userAdmin.unlock)
+    ..post('/v1/admin/users/<id>/suspend', userAdmin.suspend)
+    ..post('/v1/admin/users/<id>/reactivate', userAdmin.reactivate)
+    ..post('/v1/admin/users/<id>/review', userAdmin.startReview)
+    ..post('/v1/admin/users/<id>/review/end', userAdmin.endReview)
+    ..put('/v1/admin/users/<id>/role', userAdmin.setRole)
+    ..get('/v1/admin/couriers', courierAdmin.list)
+    ..get('/v1/admin/couriers/<id>', courierAdmin.get)
+    ..get('/v1/admin/ratings', ratingAdmin.list)
+    ..post('/v1/admin/ratings/<id>/block', ratingAdmin.block)
+    ..post('/v1/admin/ratings/<id>/unblock', ratingAdmin.unblock)
+    ..post('/v1/admin/ratings/<id>/feature', ratingAdmin.feature)
+    ..delete('/v1/admin/ratings/<id>', ratingAdmin.delete)
     ..get('/v1/admin/fees', feeAdmin.fees)
     ..put('/v1/admin/fees', feeAdmin.update)
     ..get('/v1/admin/reviews', reviewAdmin.queue)
