@@ -16,6 +16,8 @@ void main() {
     prepare: () async {
       clock = DateTime.now().toUtc();
       db = MockDatabase(now: () => clock);
+      // 015: o banco do Pix só responde pelo atalho (o prazo vence antes, contrato regra 7).
+      db.cart.pixSettleAfter = null;
     },
     makeClient: () => wrap(MockApiClient(
       database: db,
@@ -24,6 +26,7 @@ void main() {
       demoKey: demoKey,
     )),
     advanceClock: (d) => clock = clock.add(d),
+    runJobs: () async => db.cart.tickPix(),
     demoKey: demoKey,
     makeDemoOffClient: () => wrap(MockApiClient(database: db, latency: Duration.zero)),
     otherUserToken: () async {
@@ -38,8 +41,19 @@ void main() {
         'memberSince': '2026-05-01T10:00:00Z',
         'address': null,
       });
-      db.accounts.acceptances.add({'userId': 'u_2', 'termsVersion': '1.0', 'privacyVersion': '1.0'});
+      db.accounts.acceptances.add({'userId': 'u_2', 'termsVersion': '1.0', 'privacyVersion': '3.0'});
       return db.issueSession('u_2').token;
+    },
+    // 024: troca de papel direto no simulador (a tela da 026 ainda não existe) e tentativas negadas.
+    setRole: (email, role) async {
+      db.users.firstWhere((u) => u['email'] == email)['role'] = role;
+    },
+    deniedCount: () async => db.admin.denials.length,
+    // 030: troca de situação direto no simulador (as ações do ADM vêm com a 026).
+    setStatus: (email, status, {reason}) async {
+      db.users.firstWhere((u) => u['email'] == email)
+        ..['status'] = status
+        ..['statusReason'] = reason;
     },
   ));
 }

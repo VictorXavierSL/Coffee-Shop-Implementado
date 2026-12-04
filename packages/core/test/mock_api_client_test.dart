@@ -8,10 +8,13 @@ void main() {
   late ApiClient api;
   late AuthRepository auth;
 
+  late MockApiClient mock;
+
   setUp(() {
     session = InMemorySessionStore();
+    mock = MockApiClient(latency: Duration.zero, demoMode: true);
     api = AuthorizedApiClient(
-      inner: MockApiClient(latency: Duration.zero, demoMode: true),
+      inner: mock,
       sessionStore: session,
     );
     auth = AuthRepository(api: api, sessionStore: session);
@@ -84,7 +87,7 @@ void main() {
       expect(Formatters.money(summary.total), 'R\$ 19,90');
     });
 
-    test('POST /orders com Pix; GET não avança; advanceDemo avança', () async {
+    test('POST /orders com Pix; GET não avança; o avanço de demonstração (ADM) avança', () async {
       final mocha = await CatalogRepository(api: api).product('p_caffe_mocha');
       final orders = OrderRepository(api: api);
       final created = await orders.place(
@@ -100,7 +103,10 @@ void main() {
 
       expect((await orders.order(created.id)).status, OrderStatus.placed);
       expect((await orders.order(created.id)).status, OrderStatus.placed);
-      expect((await orders.advanceDemo(created.id)).status, OrderStatus.preparing);
+      // 024: o cliente não chama mais /demo/*; o ADM sim.
+      await expectLater(api.post('/demo/orders/${created.id}/advance'),
+          throwsA(isA<ApiException>().having((e) => e.code, 'code', 'forbidden')));
+      expect((await (await AdminRepository.signInDemo(mock)).advance(created.id)).status, OrderStatus.preparing);
     });
 
     test('a mesma chave repetida devolve o mesmo pedido', () async {

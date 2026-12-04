@@ -27,14 +27,79 @@ As telas tocam a animação **uma vez** e param no quadro final; só o loading f
 | `payment_success` | `payment_success/payment_success.dart` | 2300 | fill_starts 0 · screen_full 1500 · check_starts 1750 · check_done 2300 | tela de café com o "certo" de leite | pagamento aprovado |
 | `payment_failure` | `payment_failure/payment_failure.dart` | 2300 | smoke_starts 0 · screen_full 1500 · x_stroke_1 1750 · x_stroke_2 1950 · x_done 2300 | fumaça vermelha com o X | recusado, estornado |
 | `coffee_pass` | `coffee_pass/coffee_pass.dart` | 1900 | pass_starts 0 · covered 950 · revealed 1900 | — | café passando (recuperações e volta da rede) |
+| `delivery_at_door` | `delivery_at_door/delivery_at_door.dart` | 1900 | pass_starts 0 · horn_1 750 · horn_2 950 · revealed 1900 | buzina (onda 8) | "Seu café está na porta!": café passando com a motinha (016) |
+| `account_review` | `account_review/account_review.dart` | 1800 | appears 0 · key_touches 400 · turn_1 1000 · turn_2 1600 · key_in 1800 | chave girando (onda 8) | "Seu perfil está em análise": café de rosto neutro com a chave dando duas voltas (030) |
+| `account_review_retry` | `account_review/account_review.dart` | 600 | turn_starts 0 · turn_ends 600 | uma volta da chave (onda 8) | "Tentar de novo" sem sucesso na análise: só mais uma volta (030) |
+| `account_blocked` | `account_blocked/account_blocked.dart` | 1400 | appears 0 · sad_face 300 · bars_start 500 · bars_down 1300 · slam 1400 | grade batendo (onda 8) | "Seu perfil foi bloqueado": café triste atrás das grades (030) |
+| `order_cancelled` | `order_cancelled/order_cancelled.dart` | 2000 | appears 0 · tips 600 · spill_starts 900 · puddle_full 1800 · message 2000 | som triste (onda 8) | "Pedido cancelado com sucesso.": xícara triste tomba e derrama (017) |
 | saída do pagamento | `paymentExitTimeline` em `state_animation_id.dart` | 800 | exit_starts 0 · destination 800 | — | botões do resultado do pagamento |
+| `search_bar_rise` | só a linha do tempo, em `state_animation_id.dart`; a transição fica no app (`lib/app/transitions/search_bar_rise_route.dart`) | 380 | lift 0 · arrive 380 · keyboard 380 | — | a barra de busca da Home sobe ao topo (031). **Exceção à 013**: esta troca de tela não usa as transições comuns. Não é tela de estado (`isNavigation`), por isso não tem desenho no registro |
 
 O café passando das recuperações começa no marco `pass_starts` e dura sempre 1900 ms. Ele é
 tocado por cima de tudo (`CoffeePassTransition`). Quando a tela está coberta (`covered`), a
 cena troca o conteúdo por baixo (`onRecovered`), e a borda de trás revela o destino.
 
-Reservados para as próximas ondas, usando a mesma base: `order_cancelled` (017),
-`delivery_at_door` (016), `account_review` e `account_blocked` (030).
+Reservados para as próximas ondas, usando a mesma base: `account_review` e `account_blocked` (030).
+
+## Ilustrações do catálogo (onda 3, 006)
+
+Ficam em `packages/design_system/lib/src/illustrations/`, também em Flutter puro, a partir da
+prévia 04:
+
+| Ilustração | Arquivo | Chaves | Onde aparece |
+|---|---|---|---|
+| Grão da escala (`BeanGlyph`) | `bean_glyph.dart` | cheio, meio, vazio | índices de amargor, doçura, acidez e corpo nos detalhes |
+| Saco de grãos (`BeanBagArt`) | `bean_bag_art.dart` | `bag_classic` (padrão), `bag_light`, `bag_dark` | cartão "GRÃO" dos detalhes |
+
+O servidor manda a chave do saco no campo `bean.illustration`; chave desconhecida usa o padrão.
+
+## Ilustração do perfil (onda 6, 010)
+
+| Ilustração | Arquivo | Onde aparece |
+|---|---|---|
+| `profile_mug` — caneca vista de cima (`ProfileMugPainter`) | `illustrations/profile_mug_painter.dart` | Perfil e Editar perfil: a foto (ou as iniciais) fica na superfície do café, recortada em círculo pelo centro |
+
+Para trocar a caneca, troque só o painter (borda, alça, anel de crema); o `ProfileMugComponent`
+usa `ProfileMugPainter.surfaceRect` para saber onde fica a foto.
+Para trocar ou acrescentar um saco: `BeanBagRegistry.register('bag_novo', BeanBagStyle(...))`,
+sem mexer nas telas.
+
+## Sons (onda 8, 012)
+
+Gerados pelo projeto a partir da prévia 04 (créditos em [CREDITOS.md](CREDITOS.md)). Ficam em
+`packages/design_system/assets/sounds/`, com o `manifest.json` (duração, pico e os **eventos** de cada
+som, usados no teste de sincronia).
+
+| Grupo | Ids | Observação |
+|---|---|---|
+| Toques | `tap_<local>_<tipo>` — locais `conta`, `catalogo`, `carrinho`, `entrega`, `perfil`, `adm`, `entregador`; tipos `primario`, `secundario`, `icone`, `adicionar`, `selecao`, `stepper_mais`, `stepper_menos`, `aba`, `voltar`, `destrutivo` | ~30% do volume das telas; botão desativado não toca; falta o arquivo → mesmo tipo em `catalogo` → silêncio |
+| Telas | os mesmos ids das animações (`server_down`, `coffee_spilled`, `payment_success`…), mais `payment_exit_success`, `payment_exit_failure`, `notification_in` e `transition` (013) | começam no mesmo frame da animação; cada evento a ±50 ms do marco (FR-014) |
+
+**Como trocar um som**: substitua `packages/design_system/assets/sounds/<id>.wav` (mesmo id, WAV) e
+anote o crédito. Se o som novo tiver eventos em outros instantes, ajuste os `mark()` da receita ou o
+`manifest.json`; o teste `packages/design_system/test/sound/sync_test.dart` acusa a diferença.
+
+**Como regerar todos**: `cd packages/design_system && dart run tool/sounds/generate.dart`. Mudar um
+marco de uma animação: mude a `AnimationTimeline` e o `mark()` da receita juntos, regere e rode o teste.
+
+## Transições entre telas (onda 8, 013, bônus)
+
+Todas definidas em `packages/design_system/lib/src/transitions/app_transitions.dart`. O som é o
+`transition` (whoosh da prévia 04, abaixo do volume dos toques), tocado pelo
+`TransitionSoundObserver` do app.
+
+| Id | Movimento | Duração | Reduzir movimento | Som |
+|---|---|---|---|---|
+| `push` / `pop` | entra pela direita; a anterior recua e escurece de leve (iOS: Cupertino, com o gesto) | 300 ms | esmaecer | `transition` |
+| `tab_fade` | esmaecer cruzado do conteúdo das abas; barra fixa | 220 ms | direto | nenhum |
+| `sheet_up` | confirmações sobem de baixo; o fundo escurece | 300 ms | esmaecer | `transition` |
+| `fade_scale` | esmaecer com leve aproximação (Login → Home, Sair) | 300 ms | esmaecer | nenhum |
+| `product_hero` | a foto do card (Home e catálogo) cresce até a foto dos Detalhes | 300 ms | sem `Hero` | `transition` |
+
+Rotas com som próprio (resultado do pagamento, barra da busca) ficam marcadas com `silent:` e não
+tocam `transition`. **Como trocar**: mude o builder ou a duração no `app_transitions.dart` (o teste
+`test/transitions/app_transitions_test.dart` limita a 350 ms). **Como desligar** (bônus):
+`AppTransitions.enabled = false` volta à navegação padrão do Flutter.
 
 ## Como trocar uma animação
 

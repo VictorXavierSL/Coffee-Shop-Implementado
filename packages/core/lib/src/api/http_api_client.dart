@@ -47,7 +47,7 @@ class HttpApiClient implements ApiClient {
     final http.Response response;
     try {
       // O tempo limite cobre a conexão, o envio e a leitura do corpo.
-      response = await _client.send(message).then(http.Response.fromStream).timeout(timeout);
+      response = await _client.send(message).then(http.Response.fromStream).timeout(request.timeout ?? timeout);
     } on TimeoutException {
       throw ApiException.timeout;
     } on http.ClientException catch (e) {

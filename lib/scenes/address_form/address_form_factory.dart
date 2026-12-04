@@ -13,7 +13,8 @@ abstract final class AddressFormFactory {
     final deps = AppDependencies.instance;
     return AddressFormView(
       viewModel: AddressFormViewModel(
-        server: DefaultAddressFormServer(addressRepository: deps.addressRepository, authRepository: deps.authRepository),
+        server:
+            DefaultAddressFormServer(addressRepository: deps.addressRepository, authRepository: deps.authRepository),
         coordinator: DefaultAddressFormCoordinator(onSaved: onSaved),
         firstAccess: firstAccess,
       ),

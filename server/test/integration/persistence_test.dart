@@ -79,11 +79,12 @@ Future<void> main() async {
     final token = await api.login();
     final created = await api.post('/orders', token: token, body: deliverBody(), headers: {'Idempotency-Key': 'advance_key_00000001'});
     final id = created.body!['id'];
+    final admin = await api.login(SeedBase.adminEmail); // 024: /demo/* só para ADM
     final results = await Future.wait([
-      api.post('/demo/orders/$id/advance', token: token),
-      api.post('/demo/orders/$id/advance', token: token),
+      api.post('/demo/orders/$id/advance', token: admin),
+      api.post('/demo/orders/$id/advance', token: admin),
     ]);
-    expect(results.map((r) => r.body!['status']).toSet(), {'preparing', 'on_the_way'});
+    expect(results.map((r) => r.body!['status']).toSet(), {'preparing', 'awaiting_courier'});
   });
 
   test('método errado numa rota conhecida → 405; rota desconhecida → 404', () async {

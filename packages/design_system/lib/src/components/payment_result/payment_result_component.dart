@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../sound/app_sounds.dart';
 import '../../animations/animation_timeline.dart';
 import '../../animations/common/drawing.dart';
 import '../../animations/payment_failure/payment_failure.dart';
@@ -62,6 +63,7 @@ class _PaymentResultComponentState extends State<PaymentResultComponent> with Ti
       return;
     }
     setState(() {});
+    AppSounds.instance.cue(widget.viewModel.outcome == PaymentOutcome.approved ? 'payment_exit_success' : 'payment_exit_failure');
     _exit.forward(from: 0);
   }
 

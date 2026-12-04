@@ -11,6 +11,7 @@ class ProductCardViewModel {
     this.imageSource,
     this.isAddEnabled = true,
     this.onTap,
+    this.heroTag,
     this.onAdd,
   });
 
@@ -25,6 +26,9 @@ class ProductCardViewModel {
 
   /// Abre o detalhe.
   final VoidCallback? onTap;
+
+  /// 013: tag do Hero da foto (o id do produto).
+  final Object? heroTag;
 
   /// Botão "+": adiciona ao carrinho.
   final VoidCallback? onAdd;

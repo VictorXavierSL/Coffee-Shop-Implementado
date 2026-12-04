@@ -1,6 +1,19 @@
 <!--
 Sync Impact Report
-- Version change: 2.0.0 → 2.1.0 (MINOR, 2026-12-02: duas exceções no princípio X para a 005: o
+- Version change: 2.2.0 → 2.3.0 (MINOR, 2026-12-04: exceção no princípio X para o pacote
+  **`audioplayers`** (MIT) só no app, atrás da porta `AppSounds` do Design System, para os sons da
+  012; o `flutter_secure_storage` passa a guardar também a preferência "Sons do app". Decisão do dono
+  no `/speckit-plan` da onda 8 (D-2); os sons são gerados pelo projeto a partir da prévia 04 (D-1).
+  Spec afetada: 012.)
+- Anterior: 2.1.1 → 2.2.0 (MINOR, 2026-12-03: exceção no princípio X para o pacote
+  **`qr`** (Dart puro, BSD-3) **só no servidor**, para gerar a matriz do QR Code do Pix da 015; o
+  app só desenha a matriz recebida, sem pacote novo. Decisão do dono no `/speckit-plan` da onda 4;
+  spec afetada: 015.)
+- Anterior: 2.1.0 → 2.1.1 (PATCH, 2026-12-03: o `flutter_secure_storage`, já aprovado na
+  2.1.0, passa a guardar também o histórico de buscas da 031 no celular nativo (na web, só em
+  memória). Mesmo pacote, sem dependência nova. Decisão do dono no `/speckit-plan` da 031; spec
+  afetada: 031.)
+- Anterior: 2.0.0 → 2.1.0 (MINOR, 2026-12-02: duas exceções no princípio X para a 005: o
   pacote **`image_picker`** (foto de perfil da galeria ou da câmera, decisão do dono de 2026-11-27,
   FR-014) e o **`flutter_secure_storage`** (lembrete da conta lembrada no cofre do celular nativo,
   decisão do dono no `/speckit-plan` da 005: "cookie protegido" na web). Aprovado pelo dono;
@@ -249,10 +262,18 @@ reais de mapa e de CEP):
   **Exceção (emenda 2.1.0):** o app MAY usar o pacote **`image_picker`** (foto de perfil da
   galeria ou da câmera, spec 005) e o **`flutter_secure_storage`** (guardar o lembrete da conta
   lembrada no cofre do sistema, só no celular nativo; na web vale o cookie `HttpOnly`), ambos
-  gratuitos e de licença livre, justificados no plano da 005.
+  gratuitos e de licença livre, justificados no plano da 005. **Emenda 2.1.1:** o
+  `flutter_secure_storage` MAY guardar também o **histórico de buscas** do aparelho (spec 031,
+  últimas 5, só no celular nativo; na web fica só em memória).
+  **Exceção (emenda 2.3.0):** o app MAY usar o pacote **`audioplayers`** (MIT, gratuito) para os
+  sons da spec 012, só em `lib/app/sound/` e atrás da porta `AppSounds` do Design System (o DS e as
+  cenas não importam o pacote). O `flutter_secure_storage` MAY guardar também a preferência "Sons do
+  app" no celular nativo (na web, `localStorage`). Os arquivos de som ficam em `assets/sounds/`, com
+  catálogo em `docs/ASSETS.md`.
   No servidor, apenas o necessário para HTTP (shelf), Postgres, hash de senha, a consulta aos
-  serviços gratuitos de mapa e de CEP e a geração dos arquivos de comprovante e nota (PDF e
-  XML, emenda 1.4.0), com justificativa no plano.
+  serviços gratuitos de mapa e de CEP, a geração dos arquivos de comprovante e nota (PDF e
+  XML, emenda 1.4.0) e a matriz do **QR Code do Pix** (pacote `qr`, emenda 2.2.0, spec 015; o
+  app só desenha a matriz), com justificativa no plano.
 - Animações e imagens MUST ficar em local separado e identificado (ex.: `assets/animations/`,
   com catálogo em `docs/ASSETS.md`) para poderem ser substituídas sem alterar código de cena.
 - Estado com `ChangeNotifier`; ícones do Material.
@@ -315,4 +336,4 @@ reais de mapa e de CEP):
 - **Revisão de conformidade:** todo plano (`/speckit-plan`) e toda análise (`/speckit-analyze`)
   MUST verificar esta constitution.
 
-**Version**: 2.1.0 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-12-02
+**Version**: 2.3.0 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-12-04

@@ -47,14 +47,21 @@ class Flow {
     auth = AuthRepository(api: client, sessionStore: session);
     catalog = CatalogRepository(api: client);
     orders = OrderRepository(api: client);
+    maps = MapRepository(api: client);
+    cards = CardRepository(api: client);
+    coupons = CouponRepository(api: client);
+    cart = CartStore(repository: CartRepository(api: client));
   }
 
   final session = InMemorySessionStore();
-  final cart = CartStore();
+  late final CartStore cart;
+  late final CardRepository cards;
+  late final CouponRepository coupons;
   late final FlakyApi api;
   late final AuthRepository auth;
   late final CatalogRepository catalog;
   late final OrderRepository orders;
+  late final MapRepository maps;
 
   LoginViewModel login(FakeLoginCoordinator c) => LoginViewModel(server: DefaultLoginServer(authRepository: auth), coordinator: c)
     ..onIdentifierChanged('ana@coffee.dev')
@@ -77,10 +84,17 @@ class Flow {
       );
 
   OrderViewModel order(FakeOrderCoordinator c) =>
-      OrderViewModel(server: DefaultOrderServer(orderRepository: orders, authRepository: auth), coordinator: c, cartStore: cart);
+      OrderViewModel(
+          server: DefaultOrderServer(
+              orderRepository: orders,
+              authRepository: auth,
+              cardRepository: cards,
+              couponRepository: coupons),
+          coordinator: c,
+          cartStore: cart);
 
   OrderTrackingViewModel tracking(String id, FakeTrackingCoordinator c) =>
-      OrderTrackingViewModel(orderId: id, server: DefaultOrderTrackingServer(orderRepository: orders), coordinator: c);
+      OrderTrackingViewModel(orderId: id, server: DefaultOrderTrackingServer(orderRepository: orders, mapRepository: maps), coordinator: c);
 }
 
 /// Roda [action] avançando o relógio de 50 em 50 ms e devolve as frases de loading que
@@ -126,14 +140,17 @@ void main() {
     final detailNav = FakeDetailCoordinator();
     final detail = app.detail(product.id, detailNav);
     expect(await drive(tester, detail, detail.load), [InterScreenTexts.productDetail]);
-    detail.buyNow();
+    await drive(tester, detail, detail.buyNow);
     expect(detailNav.events, ['order']);
     expect(app.cart.isEmpty, isFalse);
 
     final orderNav = FakeOrderCoordinator();
     final order = app.order(orderNav);
     expect(await drive(tester, order, order.start), isEmpty, reason: 'a cotação usa o loading compacto');
-    expect(await drive(tester, order, order.placeOrder), [InterScreenTexts.placeOrder]);
+    payByCard(order); // o loading de tela inteira é do envio com cartão (o Pix tem tela própria, 015)
+    expect(await drive(tester, order, order.placeOrder), [InterScreenTexts.processingPayment]);
+    await tester.pump();
+    expect(orderNav.events, contains('result:approved'));
     final tracked = orderNav.events.singleWhere((e) => e.startsWith('tracking:'));
     expect(app.cart.isEmpty, isTrue);
 
@@ -155,9 +172,10 @@ void main() {
     final home = app.home(FakeHomeCoordinator());
     expect(await drive(tester, home, home.load), isEmpty);
     final orderNav = FakeOrderCoordinator();
-    app.cart.add(home.products.first);
+    await drive(tester, home, () => app.cart.add(home.products.first));
     final order = app.order(orderNav);
     await drive(tester, order, order.start);
+    payByCard(order); // o loading de tela inteira é do envio com cartão (o Pix tem tela própria, 015)
     // Decisão do dono (2026-12-02): o envio do pedido mostra o café fumegante na hora e por no
     // mínimo 1,2 s, mesmo com o servidor rápido; os outros loadings seguem a regra dos 300 ms.
     var visibleSince = -1;
@@ -204,10 +222,11 @@ void main() {
     home.interScreenState!.onRecovered!();
     expect(home.interScreen, isNull);
 
-    app.cart.add(home.products.first);
+    await drive(tester, home, () => app.cart.add(home.products.first));
     final orderNav = FakeOrderCoordinator();
     final order = app.order(orderNav);
     await drive(tester, order, order.start);
+    payByCard(order); // o loading de tela inteira é do envio com cartão (o Pix tem tela própria, 015)
     app.api.failures['POST /orders'] = ApiException.network;
     await drive(tester, order, order.placeOrder);
     expect(order.interScreen?.kind, InterScreenKind.serverDown);
@@ -219,6 +238,7 @@ void main() {
     expect(ok, isTrue);
     expect(orderNav.events.where((e) => e.startsWith('tracking:')), isEmpty, reason: 'só depois do café cobrir');
     order.interScreenState!.onRecovered!();
+    await tester.pump();
     expect(orderNav.events.where((e) => e.startsWith('tracking:')), hasLength(1));
     expect(app.cart.isEmpty, isTrue);
 
@@ -233,10 +253,11 @@ void main() {
     await drive(tester, login, login.submit);
     final home = app.home(FakeHomeCoordinator());
     await drive(tester, home, home.load);
-    app.cart.add(home.products.first);
+    await drive(tester, home, () => app.cart.add(home.products.first));
     final orderNav = FakeOrderCoordinator();
     final order = app.order(orderNav);
     await drive(tester, order, order.start);
+    payByCard(order); // o loading de tela inteira é do envio com cartão (o Pix tem tela própria, 015)
     app.api.failures['POST /orders'] = const ApiException(statusCode: 401, code: 'unauthorized', message: 'x');
     await drive(tester, order, order.placeOrder);
     expect(orderNav.events, contains('session_expired'));
@@ -245,4 +266,10 @@ void main() {
       vm.dispose();
     }
   });
+}
+
+/// Cartão salvo da Ana + código de segurança: o envio que mostra "Processando pagamento…".
+void payByCard(OrderViewModel order) {
+  order.selectPayment(PaymentMethod.credit);
+  order.changeCvv('123');
 }

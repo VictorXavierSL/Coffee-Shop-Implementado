@@ -143,7 +143,7 @@ class _StateScreensPageState extends State<StateScreensPage> {
         ShowcaseSection(
           title: 'Todas as animações (pelo id do registro)',
           items: [
-            for (final id in StateAnimationId.values)
+            for (final id in StateAnimationId.values.where((id) => !id.isNavigation))
               ShowcaseItem(
                 caption: '${id.key} · ${id.timeline.durationMs} ms',
                 child: StateAnimationView(id: id, dimension: 140, playToken: _token),

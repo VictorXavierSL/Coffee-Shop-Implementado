@@ -42,6 +42,10 @@ class FakeDetailServer implements ProductDetailServer {
     if (error != null) throw error!;
     return testProduct(id: id);
   }
+
+  @override
+  Future<ReviewPage> reviews(String id, {int offset = 0}) async =>
+      const ReviewPage(average: 0, total: 0, items: []);
 }
 
 class FakeDetailCoordinator implements ProductDetailCoordinator {
@@ -52,6 +56,9 @@ class FakeDetailCoordinator implements ProductDetailCoordinator {
 
   @override
   void goToOrder() => events.add('order');
+
+  @override
+  void openCartPanel() => events.add('cart_panel');
 
   @override
   void showMessage(AppMessageViewModel message) => events.add('message:${message.text}');
@@ -70,7 +77,7 @@ class FakeTrackingServer implements OrderTrackingServer {
   }
 
   @override
-  Future<Order> advanceDemo(String id) => order(id);
+  Future<DeliveryMap> map(String id) async => throw error ?? StateError('não usado');
 }
 
 class FakeTrackingCoordinator implements OrderTrackingCoordinator {
@@ -285,12 +292,16 @@ void main() {
       final cart = CartStore()..add(testProduct());
       final vm = OrderViewModel(server: server, coordinator: coordinator, cartStore: cart);
       await vm.start();
+      vm.selectPayment(PaymentMethod.credit); // o Pix (015) não usa o loading de tela inteira
+      vm.changeCvv('123');
       server.failNext = networkDown;
       await vm.placeOrder();
       expect(await vm.retry(), isTrue);
       expect(coordinator.events, isNot(contains('tracking:ord_1')));
       expect(cart.isEmpty, isFalse);
       vm.recovered();
+      await Future<void>.delayed(Duration.zero); // o resultado do pagamento abre e devolve o destino
+      expect(coordinator.events, contains('result:approved'));
       expect(coordinator.events, contains('tracking:ord_1'));
       expect(cart.isEmpty, isTrue);
     });

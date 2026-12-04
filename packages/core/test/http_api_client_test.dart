@@ -68,6 +68,18 @@ void main() {
         throwsA(isA<ApiException>().having((e) => e.code, 'code', 'network_error').having((e) => e.isServerDown, 'down', true)));
   });
 
+  test('corpo binário (foto) vai com o Content-Type da requisição', () async {
+    late http.Request seen;
+    final api = clientWith((r) async {
+      seen = r;
+      return http.Response('{}', 200, headers: {'content-type': 'application/json'});
+    });
+    await api.send(const ApiRequest(
+        method: HttpMethod.put, path: '/me/avatar', headers: {'Content-Type': 'image/png'}, bytes: [0x89, 0x50]));
+    expect(seen.headers['content-type'], 'image/png');
+    expect(seen.bodyBytes, [0x89, 0x50]);
+  });
+
   test('tempo esgotado → timeout; a resposta atrasada é ignorada', () async {
     final late = Completer<http.Response>();
     final api = clientWith((_) => late.future, timeout: const Duration(milliseconds: 50));

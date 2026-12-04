@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../models/models.dart';
 
-enum HttpMethod { get, post, put, delete }
+enum HttpMethod { get, post, put, patch, delete }
 
 /// Requisição no formato HTTP — o mesmo descrito no contrato
 /// (`packages/api_contract/openapi.yaml`, resumo em `docs/API.md`).
@@ -18,9 +18,14 @@ class ApiRequest {
     this.headers = const {},
     this.body,
     this.bytes,
+    this.timeout,
   });
 
   final HttpMethod method;
+
+  /// Tempo limite só desta requisição; `null` = o padrão do cliente (10 s). O envio do pedido
+  /// com cartão usa 20 s (007 research R12: o banco tem até 15 s).
+  final Duration? timeout;
 
   /// Caminho sem o prefixo `/v1` (ex.: `/orders/quote`); quem envia acrescenta o endereço base.
   final String path;
@@ -39,6 +44,7 @@ class ApiRequest {
         headers: {...headers, name: value},
         body: body,
         bytes: bytes,
+        timeout: timeout,
       );
 
   @override
@@ -149,15 +155,18 @@ extension ApiClientX on ApiClient {
   Future<Json?> get(String path, {Map<String, String> query = const {}}) =>
       _expect(ApiRequest(method: HttpMethod.get, path: path, query: query));
 
-  Future<Json?> post(String path, [Json? body, Map<String, String> headers = const {}]) =>
-      _expect(ApiRequest(method: HttpMethod.post, path: path, body: body, headers: headers));
+  Future<Json?> post(String path, [Json? body, Map<String, String> headers = const {}, Duration? timeout]) =>
+      _expect(ApiRequest(method: HttpMethod.post, path: path, body: body, headers: headers, timeout: timeout));
 
-  Future<Json?> put(String path, [Json? body]) =>
-      _expect(ApiRequest(method: HttpMethod.put, path: path, body: body));
+  Future<Json?> put(String path,
+          [Json? body, Map<String, String> query = const {}, Map<String, String> headers = const {}]) =>
+      _expect(ApiRequest(method: HttpMethod.put, path: path, body: body, query: query, headers: headers));
 
-  /// Reservado para as próximas ondas (ex.: remover cartão, 011-B).
-  Future<Json?> delete(String path) =>
-      _expect(ApiRequest(method: HttpMethod.delete, path: path));
+  Future<Json?> patch(String path, [Json? body]) =>
+      _expect(ApiRequest(method: HttpMethod.patch, path: path, body: body));
+
+  Future<Json?> delete(String path, {Map<String, String> query = const {}}) =>
+      _expect(ApiRequest(method: HttpMethod.delete, path: path, query: query));
 
   Future<Json?> _expect(ApiRequest request) async {
     final ApiResponse response;

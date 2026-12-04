@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../animations/state_animation_id.dart';
 import '../action_button/action_button_factory.dart';
 import 'state_view_view_model.dart';
 
@@ -19,9 +20,11 @@ abstract final class StateViewFactory {
     String? message,
     String? actionLabel,
     VoidCallback? onAction,
+    StateAnimationId? animationId,
   }) {
     return StateViewViewModel(
       kind: StateViewKind.empty,
+      animationId: animationId,
       title: title,
       message: message,
       action: actionLabel == null

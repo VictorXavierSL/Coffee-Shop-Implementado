@@ -58,6 +58,31 @@ Future<void> main() async {
     await api.login();
   });
 
+  test('conta inexistente e existente: mesma resposta e tempo dentro de ±100 ms (005 T056)', () async {
+    Future<(ContractResponse, int)> timed(String identifier) async {
+      final watch = Stopwatch()..start();
+      final r = await api.post('/auth/login', body: {'identifier': identifier, 'password': 'errada12'});
+      return (r, watch.elapsedMilliseconds);
+    }
+
+    // Aquece o handler e o bcrypt antes de medir.
+    await timed('aquecimento');
+    server.clock.advance(const Duration(minutes: 16));
+    final real = <int>[], ghost = <int>[];
+    ContractResponse? lastReal, lastGhost;
+    for (var i = 0; i < 4; i++) {
+      final (a, ta) = await timed('ana');
+      final (b, tb) = await timed('fantasma$i');
+      (lastReal, lastGhost) = (a, b);
+      real.add(ta);
+      ghost.add(tb);
+    }
+    expect(lastGhost!.statusCode, lastReal!.statusCode);
+    expect(lastGhost.body, lastReal.body);
+    double avg(List<int> xs) => xs.reduce((a, b) => a + b) / xs.length;
+    expect((avg(real) - avg(ghost)).abs(), lessThanOrEqualTo(100), reason: 'real $real, inexistente $ghost');
+  });
+
   test('sessão vence no tempo configurado (relógio injetado)', () async {
     final token = await api.login();
     expect((await api.get('/me', token: token)).statusCode, 200);

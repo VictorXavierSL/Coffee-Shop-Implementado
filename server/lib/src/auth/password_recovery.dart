@@ -28,14 +28,23 @@ class PasswordRecovery {
 
   static String _hash(String salt, String code) => sha256.convert(utf8.encode('$salt:$code')).toString();
 
-  /// Conta do identificador (e-mail ou usuário), ou `null`.
-  Future<({String id, String email, String provider, bool hasPassword})?> findAccount(String identifier) async {
+  /// Conta do identificador (e-mail ou usuário), ou `null`. `canSetPassword`: tem senha, ou é conta
+  /// de equipe (ADM, entregador) sem senha, que recebe o código para criar uma (024 FR-002b).
+  Future<({String id, String email, String provider, bool hasPassword, bool canSetPassword})?> findAccount(
+      String identifier) async {
     final column = identifier.contains('@') ? 'email' : 'lower(username)';
     final rows = await ctx.db.query(
-        'SELECT id, email, provider, password_hash IS NOT NULL FROM users WHERE $column = @v', {'v': identifier});
+        'SELECT id, email, provider, password_hash IS NOT NULL, role FROM users WHERE $column = @v', {'v': identifier});
     if (rows.isEmpty) return null;
     final r = rows.first;
-    return (id: r[0] as String, email: r[1] as String, provider: r[2] as String, hasPassword: r[3] as bool);
+    final hasPassword = r[3] as bool;
+    return (
+      id: r[0] as String,
+      email: r[1] as String,
+      provider: r[2] as String,
+      hasPassword: hasPassword,
+      canSetPassword: hasPassword || const {'adm', 'entregador'}.contains(r[4]),
+    );
   }
 
   /// Pede o código. Nunca diz se a conta existe.
@@ -49,7 +58,7 @@ class PasswordRecovery {
         {'u': account.id});
     if (last.isNotEmpty && now.difference((last.first[0] as DateTime).toUtc()) < minInterval) return;
 
-    if (!account.hasPassword) {
+    if (!account.canSetPassword) {
       final name = account.provider == 'apple' ? 'Apple' : 'Google';
       await mailer.send(
         userId: account.id,
@@ -95,7 +104,7 @@ class PasswordRecovery {
   Future<bool> reset({required String identifier, required String code, required String newPassword}) async {
     final account = await findAccount(identifier);
     // Mesmo sem conta, calcula um hash para o tempo ficar parecido.
-    if (account == null || !account.hasPassword) {
+    if (account == null || !account.canSetPassword) {
       _hash('x', code);
       return false;
     }

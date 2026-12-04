@@ -1,0 +1,955 @@
+{
+  "generatedBy": "packages/design_system/tool/sounds/generate.dart (receitas da prévia 04)",
+  "license": "CC0 (criação do projeto)",
+  "sampleRate": 22050,
+  "sounds": {
+    "tap_conta_primario": {
+      "kind": "tap",
+      "durationMs": 478,
+      "peakDb": -8.2,
+      "events": []
+    },
+    "tap_conta_secundario": {
+      "kind": "tap",
+      "durationMs": 350,
+      "peakDb": -10.2,
+      "events": []
+    },
+    "tap_conta_icone": {
+      "kind": "tap",
+      "durationMs": 248,
+      "peakDb": -13.6,
+      "events": []
+    },
+    "tap_conta_adicionar": {
+      "kind": "tap",
+      "durationMs": 397,
+      "peakDb": -11.2,
+      "events": []
+    },
+    "tap_conta_selecao": {
+      "kind": "tap",
+      "durationMs": 269,
+      "peakDb": -15.6,
+      "events": []
+    },
+    "tap_conta_stepper_mais": {
+      "kind": "tap",
+      "durationMs": 391,
+      "peakDb": -13.3,
+      "events": []
+    },
+    "tap_conta_stepper_menos": {
+      "kind": "tap",
+      "durationMs": 395,
+      "peakDb": -13.4,
+      "events": []
+    },
+    "tap_conta_aba": {
+      "kind": "tap",
+      "durationMs": 318,
+      "peakDb": -16.0,
+      "events": []
+    },
+    "tap_conta_voltar": {
+      "kind": "tap",
+      "durationMs": 466,
+      "peakDb": -9.7,
+      "events": []
+    },
+    "tap_conta_destrutivo": {
+      "kind": "tap",
+      "durationMs": 397,
+      "peakDb": -9.3,
+      "events": []
+    },
+    "tap_catalogo_primario": {
+      "kind": "tap",
+      "durationMs": 469,
+      "peakDb": -10.8,
+      "events": []
+    },
+    "tap_catalogo_secundario": {
+      "kind": "tap",
+      "durationMs": 326,
+      "peakDb": -13.3,
+      "events": []
+    },
+    "tap_catalogo_icone": {
+      "kind": "tap",
+      "durationMs": 242,
+      "peakDb": -16.2,
+      "events": []
+    },
+    "tap_catalogo_adicionar": {
+      "kind": "tap",
+      "durationMs": 395,
+      "peakDb": -11.2,
+      "events": []
+    },
+    "tap_catalogo_selecao": {
+      "kind": "tap",
+      "durationMs": 260,
+      "peakDb": -18.4,
+      "events": []
+    },
+    "tap_catalogo_stepper_mais": {
+      "kind": "tap",
+      "durationMs": 342,
+      "peakDb": -16.4,
+      "events": []
+    },
+    "tap_catalogo_stepper_menos": {
+      "kind": "tap",
+      "durationMs": 304,
+      "peakDb": -15.9,
+      "events": []
+    },
+    "tap_catalogo_aba": {
+      "kind": "tap",
+      "durationMs": 288,
+      "peakDb": -18.2,
+      "events": []
+    },
+    "tap_catalogo_voltar": {
+      "kind": "tap",
+      "durationMs": 448,
+      "peakDb": -12.4,
+      "events": []
+    },
+    "tap_catalogo_destrutivo": {
+      "kind": "tap",
+      "durationMs": 474,
+      "peakDb": -12.3,
+      "events": []
+    },
+    "tap_carrinho_primario": {
+      "kind": "tap",
+      "durationMs": 476,
+      "peakDb": -9.5,
+      "events": []
+    },
+    "tap_carrinho_secundario": {
+      "kind": "tap",
+      "durationMs": 349,
+      "peakDb": -10.9,
+      "events": []
+    },
+    "tap_carrinho_icone": {
+      "kind": "tap",
+      "durationMs": 345,
+      "peakDb": -13.5,
+      "events": []
+    },
+    "tap_carrinho_adicionar": {
+      "kind": "tap",
+      "durationMs": 399,
+      "peakDb": -11.2,
+      "events": []
+    },
+    "tap_carrinho_selecao": {
+      "kind": "tap",
+      "durationMs": 268,
+      "peakDb": -15.9,
+      "events": []
+    },
+    "tap_carrinho_stepper_mais": {
+      "kind": "tap",
+      "durationMs": 391,
+      "peakDb": -14.3,
+      "events": []
+    },
+    "tap_carrinho_stepper_menos": {
+      "kind": "tap",
+      "durationMs": 393,
+      "peakDb": -14.9,
+      "events": []
+    },
+    "tap_carrinho_aba": {
+      "kind": "tap",
+      "durationMs": 318,
+      "peakDb": -16.3,
+      "events": []
+    },
+    "tap_carrinho_voltar": {
+      "kind": "tap",
+      "durationMs": 467,
+      "peakDb": -11.4,
+      "events": []
+    },
+    "tap_carrinho_destrutivo": {
+      "kind": "tap",
+      "durationMs": 375,
+      "peakDb": -11.1,
+      "events": []
+    },
+    "tap_entrega_primario": {
+      "kind": "tap",
+      "durationMs": 309,
+      "peakDb": -19.3,
+      "events": []
+    },
+    "tap_entrega_secundario": {
+      "kind": "tap",
+      "durationMs": 207,
+      "peakDb": -22.7,
+      "events": []
+    },
+    "tap_entrega_icone": {
+      "kind": "tap",
+      "durationMs": 165,
+      "peakDb": -25.2,
+      "events": []
+    },
+    "tap_entrega_adicionar": {
+      "kind": "tap",
+      "durationMs": 394,
+      "peakDb": -11.2,
+      "events": []
+    },
+    "tap_entrega_selecao": {
+      "kind": "tap",
+      "durationMs": 158,
+      "peakDb": -27.6,
+      "events": []
+    },
+    "tap_entrega_stepper_mais": {
+      "kind": "tap",
+      "durationMs": 213,
+      "peakDb": -27.2,
+      "events": []
+    },
+    "tap_entrega_stepper_menos": {
+      "kind": "tap",
+      "durationMs": 240,
+      "peakDb": -25.6,
+      "events": []
+    },
+    "tap_entrega_aba": {
+      "kind": "tap",
+      "durationMs": 253,
+      "peakDb": -21.3,
+      "events": []
+    },
+    "tap_entrega_voltar": {
+      "kind": "tap",
+      "durationMs": 286,
+      "peakDb": -20.6,
+      "events": []
+    },
+    "tap_entrega_destrutivo": {
+      "kind": "tap",
+      "durationMs": 231,
+      "peakDb": -22.7,
+      "events": []
+    },
+    "tap_perfil_primario": {
+      "kind": "tap",
+      "durationMs": 447,
+      "peakDb": -10.8,
+      "events": []
+    },
+    "tap_perfil_secundario": {
+      "kind": "tap",
+      "durationMs": 299,
+      "peakDb": -12.0,
+      "events": []
+    },
+    "tap_perfil_icone": {
+      "kind": "tap",
+      "durationMs": 269,
+      "peakDb": -15.7,
+      "events": []
+    },
+    "tap_perfil_adicionar": {
+      "kind": "tap",
+      "durationMs": 362,
+      "peakDb": -11.2,
+      "events": []
+    },
+    "tap_perfil_selecao": {
+      "kind": "tap",
+      "durationMs": 234,
+      "peakDb": -17.4,
+      "events": []
+    },
+    "tap_perfil_stepper_mais": {
+      "kind": "tap",
+      "durationMs": 294,
+      "peakDb": -15.8,
+      "events": []
+    },
+    "tap_perfil_stepper_menos": {
+      "kind": "tap",
+      "durationMs": 321,
+      "peakDb": -15.8,
+      "events": []
+    },
+    "tap_perfil_aba": {
+      "kind": "tap",
+      "durationMs": 275,
+      "peakDb": -19.4,
+      "events": []
+    },
+    "tap_perfil_voltar": {
+      "kind": "tap",
+      "durationMs": 463,
+      "peakDb": -12.3,
+      "events": []
+    },
+    "tap_perfil_destrutivo": {
+      "kind": "tap",
+      "durationMs": 374,
+      "peakDb": -11.3,
+      "events": []
+    },
+    "tap_adm_primario": {
+      "kind": "tap",
+      "durationMs": 400,
+      "peakDb": -13.6,
+      "events": []
+    },
+    "tap_adm_secundario": {
+      "kind": "tap",
+      "durationMs": 331,
+      "peakDb": -14.8,
+      "events": []
+    },
+    "tap_adm_icone": {
+      "kind": "tap",
+      "durationMs": 183,
+      "peakDb": -17.8,
+      "events": []
+    },
+    "tap_adm_adicionar": {
+      "kind": "tap",
+      "durationMs": 394,
+      "peakDb": -11.2,
+      "events": []
+    },
+    "tap_adm_selecao": {
+      "kind": "tap",
+      "durationMs": 224,
+      "peakDb": -20.3,
+      "events": []
+    },
+    "tap_adm_stepper_mais": {
+      "kind": "tap",
+      "durationMs": 297,
+      "peakDb": -18.8,
+      "events": []
+    },
+    "tap_adm_stepper_menos": {
+      "kind": "tap",
+      "durationMs": 271,
+      "peakDb": -18.5,
+      "events": []
+    },
+    "tap_adm_aba": {
+      "kind": "tap",
+      "durationMs": 281,
+      "peakDb": -20.7,
+      "events": []
+    },
+    "tap_adm_voltar": {
+      "kind": "tap",
+      "durationMs": 364,
+      "peakDb": -15.0,
+      "events": []
+    },
+    "tap_adm_destrutivo": {
+      "kind": "tap",
+      "durationMs": 320,
+      "peakDb": -14.4,
+      "events": []
+    },
+    "tap_entregador_primario": {
+      "kind": "tap",
+      "durationMs": 317,
+      "peakDb": -17.4,
+      "events": []
+    },
+    "tap_entregador_secundario": {
+      "kind": "tap",
+      "durationMs": 219,
+      "peakDb": -19.8,
+      "events": []
+    },
+    "tap_entregador_icone": {
+      "kind": "tap",
+      "durationMs": 193,
+      "peakDb": -25.1,
+      "events": []
+    },
+    "tap_entregador_adicionar": {
+      "kind": "tap",
+      "durationMs": 394,
+      "peakDb": -11.2,
+      "events": []
+    },
+    "tap_entregador_selecao": {
+      "kind": "tap",
+      "durationMs": 192,
+      "peakDb": -25.3,
+      "events": []
+    },
+    "tap_entregador_stepper_mais": {
+      "kind": "tap",
+      "durationMs": 239,
+      "peakDb": -26.2,
+      "events": []
+    },
+    "tap_entregador_stepper_menos": {
+      "kind": "tap",
+      "durationMs": 251,
+      "peakDb": -24.6,
+      "events": []
+    },
+    "tap_entregador_aba": {
+      "kind": "tap",
+      "durationMs": 244,
+      "peakDb": -22.1,
+      "events": []
+    },
+    "tap_entregador_voltar": {
+      "kind": "tap",
+      "durationMs": 333,
+      "peakDb": -18.3,
+      "events": []
+    },
+    "tap_entregador_destrutivo": {
+      "kind": "tap",
+      "durationMs": 250,
+      "peakDb": -22.4,
+      "events": []
+    },
+    "coffee_steaming": {
+      "kind": "screen",
+      "durationMs": 1448,
+      "peakDb": -9.9,
+      "events": [
+        {
+          "name": "appears",
+          "ms": 0
+        }
+      ]
+    },
+    "coffee_spilled": {
+      "kind": "screen",
+      "durationMs": 2684,
+      "peakDb": -3.3,
+      "events": [
+        {
+          "name": "fall_starts",
+          "ms": 0
+        },
+        {
+          "name": "cup_hits",
+          "ms": 1152
+        },
+        {
+          "name": "cup_tips",
+          "ms": 1440
+        },
+        {
+          "name": "drops_fly",
+          "ms": 1620
+        },
+        {
+          "name": "spill_starts",
+          "ms": 1728
+        },
+        {
+          "name": "puddle_full",
+          "ms": 2592
+        }
+      ]
+    },
+    "cup_empty": {
+      "kind": "screen",
+      "durationMs": 599,
+      "peakDb": -2.5,
+      "events": [
+        {
+          "name": "spoon_1",
+          "ms": 0
+        },
+        {
+          "name": "spoon_2",
+          "ms": 260
+        }
+      ]
+    },
+    "server_down": {
+      "kind": "screen",
+      "durationMs": 2308,
+      "peakDb": -3.5,
+      "events": [
+        {
+          "name": "fall_starts",
+          "ms": 0
+        },
+        {
+          "name": "cup_hits",
+          "ms": 1000
+        },
+        {
+          "name": "flicker_1",
+          "ms": 1350
+        },
+        {
+          "name": "flicker_2",
+          "ms": 1460
+        },
+        {
+          "name": "flicker_3",
+          "ms": 1540
+        },
+        {
+          "name": "flicker_4",
+          "ms": 1710
+        },
+        {
+          "name": "flicker_5",
+          "ms": 1780
+        },
+        {
+          "name": "flicker_6",
+          "ms": 1970
+        },
+        {
+          "name": "sign_off",
+          "ms": 2010
+        }
+      ]
+    },
+    "no_internet": {
+      "kind": "screen",
+      "durationMs": 2037,
+      "peakDb": -15.6,
+      "events": [
+        {
+          "name": "appears",
+          "ms": 0
+        },
+        {
+          "name": "arc_1_out",
+          "ms": 1000
+        },
+        {
+          "name": "arc_2_out",
+          "ms": 1600
+        },
+        {
+          "name": "arc_3_out",
+          "ms": 2200
+        }
+      ]
+    },
+    "no_internet_return": {
+      "kind": "screen",
+      "durationMs": 2999,
+      "peakDb": -6.8,
+      "events": [
+        {
+          "name": "arc_1_in",
+          "ms": 0
+        },
+        {
+          "name": "arc_2_in",
+          "ms": 200
+        },
+        {
+          "name": "arc_3_in",
+          "ms": 400
+        },
+        {
+          "name": "wifi_full",
+          "ms": 900
+        },
+        {
+          "name": "pass_starts",
+          "ms": 1250
+        }
+      ]
+    },
+    "payment_success": {
+      "kind": "screen",
+      "durationMs": 2349,
+      "peakDb": -1.0,
+      "events": [
+        {
+          "name": "fill_starts",
+          "ms": 0
+        },
+        {
+          "name": "screen_full",
+          "ms": 1500
+        },
+        {
+          "name": "check_starts",
+          "ms": 1750
+        }
+      ]
+    },
+    "payment_failure": {
+      "kind": "screen",
+      "durationMs": 2593,
+      "peakDb": -6.9,
+      "events": [
+        {
+          "name": "smoke_starts",
+          "ms": 0
+        },
+        {
+          "name": "x_stroke_1",
+          "ms": 1750
+        },
+        {
+          "name": "x_stroke_2",
+          "ms": 1950
+        }
+      ]
+    },
+    "payment_exit_success": {
+      "kind": "screen",
+      "durationMs": 800,
+      "peakDb": -18.3,
+      "events": [
+        {
+          "name": "exit_starts",
+          "ms": 0
+        },
+        {
+          "name": "destination",
+          "ms": 800
+        }
+      ]
+    },
+    "payment_exit_failure": {
+      "kind": "screen",
+      "durationMs": 812,
+      "peakDb": -16.9,
+      "events": [
+        {
+          "name": "exit_starts",
+          "ms": 0
+        },
+        {
+          "name": "destination",
+          "ms": 800
+        }
+      ]
+    },
+    "coffee_pass": {
+      "kind": "screen",
+      "durationMs": 1772,
+      "peakDb": -18.2,
+      "events": [
+        {
+          "name": "pass_starts",
+          "ms": 0
+        },
+        {
+          "name": "revealed",
+          "ms": 1900
+        }
+      ]
+    },
+    "server_down_recover": {
+      "kind": "screen",
+      "durationMs": 3059,
+      "peakDb": -7.4,
+      "events": [
+        {
+          "name": "cup_rises",
+          "ms": 0
+        },
+        {
+          "name": "cup_back",
+          "ms": 700
+        },
+        {
+          "name": "flicker_1",
+          "ms": 750
+        },
+        {
+          "name": "flicker_2",
+          "ms": 850
+        },
+        {
+          "name": "flicker_3",
+          "ms": 920
+        },
+        {
+          "name": "sign_on",
+          "ms": 1000
+        },
+        {
+          "name": "pass_starts",
+          "ms": 1300
+        }
+      ]
+    },
+    "server_down_retry_fail": {
+      "kind": "screen",
+      "durationMs": 1202,
+      "peakDb": -15.6,
+      "events": [
+        {
+          "name": "try_1",
+          "ms": 300
+        },
+        {
+          "name": "try_2",
+          "ms": 400
+        },
+        {
+          "name": "zap_1",
+          "ms": 600
+        },
+        {
+          "name": "zap_2",
+          "ms": 700
+        },
+        {
+          "name": "zap_3",
+          "ms": 760
+        },
+        {
+          "name": "sign_off",
+          "ms": 900
+        }
+      ]
+    },
+    "coffee_spilled_recover": {
+      "kind": "screen",
+      "durationMs": 2739,
+      "peakDb": -1.0,
+      "events": [
+        {
+          "name": "coffee_back",
+          "ms": 0
+        },
+        {
+          "name": "puddle_gone",
+          "ms": 500
+        },
+        {
+          "name": "cup_upright",
+          "ms": 1000
+        },
+        {
+          "name": "pass_starts",
+          "ms": 1000
+        }
+      ]
+    },
+    "coffee_spilled_retry_fail": {
+      "kind": "screen",
+      "durationMs": 2129,
+      "peakDb": -3.4,
+      "events": [
+        {
+          "name": "cup_upright",
+          "ms": 560
+        },
+        {
+          "name": "wobble_1",
+          "ms": 800
+        },
+        {
+          "name": "wobble_2",
+          "ms": 992
+        },
+        {
+          "name": "tips_spills",
+          "ms": 1200
+        },
+        {
+          "name": "falls_again",
+          "ms": 1600
+        }
+      ]
+    },
+    "cup_empty_recover": {
+      "kind": "screen",
+      "durationMs": 2679,
+      "peakDb": -6.2,
+      "events": [
+        {
+          "name": "fill_starts",
+          "ms": 0
+        },
+        {
+          "name": "cup_full",
+          "ms": 900
+        },
+        {
+          "name": "pass_starts",
+          "ms": 900
+        }
+      ]
+    },
+    "order_cancelled": {
+      "kind": "screen",
+      "durationMs": 2400,
+      "peakDb": -9.2,
+      "events": [
+        {
+          "name": "appears",
+          "ms": 0
+        },
+        {
+          "name": "tips",
+          "ms": 600
+        },
+        {
+          "name": "spill_starts",
+          "ms": 900
+        },
+        {
+          "name": "puddle_full",
+          "ms": 1800
+        }
+      ]
+    },
+    "account_review": {
+      "kind": "screen",
+      "durationMs": 2178,
+      "peakDb": -8.2,
+      "events": [
+        {
+          "name": "appears",
+          "ms": 0
+        },
+        {
+          "name": "key_touches",
+          "ms": 400
+        },
+        {
+          "name": "turn_1",
+          "ms": 1000
+        },
+        {
+          "name": "turn_2",
+          "ms": 1600
+        },
+        {
+          "name": "key_in",
+          "ms": 1800
+        }
+      ]
+    },
+    "account_review_retry": {
+      "kind": "screen",
+      "durationMs": 970,
+      "peakDb": -11.3,
+      "events": [
+        {
+          "name": "turn_starts",
+          "ms": 0
+        },
+        {
+          "name": "turn_ends",
+          "ms": 600
+        }
+      ]
+    },
+    "account_blocked": {
+      "kind": "screen",
+      "durationMs": 1929,
+      "peakDb": -3.6,
+      "events": [
+        {
+          "name": "appears",
+          "ms": 0
+        },
+        {
+          "name": "sad_face",
+          "ms": 300
+        },
+        {
+          "name": "bars_start",
+          "ms": 500
+        },
+        {
+          "name": "bars_down",
+          "ms": 1300
+        },
+        {
+          "name": "slam",
+          "ms": 1400
+        }
+      ]
+    },
+    "delivery_at_door": {
+      "kind": "screen",
+      "durationMs": 1743,
+      "peakDb": -8.5,
+      "events": [
+        {
+          "name": "pass_starts",
+          "ms": 0
+        },
+        {
+          "name": "horn_1",
+          "ms": 750
+        },
+        {
+          "name": "horn_2",
+          "ms": 950
+        },
+        {
+          "name": "revealed",
+          "ms": 1900
+        }
+      ]
+    },
+    "search_bar_rise": {
+      "kind": "screen",
+      "durationMs": 645,
+      "peakDb": -14.2,
+      "events": [
+        {
+          "name": "lift",
+          "ms": 0
+        },
+        {
+          "name": "arrive",
+          "ms": 380
+        }
+      ]
+    },
+    "notification_in": {
+      "kind": "screen",
+      "durationMs": 431,
+      "peakDb": -10.1,
+      "events": [
+        {
+          "name": "note_1",
+          "ms": 0
+        },
+        {
+          "name": "note_2",
+          "ms": 120
+        }
+      ]
+    },
+    "transition": {
+      "kind": "screen",
+      "durationMs": 326,
+      "peakDb": -22.9,
+      "events": [
+        {
+          "name": "starts",
+          "ms": 0
+        },
+        {
+          "name": "ends",
+          "ms": 300
+        }
+      ]
+    }
+  }
+}

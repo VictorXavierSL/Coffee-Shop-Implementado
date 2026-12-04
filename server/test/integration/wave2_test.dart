@@ -19,7 +19,7 @@ Future<void> main() async {
   final cep = server.ctx.cepProvider as SimulatedCepProvider;
   setUp(() => cep.offline = false);
 
-  const terms = {'termsVersion': '1.0', 'privacyVersion': '1.0'};
+  const terms = {'termsVersion': '1.0', 'privacyVersion': '3.0'};
   Map<String, dynamic> registerBody({String username = 'joana', String email = 'joana@coffee.dev', String password = 'cafe1234'}) =>
       {'name': 'Joana Prado', 'username': username, 'email': email, 'password': password, 'acceptedTerms': terms};
 
@@ -80,7 +80,7 @@ Future<void> main() async {
     test('e-mail e usuário repetidos → 409; termos velhos → 409 terms_outdated', () async {
       expect(errorCode(await api.post('/auth/register', body: registerBody(email: SeedBase.demoEmail))), 'email_taken');
       expect(errorCode(await api.post('/auth/register', body: registerBody(username: 'ANA'))), 'username_taken');
-      final old = registerBody()..['acceptedTerms'] = {'termsVersion': '0.9', 'privacyVersion': '1.0'};
+      final old = registerBody()..['acceptedTerms'] = {'termsVersion': '0.9', 'privacyVersion': '3.0'};
       expect(errorCode(await api.post('/auth/register', body: old)), 'terms_outdated');
     });
 
@@ -189,6 +189,11 @@ Future<void> main() async {
       final got = await api.get(url.replaceFirst('/v1', ''));
       expect(got.headers['content-type'], 'image/png');
       expect(got.headers['x-content-type-options'], 'nosniff');
+      // 005 T043: a foto fica fora dos filtros globais (64 KB e só JSON).
+      final big = await api.putBytes('/me/avatar', [...png, ...List.filled(100 * 1024, 0)], token: token);
+      expect(big.statusCode, 200, reason: 'PNG de 100 KB passa do limite global de 64 KB');
+      expect((await api.post('/auth/login', body: {'x': 'y' * (64 * 1024 + 1)})).statusCode, 413,
+          reason: 'as outras rotas seguem com 64 KB');
       expect((await api.putBytes('/me/avatar', '<script>'.codeUnits, token: token)).statusCode, 415);
       expect((await api.putBytes('/me/avatar', List.filled(5 * 1024 * 1024 + 1, 0), token: token)).statusCode, 413);
       expect((await api.delete('/me/avatar', token: token)).body!['avatarUrl'], isNull);
@@ -206,7 +211,7 @@ Future<void> main() async {
       expect((await api.get('/me', token: token)).body!['termsAccepted'], isFalse);
       expect(errorCode(await api.post('/me/legal-acceptance', token: token, body: terms)), 'terms_outdated');
       final accepted = await api.post('/me/legal-acceptance',
-          token: token, body: {'termsVersion': '1.1', 'privacyVersion': '1.0'});
+          token: token, body: {'termsVersion': '1.1', 'privacyVersion': '3.0'});
       expect(accepted.body!['termsAccepted'], isTrue);
       expect((await api.get('/categories', token: token)).statusCode, 200);
     });

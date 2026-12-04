@@ -15,6 +15,7 @@ class SelectableChipViewModel {
     this.isSelected = false,
     this.isEnabled = true,
     this.onSelected,
+    this.caption,
   });
 
   final String label;
@@ -23,6 +24,9 @@ class SelectableChipViewModel {
   final bool isEnabled;
   final VoidCallback? onSelected;
 
+  /// Legenda abaixo do rótulo (só no tamanho: o volume, "250 ml", 006).
+  final String? caption;
+
   SelectableChipViewModel copyWith({bool? isSelected, bool? isEnabled, VoidCallback? onSelected}) {
     return SelectableChipViewModel(
       label: label,
@@ -30,6 +34,7 @@ class SelectableChipViewModel {
       isSelected: isSelected ?? this.isSelected,
       isEnabled: isEnabled ?? this.isEnabled,
       onSelected: onSelected ?? this.onSelected,
+      caption: caption,
     );
   }
 }

@@ -329,6 +329,239 @@ class ProductPage extends StatelessWidget {
             ),
           ],
         ),
+        ShowcaseSection(
+          title: 'Grão e escala sensorial (006)',
+          description: 'Card "GRÃO" com o saco do BeanBagRegistry; índice sem valor não vira linha.',
+          items: [
+            for (final key in BeanBagRegistry.keys)
+              ShowcaseItem(
+                caption: key,
+                child: SizedBox(
+                  width: 300,
+                  child: BeanCardComponent(
+                    viewModel: BeanCardFactory.make(name: 'Bourbon Amarelo', origin: 'MG', roast: 'torra média', artKey: key),
+                  ),
+                ),
+              ),
+            ShowcaseItem(
+              caption: 'Escala (cheio, meio, vazio)',
+              child: SizedBox(
+                width: 300,
+                child: Column(
+                  children: [
+                    BeanScaleComponent(viewModel: BeanScaleFactory.index(label: 'Acidez', value: 3.5)),
+                    BeanScaleComponent(viewModel: BeanScaleFactory.index(label: 'Doçura', value: 4)),
+                    BeanScaleComponent(viewModel: BeanScaleFactory.index(label: 'Corpo', value: 0.5)),
+                  ],
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Tamanho com volume',
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                SelectableChipComponent(viewModel: SelectableChipFactory.size(label: 'P', caption: '150 ml', isSelected: false, onSelected: _noop)),
+                const SizedBox(width: 8),
+                SelectableChipComponent(viewModel: SelectableChipFactory.size(label: 'M', caption: '250 ml', isSelected: true, onSelected: _noop)),
+              ]),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Avaliações (006)',
+          items: [
+            ShowcaseItem(caption: 'Resumo', child: RatingSummaryComponent(viewModel: RatingSummaryFactory.make(average: 4.8, count: 4))),
+            ShowcaseItem(caption: 'Sem avaliações', child: RatingSummaryComponent(viewModel: RatingSummaryFactory.empty())),
+            ShowcaseItem(
+              caption: 'Avaliação (texto literal)',
+              child: SizedBox(
+                width: 300,
+                child: ReviewTileComponent(
+                  viewModel: ReviewTileFactory.make(
+                    authorName: 'Carla M.',
+                    rating: 4,
+                    dateLabel: '12/11/2026',
+                    comment: 'Cremoso e equilibrado. <script>alert(1)</script>',
+                  ),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Com o selo (019)',
+              child: SizedBox(
+                width: 300,
+                child: ReviewTileComponent(
+                  viewModel: ReviewTileFactory.make(
+                      authorName: 'Ana S.', rating: 5, dateLabel: '03/12/2026', comment: 'Chegou quentinho.', verifiedPurchase: true),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Formulário de avaliação (019)',
+              child: SizedBox(
+                width: 320,
+                child: RatingFormComponent(
+                  viewModel: RatingFormFactory.make(
+                    title: 'Caffe Mocha',
+                    subtitle: 'Café 1 de 2',
+                    rating: 4,
+                    comment: 'Cremoso ☕',
+                    onRatingChanged: (_) {},
+                    onCommentChanged: (_) {},
+                    onSubmit: () {},
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Notificações (020)',
+          items: [
+            ShowcaseItem(
+              caption: 'Não lida',
+              child: SizedBox(
+                width: 320,
+                child: NotificationTileComponent(
+                  viewModel: NotificationTileFactory.make(
+                      type: 'out_for_delivery',
+                      title: 'Seu pedido saiu para entrega',
+                      body: 'Pedido 1001: acompanhe o entregador no mapa.',
+                      timeLabel: 'há 5 min',
+                      unread: true,
+                      onTap: () {}),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Lida',
+              child: SizedBox(
+                width: 320,
+                child: NotificationTileComponent(
+                  viewModel: NotificationTileFactory.make(
+                      type: 'invoice_issued',
+                      title: 'Nota fiscal disponível (demonstração)',
+                      body: 'Pedido 1001: baixe o PDF ou o XML no detalhamento.',
+                      timeLabel: 'ontem',
+                      onTap: () {}),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Aviso curto no topo, com "+2"',
+              child: SizedBox(
+                width: 340,
+                child: NotificationBannerComponent(
+                  viewModel: NotificationBannerFactory.make(
+                      type: 'pix_expiring',
+                      title: 'Seu Pix expira em 2 minutos',
+                      body: 'Pedido 1001: pague antes que o código vença.',
+                      extraCount: 2,
+                      onTap: () {},
+                      onDismiss: () {}),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Contador "9+" na aba',
+              child: SizedBox(
+                width: 340,
+                child: BottomNavBarComponent(
+                  viewModel: BottomNavBarFactory.coffeeShop(selected: CoffeeTab.home, bagCount: 2, notificationCount: 12),
+                ),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Linha de produto (006 e 031)',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Favoritos (coração)',
+              child: ProductListTileComponent(
+                viewModel: ProductListTileFactory.make(
+                  title: 'Caffe Mocha',
+                  subtitle: 'Deep Foam',
+                  priceLabel: r'a partir de R$ 4,53',
+                  rating: 4.8,
+                  isFavorite: true,
+                  onTap: _noop,
+                  onFavorite: _noop,
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Busca e catálogo ("+")',
+              child: ProductListTileComponent(
+                viewModel: ProductListTileFactory.make(
+                  title: 'Flat White',
+                  subtitle: 'Espresso',
+                  priceLabel: r'a partir de R$ 3,53',
+                  rating: 4.3,
+                  onTap: _noop,
+                  onAdd: _noop,
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Indisponível',
+              child: ProductListTileComponent(
+                viewModel: ProductListTileFactory.unavailable(title: 'Iced Latte', subtitle: 'Gelado'),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Indicação do dia (006)',
+          items: [
+            ShowcaseItem(
+              caption: 'Popup',
+              child: Builder(
+                builder: (context) => ActionButtonComponent(
+                  viewModel: ActionButtonFactory.primary(
+                    label: 'Abrir',
+                    expand: false,
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (ctx) => RecommendationDialogComponent(
+                        viewModel: RecommendationDialogFactory.make(
+                          productName: 'Panna',
+                          basedOn: 'Americano',
+                          relation: 'category',
+                          onView: () => Navigator.pop(ctx),
+                          onDismiss: () => Navigator.pop(ctx),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Busca (031)',
+          wrap: false,
+          items: [
+            ShowcaseItem(caption: 'Barra da Home (abre a busca)', child: SearchBarComponent(viewModel: SearchBarFactory.homeTrigger(onTap: _noop))),
+            ShowcaseItem(
+              caption: 'Barra ativa (voltar, "×", 50 caracteres)',
+              child: SearchBarComponent(
+                viewModel: SearchBarFactory.active(initialValue: 'mocha', autofocus: false, onBack: _noop),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Buscas recentes',
+              child: SearchHistoryListComponent(
+                viewModel: SearchHistoryListFactory.recent(
+                  entries: const ['mocha', 'latte', '<script>alert(1)</script>'],
+                  onSelected: (_) {},
+                  onClear: _noop,
+                ),
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -345,6 +578,9 @@ class CheckoutPage extends StatefulWidget {
 
 class _CheckoutPageState extends State<CheckoutPage> {
   int _quantity = 1;
+  bool _couponSaved = false;
+  int _extra = 0;
+  int _method = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -371,11 +607,305 @@ class _CheckoutPageState extends State<CheckoutPage> {
           ],
         ),
         ShowcaseSection(
+          title: 'Card preview (011-A)',
+          description: 'Cartão que toma forma enquanto se digita; cores por bandeira, iguais nos dois temas; sem o código de segurança.',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Vazio',
+              child: CardPreviewComponent(
+                viewModel: CardPreviewFactory.make(brand: 'other', brandLabel: 'Cartão', digits: '', holder: '', expiry: ''),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Visa digitando',
+              child: CardPreviewComponent(
+                viewModel: CardPreviewFactory.make(brand: 'visa', brandLabel: 'Visa', digits: '424242', holder: 'Ana Souza', expiry: '12/3'),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Elo completo',
+              child: CardPreviewComponent(
+                viewModel: CardPreviewFactory.make(brand: 'elo', brandLabel: 'Elo', digits: '6362970000457013', holder: 'Caio Lima', expiry: '08/29'),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Promoções e cupons (022-A)',
+          description: 'Card de promoção (destaque do banner e comum) e a folha "Adicionar cupom" com "Seus cupons".',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Destaque (banner)',
+              child: PromotionCardComponent(
+                viewModel: PromotionCardFactory.make(
+                  tag: 'Promo',
+                  title: 'Leve 2, pague 1',
+                  rule: '50% no Caffe Mocha e no Flat White com o cupom LEVE2',
+                  endsAt: DateTime.utc(2027, 12, 31, 12),
+                  couponCode: 'LEVE2',
+                  isSaved: _couponSaved,
+                  hasProducts: true,
+                  isHighlighted: true,
+                  onSave: () => setState(() => _couponSaved = true),
+                  onSeeProducts: () {},
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Comum, já salvo',
+              child: PromotionCardComponent(
+                viewModel: PromotionCardFactory.make(
+                  tag: 'Cupom',
+                  title: '10% para o seu café',
+                  rule: r'10% nos produtos em pedidos a partir de R$ 20,00',
+                  endsAt: DateTime.utc(2027, 12, 31, 12),
+                  couponCode: 'CAFE10',
+                  isSaved: true,
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Folha "Adicionar cupom"',
+              child: CouponSheetComponent(
+                viewModel: CouponSheetFactory.make(
+                  now: DateTime.utc(2026, 12, 3, 15),
+                  coupons: [
+                    (code: 'BEMVINDO10', rule: '10% no primeiro pedido', expiresAt: DateTime.utc(2026, 12, 4, 2)),
+                    (code: 'LEVE2', rule: '50% no Caffe Mocha e no Flat White', expiresAt: DateTime.utc(2027, 12, 31, 12)),
+                  ],
+                  code: 'cafe1',
+                  errorText: 'Cupom não encontrado.',
+                  appliedCode: 'LEVE2',
+                  onCodeChanged: (_) {},
+                  onApply: () {},
+                  onUse: (_) {},
+                ),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Personalização (023)',
+          description: 'Item com resumo e "Editar"; adicional com limite ("Máximo 2" e o "+" desativado) e esgotado.',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Cart item tile com resumo',
+              child: CartItemTileComponent(
+                viewModel: CartItemTileFactory.make(
+                  title: 'Caffe Mocha',
+                  subtitle: r'M · R$ 22,90',
+                  quantity: 1,
+                  customizationSummary: 'Aveia · Pouco açúcar · +2 doses · Obs.: bem quente',
+                  onEdit: _noop,
+                  onIncrement: _noop,
+                  onDecrement: _noop,
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Extra stepper row ($_extra de 2)',
+              child: ExtraStepperRowComponent(
+                viewModel: ExtraStepperRowFactory.make(
+                  name: 'Dose extra de espresso',
+                  priceLabel: r'+ R$ 3,00',
+                  quantity: _extra,
+                  max: 2,
+                  onIncrement: () => setState(() => _extra++),
+                  onDecrement: () => setState(() => _extra--),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Esgotado',
+              child: ExtraStepperRowComponent(
+                viewModel: ExtraStepperRowFactory.make(
+                  name: 'Chantilly',
+                  priceLabel: r'+ R$ 2,50',
+                  quantity: 0,
+                  max: 1,
+                  isAvailable: false,
+                  onIncrement: _noop,
+                  onDecrement: _noop,
+                ),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
           title: 'Action tile',
           wrap: false,
           items: [
             ShowcaseItem(caption: 'Desconto (com borda)', child: ActionTileComponent(viewModel: ActionTileFactory.discount(text: '1 desconto aplicado', onTap: _noop))),
             ShowcaseItem(caption: 'Forma de pagamento', child: ActionTileComponent(viewModel: ActionTileFactory.paymentMethod(method: 'Dinheiro/Carteira', amountLabel: r'$ 5.53', onTap: _noop))),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Payment method tile (007)',
+          description: 'Pix, crédito ou débito; com cartão, o cartão salvo mascarado.',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Formas',
+              child: Column(children: [
+                for (final (i, vm) in [
+                  PaymentMethodTileFactory.pix(isSelected: _method == 0, onTap: () => setState(() => _method = 0)),
+                  PaymentMethodTileFactory.credit(isSelected: _method == 1, onTap: () => setState(() => _method = 1)),
+                  PaymentMethodTileFactory.debit(isSelected: _method == 2, onTap: () => setState(() => _method = 2)),
+                ].indexed) ...[
+                  if (i > 0) const SizedBox(height: 8),
+                  PaymentMethodTileComponent(viewModel: vm),
+                ],
+              ]),
+            ),
+            ShowcaseItem(
+              caption: 'Cartão salvo',
+              child: PaymentMethodTileComponent(
+                viewModel: PaymentMethodTileFactory.savedCard(
+                    label: 'Visa •••• 4242', holderAndExpiry: 'ANA SOUZA · 12/30', isSelected: true, onTap: _noop),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Detalhamento do pedido (016)',
+          items: [
+            ShowcaseItem(
+              caption: 'Barras (entrega, etapa 3)',
+              child: SizedBox(
+                width: 300,
+                child: ProgressStepsComponent(
+                  viewModel: ProgressStepsFactory.make(
+                    labels: const ['Pedido confirmado', 'Preparação', 'Aguardando entregador', 'Saiu para entrega', 'Estamos na porta'],
+                    current: 2,
+                  ),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Item do pedido',
+              child: SizedBox(
+                width: 300,
+                child: OrderItemTileComponent(
+                  viewModel: OrderItemTileFactory.make(
+                    name: 'Caffe Mocha', size: 'M', sizeMl: 250, quantity: 2, lineTotal: 29.8, customization: 'Leite de aveia · +1 shot'),
+                ),
+              ),
+            ),
+            const ShowcaseItem(
+              caption: 'Na porta (delivery_at_door)',
+              child: StateAnimationView(id: StateAnimationId.deliveryAtDoor, dimension: 200),
+            ),
+            ShowcaseItem(
+              caption: 'Pedido cancelado (017)',
+              child: SizedBox(
+                width: 300,
+                height: 480,
+                child: OrderCancelledComponent(
+                  viewModel: OrderCancelledFactory.make(onViewOrder: () {}, onBackToMenu: () {}),
+                ),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Mapa da entrega (008)',
+          items: [
+            ShowcaseItem(
+              caption: 'Mapa simplificado (plano B)',
+              child: SizedBox(
+                width: 300,
+                height: 200,
+                child: SimpleMapComponent(
+                  viewModel: SimpleMapFactory.delivery(
+                    store: (lat: -10.1845, lng: -48.3336),
+                    destination: (lat: -10.1789, lng: -48.3276),
+                    route: const [(lat: -10.1845, lng: -48.3336), (lat: -10.1789, lng: -48.3336), (lat: -10.1789, lng: -48.3276)],
+                    courier: (lat: -10.1800, lng: -48.3336),
+                    onRetry: _noop,
+                  ),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Retirada',
+              child: SizedBox(
+                width: 300,
+                height: 200,
+                child: SimpleMapComponent(viewModel: SimpleMapFactory.pickUp(store: (lat: -10.1845, lng: -48.3336), showNotice: false)),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Resumo',
+              child: SizedBox(
+                width: 300,
+                child: MapSummaryComponent(
+                  viewModel: MapSummaryFactory.make(stage: 'Saiu para entrega', distanceMeters: 3200, etaMinutes: 12, courierName: 'Carlos Lima'),
+                ),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Pix QR code (015)',
+          description: 'Matriz pronta do servidor, preto no branco nos dois temas, com margem; esmaecido quando não vale mais.',
+          items: [
+            ShowcaseItem(
+              caption: 'Aguardando',
+              child: PixQrCodeComponent(viewModel: PixQrCodeFactory.awaiting(rows: _sampleQrRows, size: 160)),
+            ),
+            ShowcaseItem(
+              caption: 'Expirado',
+              child: PixQrCodeComponent(viewModel: PixQrCodeFactory.inactive(rows: _sampleQrRows, size: 160)),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Cart panel (007)',
+          description: 'Painel lateral da sacola: linhas, subtotal e "Ver carrinho completo".',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Com itens · badge da sacola',
+              child: Column(children: [
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: ActionButtonComponent(viewModel: ActionButtonFactory.bag(count: _quantity, onPressed: _noop)),
+                ),
+                SizedBox(
+                  height: 360,
+                  child: CartPanelComponent(
+                    viewModel: CartPanelFactory.make(
+                      count: _quantity,
+                      lines: [
+                        CartItemTileFactory.make(
+                          title: 'Caffe Mocha',
+                          subtitle: 'M · R\$ 14,90',
+                          quantity: _quantity,
+                          onIncrement: () => setState(() => _quantity++),
+                          onDecrement: () => setState(() => _quantity = _quantity > 0 ? _quantity - 1 : 0),
+                        ),
+                      ],
+                      subtotalLabel: 'R\$ ${(_quantity * 14.9).toStringAsFixed(2).replaceAll('.', ',')}',
+                      onOpenCart: _noop,
+                      onClose: _noop,
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+            ShowcaseItem(
+              caption: 'Vazio',
+              child: SizedBox(
+                height: 300,
+                child: CartPanelComponent(
+                  viewModel: CartPanelFactory.make(
+                      count: 0, lines: const [], subtotalLabel: 'R\$ 0,00', onOpenCart: _noop, onClose: _noop),
+                ),
+              ),
+            ),
           ],
         ),
         ShowcaseSection(
@@ -415,7 +945,7 @@ class FeedbackPage extends StatelessWidget {
           wrap: false,
           items: [
             ShowcaseItem(caption: 'Status do pedido', child: StatusCardComponent(viewModel: StatusCardFactory.orderStatus(title: 'Saiu para entrega', message: 'Vamos entregar no menor tempo possível.'))),
-            ShowcaseItem(caption: 'Entregador', child: StatusCardComponent(viewModel: StatusCardFactory.courier(name: 'Brooklyn Simmons', role: 'Entregador parceiro', onCall: _noop))),
+            ShowcaseItem(caption: 'Entregador', child: StatusCardComponent(viewModel: StatusCardFactory.courier(name: 'Brooklyn Simmons', role: 'Entregador parceiro'))),
           ],
         ),
         ShowcaseSection(
@@ -502,6 +1032,355 @@ class _AccountPageState extends State<AccountPage> {
           ],
         ),
         ShowcaseSection(
+          title: 'Perfil (010)',
+          wrap: false,
+          items: [
+            ShowcaseItem(caption: 'Caneca sem foto (iniciais)', child: ProfileMugComponent(viewModel: ProfileMugFactory.make(name: 'Ana Souza', onTap: _noop))),
+            ShowcaseItem(
+              caption: 'Pedido no histórico',
+              child: SizedBox(
+                width: 340,
+                child: OrderHistoryTileComponent(
+                  viewModel: OrderHistoryTileFactory.make(
+                    number: '1001',
+                    dateLabel: '03/12/2026',
+                    itemsLabel: 'Caffe Mocha M ×2 + 1 item',
+                    totalLabel: r'R$ 25,90',
+                    statusLabel: 'Entregue',
+                    tone: OrderStatusTone.ok,
+                    onTap: _noop,
+                  ),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Cupom (022-B)',
+              child: SizedBox(
+                width: 340,
+                child: CouponTileComponent(
+                  viewModel: CouponTileFactory.available(
+                      code: 'BEMVINDO10', rule: '10% no pedido', dateLabel: 'Válido até 31/12', expiresToday: true, onUse: _noop),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Atalhos',
+              child: SizedBox(
+                width: 340,
+                child: Column(children: [
+                  ShortcutRowComponent(viewModel: ShortcutRowFactory.make(icon: Icons.favorite_border_rounded, label: 'Favoritos', onTap: _noop)),
+                  ShortcutRowComponent(viewModel: ShortcutRowFactory.make(icon: Icons.dark_mode_outlined, label: 'Tema escuro', trailing: 'Desligado', onTap: _noop)),
+                  ShortcutRowComponent(viewModel: ShortcutRowFactory.make(icon: Icons.logout_rounded, label: 'Sair', destructive: true, onTap: _noop)),
+                ]),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Painel de ADM (024)',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Índices do dia',
+              child: SizedBox(
+                width: 340,
+                child: Row(children: [
+                  Expanded(
+                    child: StatTileComponent(
+                      viewModel: StatTileFactory.make(
+                          value: r'R$ 52,60', label: 'Vendas hoje', icon: Icons.payments_outlined, onTap: _noop),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: StatTileComponent(
+                      viewModel: StatTileFactory.make(
+                          value: '2', label: 'Análises pendentes', icon: Icons.fact_check_outlined, highlight: true, onTap: _noop),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Item do menu',
+              child: SizedBox(
+                width: 340,
+                child: AdminMenuTileComponent(
+                  viewModel: AdminMenuTileFactory.make(
+                      icon: Icons.receipt_long_outlined, title: 'Pedidos', subtitle: 'Do dia, em aberto e por etapa', count: 3, onTap: _noop),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Registro de ações',
+              child: SizedBox(
+                width: 340,
+                child: AuditEntryTileComponent(
+                  viewModel: AuditEntryTileFactory.make(
+                    actionLabel: 'Avançou a etapa do pedido',
+                    adminUsername: 'admin',
+                    dateLabel: '04/12 14:30',
+                    targetLabel: 'Pedido 1003',
+                    before: const {'status': 'placed'},
+                    after: const {'status': 'preparing'},
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Chat da entrega (029)',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Conversa',
+              child: SizedBox(
+                width: 340,
+                child: Column(children: [
+                  ChatBubbleComponent(
+                      viewModel: ChatBubbleFactory.make(body: 'Estou a 5 minutos', time: '14:32', mine: false, authorName: 'Carlos')),
+                  ChatBubbleComponent(viewModel: ChatBubbleFactory.make(body: 'Portão azul, casa 10', time: '14:33', mine: true)),
+                  ChatBubbleComponent(
+                      viewModel: ChatBubbleFactory.make(
+                          body: 'Pode descer?', time: '14:34', mine: true, status: ChatBubbleStatus.failed, onRetry: _noop)),
+                ]),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Respostas rápidas e campo',
+              child: SizedBox(
+                width: 340,
+                child: Column(children: [
+                  QuickRepliesComponent(
+                      viewModel: QuickRepliesFactory.make(replies: const ['Cheguei', 'Estou a 5 minutos', 'Pode descer?'], onSelected: (_) {})),
+                  ChatComposerComponent(viewModel: ChatComposerFactory.make(onSend: (_) {})),
+                ]),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Painel do entregador (028)',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Entrega disponível',
+              child: SizedBox(
+                width: 340,
+                child: DeliveryCardComponent(
+                  viewModel: DeliveryCardFactory.make(
+                    title: 'Plano Diretor Sul',
+                    lines: const ['1,2 km da loja', '1 item · esperando há 6 min'],
+                    actions: const [DeliveryCardAction(label: 'Pegar entrega', onTap: _noop, primary: true)],
+                  ),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Botões grandes',
+              child: SizedBox(
+                width: 340,
+                child: Column(children: [
+                  BigActionButtonComponent(
+                      viewModel: BigActionButtonFactory.make(label: 'Cheguei', icon: Icons.flag_rounded, onPressed: _noop)),
+                  const SizedBox(height: 8),
+                  BigActionButtonComponent(
+                    viewModel: BigActionButtonFactory.make(
+                        label: 'Abrir no app de navegação', icon: Icons.navigation_rounded, tone: BigActionTone.success, onPressed: _noop),
+                  ),
+                ]),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Resultado na porta',
+              child: SizedBox(
+                width: 340,
+                child: OutcomeSheetComponent(
+                  viewModel: OutcomeSheetFactory.make(title: 'Como foi na porta?', options: const [
+                    OutcomeOption(label: 'Cliente recebeu', icon: Icons.check_circle_rounded, tone: BigActionTone.success, onSelected: _noop),
+                    OutcomeOption(label: 'Cliente ausente', icon: Icons.person_off_rounded, tone: BigActionTone.warning, onSelected: _noop),
+                    OutcomeOption(label: 'Recusado', icon: Icons.block_rounded, tone: BigActionTone.danger, onSelected: _noop),
+                  ]),
+                ),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Painel de ADM: monitoramento (027)',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Resumo do período',
+              child: SizedBox(
+                width: 340,
+                child: MoneySummaryCardComponent(
+                  viewModel: MoneySummaryCardFactory.make(
+                    title: 'Últimos 7 dias',
+                    rows: const [
+                      MoneySummaryRow(label: 'Faturamento', value: r'R$ 412,80'),
+                      MoneySummaryRow(label: 'Reembolsos', value: r'R$ 14,90'),
+                      MoneySummaryRow(label: 'Custo', value: r'R$ 141,30'),
+                      MoneySummaryRow(label: 'Lucro', value: r'R$ 256,60', strong: true),
+                    ],
+                    warning: '1 produto sem custo: o lucro pode estar maior que o real.',
+                  ),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Gráfico (faturamento e lucro)',
+              child: SizedBox(
+                width: 340,
+                child: BarChartComponent(
+                  viewModel: BarChartFactory.make(points: [
+                    for (final (i, v) in const [(0, 0.0), (1, 29.8), (2, 59.6), (3, 14.9), (4, 0.0), (5, 44.7), (6, 32.7)].indexed)
+                      BarChartPoint(
+                        label: '0${i + 1}/12',
+                        primary: v.$2,
+                        secondary: v.$2 * 0.6,
+                        primaryText: 'R\$ ${v.$2.toStringAsFixed(2)}',
+                        secondaryText: 'R\$ ${(v.$2 * 0.6).toStringAsFixed(2)}',
+                      ),
+                  ]),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Ranking',
+              child: SizedBox(
+                width: 340,
+                child: RankingListComponent(
+                  viewModel: RankingListFactory.make(title: 'Mais pedidos', entries: const [
+                    RankingEntry(title: 'Caffe Mocha', detail: r'R$ 119,20', value: '8 un.'),
+                    RankingEntry(title: 'Americano', detail: r'R$ 49,50', value: '5 un.'),
+                    RankingEntry(title: 'Flat White', detail: r'R$ 38,70', value: '3 un.'),
+                  ]),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Status do serviço',
+              child: SizedBox(
+                width: 340,
+                child: Column(children: [
+                  HealthRowComponent(viewModel: HealthRowFactory.make(label: 'Banco de dados', state: 'ok', latencyMs: 3)),
+                  HealthRowComponent(viewModel: HealthRowFactory.make(label: 'Serviço de CEP', state: 'fallback')),
+                  HealthRowComponent(viewModel: HealthRowFactory.make(label: 'Serviço de mapa', state: 'down')),
+                ]),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Painel de ADM: pessoas (026)',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Usuário',
+              child: SizedBox(
+                width: 340,
+                child: UserRowTileComponent(
+                  viewModel: UserRowTileFactory.make(
+                      name: 'Ana Souza', username: 'ana', email: 'ana@coffee.dev', status: 'under_review', role: 'cliente', onTap: _noop),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Moderação',
+              child: SizedBox(
+                width: 340,
+                child: RatingModerationTileComponent(
+                  viewModel: RatingModerationTileFactory.make(
+                    title: 'Caffe Mocha',
+                    author: 'Ana S.',
+                    date: '04/12',
+                    stars: 5,
+                    comment: 'Cremoso e quente.',
+                    featured: true,
+                    actions: const [RatingModerationAction(label: 'Bloquear', onTap: _noop, destructive: true)],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Painel de ADM: operação (025)',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Produto do cardápio',
+              child: SizedBox(
+                width: 340,
+                child: AdminProductTileComponent(
+                  viewModel: AdminProductTileFactory.make(
+                    name: 'Caffe Mocha',
+                    category: 'Clássicos',
+                    prices: const [r'P R$ 12,90', r'M R$ 14,90', r'G R$ 17,90'],
+                    status: AdminProductTileStatus.active,
+                    hasLoss: true,
+                    onTap: _noop,
+                  ),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Preço e custo (prejuízo)',
+              child: SizedBox(
+                width: 340,
+                child: PriceCostRowComponent(
+                  viewModel: PriceCostRowFactory.make(title: 'G · 350 ml', price: '10,00', cost: '11,20'),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Fila de revisão',
+              child: SizedBox(
+                width: 340,
+                child: ReviewQueueTileComponent(
+                  viewModel: ReviewQueueTileFactory.make(
+                    reason: 'divergence',
+                    orderLabel: 'Pedido 1003',
+                    customer: 'Ana Souza',
+                    total: r'R$ 32,80',
+                    waiting: const Duration(minutes: 25),
+                    onTap: _noop,
+                  ),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Compatibilidade do cupom',
+              child: SizedBox(
+                width: 340,
+                child: CompatibilityPickerComponent(
+                  viewModel: CompatibilityPickerFactory.make(groups: [
+                    CompatibilityGroup(
+                      title: 'Tipos',
+                      options: const [
+                        CompatibilityOption(id: 'c1', label: 'Clássicos', isSelected: false),
+                        CompatibilityOption(id: 'c2', label: 'Gelados', isSelected: true),
+                      ],
+                      onToggle: (_) {},
+                    ),
+                    CompatibilityGroup(
+                      title: 'Tamanhos',
+                      options: const [
+                        CompatibilityOption(id: 'S', label: 'P', isSelected: false),
+                        CompatibilityOption(id: 'M', label: 'M', isSelected: false),
+                        CompatibilityOption(id: 'L', label: 'G', isSelected: true),
+                      ],
+                      onToggle: (_) {},
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
           title: 'Código de 6 dígitos',
           wrap: false,
           items: [
@@ -528,3 +1407,21 @@ class _AccountPageState extends State<AccountPage> {
     );
   }
 }
+
+/// Matriz de exemplo (25 × 25) com os três quadrados de posição, só para o Sample App: o app
+/// recebe a matriz real do servidor.
+final List<String> _sampleQrRows = [
+  for (var y = 0; y < 25; y++)
+    [
+      for (var x = 0; x < 25; x++)
+        () {
+          for (final (ox, oy) in const [(0, 0), (18, 0), (0, 18)]) {
+            final dx = x - ox, dy = y - oy;
+            if (dx >= 0 && dx < 7 && dy >= 0 && dy < 7) {
+              return dx == 0 || dx == 6 || dy == 0 || dy == 6 || (dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4) ? '1' : '0';
+            }
+          }
+          return (x * 7 + y * 13) % 5 < 2 ? '1' : '0';
+        }(),
+    ].join(),
+];

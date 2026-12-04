@@ -6,6 +6,9 @@ abstract interface class WelcomeServer {
 
   /// "Trocar de conta": encerra e esquece o aparelho.
   Future<void> forget();
+
+  /// `POST /auth/external` — conta Google/Apple com a sessão vencida (FR-017).
+  Future<User> external(AuthProvider provider);
 }
 
 class DefaultWelcomeServer implements WelcomeServer {
@@ -17,4 +20,7 @@ class DefaultWelcomeServer implements WelcomeServer {
 
   @override
   Future<void> forget() => _auth.logout();
+
+  @override
+  Future<User> external(AuthProvider provider) async => (await _auth.external(provider)).user;
 }

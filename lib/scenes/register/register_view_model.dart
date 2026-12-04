@@ -144,6 +144,11 @@ class RegisterViewModel extends ChangeNotifier with SafeChangeNotifier, InterScr
         _errors['email'] = InterScreenTexts.emailTaken;
       case 'username_taken':
         _errors['username'] = InterScreenTexts.usernameTaken;
+      case 'terms_outdated':
+        // Saiu uma versão nova enquanto a pessoa preenchia (021-A US1): desmarca o aceite e pede
+        // para ler e marcar de novo; o próximo envio já leva as versões vigentes.
+        _accepted = false;
+        _formError = InterScreenTexts.termsOutdated;
       case 'validation_error':
         final fields = (error.details?['fields'] as List?) ?? const [];
         for (final f in fields.whereType<Map>()) {

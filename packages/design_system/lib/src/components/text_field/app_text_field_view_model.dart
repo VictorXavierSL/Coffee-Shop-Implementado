@@ -9,7 +9,10 @@ import 'package:flutter/widgets.dart';
 /// - [search]   → campo escuro do cabeçalho da Home ("Search coffee").
 /// - [identifier] → e-mail ou nome de usuário (login da 005), ícone de pessoa.
 /// - [number]   → só dígitos (CEP da 014-A), teclado numérico.
-enum AppTextFieldKind { text, email, password, search, identifier, number }
+/// - [cardNumber], [cardExpiry], [cardCvv] → cadastro de cartão (011-A): só dígitos, sem
+///   sugestões do teclado; o CVV fica oculto.
+/// - [money]    → valor em R$ ou percentual (Painel de ADM, 025): dígitos e vírgula, teclado decimal.
+enum AppTextFieldKind { text, email, password, search, identifier, number, cardNumber, cardExpiry, cardCvv, money }
 
 @immutable
 class AppTextFieldViewModel {
@@ -23,6 +26,7 @@ class AppTextFieldViewModel {
     this.textInputAction = TextInputAction.next,
     this.onChanged,
     this.onSubmitted,
+    this.maxLength,
   });
 
   final AppTextFieldKind kind;
@@ -40,6 +44,9 @@ class AppTextFieldViewModel {
   /// Delegates: cada tecla e o "enter" são repassados à ViewModel da cena.
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
+
+  /// Limite de caracteres com o contador "N/limite" embaixo (023, observação); `null` = sem limite.
+  final int? maxLength;
 
   bool get hasError => errorText != null && errorText!.isNotEmpty;
 
@@ -64,6 +71,7 @@ class AppTextFieldViewModel {
       textInputAction: textInputAction ?? this.textInputAction,
       onChanged: onChanged ?? this.onChanged,
       onSubmitted: onSubmitted ?? this.onSubmitted,
+      maxLength: maxLength,
     );
   }
 }

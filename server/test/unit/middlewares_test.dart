@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:coffee_server/src/http/body_limit.dart';
 import 'package:coffee_server/src/http/contract_version.dart';
@@ -40,7 +40,7 @@ void main() {
 
   test('X-Contract-Version em toda resposta', () async {
     final h = const Pipeline().addMiddleware(contractVersion()).addHandler((_) => Response.notFound(''));
-    expect((await h(Request('GET', uri))).headers['x-contract-version'], '1.1.0');
+    expect((await h(Request('GET', uri))).headers['x-contract-version'], '1.6.0');
   });
 
   test('CORS para localhost e a rede local; internet recusada', () async {
@@ -56,6 +56,29 @@ void main() {
     for (final origin in ['https://evil.example', 'http://8.8.8.8', 'http://172.32.0.1', 'http://192.168.0.1.evil.example', 'http://localhost.evil.example']) {
       final r = await h(Request('GET', uri, headers: {'origin': origin}));
       expect(r.headers['access-control-allow-origin'], isNull, reason: origin);
+    }
+  });
+
+  test('credenciais (cookie cs_remember) só para as origens permitidas (005 T012)', () async {
+    final h = const Pipeline().addMiddleware(cors()).addHandler((_) => Response.ok(''));
+    final ok = await h(Request('POST', uri, headers: {'origin': 'http://localhost:5000'}));
+    expect(ok.headers['access-control-allow-credentials'], 'true');
+    final evil = await h(Request('POST', uri, headers: {'origin': 'https://evil.example'}));
+    expect(evil.headers['access-control-allow-credentials'], isNull);
+    expect(evil.headers['access-control-allow-origin'], isNull);
+  });
+
+  test('log nunca tem senha, código, senha nova nem lembrete (005 T014)', () async {
+    final lines = <String>[];
+    final h = const Pipeline().addMiddleware(requestLog(out: lines.add)).addHandler((_) => Response.ok(''));
+    await h(Request('POST', Uri.parse('http://localhost/v1/auth/password/reset'),
+        body: '{"identifier":"ana","code":"482913","newPassword":"segredo99"}'));
+    await h(Request('POST', Uri.parse('http://localhost/v1/auth/resume'),
+        headers: {'cookie': 'cs_remember=lembrete-secreto-123'}, body: '{"rememberToken":"lembrete-secreto-456"}'));
+    await h(Request('GET', Uri.parse('http://localhost/v1/demo/inbox?to=ana')));
+    final all = lines.join('\n');
+    for (final secret in ['482913', 'segredo99', 'lembrete-secreto-123', 'lembrete-secreto-456']) {
+      expect(all, isNot(contains(secret)), reason: secret);
     }
   });
 

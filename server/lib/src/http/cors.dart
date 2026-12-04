@@ -24,7 +24,7 @@ Middleware cors() => (inner) => (request) async {
       final headers = allowed
           ? {
               'access-control-allow-origin': origin,
-              'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
+              'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
               'access-control-allow-headers': _allowHeaders,
               'access-control-expose-headers': _exposeHeaders,
               'access-control-max-age': '600',

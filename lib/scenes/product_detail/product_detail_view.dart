@@ -2,6 +2,7 @@ import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/inter_screens/inter_screen_host.dart';
+import '../../app/inter_screens/inter_screen_texts.dart';
 import 'product_detail_view_model.dart';
 
 /// Figma: "High-Fidelity (Detail Item)".
@@ -70,6 +71,7 @@ class _DetailBody extends StatelessWidget {
           aspectRatio: 327 / 202,
           child: ProductImage(
             source: product.imageUrl,
+            heroTag: 'product-${product.id}', // 013 US2
             radius: AppRadius.lg,
             semanticLabel: product.name,
           ),
@@ -89,9 +91,11 @@ class _DetailBody extends StatelessWidget {
                   Text(product.subtitle,
                       style: AppTypography.caption
                           .copyWith(color: c.textSecondary)),
-                  const SizedBox(height: AppSpacing.md),
-                  RatingLabel.inline(
-                      rating: product.rating, reviewCount: product.reviewCount),
+                  if (product.reviewCount > 0) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    RatingLabel.inline(
+                        rating: product.rating, reviewCount: product.reviewCount),
+                  ],
                 ],
               ),
             ),
@@ -107,6 +111,18 @@ class _DetailBody extends StatelessWidget {
         const SectionTitle('Descrição'),
         const SizedBox(height: AppSpacing.xs),
         _Description(viewModel: viewModel),
+        if (viewModel.beanCard case final bean?) ...[
+          const SizedBox(height: AppSpacing.lg),
+          BeanCardComponent(viewModel: bean),
+        ],
+        if (viewModel.sensoryScales.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.md),
+          for (final scale in viewModel.sensoryScales)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+              child: BeanScaleComponent(viewModel: scale),
+            ),
+        ],
         const SizedBox(height: AppSpacing.lg),
         const SectionTitle('Tamanho'),
         const SizedBox(height: AppSpacing.md),
@@ -118,6 +134,105 @@ class _DetailBody extends StatelessWidget {
             ],
           ],
         ),
+        if (viewModel.options != null) _Customization(viewModel: viewModel),
+        const SizedBox(height: AppSpacing.lg),
+        const SectionTitle('Avaliações'),
+        const SizedBox(height: AppSpacing.md),
+        _Reviews(viewModel: viewModel),
+      ],
+    );
+  }
+}
+
+/// Açúcar, Leite (só nos cafés com leite), Adicionais e Observação (023).
+class _Customization extends StatelessWidget {
+  const _Customization({required this.viewModel});
+
+  final ProductDetailViewModel viewModel;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget chips(List<SelectableChipViewModel> list) => Wrap(
+          spacing: AppSpacing.xs,
+          runSpacing: AppSpacing.xs,
+          children: [for (final chip in list) SelectableChipComponent(viewModel: chip)],
+        );
+    final milk = viewModel.milkOptions;
+    final extras = viewModel.extraRows;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: AppSpacing.lg),
+        const SectionTitle('Açúcar'),
+        const SizedBox(height: AppSpacing.md),
+        chips(viewModel.sugarOptions),
+        if (milk.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.lg),
+          const SectionTitle('Leite'),
+          const SizedBox(height: AppSpacing.md),
+          chips(milk),
+        ],
+        if (extras.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.lg),
+          const SectionTitle('Adicionais'),
+          const SizedBox(height: AppSpacing.xs),
+          for (final row in extras) ExtraStepperRowComponent(viewModel: row),
+        ],
+        const SizedBox(height: AppSpacing.lg),
+        AppTextFieldComponent(viewModel: viewModel.noteField),
+      ],
+    );
+  }
+}
+
+class _Reviews extends StatelessWidget {
+  const _Reviews({required this.viewModel});
+
+  final ProductDetailViewModel viewModel;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final summary = viewModel.ratingSummary;
+    final loading = viewModel.isReviewsLoading;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (summary != null) RatingSummaryComponent(viewModel: summary),
+        // 019: avaliar este café (quem recebeu e ainda não avaliou) ou o aviso.
+        if (viewModel.isRatingOpen) ...[
+          const SizedBox(height: AppSpacing.sm),
+          RatingFormComponent(viewModel: viewModel.ratingForm),
+          TextButton(onPressed: viewModel.closeRating, child: const Text('Cancelar')),
+        ] else if (viewModel.canRateHere)
+          TextButton(onPressed: viewModel.openRating, child: const Text('Avaliar este café'))
+        else if (viewModel.showOnlyBuyers) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(ProductDetailViewModel.onlyBuyers, style: AppTypography.caption.copyWith(color: c.textSecondary)),
+        ],
+        if (viewModel.myHiddenReview != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          ReviewTileComponent(viewModel: viewModel.myHiddenReview!),
+        ],
+        for (final tile in viewModel.reviewTiles) ...[
+          const SizedBox(height: AppSpacing.sm),
+          ReviewTileComponent(viewModel: tile),
+        ],
+        // Loading compacto da 004 só na seção.
+        if (loading)
+          const SizedBox(
+            height: StateViewComponent.compactSize + AppSpacing.md,
+            child: StateViewComponent(viewModel: StateViewFactory.loadingCompact),
+          ),
+        if (viewModel.reviewsFailed) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(InterScreenTexts.reviewsFailed, style: AppTypography.body.copyWith(color: c.textSecondary)),
+          const SizedBox(height: AppSpacing.xs),
+          ActionButtonComponent(viewModel: viewModel.retryReviewsButton),
+        ] else if (viewModel.canLoadMoreReviews) ...[
+          const SizedBox(height: AppSpacing.sm),
+          ActionButtonComponent(viewModel: viewModel.moreReviewsButton),
+        ],
       ],
     );
   }

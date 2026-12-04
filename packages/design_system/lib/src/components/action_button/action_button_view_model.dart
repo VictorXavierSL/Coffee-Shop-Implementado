@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import '../../sound/app_sounds.dart';
+
 /// Estilo visual do botão de ação.
 ///
 /// - [primary]   → sólido, cor de marca ("Get Started", "Buy Now", "Order", "+").
@@ -29,6 +31,8 @@ class ActionButtonViewModel {
     this.expand = false,
     this.onPressed,
     this.semanticLabel,
+    this.badgeCount = 0,
+    this.sound,
   }) : assert(label != null || icon != null, 'Informe label e/ou icon.');
 
   final String? label;
@@ -45,6 +49,21 @@ class ActionButtonViewModel {
   /// Texto para leitores de tela (obrigatório na prática para botões só de ícone).
   final String? semanticLabel;
 
+  /// Número no canto do ícone (sacola, 007 D-C); 0 esconde.
+  final int badgeCount;
+
+  /// Tipo do som de toque (012 FR-012); `null` = pelo estilo do botão.
+  final TapKind? sound;
+
+  /// Tipo usado: o explícito ou o do estilo (sólido = primário, contorno = secundário, ícone = ícone).
+  TapKind get tapKind =>
+      sound ??
+      switch (style) {
+        ActionButtonStyle.primary || ActionButtonStyle.milk || ActionButtonStyle.milkOnSmoke => TapKind.primario,
+        ActionButtonStyle.ghost || ActionButtonStyle.hero => isIconOnly ? TapKind.icone : TapKind.secundario,
+        _ => TapKind.secundario,
+      };
+
   bool get isIconOnly => label == null;
 
   bool get isInteractive => isEnabled && !isLoading && onPressed != null;
@@ -59,6 +78,7 @@ class ActionButtonViewModel {
     bool? expand,
     VoidCallback? onPressed,
     String? semanticLabel,
+    int? badgeCount,
   }) {
     return ActionButtonViewModel(
       label: label ?? this.label,
@@ -70,6 +90,8 @@ class ActionButtonViewModel {
       expand: expand ?? this.expand,
       onPressed: onPressed ?? this.onPressed,
       semanticLabel: semanticLabel ?? this.semanticLabel,
+      badgeCount: badgeCount ?? this.badgeCount,
+      sound: sound,
     );
   }
 }

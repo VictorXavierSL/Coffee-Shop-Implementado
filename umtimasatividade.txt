@@ -1,0 +1,33 @@
+  Finished and tested
+  - 008, 014-B, 016 and 017: all tasks are marked [X] in their tasks.md, except the items the plans deferred. After 017 the full server suite passed (363 tests), along with the app suite, core, the Design System and the contract tests.
+    README and docs are updated for these four specs.
+  - 018 (receipt and NFC-e), server and simulator side:
+    - Migration 014_invoices and the fictitious issuer in the seed.
+    - The note is issued when payment is approved and cancelled when the order is cancelled.
+    - The receipt PDF, the DANFE PDF with its QR code, the XML (escaped, demo environment), the five routes, and a periodic retry for notes that failed to issue.
+    - server/test/unit/fiscal_test.dart.
+    - The OpenAPI slice and the "documentos 1.4.0" contract group pass against both the server and the simulator.
+    - The Invoice model and Order.invoice are in core.
+
+  Decision for you to review: the pdf package you approved can't be installed alongside the server's qr ^4, which Pix uses. Using it would have meant downgrading the Pix QR library. Instead I wrote a small PDF generator on the server
+  (server/lib/src/fiscal/simple_pdf.dart), so the server has no new dependency. If you'd rather use pdf and downgrade qr, that can be swapped later. This still has to be recorded in the README.
+
+  Left to do
+  - 018:
+    - DocumentRepository and DownloadedFile in core.
+    - The file saver in the app (share_plus is already added to pubspec.yaml; the web version still needs writing).
+    - The "Baixar comprovante" and "Nota fiscal" buttons on the order detail screen, with tests.
+    - Docs and README (including the PDF decision above), then mark the 018 tasks.
+  - 019 (reviews) and 020 (notifications): everything.
+  - Wrap-up: final run of all suites, timeline point 68 with /linha-do-tempo, and the closing README update. No commit.
+
+  The local Postgres is still running in the background for the server tests.
+
+✻ Cogitated for 1h 9m 54s · done 19:43 · 1 shell still running
+
+  4/7 tasks done · 1 in progress
+  ◼ Implementar 018 (comprovante e NFC-e)
+  ◻ Implementar 019 (avaliações)
+  ◻ Implementar 020 (notificações)
+  ✔ Implementar 008 (mapa de entrega)
+  ✔ Implementar 014-B (ponto do endereço)

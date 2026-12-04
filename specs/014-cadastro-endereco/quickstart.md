@@ -18,3 +18,22 @@ Pré-requisitos: os da 005 e da 021-A; `CEP_PROVIDER=viacep` no `server/.env` (c
 
 Testes automáticos: os mesmos comandos da [005](../005-autenticacao-contas/quickstart.md); os testes
 usam o provedor simulado (sem internet).
+
+---
+
+# Parte B (014-B, onda 5)
+
+1. **Pino no mapa**: entrar como Davi (sem endereço), preencher um endereço do Taquaralto e tocar
+   em "Continuar": aparece o mapa real com o pino, o endereço por extenso, o trajeto desde a loja,
+   a distância e a taxa.
+2. **Arrastar**: mover o pino um pouco e soltar → trajeto, distância e taxa recalculados;
+   "Confirmar endereço" salva com o ponto confirmado.
+3. **Fora de Palmas**: arrastar o pino para Paraíso → "Esse ponto fica fora de Palmas. Ajuste o
+   pino." e não salva. Para o meio do lago → "Não encontramos um caminho até esse ponto. Escolha
+   outro."
+4. **Endereço não achado**: um lote inexistente → pino no centro do setor com "Não achamos o ponto
+   exato. Arraste o pino até a sua casa."
+5. **Mapa fora**: `MAP_PROVIDER=simulated` com a URL real inválida → mapa simplificado com aviso,
+   salva com o ponto a confirmar; o pedido mostra "Confirme o ponto no mapa".
+
+Comandos: os mesmos da parte A, mais a bateria "endereço 1.4.0".

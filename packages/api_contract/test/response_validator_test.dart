@@ -15,11 +15,19 @@ void main() {
         'reviewCount': 230,
         'imageUrl': null,
         'sizes': [
-          {'code': 'S', 'price': 12.90},
-          {'code': 'M', 'price': 14.90},
+          {'code': 'S', 'price': 12.90, 'ml': 150},
+          {'code': 'M', 'price': 14.90, 'ml': 250},
         ],
         'features': ['fast_delivery'],
         'isAvailable': true,
+        'bean': {
+          'id': 'bean_cerrado',
+          'name': 'Arábica Cerrado Mineiro',
+          'origin': 'Cerrado Mineiro (MG)',
+          'roast': 'medium',
+          'illustration': 'bag_classic',
+        },
+        'profile': {'bitterness': 3.5, 'sweetness': 3.0, 'acidity': null, 'body': 4.5},
       };
 
   Map<String, Object?> summary() => {
@@ -31,14 +39,106 @@ void main() {
         'total': 19.90,
       };
 
-  test('contrato carrega na versão 1.1.0 com as 29 operações (13 da 1.0.0 + 16 da onda 2)', () {
-    expect(contract.version, '1.1.0');
-    expect(contract.operations, hasLength(29));
+  test('contrato carrega na versão 1.6.0 com as operações da onda 7 (84 até a 1.5.0 + 6 da 024 + 26 da 025 + 16 da 026)', () {
+    expect(contract.version, '1.6.0');
+    expect(contract.operations, hasLength(151));
+  });
+
+  group('onda 4 (1.3.0, 007)', () {
+    Map<String, Object?> cart() => {
+          'lines': [
+            {
+              'lineId': 'cl_1',
+              'productId': 'p_caffe_mocha',
+              'name': 'Caffe Mocha',
+              'imageUrl': null,
+              'size': 'M',
+              'quantity': 2,
+              'unitPrice': 14.90,
+              'lineTotal': 29.80,
+              'isAvailable': true,
+            },
+          ],
+          'count': 2,
+          'deliveryType': 'deliver',
+          'summary': summary(),
+          'notices': <Object?>[],
+          'cancellationFeePercent': 10,
+        };
+
+    test('carrinho conforme passa; linha sem lineId é acusada', () {
+      expect(validator.validate(method: 'GET', path: '/me/cart', status: 200, body: cart()), isEmpty);
+      final broken = cart();
+      ((broken['lines'] as List).first as Map).remove('lineId');
+      expect(validator.validate(method: 'PATCH', path: '/me/cart/items/cl_1', status: 200, body: broken),
+          [contains('lines[0].lineId · esperado campo obrigatório')]);
+    });
+
+    test('cartão salvo com o número inteiro no last4 é acusado', () {
+      final body = {
+        'items': [
+          {'id': 'card_1', 'brand': 'visa', 'last4': '4242424242424242', 'holderName': 'ANA', 'expiryMonth': 12, 'expiryYear': 2030},
+        ],
+        'limit': 5,
+      };
+      expect(validator.validate(method: 'GET', path: '/me/cards', status: 200, body: body),
+          [contains('items[0].last4 · esperado padrão')]);
+    });
+  });
+
+  group('onda 3 (1.2.0)', () {
+    test('índice fora do passo de 0,5 é acusado; null é aceito', () {
+      final body = product()..['profile'] = {'bitterness': 3.25, 'sweetness': null, 'acidity': 0, 'body': 5};
+      expect(validator.validate(method: 'GET', path: '/products/p_x', status: 200, body: body),
+          [contains('profile.bitterness · esperado múltiplo de 0.5')]);
+    });
+
+    test('produto sem grão (bean null) e sem ml acusa só o ml', () {
+      final body = product()
+        ..['bean'] = null
+        ..['sizes'] = [
+          {'code': 'S', 'price': 1.0},
+        ];
+      expect(validator.validate(method: 'GET', path: '/products/p_x', status: 200, body: body),
+          [contains('sizes[0].ml · esperado campo obrigatório')]);
+    });
+
+    test('indicação pelo mais pedido (basedOn e relation null)', () {
+      final body = {'product': product(), 'reason': 'most_ordered', 'basedOn': null, 'relation': null, 'chance': 0.25};
+      expect(validator.validate(method: 'GET', path: '/me/recommendation', status: 200, body: body), isEmpty);
+      expect(validator.validate(method: 'GET', path: '/me/recommendation', status: 204), isEmpty);
+    });
+
+    test('página de produtos e de avaliações', () {
+      expect(
+          validator.validate(
+              method: 'GET',
+              path: '/catalog/products?q=mocha',
+              status: 200,
+              body: {'items': [product()], 'total': 1, 'nextOffset': null}),
+          isEmpty);
+      final review = {
+        'id': 'rv_01',
+        'authorName': 'Carla M.',
+        'rating': 5,
+        'comment': null,
+        'createdAt': '2026-11-28T18:00:00Z',
+        'verifiedPurchase': true,
+      };
+      expect(
+          validator.validate(
+              method: 'GET',
+              path: '/products/p_caffe_mocha/reviews',
+              status: 200,
+              body: {'average': 4.8, 'total': 4, 'items': [review], 'nextOffset': 1}),
+          isEmpty);
+      expect(validator.validate(method: 'PUT', path: '/me/favorites/p_x', status: 204), isEmpty);
+    });
   });
 
   test('rotas simuladas têm x-simulated e "Simulado" no resumo', () {
     final demo = contract.operations.where((o) => o.pathTemplate.startsWith('/demo/'));
-    expect(demo, hasLength(4));
+    expect(demo, hasLength(12));
     for (final op in demo) {
       expect(op.isSimulated, isTrue, reason: op.label);
       expect(op.raw['summary'].toString(), startsWith('Simulado'), reason: op.label);

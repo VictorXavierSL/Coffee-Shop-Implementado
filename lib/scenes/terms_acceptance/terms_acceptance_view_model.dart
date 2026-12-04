@@ -71,6 +71,9 @@ class TermsAcceptanceViewModel extends ChangeNotifier with SafeChangeNotifier, I
     notifyListeners();
   }
 
+  /// Versão nova: "Agora não" (021-A US3); primeiro acesso: "Sair". Os dois encerram a sessão.
+  String get logoutLabel => _changesSummary == null ? 'Sair' : 'Agora não';
+
   Future<void> logout() async {
     await _server.logout();
     _coordinator.loggedOut();

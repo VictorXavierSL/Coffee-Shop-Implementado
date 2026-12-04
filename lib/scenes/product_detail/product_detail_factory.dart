@@ -1,3 +1,5 @@
+import 'package:design_system/design_system.dart';
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app/app_dependencies.dart';
@@ -7,7 +9,10 @@ import 'product_detail_view.dart';
 import 'product_detail_view_model.dart';
 
 abstract final class ProductDetailFactory {
-  static Widget make(String productId) {
+  /// "Editar" do carrinho (023): os detalhes abrem com as escolhas da linha e "Salvar alterações".
+  static Widget edit(CartLine line) => make(line.productId, editing: line);
+
+  static Widget make(String productId, {CartLine? editing}) {
     final deps = AppDependencies.instance;
     final server = DefaultProductDetailServer(catalogRepository: deps.catalogRepository);
     final coordinator = DefaultProductDetailCoordinator();
@@ -17,7 +22,9 @@ abstract final class ProductDetailFactory {
       coordinator: coordinator,
       cartStore: deps.cartStore,
       favoritesStore: deps.favoritesStore,
+      editing: editing,
+      reviewServer: DefaultProductReviewServer(reviewRepository: deps.reviewRepository),
     );
-    return ProductDetailView(viewModel: viewModel);
+    return SoundZone(local: SoundLocal.catalogo, child: ProductDetailView(viewModel: viewModel));
   }
 }

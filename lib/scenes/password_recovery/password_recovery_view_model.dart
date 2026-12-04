@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/foundation.dart';
@@ -12,18 +14,43 @@ import 'password_recovery_server.dart';
 enum RecoveryStep { identify, reset }
 
 /// Recuperação de senha com código de 6 dígitos (005 US6). Na demonstração o código chega na
-/// "📬 Caixa de demonstração" (simulada).
+/// "Caixa de demonstração" (simulada), cujo aviso só aparece com a rota ligada (FR-023). Um novo
+/// código só pode ser pedido 60 s depois do anterior (FR-021).
 class PasswordRecoveryViewModel extends ChangeNotifier with SafeChangeNotifier, InterScreenController {
   PasswordRecoveryViewModel({
     required PasswordRecoveryServer server,
     required PasswordRecoveryCoordinator coordinator,
     String identifier = '',
+    DateTime Function()? clock,
   })  : _server = server,
         _coordinator = coordinator,
-        _identifier = identifier;
+        _identifier = identifier,
+        _clock = clock ?? DateTime.now;
+
+  /// Intervalo mínimo entre dois pedidos de código (FR-021; o servidor confere igual).
+  static const resendInterval = Duration(seconds: 60);
 
   final PasswordRecoveryServer _server;
   final PasswordRecoveryCoordinator _coordinator;
+  final DateTime Function() _clock;
+  DateTime? _requestedAt;
+  Timer? _ticker;
+  bool _inboxAvailable = false;
+
+  /// O aviso "Caixa de demonstração" aparece? Só com a rota de demonstração ligada.
+  bool get inboxAvailable => _inboxAvailable;
+
+  /// Segundos até poder pedir outro código (0 = pode pedir).
+  int get resendSeconds {
+    final at = _requestedAt;
+    if (at == null) return 0;
+    final left = resendInterval - _clock().difference(at);
+    return left.isNegative ? 0 : (left.inMilliseconds / 1000).ceil();
+  }
+
+  bool get canAskAgain => resendSeconds == 0;
+
+  String get askAgainLabel => canAskAgain ? 'Pedir outro código' : 'Pedir outro código em ${resendSeconds}s';
 
   RecoveryStep _step = RecoveryStep.identify;
   String _identifier;
@@ -69,10 +96,24 @@ class PasswordRecoveryViewModel extends ChangeNotifier with SafeChangeNotifier, 
     final error = await runBlocking(InterScreenTexts.sendingCode, () => _server.requestCode(_identifier), (_) {
       _step = RecoveryStep.reset;
       _notice = InterScreenTexts.codeSent;
+      _startResendCountdown();
     }, isRead: false);
     _isLoading = false;
     if (error != null) _identifierError = ErrorCatalog.resolve(error).title;
     notifyListeners();
+    if (error == null) {
+      _inboxAvailable = await _server.demoInboxAvailable(_identifier);
+      notifyListeners();
+    }
+  }
+
+  void _startResendCountdown() {
+    _requestedAt = _clock();
+    _ticker?.cancel();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (canAskAgain) t.cancel();
+      notifyListeners();
+    });
   }
 
   Future<void> reset() async {
@@ -102,8 +143,10 @@ class PasswordRecoveryViewModel extends ChangeNotifier with SafeChangeNotifier, 
     notifyListeners();
   }
 
-  /// "Pedir outro código": volta ao primeiro passo com o identificador preenchido.
+  /// "Pedir outro código": volta ao primeiro passo com o identificador preenchido. Antes dos
+  /// 60 s não faz nada (o botão fica desativado com a contagem).
   void askAgain() {
+    if (!canAskAgain) return;
     _step = RecoveryStep.identify;
     _code = '';
     _codeError = null;
@@ -121,6 +164,12 @@ class PasswordRecoveryViewModel extends ChangeNotifier with SafeChangeNotifier, 
   }
 
   void back() => _coordinator.back();
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
 
   AppTextFieldViewModel get identifierField => AppTextFieldFactory.identifier(
       initialValue: _identifier, errorText: _identifierError, isEnabled: !_isLoading, onChanged: onIdentifier);

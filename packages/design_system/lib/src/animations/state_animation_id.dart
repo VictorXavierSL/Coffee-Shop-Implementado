@@ -104,6 +104,50 @@ enum StateAnimationId {
     TimelineMark('pass_starts', 0),
     TimelineMark('covered', 950),
     TimelineMark('revealed', 1900),
+    ])),
+  /// "Seu café está na porta!" (016 R7): o café passa com a motinha; buzina em 750 e 950 ms.
+  deliveryAtDoor('delivery_at_door', AnimationTimeline(durationMs: 1900, marks: [
+    TimelineMark('pass_starts', 0),
+    TimelineMark('horn_1', 750),
+    TimelineMark('horn_2', 950),
+    TimelineMark('revealed', 1900),
+  ])),
+  /// "Pedido cancelado com sucesso." (017 R7): xícara triste tomba e derrama.
+  orderCancelled('order_cancelled', AnimationTimeline(durationMs: 2000, marks: [
+    TimelineMark('appears', 0),
+    TimelineMark('tips', 600),
+    TimelineMark('spill_starts', 900),
+    TimelineMark('puddle_full', 1800),
+    TimelineMark('message', 2000),
+  ])),
+  /// Perfil em análise (030 R4): o café de rosto neutro, a chave encosta, dá duas voltas e fica
+  /// dentro da xícara. Uma vez, parada no quadro final.
+  accountReview('account_review', AnimationTimeline(durationMs: 1800, marks: [
+    TimelineMark('appears', 0),
+    TimelineMark('key_touches', 400),
+    TimelineMark('turn_1', 1000),
+    TimelineMark('turn_2', 1600),
+    TimelineMark('key_in', 1800),
+  ])),
+  /// "Tentar de novo" sem sucesso na análise (030 R4): só mais uma volta da chave.
+  accountReviewRetry('account_review_retry', AnimationTimeline(durationMs: 600, marks: [
+    TimelineMark('turn_starts', 0),
+    TimelineMark('turn_ends', 600),
+  ])),
+  /// Perfil bloqueado (030 R4): o café fica triste e as grades descem na frente, com a batida.
+  accountBlocked('account_blocked', AnimationTimeline(durationMs: 1400, marks: [
+    TimelineMark('appears', 0),
+    TimelineMark('sad_face', 300),
+    TimelineMark('bars_start', 500),
+    TimelineMark('bars_down', 1300),
+    TimelineMark('slam', 1400),
+  ])),
+  /// Barra de busca que sobe ao topo (031 research R7). Não é tela de estado: só a linha do
+  /// tempo mora aqui; a transição fica no app (`lib/app/transitions/search_bar_rise_route.dart`).
+  searchBarRise('search_bar_rise', AnimationTimeline(durationMs: 380, marks: [
+    TimelineMark('lift', 0),
+    TimelineMark('arrive', 380),
+    TimelineMark('keyboard', 380),
   ]));
 
   const StateAnimationId(this.key, this.timeline);
@@ -111,6 +155,9 @@ enum StateAnimationId {
   /// Identificador estável (o mesmo da 012 e do `docs/ASSETS.md`).
   final String key;
   final AnimationTimeline timeline;
+
+  /// `true` nas linhas do tempo de navegação (sem desenho no registro nem tela de estado).
+  bool get isNavigation => this == searchBarRise;
 }
 
 /// Saída do resultado do pagamento (012 FR-014: "0 começa a passar · 800 destino aparece").

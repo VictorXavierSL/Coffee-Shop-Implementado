@@ -44,6 +44,11 @@ abstract final class InterScreenEnvironment {
   /// Termos novos (021-A US2): abre a tela de aceite por cima e devolve `true` depois do aceite.
   static Future<bool> Function()? acceptTerms;
 
+  /// Perfil em análise ou bloqueado (030): o app esquece a conta e abre a tela da situação.
+  /// [retry] refaz a entrada (só existe quando as credenciais estão à mão, no login). `null` →
+  /// login completo. O app liga em `lib/app/session_expired.dart`.
+  static void Function(ApiException error, {Future<User> Function()? retry})? accountRefused;
+
   static Future<bool>? _inFlight;
 
   /// Uma tela por cima por vez: várias chamadas com `401` ao mesmo tempo esperam a mesma.
@@ -53,6 +58,7 @@ abstract final class InterScreenEnvironment {
   static void reset() {
     reauthenticate = null;
     acceptTerms = null;
+    accountRefused = null;
     _inFlight = null;
     probe = () async {};
     random = Random();
@@ -173,6 +179,10 @@ mixin InterScreenController on ChangeNotifier, SafeChangeNotifier {
   ApiException? _handle(ApiException e, Future<void> Function() action,
       {required bool isRead, bool compact = false}) {
     final spec = ErrorCatalog.resolve(e);
+    if (spec.kind == InterScreenKind.accountState) {
+      onAccountRefused(e);
+      return null;
+    }
     // Atualização parcial: só sem internet, fora do ar e sessão expirada saem da área (FR-011).
     final goesFullScreen = spec.kind.fullScreen &&
         (!compact ||
@@ -194,6 +204,23 @@ mixin InterScreenController on ChangeNotifier, SafeChangeNotifier {
     _present(spec, action, isRead: isRead);
     return null;
   }
+
+  /// Perfil em análise ou bloqueado (030). O login sobrescreve para mandar o "Tentar de novo" com
+  /// as credenciais que a pessoa acabou de digitar.
+  @protected
+  void onAccountRefused(ApiException error) {
+    final hook = InterScreenEnvironment.accountRefused;
+    if (hook == null) {
+      onInterScreenAction(InterScreenAction.goLogin);
+    } else {
+      hook(error);
+    }
+  }
+
+  /// Aba Demonstração do ADM (024 FR-013): mostra a inter tela [spec] como se o erro tivesse
+  /// acontecido. "Tentar novamente" dá certo na hora e a tela volta à aba.
+  @protected
+  void forceInterScreen(InterScreenSpec spec) => _present(spec, () async {}, isRead: true, force: true);
 
   /// Tela por cima (senha ou aceite); ao voltar com `true`, repete a ação.
   void _resumeAfter(Future<bool> Function() hook, Future<void> Function() action, {required bool isRead}) {

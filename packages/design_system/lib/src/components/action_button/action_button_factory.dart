@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../sound/app_sounds.dart';
 import 'action_button_view_model.dart';
 
 /// Factory: centraliza TODAS as combinações válidas de botão do Figma.
@@ -14,9 +15,11 @@ abstract final class ActionButtonFactory {
     bool isEnabled = true,
     bool isLoading = false,
     bool expand = true,
+    TapKind? sound,
   }) {
     return ActionButtonViewModel(
       label: label,
+      sound: sound,
       onPressed: onPressed,
       isEnabled: isEnabled,
       isLoading: isLoading,
@@ -29,13 +32,17 @@ abstract final class ActionButtonFactory {
     required String label,
     VoidCallback? onPressed,
     bool isEnabled = true,
+    bool isLoading = false,
     bool expand = true,
+    TapKind? sound,
   }) {
     return ActionButtonViewModel(
       label: label,
+      sound: sound,
       style: ActionButtonStyle.secondary,
       onPressed: onPressed,
       isEnabled: isEnabled,
+      isLoading: isLoading,
       expand: expand,
     );
   }
@@ -45,9 +52,11 @@ abstract final class ActionButtonFactory {
     required String label,
     IconData? icon,
     VoidCallback? onPressed,
+    TapKind? sound,
   }) {
     return ActionButtonViewModel(
       label: label,
+      sound: sound,
       icon: icon,
       style: ActionButtonStyle.outline,
       size: ActionButtonSize.small,
@@ -59,6 +68,7 @@ abstract final class ActionButtonFactory {
   static ActionButtonViewModel addItem({VoidCallback? onPressed, bool isEnabled = true}) {
     return ActionButtonViewModel(
       icon: Icons.add_rounded,
+      sound: TapKind.adicionar,
       size: ActionButtonSize.small,
       onPressed: onPressed,
       isEnabled: isEnabled,
@@ -80,6 +90,7 @@ abstract final class ActionButtonFactory {
   static ActionButtonViewModel back({VoidCallback? onPressed}) {
     return ActionButtonViewModel(
       icon: Icons.arrow_back_ios_new_rounded,
+      sound: TapKind.voltar,
       style: ActionButtonStyle.ghost,
       size: ActionButtonSize.medium,
       onPressed: onPressed,
@@ -113,6 +124,19 @@ abstract final class ActionButtonFactory {
       size: ActionButtonSize.medium,
       onPressed: onPressed,
       semanticLabel: semanticLabel,
+    );
+  }
+
+  /// Sacola com o número de unidades (007 D-C): abre o painel lateral do carrinho. [onHero] = sobre
+  /// o cabeçalho escuro da Home.
+  static ActionButtonViewModel bag({required int count, VoidCallback? onPressed, bool onHero = false}) {
+    return ActionButtonViewModel(
+      icon: Icons.shopping_bag_outlined,
+      style: onHero ? ActionButtonStyle.hero : ActionButtonStyle.ghost,
+      size: ActionButtonSize.medium,
+      onPressed: onPressed,
+      badgeCount: count,
+      semanticLabel: count == 0 ? 'Sacola vazia' : 'Sacola com $count ${count == 1 ? 'item' : 'itens'}',
     );
   }
 

@@ -35,6 +35,8 @@ class SessionService {
       'INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (@hash, @user, @created, @expires)',
       {'hash': hashToken(token), 'user': userId, 'created': created, 'expires': expiresAt},
     );
+    // 026 R7: último acesso da conta (ficha do ADM).
+    await _db.query('UPDATE users SET last_login_at = @now WHERE id = @user', {'user': userId, 'now': created});
     return (token: token, expiresAt: expiresAt);
   }
 

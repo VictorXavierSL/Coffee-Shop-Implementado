@@ -42,19 +42,37 @@ class _AppTextFieldComponentState extends State<AppTextFieldComponent> {
     final field = TextField(
       controller: _controller,
       enabled: _vm.isEnabled,
-      obscureText: _vm.kind == AppTextFieldKind.password && _obscured,
+      obscureText: (_vm.kind == AppTextFieldKind.password && _obscured) || _vm.kind == AppTextFieldKind.cardCvv,
       keyboardType: switch (_vm.kind) {
         AppTextFieldKind.email || AppTextFieldKind.identifier => TextInputType.emailAddress,
-        AppTextFieldKind.number => TextInputType.number,
+        AppTextFieldKind.number ||
+        AppTextFieldKind.cardNumber ||
+        AppTextFieldKind.cardExpiry ||
+        AppTextFieldKind.cardCvv =>
+          TextInputType.number,
+        AppTextFieldKind.money => const TextInputType.numberWithOptions(decimal: true),
         _ => TextInputType.text,
       },
-      inputFormatters: _vm.kind == AppTextFieldKind.number
-          ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9-]')), LengthLimitingTextInputFormatter(9)]
-          : null,
+      inputFormatters: switch (_vm.kind) {
+        AppTextFieldKind.number => [FilteringTextInputFormatter.allow(RegExp(r'[0-9-]')), LengthLimitingTextInputFormatter(9)],
+        AppTextFieldKind.cardNumber => [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(19)],
+        AppTextFieldKind.cardExpiry => [FilteringTextInputFormatter.allow(RegExp(r'[0-9/]')), LengthLimitingTextInputFormatter(5)],
+        AppTextFieldKind.cardCvv => [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+        AppTextFieldKind.money => [FilteringTextInputFormatter.allow(RegExp(r'[0-9,.]')), LengthLimitingTextInputFormatter(9)],
+        _ => null,
+      },
+      autofillHints: switch (_vm.kind) {
+        AppTextFieldKind.cardNumber => const [AutofillHints.creditCardNumber],
+        AppTextFieldKind.cardExpiry => const [AutofillHints.creditCardExpirationDate],
+        AppTextFieldKind.cardCvv => const [AutofillHints.creditCardSecurityCode],
+        _ => null,
+      },
+      enableSuggestions: !const {AppTextFieldKind.cardNumber, AppTextFieldKind.cardCvv}.contains(_vm.kind),
       autocorrect: _vm.kind == AppTextFieldKind.text,
       textInputAction: _vm.textInputAction,
       onChanged: _vm.onChanged,
       onSubmitted: _vm.onSubmitted,
+      maxLength: _vm.maxLength,
       style: AppTypography.body.copyWith(color: _isSearch ? c.onHero : c.textPrimary),
       decoration: _decoration(context),
     );
@@ -105,6 +123,8 @@ class _AppTextFieldComponentState extends State<AppTextFieldComponent> {
       AppTextFieldKind.search => Icons.search_rounded,
       AppTextFieldKind.identifier => Icons.person_outline_rounded,
       AppTextFieldKind.number => Icons.pin_drop_outlined,
+      AppTextFieldKind.cardNumber || AppTextFieldKind.cardExpiry || AppTextFieldKind.cardCvv => Icons.credit_card_rounded,
+      AppTextFieldKind.money => Icons.attach_money_rounded,
       AppTextFieldKind.text => null,
     };
     if (icon == null) return null;

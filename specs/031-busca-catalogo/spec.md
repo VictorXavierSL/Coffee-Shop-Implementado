@@ -25,6 +25,12 @@ Junto desta, uma tela de catálogo que possa ser filtrada por tipo."
   todos" na Home, "Ver catálogo" da busca e uma **aba nova "Catálogo"** na barra inferior.
 - Q: Em que onda entra? → A: **onda 3**, depois da 006.
 
+### Session 2026-12-03
+
+- Q: Onde guardar o histórico de buscas no aparelho? → A: **D-A**: no `flutter_secure_storage`
+  (o mesmo pacote do lembrete da conta, 005) no Android e no iOS; na web, só em memória (some ao
+  fechar a aba). Ampliar o uso do pacote é a emenda PATCH 2.1.1 da constitution.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Abrir a busca com a barra subindo (Priority: P1)
@@ -190,7 +196,8 @@ daquele tipo, com o total de itens.
 ## Assumptions
 
 - "Tipo" = categoria do servidor (decisão do dono); os tipos seguem o que o ADM (025) cadastrar.
-- O histórico de buscas fica só no aparelho (não vai ao servidor) e some com "Sair".
+- O histórico de buscas fica só no aparelho (não vai ao servidor) e some com "Sair"; no celular
+  ele sobrevive ao fechar o app, na web dura só enquanto a aba está aberta (D-A).
 - Os cafés mais pedidos da busca vazia usam o mesmo cálculo da indicação do dia (006 FR-009).
 - O som da animação da barra entra na onda 8 (012), pelos marcos da FR-001.
 - Busca por voz, filtros de preço e ordenação escolhida pelo cliente ficam fora do escopo.

@@ -104,3 +104,90 @@ README.md  ViaCEP + plano B, conta Davi, CEP_PROVIDER
 ## Complexity Tracking
 
 Nenhuma violação a justificar.
+
+---
+
+# Parte B — Confirmação do ponto no mapa (014-B, onda 5)
+
+**Date**: 2026-12-03 | Estende a parte A acima (ONDAS.md, regra 4) e usa o `MapProvider` da
+**008** ([plan da 008](../008-mapa-entrega/plan.md)), planejada logo antes na mesma onda.
+
+## Summary (014-B)
+
+Depois de validar os campos, o cadastro de endereço ganha um **segundo passo**: o mapa real com o
+**pino** no ponto achado pelo servidor (Nominatim pela 008; sem ponto, no centro do setor ou na
+loja), que o cliente **arrasta** e confirma. O servidor recalcula o **trajeto, a distância e a
+taxa** a cada posição (`POST /me/address/preview`), recusa ponto fora de Palmas ("Esse ponto fica
+fora de Palmas. Ajuste o pino.") e ponto sem trajeto ("Não encontramos um caminho até esse ponto.
+Escolha outro."), e salva o ponto com o endereço (`pointStatus = confirmed`). Com o serviço de
+mapa fora, o endereço é salvo com o ponto **a confirmar**, e o pedido pede a confirmação de novo
+quando o mapa voltar. Com o CEP no plano B (sem rua), o pino é **obrigatório** (FR-009). Mesmo
+contrato **1.4.0** da onda (fatia 014-B).
+
+## Technical Context (014-B)
+
+- Dependências: as da 008 (`flutter_map` + `latlong2`, **a confirmar**, A-1 da 008). Nenhuma outra.
+- Storage: nenhuma migração nova (as colunas `latitude`, `longitude` e `point_status` já existem
+  desde a `004_address`); usa `map_geocodes` e `map_routes` da `011_map` (008).
+- Testing: bateria "endereço 1.4.0" ([contracts/address-1.4.0.md](contracts/address-1.4.0.md))
+  contra o simulador e o servidor (`MAP_PROVIDER=simulated`); ViewModel do formulário com o passo do
+  mapa. Maliciosos e acesso negado: onda 7.
+
+## Constitution Check (014-B)
+
+| Princípio | Situação |
+|---|---|
+| I–IV | OK. O passo do mapa é parte da cena `address_form` (cinco papéis); o mapa real fica na View da cena; o DS dá o `MapSummary` (008) e o pino. |
+| V | OK. Ponto achado, área, trajeto, distância e taxa vêm do servidor; o app só move o pino e mostra. |
+| VI | OK. Fatia 014-B do 1.4.0 antes do código. |
+| VII | OK. Mesmo `MapProvider` real/simulado da 008; o plano B do endereço documentado em `docs/SIMULACOES.md`. |
+| VIII | OK. Portão de texto: nenhum campo de texto novo (o ponto são dois números validados: faixa, dentro de Palmas); campos da 014-A sem mudança. Portão de acesso: só o próprio endereço (`/me`). |
+| IX | OK. `PalmasArea` e `MapProvider` testáveis (008). |
+| X | OK com a exceção da 008 (A-1). |
+| README | Mudança a refletir: "confirme o ponto no mapa" no cadastro de endereço. |
+
+## Project Structure (014-B)
+
+```text
+packages/api_contract/  openapi.yaml: AddressRequest.point, DeliveryAddress.point, POST /me/address/locate, POST /me/address/preview
+server/lib/src/address/address_routes.dart   # locate, preview, PUT com ponto
+lib/scenes/address_form/                      # passo do mapa (pino arrastável), confirmar
+lib/scenes/order/                             # ponto "a confirmar" → "Confirmar ponto no mapa"
+```
+
+## A confirmar com o dono (014-B) — RESPONDIDO em 2026-12-03 (aprovados como na 008)
+
+- Os mesmos A-1 e A-2 da 008 (pacote de mapa e serviços do OpenStreetMap).
+
+---
+
+# Parte C — Endereço pelo perfil (014-C, onda 6)
+
+**Date**: 2026-12-03 | Estende as partes A e B acima; a entrada é a edição de perfil da **010**.
+
+## Summary (014-C)
+
+O item "Endereço" da `profile_edit` (010) abre a mesma cena `address_form` (A + B) no modo
+**edição**: campos preenchidos com o endereço atual (`GET /me`), pino no ponto salvo. Salvar usa o
+`PUT /me/address` existente; o endereço novo vira o dos próximos pedidos e os pedidos já feitos
+mantêm o deles (as colunas de endereço do pedido são copiadas na criação, 007). Desistir (voltar)
+não muda nada. **Nenhuma mudança de contrato** (fatia vazia no 1.5.0).
+
+## Technical Context (014-C)
+
+- Dependências e storage: nenhum.
+- Testing: ViewModel da `address_form` no modo edição (preenche, salva, desiste sem salvar);
+  regra nova na bateria "endereço": pedido antigo mantém o endereço depois do `PUT /me/address`.
+
+## Constitution Check (014-C)
+
+| Princípio | Situação |
+|---|---|
+| I–IV | OK. Mesma cena; o coordinator ganha a origem "perfil" (volta à edição do perfil). |
+| V–VI | OK. Nada novo no contrato. |
+| VIII | OK. Mesmos campos e validações da 014-A/B. |
+| README | Mudança a refletir: "Endereço" também pelo perfil. |
+
+## A confirmar com o dono (014-C)
+
+- Nenhum item aberto.

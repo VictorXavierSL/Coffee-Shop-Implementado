@@ -77,7 +77,7 @@ class _TermsAcceptanceViewState extends State<TermsAcceptanceView> {
                   const SizedBox(height: AppSpacing.md),
                   ActionButtonComponent(viewModel: vm.acceptButton),
                   const SizedBox(height: AppSpacing.xs),
-                  TextButton(onPressed: vm.logout, child: Text('Sair', style: AppTypography.titleSmall.copyWith(color: c.textSecondary))),
+                  TextButton(onPressed: vm.logout, child: Text(vm.logoutLabel, style: AppTypography.titleSmall.copyWith(color: c.textSecondary))),
                 ],
               ),
             ),

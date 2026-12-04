@@ -47,12 +47,14 @@ class _PasswordRecoveryViewState extends State<PasswordRecoveryView> {
                       ] else ...[
                         if (vm.notice != null)
                           Text(vm.notice!, style: AppTypography.body.copyWith(color: c.textSecondary)),
-                        const SizedBox(height: AppSpacing.sm),
-                        OutlinedButton.icon(
-                          onPressed: vm.openDemoInbox,
-                          icon: const Text('📬'),
-                          label: const Text('Caixa de demonstração'),
-                        ),
+                        if (vm.inboxAvailable) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          OutlinedButton.icon(
+                            onPressed: vm.openDemoInbox,
+                            icon: const Text('📬'),
+                            label: const Text('Caixa de demonstração'),
+                          ),
+                        ],
                         const SizedBox(height: AppSpacing.lg),
                         CodeInputComponent(viewModel: vm.codeInput),
                         const SizedBox(height: AppSpacing.md),
@@ -61,7 +63,10 @@ class _PasswordRecoveryViewState extends State<PasswordRecoveryView> {
                         PasswordRulesComponent(viewModel: vm.passwordRules),
                         const SizedBox(height: AppSpacing.lg),
                         ActionButtonComponent(viewModel: vm.resetButton),
-                        TextButton(onPressed: vm.askAgain, child: const Text('Pedir outro código')),
+                        TextButton(
+                          onPressed: vm.canAskAgain ? vm.askAgain : null,
+                          child: Text(vm.askAgainLabel),
+                        ),
                       ],
                     ],
                   ),

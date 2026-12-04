@@ -144,26 +144,90 @@ ActionButtonComponent(viewModel: vm.buyButton)
 
 | Componente | Factory → variantes | Origem (Figma / prévia 04) |
 |---|---|---|
-| **ActionButton** | `primary`, `secondary`, `outline`, `addItem`, `filter`, `back`, `favorite`, `ghostIcon`, `heroIcon`, `milk` (leite; `onSmoke` sobre a fumaça), `glass` (vidro sobre o palco) · estados: habilitado, desabilitado, carregando | Get Started, Buy Now, Order, "+", Filter, Back, Favourite, Edit Address |
-| **AppTextField** | `email`, `password` (mostrar/ocultar), `text`, `search` · estado de erro | Search coffee (+ Login, criado com o DS) |
-| **SelectableChip** | `category`, `size` · selecionado / normal / desabilitado | All Coffee · Machiato…, S/M/L |
+| **ActionButton** | `primary`, `secondary`, `outline`, `addItem`, `filter`, `back`, `favorite`, `ghostIcon`, `heroIcon`, `bag` (sacola com o número, `badgeCount`; `onHero` sobre o cabeçalho da Home, 007), `milk` (leite; `onSmoke` sobre a fumaça), `glass` (vidro sobre o palco) · estados: habilitado, desabilitado, carregando | Get Started, Buy Now, Order, "+", Filter, Back, Favourite, Edit Address |
+| **AppTextField** | `email`, `password` (mostrar/ocultar), `text`, `identifier` ("E-mail ou usuário", 005), `number` (só dígitos e hífen, CEP da 014-A), `search`, `card(kind: cardNumber / cardExpiry / cardCvv)` (cadastro de cartão, 011-A: só dígitos, sem sugestões; CVV oculto) · `maxLength` com contador (observação da 023) · estado de erro | Search coffee (+ Login, criado com o DS) |
+| **SelectableChip** | `category`, `size` (com a legenda do volume, "250 ml", 006) · selecionado / normal / desabilitado | All Coffee · Machiato…, S/M/L |
 | **CategoryTabs** | `make` (composto de SelectableChip) | Category |
 | **SegmentedControl** | `deliveryType`, `options` | Deliver / Pick Up |
-| **BottomNavBar** | `coffeeShop` (Home, Favoritos, Sacola com contador, Notificações) | Button Icon |
-| **TopBar** | `back`, `detail` | Detail / Order header |
+| **BottomNavBar** | `coffeeShop` (5 abas desde a 031: Início, Catálogo, Favoritos, Sacola com contador, Notificações) | Button Icon |
+| **TopBar** | `back`, `title`, `detail` · `withBag(...)` põe a sacola à direita (007 D-C) | Detail / Order header |
 | **ProductCard** | `make`, `unavailable` | Product |
 | **PromoBanner** | `make` | Banner |
 | **FeatureBadge** | `fastDelivery`, `qualityBean`, `extraMilk`, `fromCode` | Superiority |
 | **QuantityStepper** | `cartItem` | Add Item (− 1 +) |
-| **CartItemTile** | `make` (contém um QuantityStepper) | Checkout Product |
+| **CartItemTile** | `make` (contém um QuantityStepper); com `customizationSummary` mostra o resumo da personalização e, com `onEdit`, o botão "Editar" (023) | Checkout Product |
 | **ActionTile** | `discount`, `paymentMethod` | Discount, Payment Method |
 | **SummaryRow** | `line`, `discounted`, `total` | Payment Summary |
 | **StepProgress** | `orderStatus` | Barra de 4 etapas (Delivery) |
 | **StatusCard** | `orderStatus`, `courier` | Delivered your order, Driver |
 | **StateView** | `loading`, `loadingCompact`, `empty`, `error`, `notFound`, `unavailable`, `serverDown`, `noInternet` · recuperação animada (`onAnimatedRetry`) e volta da rede (`networkRestored`) | (estados não felizes, spec 003) |
 | **PaymentResult** | `approved`, `declined`, `refunded` (tela inteira; não avança sozinho; saída contínua) | (resultado do pagamento, spec 003) |
+| **CartPanel** | `make(count, lines, subtotalLabel, ...)`: título "Sua sacola (n)", linhas com `CartItemTile`, subtotal, "Ver carrinho completo" · estados carregando, vazio, erro com "Tentar novamente", aviso (sem endereço) e barra fina de "salvando" | Carrinho lateral (007, prévia 04) |
+| **PaymentMethodTile** | `pix`, `credit`, `debit`, `savedCard(label, holderAndExpiry)` · selecionado / normal | Forma de pagamento e cartão salvo (007) |
+| **PixQrCode** | `awaiting(rows)`, `inactive(rows)` (esmaecido): desenha a matriz do servidor com `CustomPainter`, **preto no branco nos dois temas**, com a margem de 4 módulos | QR Code do Pix (015) |
+| **CardPreview** | `make(brand, brandLabel, digits, holder, expiry)`: frente do cartão com o número em grupos de 4 (o que falta em "•"), "NOME IMPRESSO" e "MM/AA" quando vazios, cores por bandeira (`sceneColors.cardGradient`, iguais nos dois temas); nunca o código de segurança | Cadastro de cartão (011-A) |
+| **PromotionCard** | `make(tag, title, rule, endsAt, couponCode, isSaved, hasProducts, isHighlighted)`: selo, título, regra, "Válido até DD/MM" e o código; "Salvar cupom" vira "Salvo"; "Ver cafés" só com participantes; o destaque usa o gradiente do banner | Promoções (022-A) |
+| **CouponSheet** | `make(coupons, code, errorText, appliedCode, applyingCode, now)`: folha "Adicionar cupom" com o campo, "Aplicar" e "Seus cupons" (regra, "Vence em DD/MM" ou "Vence hoje", "Usar"; o aplicado aparece como "Aplicado") | Pedido (022-A) |
+| **ExtraStepperRow** | `make(name, priceLabel, quantity, max, isAvailable)`: nome, "+ R$ 3,00" e `QuantityStepper` de 0 ao limite; no limite o "+" para e aparece "Máximo 2"; indisponível mostra "Esgotado" | Adicionais nos detalhes do café (023) |
+
+`PaymentResult` ganhou `pixExpired` ("O Pix expirou. Nenhum valor foi cobrado.", "Gerar novo
+Pix" + "Voltar ao carrinho"; destino `PaymentDestination.renewPix`), 015.
 | **CoffeePass** | `recovery` → `CoffeePassTransition.play` (café passando por cima de tudo) | (spec 003) |
 | **AppMessage** | `info`, `success`, `error` → `AppMessageComponent.show` | (SnackBar) |
+| **Avatar** | `make(name, image, size)` · tamanhos `small` (40), `medium` (64), `large` (96); sem foto, as iniciais (`initialsOf`) | Boas-vindas, tela de senha e cadastro (005, grupo 1 da prévia 04) |
+| **PasswordRules** | `forPassword(senha)`: 8 a 72 caracteres, uma letra, um número; cada regra marcada quando cumprida | Cadastro e nova senha (005) |
+| **ProviderButton** | `google`, `apple` · estado carregando | "Continuar com Google/Apple" (005, simulado) |
+| **CodeInput** | `sixDigits` (6 dígitos, só números) · estado de erro | Código da recuperação de senha (005) |
+| **BeanScale** | `index(label, value)`: rótulo, 5 grãos (cheio, meio, vazio) e o valor ("3,5") | Índices dos detalhes (006, prévia 04) |
+| **BeanCard** | `make(name, origin, roast, artKey)`: saco de grãos, "GRÃO", nome e "Origem: MG · torra média" | Cartão do grão (006) |
+| **RatingSummary** | `make(average, count)`, `empty()` ("Ainda sem avaliações") | Resumo das avaliações (006) |
+| **ReviewTile** | `make(authorName, rating, dateLabel, comment, verifiedPurchase, hidden)`: o texto aparece literalmente; selo "Comprou este café" e "Oculta pela moderação" (019) | Avaliação (006, 019) |
+| **RecommendationDialog** | `make(productName, basedOn, relation, ...)`: "INDICAÇÃO DO DIA", café, motivo, "Ver café" e "Agora não" | Popup da Home (006) |
+| **ProductListTile** | `make` (coração com `isFavorite`, "+" com `onAdd`), `unavailable` (esmaecido, sem "+") | Favoritos (006), busca e catálogo (031) |
+| **SearchBar** | `homeTrigger` (só aparência, abre a busca), `active` (voltar, "×", até 50 caracteres) | Barra de busca (031) |
+| **SearchHistoryList** | `recent(entries, onSelected, onClear)`: "Buscas recentes" e "Limpar" | Histórico da busca (031) |
+| **StudyFooter** | `make(onTerms, onPrivacy, onCredits)`: "Projeto de estudo · sem fins comerciais" e os links Termos, Privacidade e Créditos | Rodapé do login, do cadastro e do aceite (021-A) |
+| **SimpleMap** | `delivery(store, destination, route, courier, onRetry)`, `pickUp(store)` ("Retire aqui"); fundo em grade, trajeto, loja, destino, entregador e o aviso "Mapa simplificado" com "Tentar de novo". Desenhado com `CustomPainter`, sem rede | Plano B do mapa da entrega (008) |
+| **MapSummary** | `make(stage, distanceMeters, etaMinutes, courierName)`: etapa e "3,2 km · 12 min" | Acompanhamento (008) |
+| **ProgressSteps** | `make(labels, current)`: barras cheia/atual/vazia (5 na entrega, 3 na retirada), enchendo em sequência; rótulo da etapa atual | Detalhamento do pedido (016) |
+| **OrderItemTile** | `make(name, size, sizeMl, quantity, lineTotal, imageUrl, customization)`: foto, "M · 250 ml · 2x", preço e personalização | Detalhamento do pedido (016) |
+| **OrderCancelled** | `make(onViewOrder, onBackToMenu)`: tela inteira com a animação `order_cancelled`, "Pedido cancelado com sucesso.", "Ver pedido" e "Voltar ao cardápio" | Cancelar pedido (017) |
+| **RatingForm** | `make(title, subtitle, rating, comment, commentCount, maxLength, errorText, isSaving, onRatingChanged, onCommentChanged, onSubmit)`: 5 estrelas de entrada ("N de 5 estrelas" no leitor de tela), comentário com contador "N/250" (em caracteres como o cliente vê), erro e "Enviar avaliação" com loading; o botão só liga com nota | Avaliação do pedido e dos cafés (019) |
+| **ActionButton** (secundário) | `secondary(isLoading)`: loading compacto também no botão secundário (018) | Baixar comprovante e nota |
+| **NotificationTile** | `make(type, title, body, timeLabel, unread, onTap)`: ícone do tipo, título, texto e "há 5 min" (texto literal); não lida com fundo destacado, negrito e o ponto | Notificações (020) |
+| **NotificationBanner** | `make(type, title, body, extraCount, onTap, onDismiss)`: o cartão do aviso curto no topo, "+N" quando vieram várias (quem mostra e conta os 4 s é o app) | Aviso curto (020) |
+| **BottomNavBar** (contador) | `BottomNavItem.badgeMax`: o contador das notificações para em "9+"; a Sacola mostra o número | Barra inferior (020) |
+| **ProfileMug** | `make(name, image, size, onTap)`: a caneca vista de cima (`profile_mug`) com a foto recortada em círculo pelo centro; sem foto ou com falha, as iniciais | Perfil e Editar perfil (010) |
+| **OrderHistoryTile** | `make(number, dateLabel, itemsLabel, totalLabel, statusLabel, tone, onTap)`: "Pedido 1001 · data", resumo dos itens, total e a etiqueta da situação (neutra, verde ou vermelha) | Histórico de compras (010) |
+| **ShortcutRow** | `make(icon, label, trailing, destructive, onTap)`: atalho da conta com seta; destrutivo ("Sair") em vermelho, sem seta | Atalhos do perfil (010) |
+| **SavedCardTile** | `make(brandLabel, last4, holderName, expiry, isRemoving, onRemove)`: mini cartão, "Visa •••• 4242", nome e validade e a lixeira ("Remover Visa •••• 4242" no leitor de tela) | Meus cartões (011-B) |
+| **CouponTile** | `available(code, rule, dateLabel, expiresToday, isLoading, onUse)` e `past(code, rule, dateLabel)`: o código em destaque, a regra, a validade, "Vence hoje" e "Usar"; usados e vencidos esmaecidos, sem botão | Meus cupons (022-B) |
+| **StatTile** | `make(value, label, icon, highlight, onTap)`: um índice com valor grande e rótulo; `highlight` em destaque; sem `onTap` não é tocável | Início do Painel de ADM (024) |
+| **AdminMenuTile** | `make(icon, title, subtitle, count, onTap)`: item do menu do ADM com seta e contador (acima de 99 mostra `99+`) | Menu do Painel de ADM (024) |
+| **AuditEntryTile** | `make(actionLabel, adminUsername, dateLabel, targetLabel, before, after)`: linha do registro de ações; antes e depois viram linhas de texto simples (até 600 caracteres) | Registro de ações (024) |
+| **AdminProductTile** | `make(name, category, prices, status, hasLoss, onTap)`: produto do cardápio com o selo da situação (Ativo, Indisponível, Arquivado), os preços por tamanho e o aviso "Este tamanho dá prejuízo." | Cardápio do ADM (025) |
+| **PriceCostRow** | `make(title, price, cost, ..., included, onIncludedChanged, extraField)`: preço e custo de um tamanho com interruptor "vende este tamanho", campo extra (ml), margem e o aviso de prejuízo; `parse` e `money` para os valores digitados | Formulário do produto (025) |
+| **ReviewQueueTile** | `make(reason, orderLabel, customer, total, waiting, onTap)`: pedido da fila de revisão com a faixa da prioridade (divergência em vermelho, não recebido em âmbar, aguardando em cinza) e "Na fila há ..." | Revisões (025) |
+| **CompatibilityPicker** | `make(groups, locked, warning)`: grupos de opções marcáveis (tipos, tamanhos, produtos) com o resumo por "e"; travado mostra o motivo e não responde | Formulário do cupom (025) |
+| **AppTextField `money`** | `AppTextFieldFactory.money(label, ...)`: teclado decimal, só dígitos e vírgula | Valores do Painel de ADM (025) |
+| **StatusBadge** | `make(label, tone)` e `forAccount(status, role, locked)`: selo de situação (Ativa, Suspensa, Em análise, Bloqueada por tentativas) e papel (ADM, Entregador) | Painel de ADM (026) |
+| **UserRowTile** | `make(name, username, email, status, role, locked, onTap)`: conta na lista de usuários ou de entregadores, com os selos | Usuários e Entregadores (026) |
+| **RatingModerationTile** | `make(title, author, date, stars, comment, blocked, featured, blockReason, actions)`: avaliação na moderação com selos, motivo interno e ações | Avaliações (026) |
+| **ReviewTile `featured`** | "Em destaque" na avaliação escolhida pela loja | Detalhes do produto (026) |
+| **MoneySummaryCard** | `make(title, rows, warning)`: resumo em R$ com linhas (`MoneySummaryRow`: rótulo, valor, `strong`, `negative`) e aviso opcional | Dashboard (027) |
+| **BarChart** | `make(points, primaryLabel, secondaryLabel, emptyText, showTable)`: barras de faturamento e lucro (CustomPainter, sem pacote), semântica por barra e tabela com os números dos pontos com movimento | Dashboard (027) |
+| **RankingList** | `make(title, entries, emptyText, subtitle)`: posições com nome (sempre texto), detalhe e o número principal | Mais pedidos, mais bem avaliados e regiões (027) |
+| **HealthRow** | `make(label, state, latencyMs, simulated, extra)`: serviço com a cor e o texto ("No ar", "Lento", "Usando plano B", "Fora do ar") | Status do servidor (027) |
+| **BigActionButton** | `make(label, icon, tone, onPressed)`: botão grande para a rua (mínimo 64 de altura), tons primário, sucesso, atenção e perigo | Painel do entregador (028) |
+| **DeliveryCard** | `make(title, lines, badges, actions, onTap)`: entrega disponível ou minha, com selos ("Designada pelo ADM") e ações | Painel do entregador (028) |
+| **OutcomeSheet** | `make(title, options, hint)` e `confirmText(opção)`: opções na porta em botões grandes ("Cliente recebeu", "Cliente ausente", "Recusado") | Entrega do entregador (028) |
+| **ChatBubble** | `make(body, time, mine, authorName, status, onRetry)`: mensagem como texto puro; "Enviando…" e "Não enviada" com "Tentar de novo" | Chat da entrega (029) |
+| **ChatComposer** | `make(onSend, maxLength, disabledText)` e `counter(texto, máx)`: campo com contador N/250 e enviar; com `disabledText`, só o aviso | Chat da entrega (029) |
+| **QuickReplies** | `make(replies, onSelected)`: respostas rápidas do entregador | Chat da entrega (029) |
+| **Sons** (`AppSounds`, `SoundZone`, `SoundCatalog`) | Porta dos sons (012): `SoundZone(local)` na cena; os componentes tocam o seu tipo (`TapKind`); `context.withTapSound(tipo, ação)` para componentes novos; `SoundCatalog` liga cada animação ao seu som e aos marcos com som | Todas as telas (012) |
+| **Transições** (`AppTransitions`, `AppPageTransitionsBuilder`, `ProductImage(heroTag:)`) | Trocas de tela da 013: o tema já aplica avançar/voltar; `fadeScale` e `sheetUp` para rotas próprias; `heroTag` faz a foto crescer até os Detalhes; tudo respeita "reduzir movimento" | Todas as telas (013) |
+
+Ilustrações **BeanGlyph**, **BeanBagArt** (com o `BeanBagRegistry`) e **ProfileMugPainter** (`profile_mug`, 010): ver [ASSETS.md](ASSETS.md).
 
 Primitiva **CoffeeArt** (`CoffeeArt(variant, rings)` e `CoffeeArt.forKey(key)`): o café visto de
 cima, com anéis, da prévia 04. É o placeholder do `ProductImage` e a xícara do `PromoBanner`.

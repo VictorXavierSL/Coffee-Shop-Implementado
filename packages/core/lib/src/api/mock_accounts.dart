@@ -5,6 +5,7 @@ import '../models/models.dart';
 import 'api_client.dart';
 import 'mock_account_validation.dart';
 import 'mock_database.dart';
+import 'mock_map.dart';
 
 /// Rotas da onda 2 no simulador (só testes): contas (005), termos (021-A) e endereço (014-A).
 ///
@@ -38,6 +39,7 @@ class MockAccounts {
   void reset() {
     _remembered.clear();
     _resets.clear();
+    _passwordFailures.clear();
     _lastResetRequest.clear();
     inbox.clear();
     acceptances.clear();
@@ -54,20 +56,24 @@ class MockAccounts {
       ..addAll([
         for (final t in const [
           ('terms', 'Termos de Uso', 'Termos de Uso do Coffee Shop (projeto de estudo).'),
-          ('privacy', 'Política de Privacidade', 'Política de Privacidade do Coffee Shop (projeto de estudo).'),
+          ('privacy', 'Política de Privacidade',
+              'Política de Privacidade do Coffee Shop (projeto de estudo). Baixar meus dados e Excluir conta ficam no Perfil.'),
           ('credits', 'Créditos', 'Projeto da disciplina Mobile II, prof. Malfate. Design original no Figma.'),
+          ('cancellation', 'Políticas de cancelamento e reembolso',
+              'Demonstração. Antes do preparo volta 100% dos produtos; depois, ficam retidos {{taxa}}% (taxa de cancelamento). A taxa de entrega não volta.'),
         ])
           {
             'type': t.$1,
-            'version': '1.0',
+            'version': t.$1 == 'privacy' ? '3.0' : '1.0', // Política 3.0 (028 E-1)
             'title': t.$2,
             'body': t.$3,
             'effectiveAt': '2026-12-02T00:00:00.000Z',
-            'changesSummary': null,
+            'changesSummary':
+                t.$1 == 'privacy' ? 'Agora você pode baixar os seus dados e excluir a sua conta pelo perfil.' : null,
           },
       ]);
-    for (final u in const ['u_1', 'u_bia', 'u_caio', 'u_davi']) {
-      acceptances.add({'userId': u, 'termsVersion': '1.0', 'privacyVersion': '1.0'});
+    for (final u in const ['u_1', 'u_bia', 'u_caio', 'u_davi', 'u_admin', 'u_cliente_analise', 'u_cliente_bloqueado', 'u_entregador']) {
+      acceptances.add({'userId': u, 'termsVersion': '1.0', 'privacyVersion': '3.0'});
     }
     for (final a in mockSeedAddresses.entries) {
       addresses[a.key] = Map.of(a.value);
@@ -97,6 +103,7 @@ class MockAccounts {
     return {
       'provider': u['provider'] ?? 'password',
       'emailConfirmed': u['emailConfirmed'] ?? true,
+      'hasPassword': u['passwordHash'] != null, // 1.5.0 (010)
       'termsAccepted': hasAccepted(userId),
       'hasAddress': address != null,
       'deliveryAddress': address == null ? null : _deliveryJson(address),
@@ -107,7 +114,8 @@ class MockAccounts {
         ...a,
         'city': 'Palmas',
         'state': 'TO',
-        'pointStatus': 'pending',
+        'pointStatus': a['point'] == null ? 'pending' : 'confirmed',
+        'point': a['point'],
         'formatted': formatAddress(a['block'] as String, a['street'] as String, a['lot'] as String, a['district'] as String),
       };
 
@@ -232,21 +240,70 @@ class MockAccounts {
       return _error(401, 'invalid_credentials', 'Usuário ou senha incorretos.');
     }
     _db.clearFailures(key);
+    if (accountState(user['id'] as String) case final refused?) return refused; // 030
     return _signedIn(user['id'] as String, raw.trim(), body['remember'] as String?);
   }
 
+  /// 030: conta em análise ou bloqueada (`status`, `statusReason`). `null` = ativa. Ao recusar, as
+  /// sessões e os aparelhos lembrados da conta acabam. Bloqueado vence análise.
+  ApiResponse? accountState(String userId) {
+    final u = _db.users.where((u) => u['id'] == userId).firstOrNull;
+    final status = u?['status'] as String? ?? 'active';
+    if (status == 'active') return null;
+    _db.revokeAllSessions(userId);
+    for (final d in _remembered.values) {
+      if (d.userId == userId) d.revoked = true;
+    }
+    if (status == 'suspended') {
+      return ApiResponse(403, {
+        'error': {
+          'code': 'account_suspended',
+          'message': 'Seu perfil foi bloqueado.',
+          'details': {'reason': u!['statusReason'] ?? 'Não informado'},
+        },
+      });
+    }
+    return _error(403, 'account_under_review', 'Seu perfil está em análise.');
+  }
+
+  /// 026: o ADM suspendeu, colocou em análise ou mudou o papel: as sessões e os aparelhos
+  /// lembrados da conta acabam.
+  void endSessions(String userId) {
+    _db.revokeAllSessions(userId);
+    for (final d in _remembered.values) {
+      if (d.userId == userId) d.revoked = true;
+    }
+  }
+
+  /// Papéis que entram só com senha (024 FR-002a; 028).
+  static const staffRoles = {'adm', 'entregador'};
+
+  String? _roleOf(String userId) => _db.users.where((u) => u['id'] == userId).firstOrNull?['role'] as String?;
+
+  ApiResponse _staffPasswordOnly(String role, {bool codeSent = false}) => ApiResponse(403, {
+        'error': {
+          'code': 'staff_password_only',
+          'message': role == 'entregador' ? 'Contas de entregador entram só com senha.' : 'Contas ADM entram só com senha.',
+          'details': {'role': role, 'codeSent': codeSent},
+        },
+      });
+
   ApiResponse _signedIn(String userId, String loginHint, String? mode, {int status = 200, Json extra = const {}}) {
     final session = _db.issueSession(userId);
-    final token = _randomToken();
-    _remembered[_hash(token)] = _Remembered(userId, session.token, loginHint, _now.add(rememberTtl));
-    final inBody = mode == 'body';
+    // Conta de equipe nunca é lembrada (024 FR-002a).
+    final staff = staffRoles.contains(_roleOf(userId));
+    final token = staff ? null : _randomToken();
+    if (token != null) {
+      _remembered[_hash(token)] = _Remembered(userId, session.token, loginHint, _now.add(rememberTtl));
+    }
+    final inBody = mode == 'body' || token == null;
     return ApiResponse(
       status,
       {
         'token': session.token,
         'expiresAt': session.expiresAt.toIso8601String(),
         'user': _db.userJson(userId),
-        if (inBody) 'rememberToken': token,
+        if (inBody && token != null) 'rememberToken': token,
         ...extra,
       },
       inBody ? const {} : {'set-cookie': '$cookieName=$token; HttpOnly; SameSite=Strict; Path=/v1/auth'},
@@ -286,6 +343,7 @@ class MockAccounts {
       'emailConfirmed': true,
     });
     acceptances.add({'userId': id, 'termsVersion': v.terms, 'privacyVersion': v.privacy});
+    _db.coupons.welcome(id); // 022-A (R8)
     return _signedIn(id, email, body['remember'] as String?, status: 201, extra: {'emailConfirmation': 'auto_approved'});
   }
 
@@ -323,6 +381,16 @@ class MockAccounts {
         'emailConfirmed': true,
       });
       externalIdentities['${g.$1}|${g.$2}'] = userId;
+      _db.coupons.welcome(userId); // 022-A (R8)
+    }
+    if (accountState(userId) case final refused?) return refused; // 030
+    // 024 FR-002a/b: conta de equipe não entra por Google/Apple; sem senha, recebe o código.
+    final role = _roleOf(userId);
+    if (role != null && staffRoles.contains(role)) {
+      final user = _db.users.firstWhere((u) => u['id'] == userId);
+      final codeSent = user['passwordHash'] == null;
+      if (codeSent) _sendCode(userId);
+      return _staffPasswordOnly(role, codeSent: codeSent);
     }
     return _signedIn(userId, g.$3, body['remember'] as String?);
   }
@@ -361,7 +429,9 @@ class MockAccounts {
     if (problems.isNotEmpty) return _validation(problems);
     final found = _findDevice(_tokenFrom(body, headers));
     if (found == null) return _rememberedNotFound();
+    if (accountState(found.device.userId) case final refused?) return refused; // 030
     final u = _db.users.firstWhere((u) => u['id'] == found.device.userId);
+    if (staffRoles.contains(u['role'])) return _staffPasswordOnly(u['role'] as String);
     return ApiResponse(200, {
       'name': u['name'],
       'avatarUrl': u['avatarUrl'],
@@ -379,6 +449,9 @@ class MockAccounts {
     final found = _findDevice(_tokenFrom(body, headers));
     if (found == null) return _rememberedNotFound();
     final d = found.device;
+    if (accountState(d.userId) case final refused?) return refused; // 030
+    final role = _roleOf(d.userId);
+    if (role != null && staffRoles.contains(role)) return _staffPasswordOnly(role);
     if (_db.userForToken(d.sessionToken) == null) {
       return _error(401, 'session_expired', 'Sua sessão terminou. Digite a senha para entrar.');
     }
@@ -430,19 +503,25 @@ class MockAccounts {
       final last = _lastResetRequest[id];
       if (last == null || _now.difference(last) >= const Duration(seconds: 60)) {
         _lastResetRequest[id] = _now;
-        if (user['passwordHash'] == null) {
+        if (user['passwordHash'] == null && !staffRoles.contains(user['role'])) {
           final name = user['provider'] == 'apple' ? 'Apple' : 'Google';
           _mail(id, 'Sua conta Coffee Shop entra pelo $name',
               'Esta conta não tem senha: ela entra pelo botão "Continuar com $name". Se não foi você que pediu, ignore este e-mail.');
         } else {
-          final code = (_random.nextInt(900000) + 100000).toString();
-          _resets[id] = _Reset(MockDatabase.testHash(code), _now.add(codeTtl));
-          _mail(id, 'Seu código do Coffee Shop',
-              'Seu código para criar uma senha nova é $code. Ele vale por 15 minutos e só uma vez. Se não foi você que pediu, ignore este e-mail.');
+          _sendCode(id);
         }
       }
     }
     return const ApiResponse(202, {'message': 'Se existir uma conta, enviamos um código.'});
+  }
+
+  /// Código de 6 dígitos na caixa de demonstração (005; 024 FR-002b para a equipe sem senha).
+  void _sendCode(String id) {
+    _lastResetRequest[id] = _now;
+    final code = (_random.nextInt(900000) + 100000).toString();
+    _resets[id] = _Reset(MockDatabase.testHash(code), _now.add(codeTtl));
+    _mail(id, 'Seu código do Coffee Shop',
+        'Seu código para criar uma senha nova é $code. Ele vale por 15 minutos e só uma vez. Se não foi você que pediu, ignore este e-mail.');
   }
 
   void _mail(String userId, String subject, String body) =>
@@ -515,6 +594,81 @@ class MockAccounts {
     return ApiResponse(200, _db.userJson(userId));
   }
 
+
+  // ------------------------------------------------------------ perfil (010, 1.5.0)
+
+  final _passwordFailures = <String, ({int count, DateTime? lockedUntil})>{};
+
+  /// 021-B: esquece os aparelhos lembrados e as falhas de senha da conta excluída.
+  void forgetUser(String userId) {
+    _remembered.removeWhere((_, d) => d.userId == userId);
+    _passwordFailures.remove(userId);
+  }
+
+  /// `PATCH /me`.
+  ApiResponse updateProfile(String userId, Json body) {
+    final problems = MockAccountValidation.profileUpdate(body);
+    if (problems.isNotEmpty) return _validation(problems);
+    final u = _db.users.firstWhere((u) => u['id'] == userId);
+    final username = (body['username'] as String?)?.trim().toLowerCase();
+    if (username != null &&
+        _db.users.any((o) => o['id'] != userId && (o['username'] as String).toLowerCase() == username)) {
+      return _error(409, 'username_taken', 'Este nome de usuário já está em uso. Escolha outro.');
+    }
+    if (body['name'] is String) u['name'] = (body['name'] as String).trim();
+    if (username != null) u['username'] = username;
+    return ApiResponse(200, _db.userJson(userId));
+  }
+
+  /// `PUT /me/email` (confirmação simulada, como no cadastro).
+  ApiResponse changeEmail(String userId, Json body) {
+    final problems = MockAccountValidation.emailChange(body);
+    if (problems.isNotEmpty) return _validation(problems);
+    final check = checkPassword(userId, body['password'], 'password');
+    if (check != null) return check;
+    final email = MockAccountValidation.normalizeEmail(body['email'] as String);
+    if (_db.users.any((o) => o['id'] != userId && o['email'] == email)) {
+      return _error(409, 'email_taken', 'Este e-mail já está em uso.');
+    }
+    final u = _db.users.firstWhere((u) => u['id'] == userId);
+    u['email'] = email;
+    u['emailConfirmed'] = true;
+    return ApiResponse(200, _db.userJson(userId));
+  }
+
+  /// `PUT /me/password`: encerra as outras sessões e os lembretes; a atual continua.
+  ApiResponse changePassword(String userId, String token, Json body) {
+    final problems = MockAccountValidation.passwordChange(body);
+    if (problems.isNotEmpty) return _validation(problems);
+    final check = checkPassword(userId, body['currentPassword'], 'currentPassword');
+    if (check != null) return check;
+    _db.users.firstWhere((u) => u['id'] == userId)['passwordHash'] =
+        MockDatabase.testHash(body['newPassword'] as String);
+    _db.revokeOtherSessions(userId, token);
+    _remembered.removeWhere((_, d) => d.userId == userId && d.sessionToken != token);
+    return const ApiResponse(204, null);
+  }
+
+  /// Confere a senha atual quando a conta tem senha (5 erros em 15 min → 429). `null` = segue.
+  ApiResponse? checkPassword(String userId, Object? given, String field) {
+    final hash = _db.users.firstWhere((u) => u['id'] == userId)['passwordHash'];
+    if (hash == null) return null; // conta Google/Apple sem senha local
+    if (given is! String || given.isEmpty) return _validation([MockAccountValidation.field(field, 'required')]);
+    final f = _passwordFailures[userId];
+    final until = f?.lockedUntil;
+    if (until != null && until.isAfter(_now)) {
+      return _error(429, 'too_many_attempts', 'Muitas tentativas. Tente de novo em alguns minutos.',
+          {'retryAfterSeconds': (until.difference(_now).inMilliseconds / 1000).ceil()});
+    }
+    if (MockDatabase.testHash(given) != hash) {
+      final count = (until != null ? 0 : (f?.count ?? 0)) + 1;
+      _passwordFailures[userId] = (count: count, lockedUntil: count >= 5 ? _now.add(MockDatabase.lockDuration) : null);
+      return _validation([MockAccountValidation.field(field, 'invalid')]);
+    }
+    _passwordFailures.remove(userId);
+    return null;
+  }
+
   ApiResponse removeAvatar(String userId) {
     avatars.removeWhere((_, a) => a.userId == userId);
     _db.users.firstWhere((u) => u['id'] == userId)['avatarUrl'] = null;
@@ -543,8 +697,13 @@ class MockAccounts {
       });
 
   ApiResponse legalDocument(String type) {
-    final d = MockAccountValidation.legalTypes.contains(type) ? _doc(type) : null;
-    return d == null ? _error(404, 'not_found', 'Documento não encontrado.') : ApiResponse(200, d);
+    // 017: as políticas de cancelamento são lidas, mas não entram no aceite nem no `GET /legal`.
+    final d = MockAccountValidation.legalTypes.contains(type) || type == 'cancellation' ? _doc(type) : null;
+    if (d == null) return _error(404, 'not_found', 'Documento não encontrado.');
+    // 017 R5 e 025 FR-006: a taxa configurada no texto, como no servidor.
+    final percent = _db.operation.fees['cancellationPercent'] ?? 10;
+    final text = percent == percent.roundToDouble() ? '${percent.round()}' : '$percent';
+    return ApiResponse(200, {...d, 'body': (d['body'] as String).replaceAll('{{taxa}}', text)});
   }
 
   ApiResponse accept(String userId, Json body) {
@@ -560,7 +719,7 @@ class MockAccounts {
     return ApiResponse(200, _db.userJson(userId));
   }
 
-  ApiResponse publishLegal(bool keyOk, String type, Json body) {
+  ApiResponse publishLegal(bool keyOk, String type, Json body, {String? adminId}) {
     if (!keyOk) return _error(403, 'demo_disabled', 'Operação de demonstração indisponível.');
     final current = MockAccountValidation.legalTypes.contains(type) ? _doc(type) : null;
     if (current == null) return _error(404, 'not_found', 'Documento não encontrado.');
@@ -575,6 +734,9 @@ class MockAccounts {
       'changesSummary': (body['changesSummary'] as String).trim(),
     };
     legalDocs.add(doc);
+    if (adminId != null) {
+      _db.admin.record(adminId, 'demo.legal_publish', 'legal', targetId: type, after: {'version': next});
+    }
     return ApiResponse(200, doc);
   }
 
@@ -653,6 +815,13 @@ class MockAccounts {
     if (limited != null) return limited;
     final r = _resolve(cep);
     if (r.error != null) return r.error!;
+    Json? point;
+    if (body['point'] != null) {
+      final p = MockMap.parsePoint(body['point']);
+      if (p == null) return _validation([{'field': 'point', 'rule': 'format'}]);
+      if (!MockMap.inPalmas(p)) return _outside();
+      point = MockMap.point(p);
+    }
     String? optional(String k) {
       final v = body[k];
       return v is String && v.trim().isNotEmpty ? v.trim() : null;
@@ -666,6 +835,7 @@ class MockAccounts {
       'lot': (body['lot'] as String).trim(),
       'complement': optional('complement'),
       'reference': optional('reference'),
+      if (point != null) 'point': point,
     };
     addresses[userId] = a;
     _db.users.firstWhere((u) => u['id'] == userId)['address'] = {
@@ -673,6 +843,29 @@ class MockAccounts {
       'line': formatAddress(a['block'] as String, a['street'] as String, a['lot'] as String, a['district'] as String),
     };
     return ApiResponse(200, _deliveryJson(a));
+  }
+
+  /// 014-B: ponto provável (sempre o plano B no simulador), sem gravar nada.
+  ApiResponse locate(String userId, Json body) {
+    final cep = normalizeCep(body['cep']);
+    if (cep == null) return _invalidCep();
+    final problems = MockAccountValidation.address(body);
+    if (problems.isNotEmpty) return _validation(problems);
+    final limited = _cepLimit(userId);
+    if (limited != null) return limited;
+    final r = _resolve(cep);
+    if (r.error != null) return r.error!;
+    return ApiResponse(200, _db.map.locateJson(cep, body['district'] as String));
+  }
+
+  /// 014-B: trajeto, distância e taxa até o ponto, sem gravar nada.
+  ApiResponse preview(String userId, Json body) {
+    final p = MockMap.parsePoint(body['point']);
+    if (p == null) return _validation([{'field': 'point', 'rule': 'format'}]);
+    final limited = _cepLimit(userId);
+    if (limited != null) return limited;
+    if (!MockMap.inPalmas(p)) return _outside();
+    return ApiResponse(200, _db.map.previewJson(p));
   }
 
   ApiResponse _invalidCep() => _error(422, 'invalid_cep', 'Informe um CEP com 8 dígitos.');

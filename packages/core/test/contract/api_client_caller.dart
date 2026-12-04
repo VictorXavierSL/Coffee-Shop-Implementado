@@ -9,6 +9,7 @@ ContractCaller callerFor(ApiClient client) => (request) async {
           'GET' => HttpMethod.get,
           'POST' => HttpMethod.post,
           'PUT' => HttpMethod.put,
+          'PATCH' => HttpMethod.patch,
           'DELETE' => HttpMethod.delete,
           final m => throw ArgumentError('método sem suporte: $m'),
         },

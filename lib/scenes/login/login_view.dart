@@ -67,6 +67,10 @@ class _LoginViewState extends State<LoginView> {
                 ProviderButtonComponent(viewModel: vm.googleButton),
                 const SizedBox(height: AppSpacing.sm),
                 ProviderButtonComponent(viewModel: vm.appleButton),
+                const SizedBox(height: AppSpacing.xs),
+                // 024 FR-002a: Google/Apple não servem para conta ADM.
+                Text(LoginViewModel.staffNotice,
+                    textAlign: TextAlign.center, style: AppTypography.caption.copyWith(color: c.textSecondary)),
                 const SizedBox(height: AppSpacing.md),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,

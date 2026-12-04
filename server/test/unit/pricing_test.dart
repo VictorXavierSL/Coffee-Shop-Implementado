@@ -46,15 +46,17 @@ void main() {
     test('entrega passa por on_the_way', () {
       var s = 'placed';
       final seen = <String>[];
-      for (var i = 0; i < 4; i++) {
+      for (var i = 0; i < 5; i++) {
         s = OrderStatusMachine.next(s, delivery: true);
         seen.add(s);
       }
-      expect(seen, ['preparing', 'on_the_way', 'delivered', 'delivered']);
+      expect(seen, ['preparing', 'awaiting_courier', 'on_the_way', 'at_door', 'at_door']);
     });
 
-    test('retirada pula on_the_way', () {
-      expect(OrderStatusMachine.next('preparing', delivery: false), 'delivered');
+    test('retirada: preparing → ready_for_pickup → picked_up (016)', () {
+      expect(OrderStatusMachine.next('preparing', delivery: false), 'ready_for_pickup');
+      expect(OrderStatusMachine.next('ready_for_pickup', delivery: false), 'picked_up');
+      expect(OrderStatusMachine.next('picked_up', delivery: false), 'picked_up');
     });
 
     test('minutos: 10/5 iniciais, −3 por etapa, mínimo 1, 0 no fim', () {
@@ -62,7 +64,7 @@ void main() {
       expect(OrderStatusMachine.initialMinutes(delivery: false), 5);
       expect(OrderStatusMachine.nextMinutes(10, 'preparing'), 7);
       expect(OrderStatusMachine.nextMinutes(2, 'on_the_way'), 1);
-      expect(OrderStatusMachine.nextMinutes(7, 'delivered'), 0);
+      expect(OrderStatusMachine.nextMinutes(7, 'at_door'), 0);
     });
   });
 }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../sound/app_sounds.dart';
+import '../../sound/sound_zone.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_theme.dart';
 import '../../foundations/app_typography.dart';
@@ -22,7 +24,7 @@ class ProductCardComponent extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.lg),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: viewModel.onTap,
+        onTap: context.withTapSound(TapKind.secundario, viewModel.onTap),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
           child: Column(
@@ -33,7 +35,7 @@ class ProductCardComponent extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    ProductImage(source: viewModel.imageSource, semanticLabel: viewModel.title),
+                    ProductImage(heroTag: viewModel.heroTag, source: viewModel.imageSource, semanticLabel: viewModel.title),
                     Positioned(top: 0, left: 0, child: RatingLabel.badge(rating: viewModel.rating)),
                   ],
                 ),

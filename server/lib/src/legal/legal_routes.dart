@@ -37,11 +37,17 @@ class LegalRoutes {
         {'type': type, 'now': ctx.now().toUtc()});
     if (rows.isEmpty) return null;
     final r = rows.first;
+    // 017 R5: a taxa configurada no texto das políticas.
+    var body = r[3] as String;
+    if (body.contains('{{taxa}}')) {
+      final s = await ctx.db.query("SELECT value FROM settings WHERE key = 'cancellation_fee_percent'");
+      body = body.replaceAll('{{taxa}}', s.isEmpty ? '10' : s.first[0] as String);
+    }
     return {
       'type': r[0],
       'version': r[1],
       'title': r[2],
-      'body': r[3],
+      'body': body,
       'effectiveAt': utc(r[4] as DateTime),
       'changesSummary': r[5],
     };

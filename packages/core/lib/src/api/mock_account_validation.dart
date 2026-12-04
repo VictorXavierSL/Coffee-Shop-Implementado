@@ -119,6 +119,53 @@ abstract final class MockAccountValidation {
     return out;
   }
 
+  /// `PATCH /me` (010): ao menos um campo; mesmas regras do cadastro.
+  static List<Map<String, String>> profileUpdate(Json body) {
+    final out = <Map<String, String>>[];
+    if (body.isEmpty) return [field('body', 'required')];
+    final name = body['name'];
+    if (body.containsKey('name')) {
+      if (name is! String) {
+        out.add(field('name', 'type'));
+      } else if (name.trim().isEmpty || name.trim().length > 80) {
+        out.add(field('name', 'length'));
+      } else if (hasControl(name)) {
+        out.add(field('name', 'format'));
+      }
+    }
+    final user = body['username'];
+    if (body.containsKey('username')) {
+      if (user is! String) {
+        out.add(field('username', 'type'));
+      } else if (!username.hasMatch(user.trim().toLowerCase())) {
+        out.add(field('username', 'format'));
+      }
+    }
+    out.addAll(_unknown(body, {'name', 'username'}));
+    return out;
+  }
+
+  /// `PUT /me/email` (010).
+  static List<Map<String, String>> emailChange(Json body) => [
+        ...emailField(body['email']),
+        ..._secret(body['password'], 'password', required: false),
+        ..._unknown(body, {'email', 'password'}),
+      ];
+
+  /// `PUT /me/password` (010).
+  static List<Map<String, String>> passwordChange(Json body) => [
+        ..._secret(body['currentPassword'], 'currentPassword', required: false),
+        ...newPassword(body['newPassword'], 'newPassword'),
+        ..._unknown(body, {'currentPassword', 'newPassword'}),
+      ];
+
+  static List<Map<String, String>> _secret(Object? value, String name, {required bool required}) {
+    if (value == null) return required ? [field(name, 'required')] : const [];
+    if (value is! String) return [field(name, 'type')];
+    if (value.isEmpty || value.length > 128) return [field(name, 'length')];
+    return const [];
+  }
+
   /// `POST /auth/external`.
   static List<Map<String, String>> external(Json body) {
     final out = <Map<String, String>>[];
@@ -218,7 +265,7 @@ abstract final class MockAccountValidation {
     out.addAll(_addressPart(body['lot'], 'lot', 1, 10, _lotText));
     out.addAll(_optionalText(body['complement'], 'complement', 80));
     out.addAll(_optionalText(body['reference'], 'reference', 120));
-    out.addAll(_unknown(body, {'cep', 'street', 'district', 'block', 'lot', 'complement', 'reference', 'city', 'state'}));
+    out.addAll(_unknown(body, {'cep', 'street', 'district', 'block', 'lot', 'complement', 'reference', 'city', 'state', 'point'}));
     return out;
   }
 

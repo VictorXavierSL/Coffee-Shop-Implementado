@@ -51,6 +51,7 @@ abstract final class AppTextFieldFactory {
     String? errorText,
     bool isEnabled = true,
     ValueChanged<String>? onChanged,
+    int? maxLength,
   }) {
     return AppTextFieldViewModel(
       kind: AppTextFieldKind.text,
@@ -60,7 +61,19 @@ abstract final class AppTextFieldFactory {
       errorText: errorText,
       isEnabled: isEnabled,
       onChanged: onChanged,
+      maxLength: maxLength,
     );
+  }
+
+  /// Campos do cadastro de cartão (011-A).
+  static AppTextFieldViewModel card({
+    required AppTextFieldKind kind,
+    required String label,
+    String? hint,
+    String? errorText,
+    ValueChanged<String>? onChanged,
+  }) {
+    return AppTextFieldViewModel(kind: kind, label: label, hint: hint, errorText: errorText, onChanged: onChanged);
   }
 
   /// E-mail ou nome de usuário (005 US1).
@@ -93,6 +106,25 @@ abstract final class AppTextFieldFactory {
   }) =>
       AppTextFieldViewModel(
         kind: AppTextFieldKind.number,
+        label: label,
+        hint: hint,
+        initialValue: initialValue,
+        errorText: errorText,
+        isEnabled: isEnabled,
+        onChanged: onChanged,
+      );
+
+  /// Valor em R$ ou percentual (Painel de ADM, 025): "12,90".
+  static AppTextFieldViewModel money({
+    required String label,
+    String? hint,
+    String initialValue = '',
+    String? errorText,
+    bool isEnabled = true,
+    ValueChanged<String>? onChanged,
+  }) =>
+      AppTextFieldViewModel(
+        kind: AppTextFieldKind.money,
         label: label,
         hint: hint,
         initialValue: initialValue,

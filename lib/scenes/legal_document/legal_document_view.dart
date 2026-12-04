@@ -60,8 +60,26 @@ class _LegalDocumentViewState extends State<LegalDocumentView> {
                           ),
                         ],
                         const SizedBox(height: AppSpacing.md),
-                        if (doc != null)
-                          SelectableText(doc.body, style: AppTypography.body.copyWith(color: c.textBody, height: 1.7)),
+                        for (final b in vm.blocks)
+                          switch (b.kind) {
+                            LegalBlockKind.subtitle => Padding(
+                                padding: const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.xs),
+                                child: SelectableText(b.text, style: AppTypography.titleSmall.copyWith(color: c.textPrimary)),
+                              ),
+                            LegalBlockKind.item => Padding(
+                                padding: const EdgeInsets.only(left: AppSpacing.sm, bottom: AppSpacing.xs),
+                                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text('•  ', style: AppTypography.body.copyWith(color: c.textBody, height: 1.7)),
+                                  Expanded(
+                                    child: SelectableText(b.text, style: AppTypography.body.copyWith(color: c.textBody, height: 1.7)),
+                                  ),
+                                ]),
+                              ),
+                            LegalBlockKind.paragraph => Padding(
+                                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                                child: SelectableText(b.text, style: AppTypography.body.copyWith(color: c.textBody, height: 1.7)),
+                              ),
+                          },
                       ],
                     ),
                   ),

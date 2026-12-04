@@ -1,16 +1,25 @@
 openapi: 3.0.3
 info:
   title: Coffee Shop API
-  version: 1.1.0
+  version: 1.6.0
   description: |
-    Contrato da API do Coffee Shop (Mobile II) — parte BASE (onda 1) e fatia da onda 2
-    (1.1.0: contas e login da 005, termos e créditos da 021-A, endereço da 014-A).
+    Contrato da API do Coffee Shop (Mobile II) — parte BASE (onda 1), fatia da onda 2
+    (1.1.0: contas e login da 005, termos e créditos da 021-A, endereço da 014-A), fatia da onda 3
+    (1.2.0: grão, índices, ml, avaliações, favoritos e indicação do dia da 006; busca e catálogo da 031)
+    e fatia da onda 4 (1.3.0: carrinho no servidor, cartão salvo e pagamento com estorno da 007;
+    Pix com QR Code e código copia e cola da 015; personalização da bebida da 023;
+    cadastro de cartão de demonstração da 011-A;
+    promoções e cupons da 022-A) e fatia da onda 5 (1.4.0: mapa de entrega com trajeto da 008;
+    ponto do endereço da 014-B; detalhamento e encerramento do pedido da 016; cancelamento e
+    reembolso da 017; comprovante e NFC-e simulada da 018; avaliações da 019; notificações da 020) e fatia da onda 6 (1.5.0: perfil, edição e histórico de compras da 010; Meus cartões da 011-B; baixar meus dados e excluir conta da 021-B; Meus cupons da 022-B) e fatia da onda 7 (1.6.0: Painel de ADM, base, da 024; as rotas /demo/* passam a exigir papel ADM, exceto /demo/inbox, /demo/nfce e o reset e a nova versão dos termos, que aceitam a chave das suítes; perfil em análise e bloqueado da 030: 403 account_under_review e account_suspended no login e em qualquer rota com sessão; Painel de ADM, operação, da 025: cardápio com preço, custo e foto, categorias, adicionais, promoções e cupons com compatibilidade, taxas com senha a cada salvamento e fila de revisão; Painel de ADM, pessoas, da 026: usuários, entregadores, suspensão, análise da 030, papéis e moderação das avaliações; Painel de ADM, monitoramento, da 027: dashboard de lucros com rankings e regiões por bairro, e status do servidor; Painel do entregador da 028: disponíveis, pegar e devolver, viagem, GPS, marcações idempotentes e designação pelo ADM; chat da entrega da 029: cliente e entregador da vez, de "Saiu para entrega" até a porta, e leitura auditada pelo ADM).
     Fonte única do contrato; resumo no README e detalhe em docs/API.md.
     - Todos os valores monetários são em real (R$), número com até 2 casas (ex.: 14.90).
     - Datas em ISO 8601, UTC, com "Z".
     - Toda resposta traz o cabeçalho X-Contract-Version.
     - Rotas marcadas "Simulado" estão descritas em docs/SIMULACOES.md.
     - O cliente MUST ignorar campos desconhecidos (mudanças compatíveis).
+    - Toda rota com sessão pode responder 403 account_under_review ou 403 account_suspended (030),
+      mesmo quando a rota não lista esse 403; o detalhe está em GET /me.
 servers:
   - url: http://localhost:8080/v1
     description: Servidor local de demonstração (web e simulador iOS)
@@ -23,9 +32,20 @@ tags:
   - name: Autenticação
   - name: Catálogo
   - name: Pedidos
+  - name: Notificações
   - name: Demonstração
   - name: Termos
   - name: Endereço
+  - name: Favoritos
+  - name: Carrinho
+  - name: Cartões
+  - name: Cupons
+  - name: Mapa
+  - name: Perfil
+  - name: Privacidade
+  - name: ADM
+  - name: Entregador
+  - name: Chat
 paths:
   /health:
     get:
@@ -63,6 +83,7 @@ paths:
               schema: { $ref: '#/components/schemas/AuthResult' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/InvalidCredentials' }
+        '403': { $ref: '#/components/responses/AccountState' }
         '429': { $ref: '#/components/responses/TooManyAttempts' }
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
@@ -85,6 +106,83 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AccountState' }
+    patch:
+      tags: [Perfil]
+      summary: "Edita nome e nome de usuário (1.5.0, 010): mesmas regras do cadastro (005)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProfileUpdate' }
+            example: { name: Ana Souza, username: ana.souza }
+      responses:
+        '200':
+          description: Usuário atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /me/email:
+    put:
+      tags: [Perfil]
+      summary: "Troca o e-mail (1.5.0, 010): pede a senha se a conta tem senha; confirmação simulada (005)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailChange' }
+      responses:
+        '200':
+          description: Usuário com o e-mail novo (já confirmado, simulado)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+  /me/password:
+    put:
+      tags: [Perfil]
+      summary: "Troca ou cria a senha (1.5.0, 010): pede a atual se a conta tem senha; encerra as outras sessões"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasswordChange' }
+      responses:
+        '204': { description: Senha trocada; as outras sessões e os lembretes da conta foram encerrados }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+  /me/orders:
+    get:
+      tags: [Perfil]
+      summary: "Histórico de compras (1.5.0, 010): mais novo primeiro, 10 por vez"
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string, maxLength: 120 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 20, default: 10 }
+      responses:
+        '200':
+          description: Página do histórico
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderHistoryPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
   /categories:
     get:
       tags: [Catálogo]
@@ -151,7 +249,8 @@ paths:
   /promotions:
     get:
       tags: [Catálogo]
-      summary: Banners de promoção da Home
+      summary: Promoções ativas, em ordem de destaque (a primeira é o banner da Home)
+      description: "1.3.0 (022-A): só as ativas, cada uma com o cupom (couponCode) e se já está salvo (isSaved)."
       responses:
         '200':
           description: Lista
@@ -166,6 +265,28 @@ paths:
                     items: { $ref: '#/components/schemas/Promotion' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /promotions/{id}/products:
+    get:
+      tags: [Catálogo]
+      summary: "Cafés da promoção (1.3.0, 022-A); sem lista própria = todos os disponíveis"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Product' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/PromotionNotFound' }
   /orders/quote:
     post:
       tags: [Pedidos]
@@ -204,6 +325,26 @@ paths:
         compra e reutilizada em toda repetição). Mesma chave e mesmo corpo → devolve o pedido já criado
         (201, cabeçalho Idempotent-Replayed: true), sem criar outro. Mesma chave com corpo diferente →
         422 idempotency_key_reused. Chave guardada por 24 h. Ver research R11.
+
+        1.3.0 (007): sem items, o pedido é o carrinho do servidor (GET /me/cart). Crédito e débito pedem
+        card (cartão salvo + código de segurança, nunca gravado); o servidor espera o banco simulado
+        (até 15 s) e responde com payment.status approved (status placed, carrinho esvaziado), declined
+        ou refunded (status not_paid, carrinho intacto). expectedTotal diferente do total recalculado →
+        409 total_changed com details.cart. Corpo com items (1.2.0) continua aceito, obsoleto: é pago na
+        hora, sem banco nem cartão, e some na 2.0.0.
+
+        1.3.0 (015): com paymentMethod pix e sem items, responde na hora com status awaiting_payment,
+        payment.status pending e a cobrança em pix (código copia e cola e QR); o banco simulado responde
+        depois (GET /orders/{id}/pix). Já existindo um Pix valendo para a conta → 409 pending_payment com
+        details.orderId.
+
+        Bloco de confirmação do gateway (cartão e Pix): a decisão do banco chega por um bloco de
+        confirmação que receberia a resposta do gateway real em POST
+        https://gateway-de-pagamento.exemplo/v1/confirmations (fictício). Na verdade é só um arquivo
+        que simula a confirmação (server/lib/src/payments/gateway_confirmation.dart) e apenas sorteia
+        approved ou declined (PAYMENT_APPROVAL_RATE). Os cafés de cenário valem antes dele. Não muda
+        o formato das respostas. Ver docs/API.md, seção "Bloco de confirmação do gateway".
+      x-simulated: true
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -213,12 +354,13 @@ paths:
             schema: { $ref: '#/components/schemas/OrderRequest' }
             example:
               deliveryType: deliver
-              paymentMethod: pix
+              paymentMethod: credit
               address: { title: Casa, line: 'Quadra 104 Norte, Alameda 5, Lote 10, Plano Diretor Norte, Palmas-TO' }
-              items: [{ productId: p_caffe_mocha, size: M, quantity: 1 }]
+              card: { savedCardId: card_1, cvv: '123' }
+              expectedTotal: 19.90
       responses:
         '201':
-          description: Pedido criado
+          description: Pedido criado (com o resultado do pagamento em payment)
           headers:
             Idempotent-Replayed:
               description: "true quando o pedido já existia com esta chave (repetição)"
@@ -229,7 +371,84 @@ paths:
         '400': { $ref: '#/components/responses/ValidationErrorOrEmptyCart' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/CardNotFound' }
+        '409': { $ref: '#/components/responses/TotalChangedOrPendingPayment' }
         '422': { $ref: '#/components/responses/InvalidOrder' }
+  /orders/{id}/pix:
+    get:
+      tags: [Pedidos]
+      summary: Cobrança Pix do pedido (só lê; o tempo restante vem do relógio do servidor)
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Cobrança mais recente do pedido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PixCharge' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderOrPixNotFound' }
+  /orders/{id}/pix/renew:
+    post:
+      tags: [Pedidos]
+      summary: Gera um Pix novo para o mesmo pedido (código e prazo novos)
+      description: |
+        Com o Pix expirado (ou ainda aguardando, para trocar o código): o anterior é cancelado e o pedido
+        volta a awaiting_payment. Já pago → 409 pix_already_paid; recusado ou cancelado → 409
+        pix_not_renewable.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '201':
+          description: Cobrança nova
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PixCharge' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderOrPixNotFound' }
+        '409': { $ref: '#/components/responses/PixConflict' }
+  /orders/{id}/pix/cancel:
+    post:
+      tags: [Pedidos]
+      summary: Desiste do Pix (o pedido fica not_paid; repetir devolve o mesmo estado)
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Cobrança cancelada (ou já encerrada)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PixCharge' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderOrPixNotFound' }
+        '409': { $ref: '#/components/responses/PixConflict' }
+  /demo/orders/{id}/pix/settle:
+    post:
+      tags: [Demonstração]
+      summary: "Simulado: antecipa a resposta do banco ao Pix (o resultado continua o sorteado)"
+      description: |
+        Atalho "Simular pagamento agora". Só com DEMO_MODE=true; desligado → 403 demo_disabled. Pix que não
+        está aguardando → 409 pix_not_awaiting. Ver docs/SIMULACOES.md.
+      x-simulated: true
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Cobrança depois da resposta do banco
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PixCharge' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/DemoDisabledOrTerms' }
+        '404': { $ref: '#/components/responses/OrderOrPixNotFound' }
+        '409': { $ref: '#/components/responses/PixConflict' }
   /orders/{id}:
     get:
       tags: [Pedidos]
@@ -246,13 +465,448 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
         '404': { $ref: '#/components/responses/OrderNotFound' }
+  /orders/{id}/map:
+    get:
+      tags: [Mapa]
+      summary: Mapa do pedido do próprio cliente (008) — trajeto pelas ruas, distância, tempo e entregador
+      description: |
+        Trajeto e posição do entregador calculados pelo servidor (o app nunca fala com o serviço de
+        mapa). Falha do serviço de mapa não é erro: 200 com source = fallback (trajeto aproximado,
+        tileUrl = null). Posição do entregador por etapa: na loja antes de "Saiu para entrega", sobre
+        o trajeto durante, no destino depois. Ver docs/SIMULACOES.md.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Mapa do pedido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeliveryMap' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+  /orders/{id}/received:
+    post:
+      tags: [Pedidos]
+      summary: '"Recebi meu café" (016): confirma a entrega na porta (idempotente)'
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Pedido depois da confirmação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/InvalidOrderState' }
+  /orders/{id}/door-seen:
+    post:
+      tags: [Pedidos]
+      summary: A animação "Seu café está na porta!" já tocou (016, idempotente)
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '204': { description: Registrado }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+  /demo/orders/{id}/courier:
+    post:
+      tags: [Demonstração]
+      summary: "Simulado: marcação do entregador (016; a 028 troca pelo painel do entregador)"
+      x-simulated: true
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mark]
+              properties:
+                mark: { type: string, enum: [delivered, absent, refused] }
+      responses:
+        '200':
+          description: Pedido depois da marcação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/DemoDisabledOrTerms' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/InvalidOrderState' }
+  /demo/orders/{id}/review:
+    post:
+      tags: [Demonstração]
+      summary: "Simulado: decisão da análise da entrega (016; a 025 troca pela tela do ADM)"
+      x-simulated: true
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [retry, cancel, cancel_full_refund, close] }
+      responses:
+        '200':
+          description: Pedido depois da decisão
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/DemoDisabledOrTerms' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/InvalidOrderState' }
+  /orders/{id}/cancellation:
+    get:
+      tags: [Pedidos]
+      summary: "Prévia do cancelamento (017): valores pela etapa de agora; nada é gravado"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Prévia
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CancellationQuote' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+  /orders/{id}/cancel:
+    post:
+      tags: [Pedidos]
+      summary: "Cancelar pedido (017): pela etapa do momento; repetir devolve o mesmo"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Pedido cancelado (reembolso em processing)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/CancelNotAllowed' }
+  /orders/{id}/refund:
+    post:
+      tags: [Pedidos]
+      summary: "Solicitar reembolso (017): idempotente pela Idempotency-Key"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Pedido com o reembolso requested, refunded ou failed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/RefundNotAvailable' }
+  /demo/orders/{id}/cancellation/settle:
+    post:
+      tags: [Demonstração]
+      summary: "Simulado: o banco confirma o cancelamento agora (processing → available, 017)"
+      x-simulated: true
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Pedido com o reembolso disponível
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/DemoDisabledOrTerms' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+  /orders/{id}/receipt:
+    get:
+      tags: [Pedidos]
+      summary: "Comprovante do pedido em PDF (018; não é documento fiscal)"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: PDF com Content-Disposition (nome do servidor) e Cache-Control no-store
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/ReceiptNotAvailable' }
+  /orders/{id}/invoice:
+    get:
+      tags: [Pedidos]
+      summary: "Situação da NFC-e de demonstração (018)"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Nota
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invoice' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/ReceiptNotAvailable' }
+  /orders/{id}/invoice/pdf:
+    get:
+      tags: [Pedidos]
+      summary: "DANFE NFC-e em PDF (018; SEM VALOR FISCAL)"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: PDF
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/InvoiceNotReady' }
+  /orders/{id}/invoice/xml:
+    get:
+      tags: [Pedidos]
+      summary: "XML da NFC-e de demonstração (018; tpAmb 2, SEM VALOR FISCAL)"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: XML
+          content:
+            application/xml: { schema: { type: string, format: binary } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/InvoiceNotReady' }
+  /me/reviews/products/{id}:
+    put:
+      tags: [Catálogo]
+      summary: "Avaliar um café (019): cria ou edita a avaliação do cliente; só quem recebeu o café"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RatingRequest' }
+      responses:
+        '200':
+          description: Avaliação gravada (repetir edita; idempotente)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyReview' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ReviewNotAllowed' }
+        '404': { $ref: '#/components/responses/ProductNotFound' }
+  /orders/{id}/rating:
+    put:
+      tags: [Pedidos]
+      summary: "Avaliar a experiência do pedido (019): só o dono, só pedido recebido"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RatingRequest' }
+      responses:
+        '200':
+          description: Avaliação do pedido gravada (repetir edita; idempotente)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyReview' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/OrderNotReceived' }
+  /me/notifications:
+    get:
+      tags: [Notificações]
+      summary: "Notificações da conta (020): mais nova primeiro, últimos 30 dias, 20 por vez"
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string, pattern: '^[0-9]{1,18}$' }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 20, default: 20 }
+      responses:
+        '200':
+          description: Página de notificações
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /me/notifications/unread-count:
+    get:
+      tags: [Notificações]
+      summary: "Contador de não lidas (020; o app consulta a cada 5 s em primeiro plano)"
+      responses:
+        '200':
+          description: Contador
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UnreadCount' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /me/notifications/read-all:
+    post:
+      tags: [Notificações]
+      summary: "Marcar todas como lidas (020)"
+      responses:
+        '204': { description: Todas lidas }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /me/notifications/{id}/read:
+    post:
+      tags: [Notificações]
+      summary: "Marcar como lida (020; idempotente; só as da própria conta)"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '204': { description: Lida }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/NotificationNotFound' }
+  /demo/pix/{id}/expiring:
+    post:
+      tags: [Demonstração]
+      summary: "Simulado: cria agora o aviso \"Seu Pix expira em 2 minutos\" (020; só Pix aguardando)"
+      description: |
+        Só com DEMO_MODE=true; desligado → 403 demo_disabled. Pix já pago, recusado ou expirado →
+        `notified: false`. O aviso sai uma vez por cobrança. Ver docs/SIMULACOES.md.
+      x-simulated: true
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Se o aviso foi criado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notified]
+                properties:
+                  notified: { type: boolean }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/DemoDisabledOrTerms' }
+        '404': { $ref: '#/components/responses/OrderOrPixNotFound' }
+  /demo/nfce:
+    get:
+      tags: [Demonstração]
+      summary: "Simulado: página do QR da NFC-e (documento de demonstração, sem valor fiscal; 018)"
+      x-simulated: true
+      security: []
+      parameters:
+        - name: chave
+          in: query
+          required: true
+          schema: { type: string, pattern: '^\d{44}$' }
+      responses:
+        '200':
+          description: Página HTML
+          content:
+            text/html: { schema: { type: string } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /demo/deliveries/sweep:
+    post:
+      tags: [Demonstração]
+      summary: "Simulado: aplica agora os prazos de confirmação da entrega (016)"
+      x-simulated: true
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                now: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Quantos pedidos mudaram
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [closed]
+                properties:
+                  closed: { type: integer, minimum: 0 }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/DemoDisabledOrTerms' }
+  /demo/inter-screens:
+    post:
+      tags: [Demonstração]
+      summary: "Simulado: força uma inter tela de erro para todos os clientes e entregadores (024, 1.6.0)"
+      description: |
+        Só ADM e DEMO_MODE (registrado na auditoria como demo.interscreens). A inter tela aparece
+        para todas as contas de cliente e entregador, nunca para quem é ADM: cada conta a recebe uma
+        vez, em até 2 minutos, no campo demoInterScreen de GET /me/notifications/unread-count.
+      x-simulated: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [screen]
+              properties:
+                screen: { $ref: '#/components/schemas/DemoInterScreenCode' }
+      responses:
+        '201':
+          description: Envio criado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, screen, expiresAt]
+                properties:
+                  id: { type: string }
+                  screen: { $ref: '#/components/schemas/DemoInterScreenCode' }
+                  expiresAt: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/DemoDisabledOrTerms' }
   /demo/orders/{id}/advance:
     post:
       tags: [Demonstração]
-      summary: "Simulado: avança uma etapa do pedido do próprio cliente"
+      summary: "Simulado: avança uma etapa do pedido (1.6.0: só ADM, pela aba Demonstração)"
       description: |
-        Substitui o avanço que antes acontecia no GET. deliver: placed → preparing → on_the_way → delivered;
-        pick_up: placed → preparing → delivered. Em delivered, devolve o pedido igual (idempotente).
+        Substitui o avanço que antes acontecia no GET. 1.4.0 (016): deliver: placed → preparing →
+        awaiting_courier → on_the_way → at_door; pick_up: placed → preparing → ready_for_pickup →
+        picked_up. No fim da cadeia, devolve o pedido igual (idempotente).
         Só com o servidor em DEMO_MODE=true; desligado → 403 demo_disabled.
         Ver docs/SIMULACOES.md.
       x-simulated: true
@@ -329,6 +983,7 @@ paths:
               schema: { $ref: '#/components/schemas/AuthResult' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/InvalidGrant' }
+        '403': { $ref: '#/components/responses/StaffOrAccountState' }
         '429': { $ref: '#/components/responses/TooManyAttempts' }
   /auth/remembered:
     post:
@@ -350,6 +1005,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/RememberedAccount' }
         '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/StaffOrAccountState' }
         '404': { $ref: '#/components/responses/RememberedNotFound' }
   /auth/resume:
     post:
@@ -369,6 +1025,7 @@ paths:
               schema: { $ref: '#/components/schemas/AuthResult' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/SessionExpired' }
+        '403': { $ref: '#/components/responses/StaffOrAccountState' }
         '404': { $ref: '#/components/responses/RememberedNotFound' }
   /auth/password/forgot:
     post:
@@ -610,7 +1267,1420 @@ paths:
         '404': { $ref: '#/components/responses/CepNotFound' }
         '422': { $ref: '#/components/responses/InvalidAddress' }
         '429': { $ref: '#/components/responses/TooManyAttempts' }
+  /me/address/locate:
+    post:
+      tags: [Endereço]
+      summary: Ponto provável do endereço no mapa (014-B), sem gravar nada
+      description: |
+        Busca o ponto pelo serviço de mapa (com cache de 30 dias). Não achado ou serviço fora:
+        centro do setor (ou a loja) com found = false. Serviço fora nunca é erro (source = fallback).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddressRequest' }
+      responses:
+        '200':
+          description: Ponto provável
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AddressLocation' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/CepNotFound' }
+        '422': { $ref: '#/components/responses/InvalidAddress' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+  /me/address/preview:
+    post:
+      tags: [Endereço]
+      summary: Trajeto, distância e taxa até um ponto (014-B), sem gravar nada
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [point]
+              properties:
+                point: { $ref: '#/components/schemas/MapPoint' }
+      responses:
+        '200':
+          description: Prévia do trajeto e da taxa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoutePreview' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '422': { $ref: '#/components/responses/InvalidAddress' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+  /products/{id}/reviews:
+    get:
+      tags: [Catálogo]
+      summary: Avaliações do café, só leitura (006), da mais recente para a mais antiga
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+        - $ref: '#/components/parameters/ReviewLimit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Página de avaliações
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReviewPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/ProductNotFound' }
+  /me/favorites:
+    get:
+      tags: [Favoritos]
+      summary: Favoritos da conta, do mais recente ao mais antigo (inclui indisponíveis)
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Product' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /me/favorites/{productId}:
+    put:
+      tags: [Favoritos]
+      summary: Favorita (idempotente)
+      parameters:
+        - $ref: '#/components/parameters/PathProductId'
+      responses:
+        '204': { description: Favorito gravado (também quando já era) }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/ProductNotFound' }
+    delete:
+      tags: [Favoritos]
+      summary: Desfavorita (idempotente; inexistente também devolve 204)
+      parameters:
+        - $ref: '#/components/parameters/PathProductId'
+      responses:
+        '204': { description: Favorito removido (também quando não era) }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /me/recommendation:
+    get:
+      tags: [Catálogo]
+      summary: Indicação do dia (006) e a chance de o app mostrar o popup
+      description: |
+        Determinística: mesma conta e mesmos dados → mesma indicação. O app sorteia se mostra (random < chance).
+      responses:
+        '200':
+          description: Indicação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Recommendation' }
+        '204': { description: Nenhum café disponível para indicar }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /catalog/products:
+    get:
+      tags: [Catálogo]
+      summary: Busca e catálogo paginados (031)
+      description: |
+        Sem q, lista na ordem do cardápio. Com q (2 a 50 caracteres, sem diferenciar maiúsculas e acentos;
+        % e _ são texto comum), procura no nome, subtítulo, descrição e grão, na ordem: nome que começa,
+        nome que contém, o resto; empates pela nota, depois nome e id.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema: { type: string, minLength: 2, maxLength: 50 }
+        - name: categoryId
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/Id' }
+        - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Página de produtos
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /catalog/popular:
+    get:
+      tags: [Catálogo]
+      summary: Até 5 cafés disponíveis mais pedidos da loja (busca vazia, 031)
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 5
+                    items: { $ref: '#/components/schemas/Product' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /me/cart:
+    get:
+      tags: [Carrinho]
+      summary: Carrinho da conta (1.3.0, 007), com preços recalculados do banco
+      description: Sem carrinho → vazio. O resumo usa a entrega pedida (padrão deliver). Só lê.
+      parameters:
+        - name: deliveryType
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/DeliveryType' }
+      responses:
+        '200':
+          description: Carrinho
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /me/cart/items:
+    post:
+      tags: [Carrinho]
+      summary: Inclui um item (soma com a linha igual, até 20 unidades; até 30 linhas)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CartItemRequest' }
+      responses:
+        '200':
+          description: Carrinho atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/ProductNotFound' }
+        '422': { $ref: '#/components/responses/InvalidCartItem' }
+  /me/cart/items/{lineId}:
+    put:
+      tags: [Carrinho]
+      summary: "Edita a linha: tamanho, quantidade e personalização (1.3.0, 023); igual a outra linha → junta as duas"
+      parameters:
+        - $ref: '#/components/parameters/PathLineId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CartLineEdit' }
+      responses:
+        '200':
+          description: Carrinho atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/CartLineNotFound' }
+        '422': { $ref: '#/components/responses/InvalidCartItem' }
+    patch:
+      tags: [Carrinho]
+      summary: Muda a quantidade de uma linha (1 a 20)
+      parameters:
+        - $ref: '#/components/parameters/PathLineId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity]
+              properties:
+                quantity: { type: integer, minimum: 1, maximum: 20 }
+      responses:
+        '200':
+          description: Carrinho atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/CartLineNotFound' }
+    delete:
+      tags: [Carrinho]
+      summary: Remove a linha (idempotente; linha ausente também devolve 200)
+      parameters:
+        - $ref: '#/components/parameters/PathLineId'
+      responses:
+        '200':
+          description: Carrinho atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /me/coupons:
+    get:
+      tags: [Cupons]
+      summary: "Carteira de cupons da conta (1.3.0, 022-A): disponíveis e reservados, os que vencem antes primeiro"
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, history]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/AccountCoupon' }
+                  history:
+                    type: array
+                    description: "1.5.0 (022-B): usados e vencidos nos últimos 90 dias, mais recente primeiro"
+                    items: { $ref: '#/components/schemas/CouponHistoryItem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /me/coupons/{code}:
+    put:
+      tags: [Cupons]
+      summary: "Salva o cupom de uma promoção na carteira (1.3.0, 022-A); repetir devolve o mesmo"
+      parameters:
+        - $ref: '#/components/parameters/PathCouponCode'
+      responses:
+        '200':
+          description: Cupom na carteira
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountCoupon' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/CouponNotFound' }
+        '422': { $ref: '#/components/responses/CouponRejected' }
+  /me/cart/coupon:
+    put:
+      tags: [Cupons]
+      summary: "Aplica um cupom ao carrinho (1.3.0, 022-A); troca o atual (um por pedido)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApplyCouponRequest' }
+            example: { code: CAFE10 }
+      responses:
+        '200':
+          description: Carrinho com o cupom
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '422': { $ref: '#/components/responses/CouponRejected' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+    delete:
+      tags: [Cupons]
+      summary: "Tira o cupom do carrinho (1.3.0, 022-A; idempotente)"
+      responses:
+        '200':
+          description: Carrinho sem cupom
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /me/cards:
+    get:
+      tags: [Cartões]
+      summary: Cartões salvos da conta (só mascarados; nunca o número completo nem o código de segurança)
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, limit]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 5
+                    items: { $ref: '#/components/schemas/SavedCard' }
+                  limit: { type: integer, enum: [5] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+    post:
+      tags: [Cartões]
+      summary: "Cadastra um cartão de demonstração (1.3.0, 011-A): confere o formato e grava só o mascarado"
+      description: |
+        Sem confirmação com banco nenhum. O número e o código de segurança são conferidos e descartados:
+        nunca gravados, devolvidos nem registrados. Ordem: formato de cada campo (400 com todos os campos
+        errados) → validade vencida (400, rule expired) → limite de 5 (422 card_limit) → repetido, mesma
+        bandeira, 4 últimos e validade na conta (409 card_duplicate).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CardCreateRequest' }
+            example: { number: '4242 4242 4242 4242', holderName: Ana Souza, expiry: '12/30', cvv: '123' }
+      responses:
+        '201':
+          description: Cartão salvo (só mascarado)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedCard' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '409': { $ref: '#/components/responses/CardDuplicate' }
+        '422': { $ref: '#/components/responses/CardLimit' }
 
+  /me/cards/{id}:
+    delete:
+      tags: [Cartões]
+      summary: "Remove um cartão salvo (1.5.0, 011-B): \"Meus cartões\" no perfil"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '204': { description: Cartão removido; pedidos antigos continuam com os 4 últimos dígitos }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/CardNotFound' }
+  /me/data-export:
+    post:
+      tags: [Privacidade]
+      summary: "Baixar meus dados (1.5.0, 021-B): JSON formatado, 1 por hora"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReauthRequest' }
+      responses:
+        '200':
+          description: 'Arquivo (Content-Disposition: attachment; filename="meus-dados-AAAA-MM-DD.json")'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DataExport' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+  /me/deletion:
+    get:
+      tags: [Privacidade]
+      summary: "O que a exclusão apaga e guarda, e o que impede (1.5.0, 021-B)"
+      responses:
+        '200':
+          description: Prévia
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountDeletionPreview' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /me/delete:
+    post:
+      tags: [Privacidade]
+      summary: "Excluir a conta (1.5.0, 021-B): tudo ou nada; encerra todas as sessões"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccountDeletionRequest' }
+      responses:
+        '204': { description: Conta excluída }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+  # ---------------------------------------------------------------- 1.6.0 (onda 7) — 024 Painel de ADM, base
+  /admin/dashboard:
+    get:
+      tags: [ADM]
+      summary: "Índices do dia no fuso de Palmas-TO (1.6.0, 024): vendas, pedidos, em aberto e análises pendentes"
+      description: Exige papel ADM, lido do banco a cada chamada. Cliente, entregador ou ADM rebaixado → 403 forbidden.
+      responses:
+        '200':
+          description: Índices
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDashboard' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/orders/{id}/courier:
+    post:
+      tags: [ADM]
+      summary: "Designar ou redesignar o entregador (1.6.0, 028): só entregador ativo, limite de 3; vai ao registro"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [courierId]
+              properties:
+                courierId: { $ref: '#/components/schemas/Id' }
+      responses:
+        '200':
+          description: Pedido com o entregador
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminOrder' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/Conflict028' }
+  /courier/available:
+    get:
+      tags: [Entregador]
+      summary: "Entregas esperando entregador (1.6.0, 028): bairro, distância, itens e espera; sem dados pessoais"
+      description: Rotas /courier/* exigem o papel entregador, lido do banco a cada chamada; sem ele, 403 forbidden.
+      responses:
+        '200':
+          description: Disponíveis
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CourierAvailableList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /courier/deliveries:
+    get:
+      tags: [Entregador]
+      summary: "Minhas entregas em andamento (1.6.0, 028): primeiro nome, endereço completo e itens só enquanto em andamento"
+      responses:
+        '200':
+          description: Entregas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CourierDeliveryList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /courier/history:
+    get:
+      tags: [Entregador]
+      summary: "Entregas concluídas (1.6.0, 028): só data, bairro e resultado; 20 por vez"
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string, maxLength: 120 }
+      responses:
+        '200':
+          description: Histórico
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CourierHistory' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /courier/deliveries/{id}/take:
+    post:
+      tags: [Entregador]
+      summary: "Pegar a entrega (1.6.0, 028): atômico; no máximo 3 em andamento"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Entrega
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CourierDelivery' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/Conflict028' }
+  /courier/deliveries/{id}/return:
+    post:
+      tags: [Entregador]
+      summary: "Devolver a entrega antes de iniciar a viagem (1.6.0, 028)"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '204': { description: Devolvida }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/Conflict028' }
+  /courier/trip/start:
+    post:
+      tags: [Entregador]
+      summary: "Iniciar a viagem (1.6.0, 028): as entregas pegas saem para entrega e o cliente é avisado"
+      responses:
+        '200':
+          description: Entregas na rua
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CourierDeliveryList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict028' }
+  /courier/position:
+    post:
+      tags: [Entregador]
+      summary: "Posição do GPS (1.6.0, 028): a cada 10 s com entrega na rua"
+      description: |
+        Ponto fora de Palmas, com velocidade impossível (> 150 km/h desde o anterior) ou sem entrega na
+        rua → 202 { ignored: true }. Guardado até 24 h depois da conclusão da entrega.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lat, lng, at]
+              properties:
+                lat: { type: number, minimum: -90, maximum: 90 }
+                lng: { type: number, minimum: -180, maximum: 180 }
+                at: { type: string, format: date-time, description: Hora do ponto no aparelho (não no futuro; até 24 h atrás) }
+      responses:
+        '204': { description: Guardado }
+        '202':
+          description: Ignorado
+          content:
+            application/json:
+              schema: { type: object, required: [ignored], properties: { ignored: { type: boolean } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /courier/deliveries/{id}/marks:
+    post:
+      tags: [Entregador]
+      summary: "Marcação do entregador (1.6.0, 028): Cheguei, Cliente recebeu, Cliente ausente, Recusado ou Tentar de novo"
+      description: |
+        markId (UUID) gerado no aparelho; o mesmo markId devolve a mesma resposta sem marcar de novo
+        (fila sem internet). at = hora real da marcação. arrived → at_door; received = confirmação do
+        entregador (016); absent não cancela (revisão do ADM, ou divergência se o cliente já confirmou);
+        refused cancela pela regra da 016/017; retry volta a on_the_way.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [markId, kind, at]
+              properties:
+                markId: { type: string, format: uuid }
+                kind: { type: string, enum: [arrived, received, absent, refused, retry] }
+                at: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Entrega
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CourierDelivery' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/Conflict028' }
+  /orders/{id}/chat:
+    get:
+      tags: [Chat]
+      summary: "Chat da entrega do pedido (1.6.0, 029): estado, nome do entregador e mensagens depois de `after`"
+      description: |
+        Só o cliente do pedido; pedido de retirada ou de outra conta → 404. state: not_open (antes de
+        sair para entrega), open (na rua e na porta) ou closed (encerrado). Consultado a cada 2 s com
+        a tela aberta.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+        - $ref: '#/components/parameters/ChatAfter'
+      responses:
+        '200':
+          description: Conversa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatThread' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+  /orders/{id}/chat/messages:
+    post:
+      tags: [Chat]
+      summary: "Enviar mensagem como cliente (1.6.0, 029): 1 a 250 caracteres; o mesmo clientMessageId não duplica"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body, clientMessageId]
+              properties:
+                body: { type: string, description: "1 a 250 caracteres visíveis; controles e marcas de direção são removidos" }
+                clientMessageId: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Mensagem gravada (ou a mesma de antes, se o clientMessageId repetir)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatMessage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/Conflict029' }
+        '429': { $ref: '#/components/responses/Conflict029' }
+  /courier/deliveries/{id}/chat:
+    get:
+      tags: [Chat]
+      summary: "Chat da entrega para o entregador da vez (1.6.0, 029), com as respostas rápidas"
+      description: Entregador que não é o da vez, ou entrega encerrada → 404.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+        - $ref: '#/components/parameters/ChatAfter'
+      responses:
+        '200':
+          description: Conversa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatThread' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+  /courier/deliveries/{id}/chat/messages:
+    post:
+      tags: [Chat]
+      summary: "Enviar mensagem como entregador (1.6.0, 029)"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body, clientMessageId]
+              properties:
+                body: { type: string, description: "1 a 250 caracteres visíveis; controles e marcas de direção são removidos" }
+                clientMessageId: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Mensagem gravada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatMessage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/Conflict029' }
+        '429': { $ref: '#/components/responses/Conflict029' }
+  /admin/chats:
+    get:
+      tags: [ADM]
+      summary: "Chats das entregas para o ADM (1.6.0, 029): filtros por entregador, número do pedido e @usuário; 20 por vez"
+      parameters:
+        - { name: courier, in: query, required: false, schema: { type: string, maxLength: 40 } }
+        - { name: order, in: query, required: false, schema: { type: string, pattern: '^[0-9]{1,12}$' } }
+        - { name: username, in: query, required: false, schema: { type: string, maxLength: 40 } }
+        - { name: cursor, in: query, required: false, schema: { type: string, maxLength: 120 } }
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminChatList' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/chats/{id}:
+    get:
+      tags: [ADM]
+      summary: "Ler o chat de um pedido (1.6.0, 029): só leitura; cada leitura vai ao registro (chat.read)"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Conversa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+  /admin/dashboard/summary:
+    get:
+      tags: [ADM]
+      summary: "Resumo do período (1.6.0, 027): faturamento, descontos, reembolsos, taxas retidas, custo, lucro, pedidos, ticket médio e série"
+      description: |
+        Calculado pelo servidor (027 FR-002, FR-006): pedidos com pagamento aprovado e criados no
+        período (fuso de Palmas-TO); lucro = faturamento − reembolsos − custo; o custo é o do momento
+        da compra e não conta os pedidos cancelados antes do preparo. Reembolsos pela data da conclusão.
+        A série tem um ponto por hora no "Hoje" e um por dia nos outros períodos.
+      parameters:
+        - $ref: '#/components/parameters/DashboardPeriod'
+        - $ref: '#/components/parameters/DashboardFrom'
+        - $ref: '#/components/parameters/DashboardTo'
+      responses:
+        '200':
+          description: Resumo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DashboardSummary' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/dashboard/rankings:
+    get:
+      tags: [ADM]
+      summary: "Cafés mais pedidos no período e mais bem avaliados (1.6.0, 027): top 10"
+      description: |
+        Mais pedidos: unidades vendidas no período, sem os pedidos cancelados antes do preparo.
+        Mais bem avaliados: média das avaliações visíveis (as bloqueadas não contam), com no mínimo 3
+        avaliações, de todo o tempo.
+      parameters:
+        - $ref: '#/components/parameters/DashboardPeriod'
+        - $ref: '#/components/parameters/DashboardFrom'
+        - $ref: '#/components/parameters/DashboardTo'
+      responses:
+        '200':
+          description: Rankings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DashboardRankings' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/dashboard/regions:
+    get:
+      tags: [ADM]
+      summary: "Bairros com mais pedidos de entrega no período (1.6.0, 027) e a retirada à parte"
+      description: |
+        Agregado por bairro do momento da compra; sem bairro → "Outros". Nunca traz endereço nem o
+        ponto de um pedido (LGPD): só o centro do bairro (nulo quando não é conhecido) e as contagens.
+      parameters:
+        - $ref: '#/components/parameters/DashboardPeriod'
+        - $ref: '#/components/parameters/DashboardFrom'
+        - $ref: '#/components/parameters/DashboardTo'
+      responses:
+        '200':
+          description: Regiões
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DashboardRegions' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/status:
+    get:
+      tags: [ADM]
+      summary: "Status do servidor (1.6.0, 027): serviços em verde, amarelo ou vermelho, números e erros das últimas 24 h"
+      description: |
+        state: ok (verde), slow ou fallback (amarelo: lento ou no plano B), down (vermelho). Os
+        simulados aparecem com simulated true. Verificado a cada 30 s; amostras e erros guardados
+        por 24 h. errors24h traz só o código do contrato e a contagem, sem dados pessoais.
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServerStatus' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/orders:
+    get:
+      tags: [ADM]
+      summary: "Pedidos para o ADM (1.6.0, 024): do dia, em aberto ou todos, por etapa; 20 por vez"
+      parameters:
+        - name: filter
+          in: query
+          required: false
+          schema: { type: string, enum: [today, open, all], default: today }
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/OrderStatus' }
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string, maxLength: 120 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 20, default: 20 }
+      responses:
+        '200':
+          description: Página
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminOrderPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/orders/{id}:
+    get:
+      tags: [ADM]
+      summary: "Detalhe do pedido, só de leitura (1.6.0, 024): cliente, marcação do entregador, análise e etapas"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Pedido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminOrder' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+  /admin/audit:
+    get:
+      tags: [ADM]
+      summary: "Registro de ações do ADM (1.6.0, 024): só de acréscimo, mais novo primeiro, 20 por vez"
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          required: false
+          schema: { type: string, format: date-time }
+        - name: adminId
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/Id' }
+        - name: type
+          in: query
+          required: false
+          schema: { type: string, enum: [demo, product, promotion, coupon, fee, review, user, rating, courier, chat] }
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string, maxLength: 120 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 20, default: 20 }
+      responses:
+        '200':
+          description: Página
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/demo:
+    get:
+      tags: [ADM]
+      summary: "Operações da aba Demonstração (1.6.0, 024 FR-013); com DEMO_MODE=false, enabled false e lista vazia"
+      responses:
+        '200':
+          description: Operações
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDemo' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/products:
+    get:
+      tags: [ADM]
+      summary: "Cardápio do ADM (1.6.0, 025): todos os produtos, com o arquivado; filtro opcional por status"
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [active, unavailable, archived] } }
+      responses:
+        '200': { description: Produtos, content: { application/json: { schema: { $ref: '#/components/schemas/AdminProductList' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [ADM]
+      summary: "Cria produto (1.6.0, 025): tamanhos com preço e custo, categoria, situação e adicionais"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminProductInput' } } } }
+      responses:
+        '201': { description: Produto, content: { application/json: { schema: { $ref: '#/components/schemas/AdminProduct' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/products/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    get:
+      tags: [ADM]
+      summary: "Produto do cardápio (1.6.0, 025)"
+      responses:
+        '200': { description: Produto, content: { application/json: { schema: { $ref: '#/components/schemas/AdminProduct' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ProductNotFound' }
+    put:
+      tags: [ADM]
+      summary: "Edita produto (1.6.0, 025); status archived arquiva; o preço novo vale só para pedidos novos"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminProductInput' } } } }
+      responses:
+        '200': { description: Produto, content: { application/json: { schema: { $ref: '#/components/schemas/AdminProduct' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ProductNotFound' }
+    delete:
+      tags: [ADM]
+      summary: "Exclui produto nunca vendido (1.6.0, 025); vendido → 409 product_sold (arquive)"
+      responses:
+        '204': { description: Excluído }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ProductNotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /admin/products/{id}/image:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    put:
+      tags: [ADM]
+      summary: "Foto do produto (1.6.0, 025): bytes JPG ou PNG até 5 MB, conferidos pelos bytes"
+      requestBody: { required: true, content: { image/jpeg: { schema: { type: string, format: binary } }, image/png: { schema: { type: string, format: binary } } } }
+      responses:
+        '200': { description: Foto, content: { application/json: { schema: { type: object, required: [imageUrl], properties: { imageUrl: { type: string } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ProductNotFound' }
+        '413': { $ref: '#/components/responses/AvatarTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedImage' }
+  /product-images/{id}:
+    get:
+      tags: [Catálogo]
+      summary: "Foto de produto enviada pelo ADM (1.6.0, 025); pública"
+      security: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Imagem, content: { image/jpeg: { schema: { type: string, format: binary } }, image/png: { schema: { type: string, format: binary } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/beans:
+    get:
+      tags: [ADM]
+      summary: "Grãos para o formulário do produto (1.6.0, 025)"
+      responses:
+        '200': { description: Grãos, content: { application/json: { schema: { $ref: '#/components/schemas/AdminBeanList' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/categories:
+    get:
+      tags: [ADM]
+      summary: "Categorias com a quantidade de produtos (1.6.0, 025)"
+      responses:
+        '200': { description: Categorias, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCategoryList' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [ADM]
+      summary: "Cria categoria (1.6.0, 025); nome repetido → 409 category_name_taken"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCategoryInput' } } } }
+      responses:
+        '201': { description: Categoria, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCategory' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /admin/categories/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    put:
+      tags: [ADM]
+      summary: "Renomeia ou reordena categoria (1.6.0, 025)"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCategoryInput' } } } }
+      responses:
+        '200': { description: Categoria, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCategory' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /admin/extras:
+    get:
+      tags: [ADM]
+      summary: "Adicionais com preço, custo, limite e disponibilidade (1.6.0, 025)"
+      responses:
+        '200': { description: Adicionais, content: { application/json: { schema: { $ref: '#/components/schemas/AdminExtraList' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [ADM]
+      summary: "Cria adicional (1.6.0, 025)"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminExtraInput' } } } }
+      responses:
+        '201': { description: Adicional, content: { application/json: { schema: { $ref: '#/components/schemas/AdminExtra' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/extras/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    put:
+      tags: [ADM]
+      summary: "Edita adicional (1.6.0, 025)"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminExtraInput' } } } }
+      responses:
+        '200': { description: Adicional, content: { application/json: { schema: { $ref: '#/components/schemas/AdminExtra' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/promotions:
+    get:
+      tags: [ADM]
+      summary: "Promoções (1.6.0, 025)"
+      responses:
+        '200': { description: Promoções, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPromotionList' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [ADM]
+      summary: "Cria promoção (1.6.0, 025)"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPromotionInput' } } } }
+      responses:
+        '201': { description: Promoção, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPromotion' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/promotions/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    put:
+      tags: [ADM]
+      summary: "Edita promoção (1.6.0, 025)"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPromotionInput' } } } }
+      responses:
+        '200': { description: Promoção, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPromotion' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/coupons:
+    get:
+      tags: [ADM]
+      summary: "Cupons com usos, desconto total e compatibilidade (1.6.0, 025)"
+      responses:
+        '200': { description: Cupons, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCouponList' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [ADM]
+      summary: "Cria cupom (1.6.0, 025): compatibilidade por tipo, tamanho e produto, combinadas por e"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCouponInput' } } } }
+      responses:
+        '201': { description: Cupom, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCoupon' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /admin/coupons/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    get:
+      tags: [ADM]
+      summary: "Cupom (1.6.0, 025)"
+      responses:
+        '200': { description: Cupom, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCoupon' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/CouponNotFound' }
+    put:
+      tags: [ADM]
+      summary: "Edita cupom (1.6.0, 025); cupom já usado só encurta a validade e muda o texto → senão 409 coupon_locked"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCouponInput' } } } }
+      responses:
+        '200': { description: Cupom, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCoupon' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/CouponNotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /admin/users:
+    get:
+      tags: [ADM]
+      summary: "Usuários com busca (curingas como texto) e filtros, 20 por vez (1.6.0, 026)"
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 80 } }
+        - { name: status, in: query, schema: { type: string, enum: [active, suspended, under_review, locked] } }
+        - { name: role, in: query, schema: { type: string, enum: [cliente, adm, entregador] } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Usuários, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserPage' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/users/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    get:
+      tags: [ADM]
+      summary: "Ficha mínima do usuário (LGPD): sem senha, token, cartão nem endereço (1.6.0, 026)"
+      responses:
+        '200': { description: Ficha, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/users/{id}/password-reset:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    post:
+      tags: [ADM]
+      summary: "Envia o código de recuperação da 005 pela caixa (o ADM nunca vê o código); conta Google/Apple → 409 no_password (1.6.0, 026)"
+      responses:
+        '202': { description: Enviado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /admin/users/{id}/unlock:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    post:
+      tags: [ADM]
+      summary: "Zera o bloqueio por tentativas da 005 (1.6.0, 026)"
+      responses:
+        '204': { description: Desbloqueada }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/users/{id}/suspend:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    post:
+      tags: [ADM]
+      summary: "Suspende com motivo e encerra as sessões; recusa pedido em andamento e conta ADM (1.6.0, 026)"
+      parameters:
+        - { name: X-Admin-Password, in: header, required: true, schema: { type: string, maxLength: 72 } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminReasonInput' } } } }
+      responses:
+        '200': { description: Ficha, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserDetail' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ReauthRequired' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/AccountLocked' }
+  /admin/users/{id}/reactivate:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    post:
+      tags: [ADM]
+      summary: "Reativa conta suspensa (1.6.0, 026)"
+      parameters:
+        - { name: X-Admin-Password, in: header, required: true, schema: { type: string, maxLength: 72 } }
+      responses:
+        '200': { description: Ficha, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ReauthRequired' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/AccountLocked' }
+  /admin/users/{id}/review:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    post:
+      tags: [ADM]
+      summary: "Coloca em análise com nota interna opcional (até 500) e encerra as sessões (1.6.0, 030 T007)"
+      parameters:
+        - { name: X-Admin-Password, in: header, required: true, schema: { type: string, maxLength: 72 } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminReviewNoteInput' } } } }
+      responses:
+        '200': { description: Ficha, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserDetail' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ReauthRequired' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/AccountLocked' }
+  /admin/users/{id}/review/end:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    post:
+      tags: [ADM]
+      summary: "Encerra a análise (1.6.0, 030 T007)"
+      parameters:
+        - { name: X-Admin-Password, in: header, required: true, schema: { type: string, maxLength: 72 } }
+      responses:
+        '200': { description: Ficha, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ReauthRequired' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/AccountLocked' }
+  /admin/users/{id}/role:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    put:
+      tags: [ADM]
+      summary: "Muda o papel (sempre um ADM ativo; encerra as sessões; sem senha → codeSent) (1.6.0, 026)"
+      parameters:
+        - { name: X-Admin-Password, in: header, required: true, schema: { type: string, maxLength: 72 } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminRoleInput' } } } }
+      responses:
+        '200': { description: Ficha (com codeSent), content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserDetail' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ReauthRequired' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/AccountLocked' }
+  /admin/couriers:
+    get:
+      tags: [ADM]
+      summary: "Entregadores (papel entregador), mesmos filtros da lista de usuários (1.6.0, 026)"
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 80 } }
+        - { name: status, in: query, schema: { type: string, enum: [active, suspended, under_review, locked] } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Entregadores, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserPage' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/couriers/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    get:
+      tags: [ADM]
+      summary: "Ficha do entregador com os contadores da 028 (0 até a 028) (1.6.0, 026)"
+      responses:
+        '200': { description: Ficha, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/ratings:
+    get:
+      tags: [ADM]
+      summary: "Avaliações de café (kind=product) ou do pedido (kind=order) com filtros (1.6.0, 026)"
+      parameters:
+        - { name: kind, in: query, schema: { type: string, enum: [product, order] } }
+        - { name: productId, in: query, schema: { type: string } }
+        - { name: rating, in: query, schema: { type: integer, minimum: 1, maximum: 5 } }
+        - { name: withComment, in: query, schema: { type: boolean } }
+        - { name: blocked, in: query, schema: { type: boolean } }
+        - { name: featured, in: query, schema: { type: boolean } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Avaliações, content: { application/json: { schema: { $ref: '#/components/schemas/AdminRatingPage' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/ratings/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    delete:
+      tags: [ADM]
+      summary: "Exclui a avaliação (de café ou, com o id do pedido, a do pedido); o cliente pode avaliar de novo (1.6.0, 026)"
+      responses:
+        '204': { description: Excluída }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/ratings/{id}/block:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    post:
+      tags: [ADM]
+      summary: "Bloqueia com motivo interno: sai do público e da média; perde o destaque (1.6.0, 026)"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminReasonInput' } } } }
+      responses:
+        '200': { description: Avaliação, content: { application/json: { schema: { $ref: '#/components/schemas/AdminRating' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/ratings/{id}/unblock:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    post:
+      tags: [ADM]
+      summary: "Desbloqueia (1.6.0, 026)"
+      responses:
+        '200': { description: Avaliação, content: { application/json: { schema: { $ref: '#/components/schemas/AdminRating' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /admin/ratings/{id}/feature:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    post:
+      tags: [ADM]
+      summary: "Destaca (1 por café; troca a atual) (1.6.0, 026)"
+      responses:
+        '200': { description: Avaliação, content: { application/json: { schema: { $ref: '#/components/schemas/AdminRating' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /admin/fees:
+    get:
+      tags: [ADM]
+      summary: "Taxas de entrega (pela distância) e de cancelamento, com quem mudou por último (1.6.0, 025)"
+      responses:
+        '200': { description: Taxas, content: { application/json: { schema: { $ref: '#/components/schemas/Fees' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [ADM]
+      summary: "Muda as taxas (1.6.0, 025); pede X-Admin-Password a cada salvamento; base maior que o teto → 400"
+      parameters:
+        - { name: X-Admin-Password, in: header, required: true, schema: { type: string, maxLength: 72 } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/FeesInput' } } } }
+      responses:
+        '200': { description: Taxas, content: { application/json: { schema: { $ref: '#/components/schemas/Fees' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ReauthRequired' }
+        '429': { $ref: '#/components/responses/AccountLocked' }
+  /admin/reviews:
+    get:
+      tags: [ADM]
+      summary: "Fila de revisões abertas na ordem de prioridade (1.6.0, 025)"
+      responses:
+        '200': { description: Fila, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewQueue' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/reviews/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    get:
+      tags: [ADM]
+      summary: "Detalhe da revisão: pedido, marcações e a decisão, se houver (1.6.0, 025)"
+      responses:
+        '200': { description: Revisão, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+  /admin/reviews/{id}/decision:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    post:
+      tags: [ADM]
+      summary: "Decide a revisão com nota (1.6.0, 025); a primeira vale, a segunda → 409 review_already_decided"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewDecisionInput' } } } }
+      responses:
+        '200': { description: Revisão, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewDetail' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 components:
   securitySchemes:
     bearerAuth:
@@ -618,8 +2688,38 @@ components:
       scheme: bearer
       description: Token opaco devolvido pelo login; expira em expiresAt.
   parameters:
+    PathCouponCode:
+      name: code
+      in: path
+      required: true
+      schema: { type: string, maxLength: 40 }
     PathId:
       name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    PathProductId:
+      name: productId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    ReviewLimit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 20, default: 5 }
+    PageLimit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 20, default: 20 }
+    Offset:
+      name: offset
+      in: query
+      required: false
+      schema: { type: integer, minimum: 0, maximum: 10000, default: 0 }
+    PathLineId:
+      name: lineId
       in: path
       required: true
       schema: { $ref: '#/components/schemas/Id' }
@@ -629,10 +2729,693 @@ components:
       required: true
       description: Chave aleatória da tentativa de compra; ausente ou fora do formato → 400 validation_error.
       schema: { type: string, pattern: '^[A-Za-z0-9_-]{16,64}$' }
+    DashboardPeriod:
+      name: period
+      in: query
+      required: false
+      description: Hoje, últimos 7 ou 30 dias (incluindo hoje) ou intervalo (custom), no fuso de Palmas-TO
+      schema: { type: string, enum: [today, 7d, 30d, custom], default: today }
+    DashboardFrom:
+      name: from
+      in: query
+      required: false
+      description: Só com period=custom (obrigatório). Data AAAA-MM-DD de Palmas-TO.
+      schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+    DashboardTo:
+      name: to
+      in: query
+      required: false
+      description: Só com period=custom (obrigatório). Inclusivo; no máximo 366 dias desde from; antes de from → 400.
+      schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+    ChatAfter:
+      name: after
+      in: query
+      required: false
+      description: Id da última mensagem já recebida; volta só as mais novas
+      schema: { type: string, pattern: '^msg_[0-9]{1,18}$' }
   headers:
     X-Contract-Version:
-      schema: { type: string, example: 1.1.0 }
+      schema: { type: string, example: 1.3.0 }
   schemas:
+    AdminProductSize:
+      type: object
+      required: [code, price, cost, ml, loss]
+      properties:
+        code: { type: string, enum: [S, M, L] }
+        price: { type: number }
+        cost: { type: number }
+        ml: { type: integer }
+        loss: { type: boolean, description: "custo maior que o preço (aviso de prejuízo)" }
+    AdminProduct:
+      type: object
+      required: [id, categoryId, name, subtitle, description, status, sizes, extras, sold]
+      properties:
+        id: { type: string }
+        categoryId: { type: string }
+        name: { type: string }
+        subtitle: { type: string }
+        description: { type: string }
+        imageUrl: { type: string, nullable: true }
+        status: { type: string, enum: [active, unavailable, archived] }
+        sizes: { type: array, items: { $ref: '#/components/schemas/AdminProductSize' } }
+        extras: { type: array, items: { type: string } }
+        sold: { type: boolean }
+        beanId: { type: string, nullable: true, description: "grão (006); 025 FR-002" }
+        profile: { allOf: [ { $ref: '#/components/schemas/SensoryProfile' } ], nullable: true, description: "índices de sabor de 0 a 5, em meios pontos" }
+        hasMilk: { type: boolean, description: "aceita leite na personalização (023)" }
+    AdminProductList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminProduct' } }
+    AdminProductInput:
+      type: object
+      properties:
+        categoryId: { type: string }
+        name: { type: string, minLength: 1, maxLength: 60 }
+        subtitle: { type: string, maxLength: 80 }
+        description: { type: string, maxLength: 600 }
+        status: { type: string, enum: [active, unavailable, archived] }
+        sizes:
+          type: array
+          items:
+            type: object
+            required: [code, price, cost]
+            properties:
+              code: { type: string, enum: [S, M, L] }
+              price: { type: number }
+              cost: { type: number }
+              ml: { type: integer }
+        extras: { type: array, items: { type: string } }
+        beanId: { type: string, nullable: true }
+        profile: { allOf: [ { $ref: '#/components/schemas/SensoryProfile' } ], nullable: true }
+        hasMilk: { type: boolean }
+    AdminUserRow:
+      type: object
+      required: [id, name, username, email, role, status, locked]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        username: { type: string }
+        email: { type: string }
+        role: { type: string, enum: [cliente, adm, entregador] }
+        status: { type: string, enum: [active, suspended, under_review] }
+        locked: { type: boolean, description: "bloqueada por tentativas (005)" }
+    AdminUserPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminUserRow' } }
+        nextCursor: { type: string, nullable: true }
+    AdminUserDetail:
+      type: object
+      required: [id, name, username, email, provider, createdAt, status, role, orders, hasPassword, locked, history]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        username: { type: string }
+        email: { type: string }
+        provider: { type: string }
+        createdAt: { type: string, format: date-time }
+        lastLoginAt: { type: string, format: date-time, nullable: true }
+        status: { type: string, enum: [active, suspended, under_review] }
+        statusReason: { type: string, nullable: true }
+        statusBy: { type: string, nullable: true }
+        statusAt: { type: string, format: date-time, nullable: true }
+        reviewNote: { type: string, nullable: true, description: "nota interna da análise (030), só no ADM" }
+        role: { type: string, enum: [cliente, adm, entregador] }
+        orders: { type: integer }
+        hasPassword: { type: boolean }
+        locked: { type: boolean }
+        codeSent: { type: boolean, description: "PUT role: conta de equipe sem senha recebeu o código da 005" }
+        counters:
+          type: object
+          description: "só na ficha do entregador (028)"
+          properties:
+            inProgress: { type: integer }
+            deliveredToday: { type: integer }
+            absent30d: { type: integer }
+        history:
+          type: array
+          items:
+            type: object
+            required: [action, createdAt]
+            properties:
+              action: { type: string }
+              adminUsername: { type: string, nullable: true }
+              createdAt: { type: string, format: date-time }
+    AdminReasonInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 250 }
+    AdminReviewNoteInput:
+      type: object
+      properties:
+        note: { type: string, maxLength: 500, nullable: true }
+    AdminRoleInput:
+      type: object
+      required: [role]
+      properties:
+        role: { type: string, enum: [cliente, adm, entregador] }
+    AdminRating:
+      type: object
+      required: [id, kind, authorName, rating, createdAt, blocked, featured]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [product, order] }
+        productId: { type: string }
+        productName: { type: string }
+        orderId: { type: string }
+        authorName: { type: string }
+        rating: { type: integer }
+        comment: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        blocked: { type: boolean }
+        featured: { type: boolean }
+        blockReason: { type: string, nullable: true, description: "motivo interno, só no ADM" }
+    AdminRatingPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminRating' } }
+        nextCursor: { type: string, nullable: true }
+    AdminBeanList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Bean' } }
+    AdminCategory:
+      type: object
+      required: [id, name, position]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        position: { type: integer }
+        products: { type: integer }
+    AdminCategoryList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminCategory' } }
+    AdminCategoryInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 30 }
+        position: { type: integer }
+    AdminExtra:
+      type: object
+      required: [id, name, price, cost, maxQuantity, isAvailable, loss]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        price: { type: number }
+        cost: { type: number }
+        maxQuantity: { type: integer }
+        isAvailable: { type: boolean }
+        loss: { type: boolean }
+    AdminExtraList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminExtra' } }
+    AdminExtraInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 40 }
+        price: { type: number }
+        cost: { type: number }
+        maxQuantity: { type: integer, minimum: 1, maximum: 5 }
+        isAvailable: { type: boolean }
+    AdminPromotion:
+      type: object
+      required: [id, tag, title, position]
+      properties:
+        id: { type: string }
+        tag: { type: string }
+        title: { type: string }
+        imageUrl: { type: string, nullable: true }
+        position: { type: integer }
+        rule: { type: string, nullable: true }
+        startsAt: { type: string, format: date-time, nullable: true }
+        endsAt: { type: string, format: date-time, nullable: true }
+        couponId: { type: string, nullable: true }
+    AdminPromotionList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminPromotion' } }
+    AdminPromotionInput:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 60 }
+        tag: { type: string, maxLength: 20 }
+        rule: { type: string, maxLength: 200 }
+        startsAt: { type: string, format: date-time, nullable: true }
+        endsAt: { type: string, format: date-time, nullable: true }
+        couponId: { type: string, nullable: true }
+    CouponCompatibility:
+      type: object
+      required: [categories, sizes, products]
+      properties:
+        categories: { type: array, items: { type: string } }
+        sizes: { type: array, items: { type: string, enum: [S, M, L] } }
+        products: { type: array, items: { type: string } }
+    AdminCoupon:
+      type: object
+      required: [id, code, kind, value, startsAt, endsAt, usesPerAccount, isPublic, firstOrderOnly, rule, compatibility, uses, discountTotal, locked]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        kind: { type: string, enum: [percent, fixed] }
+        value: { type: number }
+        minProductsTotal: { type: number, nullable: true }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        usesPerAccount: { type: integer }
+        isPublic: { type: boolean }
+        firstOrderOnly: { type: boolean }
+        rule: { type: string }
+        compatibility: { $ref: '#/components/schemas/CouponCompatibility' }
+        uses: { type: integer }
+        discountTotal: { type: number }
+        locked: { type: boolean, description: "já usado: só encurtar a validade e mudar o texto" }
+    AdminCouponList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminCoupon' } }
+    AdminCouponInput:
+      type: object
+      properties:
+        code: { type: string }
+        kind: { type: string, enum: [percent, fixed] }
+        value: { type: number }
+        minProductsTotal: { type: number, nullable: true }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        usesPerAccount: { type: integer }
+        isPublic: { type: boolean }
+        firstOrderOnly: { type: boolean }
+        rule: { type: string, maxLength: 200 }
+        compatibility: { $ref: '#/components/schemas/CouponCompatibility' }
+    Fees:
+      type: object
+      required: [deliveryBase, deliveryBaseKm, deliveryPerKm, deliveryMax, cancellationPercent]
+      properties:
+        deliveryBase: { type: number }
+        deliveryBaseKm: { type: number }
+        deliveryPerKm: { type: number }
+        deliveryMax: { type: number }
+        cancellationPercent: { type: number }
+        updatedBy: { type: string, nullable: true }
+        updatedAt: { type: string, format: date-time, nullable: true }
+    FeesInput:
+      type: object
+      required: [deliveryBase, deliveryBaseKm, deliveryPerKm, deliveryMax, cancellationPercent]
+      properties:
+        deliveryBase: { type: number }
+        deliveryBaseKm: { type: number, minimum: 0, maximum: 20 }
+        deliveryPerKm: { type: number }
+        deliveryMax: { type: number }
+        cancellationPercent: { type: number, minimum: 0, maximum: 50 }
+    ReviewQueueItem:
+      type: object
+      required: [orderId, reason, priority, enteredAt, customerName, total, status, decisions]
+      properties:
+        orderId: { type: string }
+        reason: { type: string, enum: [divergence, not_received, awaiting_confirmation, refused, absent] }
+        priority: { type: integer }
+        enteredAt: { type: string, format: date-time }
+        customerName: { type: string }
+        total: { type: number }
+        status: { type: string }
+        decisions: { type: array, items: { type: string } }
+    ReviewQueue:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ReviewQueueItem' } }
+    ReviewDetail:
+      type: object
+      required: [orderId, reason, priority, enteredAt, decisions, customer]
+      properties:
+        orderId: { type: string }
+        reason: { type: string }
+        priority: { type: integer }
+        enteredAt: { type: string, format: date-time }
+        decidedAt: { type: string, format: date-time, nullable: true }
+        decision: { type: string, nullable: true }
+        note: { type: string, nullable: true }
+        decidedBy: { type: string, nullable: true }
+        decisions: { type: array, items: { type: string } }
+        courierMark: { type: string, nullable: true }
+        courierMarkedAt: { type: string, format: date-time, nullable: true }
+        customerConfirmedAt: { type: string, format: date-time, nullable: true }
+        customer: { type: object, required: [name], properties: { name: { type: string }, username: { type: string, nullable: true } } }
+        order: { type: object, nullable: true }
+    ReviewDecisionInput:
+      type: object
+      required: [decision, note]
+      properties:
+        decision: { type: string, enum: [confirm_delivery, not_delivered, keep_cancellation, refund_all, complete_now, wait_retry, cancel_refund] }
+        note: { type: string, minLength: 1, maxLength: 250 }
+    # 1.6.0 (024): Painel de ADM.
+    AdminDashboard:
+      type: object
+      required: [salesToday, ordersToday, openOrders, pendingReviews, computedAt]
+      properties:
+        salesToday: { type: number, multipleOf: 0.01, description: 'Pago nos pedidos aprovados do dia, menos os reembolsos concluídos no dia (pode ser negativo)' }
+        ordersToday: { type: integer, minimum: 0 }
+        openOrders: { type: integer, minimum: 0 }
+        pendingReviews: { type: integer, minimum: 0 }
+        computedAt: { type: string, format: date-time }
+    DashboardPeriodInfo:
+      type: object
+      required: [period, from, to, granularity]
+      properties:
+        period: { type: string, enum: [today, 7d, 30d, custom] }
+        from: { type: string, format: date-time, description: Início do período (meia-noite de Palmas, em UTC) }
+        to: { type: string, format: date-time, description: Fim do período (exclusivo) }
+        granularity: { type: string, enum: [hour, day] }
+    DashboardSummary:
+      allOf:
+        - $ref: '#/components/schemas/DashboardPeriodInfo'
+        - type: object
+          required: [revenue, discounts, refunds, retainedFees, cost, profit, orders, averageTicket, missingCostProducts, series, computedAt]
+          properties:
+            revenue: { type: number, multipleOf: 0.01 }
+            discounts: { type: number, multipleOf: 0.01 }
+            refunds: { type: number, multipleOf: 0.01 }
+            retainedFees: { type: number, multipleOf: 0.01 }
+            cost: { type: number, multipleOf: 0.01 }
+            profit: { type: number, multipleOf: 0.01, description: Pode ser negativo }
+            orders: { type: integer, minimum: 0 }
+            averageTicket: { type: number, multipleOf: 0.01 }
+            missingCostProducts: { type: integer, minimum: 0, description: 'Produtos sem custo em algum tamanho: "o lucro pode estar maior que o real"' }
+            series:
+              type: array
+              items:
+                type: object
+                required: [at, revenue, profit]
+                properties:
+                  at: { type: string, format: date-time }
+                  revenue: { type: number, multipleOf: 0.01 }
+                  profit: { type: number, multipleOf: 0.01 }
+            computedAt: { type: string, format: date-time }
+    DashboardRankings:
+      allOf:
+        - $ref: '#/components/schemas/DashboardPeriodInfo'
+        - type: object
+          required: [mostOrdered, bestRated]
+          properties:
+            mostOrdered:
+              type: array
+              maxItems: 10
+              items:
+                type: object
+                required: [productId, name, units, revenue]
+                properties:
+                  productId: { $ref: '#/components/schemas/Id' }
+                  name: { type: string }
+                  units: { type: integer, minimum: 1 }
+                  revenue: { $ref: '#/components/schemas/Money' }
+            bestRated:
+              type: array
+              maxItems: 10
+              items:
+                type: object
+                required: [productId, name, average, count]
+                properties:
+                  productId: { $ref: '#/components/schemas/Id' }
+                  name: { type: string }
+                  average: { type: number, minimum: 1, maximum: 5 }
+                  count: { type: integer, minimum: 3 }
+    DashboardRegions:
+      allOf:
+        - $ref: '#/components/schemas/DashboardPeriodInfo'
+        - type: object
+          required: [districts, pickUp]
+          properties:
+            districts:
+              type: array
+              items:
+                type: object
+                required: [name, orders, customers, revenue, center]
+                properties:
+                  name: { type: string, description: 'Bairro do momento da compra, ou "Outros"' }
+                  orders: { type: integer, minimum: 1 }
+                  customers: { type: integer, minimum: 1 }
+                  revenue: { $ref: '#/components/schemas/Money' }
+                  center:
+                    type: object
+                    nullable: true
+                    required: [lat, lng]
+                    properties:
+                      lat: { type: number }
+                      lng: { type: number }
+            pickUp:
+              type: object
+              required: [orders, customers, revenue]
+              properties:
+                orders: { type: integer, minimum: 0 }
+                customers: { type: integer, minimum: 0 }
+                revenue: { $ref: '#/components/schemas/Money' }
+            tileUrl: { type: string, nullable: true, description: 'Modelo das imagens do mapa (008); nulo = só a lista e o mapa simplificado' }
+            attribution: { type: string, nullable: true }
+    ServerStatus:
+      type: object
+      required: [services, averageResponseMs, ordersPerMinute, upSince, serverVersion, contractVersion, reviewQueue, errors24h, computedAt]
+      properties:
+        services:
+          type: array
+          items:
+            type: object
+            required: [id, label, state, latencyMs, simulated, checkedAt, history24h]
+            properties:
+              id: { type: string, enum: [server, database, map, cep, payment, pix, nfce, email] }
+              label: { type: string }
+              state: { type: string, enum: [ok, slow, fallback, down] }
+              latencyMs: { type: integer, minimum: 0, nullable: true }
+              simulated: { type: boolean }
+              checkedAt: { type: string, format: date-time }
+              history24h:
+                type: object
+                description: Quantas verificações das últimas 24 h deram cada estado
+                required: [ok, slow, fallback, down]
+                properties:
+                  ok: { type: integer, minimum: 0 }
+                  slow: { type: integer, minimum: 0 }
+                  fallback: { type: integer, minimum: 0 }
+                  down: { type: integer, minimum: 0 }
+        averageResponseMs: { type: integer, minimum: 0, description: Média dos últimos 5 minutos }
+        ordersPerMinute: { type: number, minimum: 0, description: Média dos últimos 5 minutos }
+        upSince: { type: string, format: date-time }
+        serverVersion: { type: string }
+        contractVersion: { type: string }
+        reviewQueue: { type: integer, minimum: 0, description: Pedidos na fila de análise humana }
+        errors24h:
+          type: array
+          items:
+            type: object
+            required: [code, count]
+            properties:
+              code: { type: string }
+              count: { type: integer, minimum: 1 }
+        computedAt: { type: string, format: date-time }
+    # 1.6.0 (028): Painel do entregador.
+    CourierAvailableList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [orderId, district, distanceM, itemCount, waitingMinutes]
+            properties:
+              orderId: { $ref: '#/components/schemas/Id' }
+              district: { type: string, description: 'Bairro do pedido, ou "Outros"' }
+              distanceM: { type: integer, minimum: 0, nullable: true, description: Distância da loja em metros }
+              itemCount: { type: integer, minimum: 0 }
+              waitingMinutes: { type: integer, minimum: 0 }
+    CourierDelivery:
+      type: object
+      required: [orderId, number, status, assignedByAdmin, pickedAt, tripStartedAt, mark, district, customerFirstName, address, destination, items, canReturn, retryAvailable]
+      properties:
+        orderId: { $ref: '#/components/schemas/Id' }
+        number: { type: string }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        assignedByAdmin: { type: boolean, description: '"Designada pelo ADM"' }
+        pickedAt: { type: string, format: date-time, nullable: true }
+        tripStartedAt: { type: string, format: date-time, nullable: true }
+        mark: { type: string, nullable: true, enum: [delivered, absent, refused] }
+        district: { type: string }
+        customerFirstName: { type: string, nullable: true, description: Só enquanto a entrega está em andamento }
+        address: { type: string, nullable: true, description: Endereço completo, só enquanto em andamento }
+        destination: { allOf: [{ $ref: '#/components/schemas/MapPoint' }], nullable: true }
+        items:
+          type: array
+          items:
+            type: object
+            required: [name, size, quantity, customization]
+            properties:
+              name: { type: string }
+              size: { type: string }
+              quantity: { type: integer }
+              customization: { type: string, nullable: true }
+        canReturn: { type: boolean }
+        retryAvailable: { type: boolean, description: '"Tentar de novo" depois do "Cliente ausente"' }
+    CourierDeliveryList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/CourierDelivery' } }
+    CourierHistory:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [date, district, result]
+            properties:
+              date: { type: string, format: date-time }
+              district: { type: string }
+              result: { type: string, enum: [received, absent, refused, cancelled] }
+        nextCursor: { type: string, nullable: true }
+    # 1.6.0 (029): chat da entrega.
+    ChatMessage:
+      type: object
+      required: [id, author, authorName, body, createdAt]
+      properties:
+        id: { type: string }
+        author: { type: string, enum: [customer, courier] }
+        authorName: { type: string, description: 'Primeiro nome; conta excluída → "Cliente removido"' }
+        body: { type: string, description: Texto puro (o app nunca transforma em link) }
+        createdAt: { type: string, format: date-time }
+    ChatThread:
+      type: object
+      required: [orderId, state, peerName, messages]
+      properties:
+        orderId: { $ref: '#/components/schemas/Id' }
+        state: { type: string, enum: [not_open, open, closed] }
+        peerName: { type: string, description: Primeiro nome do outro lado }
+        messages: { type: array, items: { $ref: '#/components/schemas/ChatMessage' } }
+        quickReplies: { type: array, items: { type: string }, description: Só para o entregador }
+    AdminChatList:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [orderId, number, courierName, customerUsername, date, messageCount, state]
+            properties:
+              orderId: { $ref: '#/components/schemas/Id' }
+              number: { type: string }
+              courierName: { type: string, nullable: true }
+              customerUsername: { type: string, nullable: true }
+              date: { type: string, format: date-time, description: Última mensagem }
+              messageCount: { type: integer, minimum: 1 }
+              state: { type: string, enum: [not_open, open, closed] }
+        nextCursor: { type: string, nullable: true }
+    AdminOrderSummary:
+      type: object
+      required: [id, number, createdAt, status, deliveryType, paymentMethod, total, customerName, itemsSummary]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        number: { type: string }
+        createdAt: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        deliveryType: { $ref: '#/components/schemas/DeliveryType' }
+        paymentMethod: { $ref: '#/components/schemas/PaymentMethod' }
+        total: { $ref: '#/components/schemas/Money' }
+        customerName: { type: string, description: '"Cliente" quando a conta foi excluída' }
+        itemsSummary: { type: string }
+    AdminOrderPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/AdminOrderSummary' }
+        nextCursor: { type: string, nullable: true }
+    AdminOrder:
+      description: O pedido como o cliente vê (sem número de cartão além dos 4 últimos), mais os dados do ADM
+      allOf:
+        - { $ref: '#/components/schemas/Order' }
+        - type: object
+          required: [customer, courierMark, review, timeline]
+          properties:
+            customer:
+              type: object
+              required: [name, username]
+              properties:
+                name: { type: string }
+                username: { type: string, nullable: true }
+            courierMark: { type: string, nullable: true, enum: [delivered, absent, refused] }
+            assignedCourier:
+              type: object
+              nullable: true
+              description: Entregador que pegou ou foi designado (028); nulo = ninguém ainda
+              required: [id, name, assignedByAdmin]
+              properties:
+                id: { type: string }
+                name: { type: string, nullable: true }
+                assignedByAdmin: { type: boolean }
+            review:
+              type: object
+              nullable: true
+              required: [reason, decided, decision]
+              properties:
+                reason: { type: string, enum: [divergence, not_received, awaiting_confirmation, refused, absent] }
+                decided: { type: boolean }
+                decision: { type: string, nullable: true, enum: [retry, cancel, cancel_full_refund, close, confirm_delivery, not_delivered, keep_cancellation, refund_all, complete_now, wait_retry, cancel_refund] }
+            timeline:
+              type: array
+              items:
+                type: object
+                required: [step, at]
+                properties:
+                  step: { type: string, enum: [placed, on_the_way, at_door, courier_marked, customer_confirmed, closed, cancelled] }
+                  at: { type: string, format: date-time }
+    AuditEntry:
+      type: object
+      required: [id, adminId, adminUsername, action, targetType, targetId, before, after, createdAt]
+      properties:
+        id: { type: string }
+        adminId: { type: string, nullable: true, description: 'null se a conta do ADM foi excluída' }
+        adminUsername: { type: string, description: 'Copiado no momento da ação' }
+        action: { type: string, pattern: '^[a-z_]+\.[a-z_]+$', example: demo.advance }
+        targetType: { type: string }
+        targetId: { type: string, nullable: true }
+        before: { type: object, nullable: true, description: 'Montado pelo servidor; nunca traz senha, token, número de cartão nem CVV' }
+        after: { type: object, nullable: true }
+        createdAt: { type: string, format: date-time }
+    AuditPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/AuditEntry' }
+        nextCursor: { type: string, nullable: true }
+    AdminDemo:
+      type: object
+      required: [enabled, operations]
+      properties:
+        enabled: { type: boolean }
+        operations:
+          type: array
+          items: { type: string }
     Id:
       type: string
       pattern: '^[a-z0-9_]{1,40}$'
@@ -651,8 +3434,9 @@ components:
       type: string
       enum: [pix, credit, debit]
     OrderStatus:
+      description: "awaiting_payment = esperando o banco ou o Pix; not_paid = recusado, estornado, expirado ou cancelado antes de confirmar (1.3.0). 1.4.0 (016): awaiting_courier, at_door, completed, ready_for_pickup, picked_up, cancelled; delivered = entregue para o cliente, falta a outra confirmação"
       type: string
-      enum: [placed, preparing, on_the_way, delivered]
+      enum: [placed, preparing, awaiting_courier, on_the_way, at_door, delivered, completed, ready_for_pickup, picked_up, cancelled, awaiting_payment, not_paid]
     Error:
       type: object
       required: [error]
@@ -711,7 +3495,7 @@ components:
         line: { type: string, minLength: 1, maxLength: 160 }
     User:
       type: object
-      required: [id, name, email, username, role, avatarUrl, memberSince, address, provider, emailConfirmed, termsAccepted, hasAddress, deliveryAddress]
+      required: [id, name, email, username, role, avatarUrl, memberSince, address, provider, emailConfirmed, termsAccepted, hasAddress, deliveryAddress, hasPassword]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         name: { type: string }
@@ -730,6 +3514,88 @@ components:
         deliveryAddress:
           allOf: [{ $ref: '#/components/schemas/DeliveryAddress' }]
           nullable: true
+        hasPassword: { type: boolean, description: "1.5.0 (010): tem senha local; false em conta Google/Apple que nunca criou senha" }
+    ProfileUpdate:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        username: { type: string, minLength: 3, maxLength: 20 }
+    EmailChange:
+      type: object
+      required: [email]
+      additionalProperties: false
+      properties:
+        email: { type: string, maxLength: 254 }
+        password: { type: string, minLength: 1, maxLength: 128, description: "obrigatória quando hasPassword" }
+    PasswordChange:
+      type: object
+      required: [newPassword]
+      additionalProperties: false
+      properties:
+        currentPassword: { type: string, minLength: 1, maxLength: 128, description: "obrigatória quando hasPassword" }
+        newPassword: { type: string, minLength: 8, maxLength: 72 }
+    OrderSummary:
+      type: object
+      required: [id, number, createdAt, status, itemsSummary, itemCount, total, paymentMethod, cardLast4]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        number: { type: string }
+        createdAt: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        itemsSummary: { type: string, description: 'ex.: "Caffe Mocha M ×2 + 1 item"' }
+        itemCount: { type: integer, minimum: 0 }
+        total: { $ref: '#/components/schemas/Money' }
+        paymentMethod: { $ref: '#/components/schemas/PaymentMethod' }
+        cardLast4: { type: string, nullable: true, pattern: '^[0-9]{4}$' }
+    OrderHistoryPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/OrderSummary' }
+        nextCursor: { type: string, nullable: true }
+    ReauthRequest:
+      type: object
+      description: "021-B: senha (conta com senha) ou a autorização simulada do provedor (Google/Apple)"
+      additionalProperties: false
+      properties:
+        password: { type: string, minLength: 1, maxLength: 128 }
+        grant: { type: string, minLength: 1, maxLength: 200 }
+    DataExport:
+      type: object
+      description: "021-B: o arquivo \"meus-dados-AAAA-MM-DD.json\" (sem hash de senha, tokens, número de cartão ou CVV)"
+      required: [geradoEm, perfil, cartoes, pedidos, pagamentos, avaliacoes, favoritos, notificacoes, cupons, aceites]
+      properties:
+        geradoEm: { type: string, format: date-time }
+        perfil: { type: object }
+        endereco: { type: object, nullable: true }
+        cartoes: { type: array, items: { type: object } }
+        pedidos: { type: array, items: { type: object } }
+        pagamentos: { type: array, items: { type: object } }
+        avaliacoes: { type: array, items: { type: object } }
+        favoritos: { type: array, items: { type: object } }
+        notificacoes: { type: array, items: { type: object } }
+        cupons: { type: array, items: { type: object } }
+        aceites: { type: array, items: { type: object } }
+    AccountDeletionPreview:
+      type: object
+      required: [deletes, keeps, orderInProgress, refundAvailable, confirmWith]
+      properties:
+        deletes: { type: array, items: { type: string } }
+        keeps: { type: array, items: { type: string } }
+        orderInProgress: { type: boolean }
+        refundAvailable: { type: number, nullable: true, description: Reembolso disponível não solicitado (017) }
+        confirmWith: { type: string, enum: [password, word], description: "word = digitar EXCLUIR" }
+    AccountDeletionRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        password: { type: string, minLength: 1, maxLength: 128 }
+        word: { type: string, minLength: 1, maxLength: 20 }
+        acceptRefundLoss: { type: boolean }
     Session:
       type: object
       required: [token, expiresAt, user]
@@ -787,7 +3653,7 @@ components:
         createdAt: { type: string, format: date-time }
     LegalType:
       type: string
-      enum: [terms, privacy, credits]
+      enum: [terms, privacy, credits, cancellation]
     LegalVersion:
       type: object
       required: [version, effectiveAt]
@@ -828,6 +3694,9 @@ components:
         lot: { type: string, minLength: 1, maxLength: 10 }
         complement: { type: string, maxLength: 80 }
         reference: { type: string, maxLength: 120 }
+        point:
+          description: "1.4.0 (014-B): ponto confirmado no mapa; sem ponto, pointStatus = pending"
+          allOf: [{ $ref: '#/components/schemas/MapPoint' }]
     DeliveryAddress:
       description: Endereço de entrega completo (014-A). O Address da 1.0.0 (title, line) não muda.
       type: object
@@ -844,6 +3713,10 @@ components:
         state: { type: string, enum: [TO] }
         pointStatus: { type: string, enum: [pending, confirmed] }
         formatted: { type: string, maxLength: 160 }
+        point:
+          description: "1.4.0 (014-B): ponto confirmado; null enquanto pendente"
+          allOf: [{ $ref: '#/components/schemas/MapPoint' }]
+          nullable: true
     CepResult:
       type: object
       required: [cep, street, district, city, state, source]
@@ -862,14 +3735,92 @@ components:
         name: { type: string }
     ProductSize:
       type: object
-      required: [code, price]
+      required: [code, price, ml]
       properties:
         code: { $ref: '#/components/schemas/SizeCode' }
         price: { $ref: '#/components/schemas/Money' }
+        ml: { type: integer, minimum: 30, maximum: 1000, description: "volume do tamanho (1.2.0)" }
+    SensoryIndex:
+      type: number
+      nullable: true
+      minimum: 0
+      maximum: 5
+      multipleOf: 0.5
+      description: "0 a 5 em passos de 0,5; null = índice ausente (o app oculta)"
+    SensoryProfile:
+      type: object
+      required: [bitterness, sweetness, acidity, body]
+      properties:
+        bitterness: { $ref: '#/components/schemas/SensoryIndex' }
+        sweetness: { $ref: '#/components/schemas/SensoryIndex' }
+        acidity: { $ref: '#/components/schemas/SensoryIndex' }
+        body: { $ref: '#/components/schemas/SensoryIndex' }
+    Bean:
+      type: object
+      required: [id, name, origin, roast, illustration]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        origin: { type: string }
+        roast: { type: string, enum: [light, medium, dark] }
+        illustration: { $ref: '#/components/schemas/Id' }
+    Review:
+      type: object
+      required: [id, authorName, rating, comment, createdAt, verifiedPurchase]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        authorName: { type: string, description: "primeiro nome + inicial do sobrenome (Carla M.)" }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, nullable: true, description: "até 250 caracteres como o cliente vê (graphemes)" }
+        createdAt: { type: string, format: date-time }
+        verifiedPurchase: { type: boolean, description: "1.4.0 (019): selo \"Comprou este café\"" }
+        featured: { type: boolean, description: "1.6.0 (026): \"Em destaque\" no topo da lista" }
+    ReviewPage:
+      type: object
+      required: [average, total, items, nextOffset]
+      properties:
+        average: { type: number, minimum: 0, maximum: 5 }
+        total: { type: integer, minimum: 0 }
+        items:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/Review' }
+        nextOffset: { type: integer, nullable: true, minimum: 1 }
+    ProductPage:
+      type: object
+      required: [items, total, nextOffset]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/Product' }
+        total: { type: integer, minimum: 0 }
+        nextOffset: { type: integer, nullable: true, minimum: 1 }
+    Recommendation:
+      type: object
+      required: [product, reason, basedOn, relation, chance]
+      properties:
+        product: { $ref: '#/components/schemas/Product' }
+        reason: { type: string, enum: [your_orders, most_ordered] }
+        basedOn:
+          type: object
+          nullable: true
+          required: [productId, name]
+          properties:
+            productId: { $ref: '#/components/schemas/Id' }
+            name: { type: string }
+        relation: { type: string, nullable: true, enum: [category, bean] }
+        chance: { type: number, minimum: 0, maximum: 1 }
     Product:
       type: object
-      required: [id, name, subtitle, description, categoryId, rating, reviewCount, imageUrl, sizes, features, isAvailable]
+      required: [id, name, subtitle, description, categoryId, rating, reviewCount, imageUrl, sizes, features, isAvailable, bean, profile]
       properties:
+        bean:
+          allOf: [{ $ref: '#/components/schemas/Bean' }]
+          nullable: true
+        profile:
+          allOf: [{ $ref: '#/components/schemas/SensoryProfile' }]
+          nullable: true
         id: { $ref: '#/components/schemas/Id' }
         name: { type: string }
         subtitle: { type: string }
@@ -887,6 +3838,98 @@ components:
           type: array
           items: { type: string, enum: [fast_delivery, quality_bean, extra_milk] }
         isAvailable: { type: boolean }
+        customization:
+          description: "1.3.0 (023): opções de personalização; só no detalhe (GET /products/{id}), ausente nas listas"
+          allOf: [{ $ref: '#/components/schemas/CustomizationOptions' }]
+          nullable: true
+        canReview:
+          type: boolean
+          description: "1.4.0 (019): o cliente recebeu um pedido com este café; só no detalhe"
+        myReview:
+          description: "1.4.0 (019): a avaliação do cliente (mesmo oculta pela moderação); só no detalhe"
+          allOf: [{ $ref: '#/components/schemas/MyReview' }]
+          nullable: true
+    RatingRequest:
+      type: object
+      description: "1.4.0 (019): nota de 1 a 5 e comentário opcional (até 250 caracteres como o cliente vê)"
+      required: [rating]
+      additionalProperties: false
+      properties:
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, nullable: true }
+    MyReview:
+      type: object
+      description: "1.4.0 (019): avaliação do próprio cliente; hidden = oculta pela moderação (026)"
+      required: [rating, comment, status, updatedAt]
+      properties:
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, nullable: true }
+        status: { type: string, enum: [visible, hidden] }
+        updatedAt: { type: string, format: date-time }
+    OrderRatingState:
+      type: object
+      description: "1.4.0 (019): avaliação do pedido e cafés do pedido ainda sem avaliação"
+      required: [orderRated, rating, pendingProductIds]
+      properties:
+        orderRated: { type: boolean }
+        rating:
+          allOf: [{ $ref: '#/components/schemas/MyReview' }]
+          nullable: true
+        pendingProductIds:
+          type: array
+          items: { $ref: '#/components/schemas/Id' }
+    NotificationType:
+      type: string
+      description: "1.4.0 (020). chat_message fica reservado para a 029 (onda 7)"
+      enum: [order_confirmed, ready_for_pickup, out_for_delivery, at_door, delivered, payment_refunded,
+             order_cancelled, courier_absent_retry, delivery_cancelled, refund_available, refund_completed,
+             pix_expiring, invoice_issued, rate_order, chat_message]
+    NotificationLink:
+      type: object
+      description: "Destino ao tocar (020)"
+      required: [screen, orderId]
+      properties:
+        screen: { type: string, enum: [order_detail, pix, order_rating, chat] }
+        orderId:
+          allOf: [{ $ref: '#/components/schemas/Id' }]
+          nullable: true
+    Notification:
+      type: object
+      description: "1.4.0 (020): título e texto montados pelo servidor, sempre texto puro"
+      required: [id, type, title, body, link, read, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        type: { $ref: '#/components/schemas/NotificationType' }
+        title: { type: string, maxLength: 120 }
+        body: { type: string, maxLength: 240 }
+        link: { $ref: '#/components/schemas/NotificationLink' }
+        read: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    NotificationPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Notification' }
+        nextCursor: { type: string, nullable: true }
+    UnreadCount:
+      type: object
+      required: [count]
+      properties:
+        count: { type: integer, minimum: 0 }
+        demoInterScreen:
+          description: |
+            1.6.0 (024, simulado): inter tela de erro que o ADM forçou para todas as contas de
+            cliente e entregador (POST /demo/inter-screens). Vem uma vez por envio e nunca para ADM.
+          type: object
+          required: [id, screen]
+          properties:
+            id: { type: string }
+            screen: { $ref: '#/components/schemas/DemoInterScreenCode' }
+    DemoInterScreenCode:
+      type: string
+      enum: [no_internet, server_down, unexpected_error, product_unavailable, order_not_found, not_found]
     Promotion:
       type: object
       required: [id, tag, title, imageUrl]
@@ -895,6 +3938,44 @@ components:
         tag: { type: string }
         title: { type: string }
         imageUrl: { type: string, nullable: true }
+        rule: { type: string, description: "1.3.0 (022-A): regra em linguagem simples" }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        couponCode: { type: string, description: "1.3.0 (022-A): toda promoção tem um cupom (sem desconto automático)" }
+        hasProducts: { type: boolean, description: "true = só alguns cafés participam (GET /promotions/{id}/products)" }
+        isSaved: { type: boolean, description: "o cupom já está na carteira da conta" }
+    AppliedCoupon:
+      type: object
+      required: [code, amount, label]
+      properties:
+        code: { type: string }
+        amount: { $ref: '#/components/schemas/Money' }
+        label: { type: string, description: 'Ex.: "Desconto (CAFE10)"' }
+    AccountCoupon:
+      type: object
+      required: [code, rule, expiresAt, status, origin, expiresToday]
+      properties:
+        code: { type: string }
+        rule: { type: string }
+        expiresAt: { type: string, format: date-time }
+        status: { type: string, enum: [available, reserved] }
+        origin: { type: string, enum: [welcome, promotion, applied] }
+        expiresToday: { type: boolean, description: "1.5.0 (022-B): vence em menos de 24 h" }
+    CouponHistoryItem:
+      type: object
+      description: "1.5.0 (022-B): cupom usado ou vencido nos últimos 90 dias"
+      required: [code, rule, status, date, orderId]
+      properties:
+        code: { type: string }
+        rule: { type: string }
+        status: { type: string, enum: [used, expired] }
+        date: { type: string, format: date-time, description: usado em ou venceu em }
+        orderId: { type: string, nullable: true }
+    ApplyCouponRequest:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, maxLength: 40, description: "espaços e minúsculas são aceitos; o servidor normaliza" }
     OrderItemRequest:
       type: object
       required: [productId, size, quantity]
@@ -913,15 +3994,220 @@ components:
           items: { $ref: '#/components/schemas/OrderItemRequest' }
     OrderRequest:
       type: object
-      required: [deliveryType, paymentMethod, items]
+      required: [deliveryType, paymentMethod]
       properties:
         deliveryType: { $ref: '#/components/schemas/DeliveryType' }
         paymentMethod: { $ref: '#/components/schemas/PaymentMethod' }
         address: { $ref: '#/components/schemas/Address' }
         items:
+          description: "Obsoleto (1.3.0): sem items, o pedido é o carrinho do servidor. Some na 2.0.0."
+          deprecated: true
           type: array
           maxItems: 30
           items: { $ref: '#/components/schemas/OrderItemRequest' }
+        card: { $ref: '#/components/schemas/CardPayment' }
+        expectedTotal: { $ref: '#/components/schemas/Money' }
+    CartItemRequest:
+      type: object
+      required: [productId, size, quantity]
+      properties:
+        productId: { $ref: '#/components/schemas/Id' }
+        size: { $ref: '#/components/schemas/SizeCode' }
+        quantity: { type: integer, minimum: 1, maximum: 20 }
+        customization:
+          description: "1.3.0 (023): ausente = tudo padrão"
+          allOf: [{ $ref: '#/components/schemas/Customization' }]
+    CartLine:
+      type: object
+      required: [lineId, productId, name, imageUrl, size, quantity, unitPrice, lineTotal, isAvailable]
+      properties:
+        lineId: { $ref: '#/components/schemas/Id' }
+        productId: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        imageUrl: { type: string, nullable: true }
+        size: { $ref: '#/components/schemas/SizeCode' }
+        quantity: { type: integer, minimum: 1, maximum: 20 }
+        unitPrice: { $ref: '#/components/schemas/Money' }
+        lineTotal: { $ref: '#/components/schemas/Money' }
+        isAvailable: { type: boolean }
+        customization:
+          description: "1.3.0 (023): forma canônica (extras sem quantidade 0, ordenados por id; padrões preenchidos)"
+          allOf: [{ $ref: '#/components/schemas/Customization' }]
+        customizationSummary:
+          type: string
+          nullable: true
+          description: "Ex.: Aveia · Pouco açúcar · +2 doses · Obs.: bem quente; null quando tudo é padrão"
+    OptionItem:
+      type: object
+      required: [id, label, price]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        label: { type: string }
+        price: { $ref: '#/components/schemas/Money' }
+    OptionGroup:
+      type: object
+      required: [options, defaultId]
+      properties:
+        options:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/OptionItem' }
+        defaultId: { $ref: '#/components/schemas/Id' }
+    ExtraOption:
+      type: object
+      required: [id, name, price, maxQuantity, isAvailable]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        price: { $ref: '#/components/schemas/Money' }
+        maxQuantity: { type: integer, minimum: 1, maximum: 5 }
+        isAvailable: { type: boolean }
+    CustomizationOptions:
+      type: object
+      required: [sugar, milk, extras, noteMaxLength]
+      properties:
+        sugar: { $ref: '#/components/schemas/OptionGroup' }
+        milk:
+          description: "null = café sem leite (a seção some)"
+          allOf: [{ $ref: '#/components/schemas/OptionGroup' }]
+          nullable: true
+        extras:
+          type: array
+          items: { $ref: '#/components/schemas/ExtraOption' }
+        noteMaxLength: { type: integer, minimum: 1 }
+    CustomizationExtra:
+      type: object
+      required: [id, quantity]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        quantity: { type: integer, minimum: 0, maximum: 5 }
+    Customization:
+      type: object
+      properties:
+        sugar: { $ref: '#/components/schemas/Id' }
+        milk:
+          description: "proibido (422 not_allowed) em café sem leite"
+          allOf: [{ $ref: '#/components/schemas/Id' }]
+          nullable: true
+        extras:
+          type: array
+          maxItems: 10
+          items: { $ref: '#/components/schemas/CustomizationExtra' }
+        note:
+          type: string
+          nullable: true
+          description: "até 100 caracteres depois da limpeza (controles fora, quebras viram espaço); só espaços = null"
+    CartLineEdit:
+      type: object
+      required: [size, quantity, customization]
+      properties:
+        size: { $ref: '#/components/schemas/SizeCode' }
+        quantity: { type: integer, minimum: 1, maximum: 20 }
+        customization: { $ref: '#/components/schemas/Customization' }
+    CartNotice:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, description: "cart_changed, product_unavailable, customization_removed (1.3.0, 023), coupon_removed (1.3.0, 022-A)" }
+        message: { type: string }
+    Cart:
+      type: object
+      required: [lines, count, deliveryType, summary, notices, cancellationFeePercent]
+      properties:
+        lines:
+          type: array
+          maxItems: 30
+          items: { $ref: '#/components/schemas/CartLine' }
+        count: { type: integer, minimum: 0, description: "unidades no carrinho (o número da sacola)" }
+        deliveryType: { $ref: '#/components/schemas/DeliveryType' }
+        summary: { $ref: '#/components/schemas/PriceSummary' }
+        notices:
+          type: array
+          items: { $ref: '#/components/schemas/CartNotice' }
+        pendingPayment:
+          description: "Pix da conta ainda aguardando, dentro do prazo (015); null sem Pix pendente"
+          allOf: [{ $ref: '#/components/schemas/PendingPayment' }]
+          nullable: true
+        coupon:
+          description: "1.3.0 (022-A): o mesmo de summary.coupon"
+          allOf: [{ $ref: '#/components/schemas/AppliedCoupon' }]
+          nullable: true
+        cancellationFeePercent:
+          type: number
+          minimum: 0
+          maximum: 50
+          description: "1.4.0 (017): taxa de cancelamento depois do preparo (aviso do pedido)"
+    PendingPayment:
+      type: object
+      required: [orderId, method, expiresAt]
+      properties:
+        orderId: { $ref: '#/components/schemas/Id' }
+        method: { type: string, enum: [pix] }
+        expiresAt: { type: string, format: date-time }
+    QrMatrix:
+      description: Matriz do QR Code (1 = módulo escuro), gerada no servidor do mesmo texto de code.
+      type: object
+      required: [size, rows]
+      properties:
+        size: { type: integer, minimum: 21, maximum: 177 }
+        rows:
+          type: array
+          minItems: 21
+          maxItems: 177
+          items: { type: string, pattern: '^[01]+$' }
+    PixCharge:
+      type: object
+      required: [orderId, status, amount, code, qr, expiresAt, secondsLeft, isDemo]
+      properties:
+        orderId: { $ref: '#/components/schemas/Id' }
+        status: { type: string, enum: [awaiting, paid, declined, expired, cancelled] }
+        amount: { $ref: '#/components/schemas/Money' }
+        code: { type: string, description: "BR Code copia e cola (impagável: chave em domínio .invalid)" }
+        qr: { $ref: '#/components/schemas/QrMatrix' }
+        expiresAt: { type: string, format: date-time }
+        secondsLeft: { type: integer, minimum: 0 }
+        isDemo: { type: boolean }
+    CardBrand:
+      type: string
+      enum: [visa, mastercard, elo, other]
+    SavedCard:
+      type: object
+      required: [id, brand, last4, holderName, expiryMonth, expiryYear]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        brand: { $ref: '#/components/schemas/CardBrand' }
+        last4: { type: string, pattern: '^[0-9]{4}$' }
+        holderName: { type: string }
+        expiryMonth: { type: integer, minimum: 1, maximum: 12 }
+        expiryYear: { type: integer, minimum: 2000, maximum: 2099 }
+    CardCreateRequest:
+      description: "1.3.0 (011-A): número com espaços ou traços (o servidor limpa); validade MM/AA; código de segurança só conferido"
+      type: object
+      required: [number, holderName, expiry, cvv]
+      properties:
+        number: { type: string, maxLength: 32 }
+        holderName: { type: string, maxLength: 40 }
+        expiry: { type: string, pattern: '^(0[1-9]|1[0-2])/[0-9]{2}$' }
+        cvv: { type: string, pattern: '^[0-9]{3,4}$' }
+    CardPayment:
+      description: Cartão salvo e o código de segurança desta compra (nunca gravado nem devolvido).
+      type: object
+      required: [savedCardId, cvv]
+      properties:
+        savedCardId: { $ref: '#/components/schemas/Id' }
+        cvv: { type: string, pattern: '^[0-9]{3,4}$' }
+    PaymentInfo:
+      type: object
+      required: [attemptId, method, status, reason, cardBrand, cardLast4]
+      properties:
+        attemptId: { $ref: '#/components/schemas/Id' }
+        method: { $ref: '#/components/schemas/PaymentMethod' }
+        status: { type: string, enum: [pending, approved, declined, refunded, expired, cancelled] }
+        reason: { type: string, nullable: true }
+        cardBrand:
+          allOf: [{ $ref: '#/components/schemas/CardBrand' }]
+          nullable: true
+        cardLast4: { type: string, nullable: true, pattern: '^[0-9]{4}$' }
     PriceSummary:
       type: object
       required: [subtotal, deliveryFeeOriginal, deliveryFee, discount, discountLabel, total]
@@ -932,6 +4218,84 @@ components:
         discount: { $ref: '#/components/schemas/Money' }
         discountLabel: { type: string, nullable: true }
         total: { $ref: '#/components/schemas/Money' }
+        coupon:
+          description: "1.3.0 (022-A): cupom aplicado; total = subtotal + deliveryFee − coupon.amount, nunca abaixo de 1.00. discount/discountLabel seguem sendo o desconto da taxa"
+          allOf: [{ $ref: '#/components/schemas/AppliedCoupon' }]
+          nullable: true
+    MapPoint:
+      type: object
+      required: [lat, lng]
+      properties:
+        lat: { type: number, minimum: -90, maximum: 90 }
+        lng: { type: number, minimum: -180, maximum: 180 }
+    MapRoute:
+      type: object
+      required: [points, distanceMeters, durationSeconds]
+      properties:
+        points:
+          type: array
+          minItems: 2
+          maxItems: 5002
+          items: { $ref: '#/components/schemas/MapPoint' }
+        distanceMeters: { type: integer, minimum: 0 }
+        durationSeconds: { type: integer, minimum: 0 }
+    MapSource:
+      description: "osm = consultou o serviço agora; cache = trajeto guardado; fallback = plano B (aproximado)"
+      type: string
+      enum: [osm, cache, fallback]
+    MapCourier:
+      type: object
+      required: [name, position]
+      properties:
+        name: { type: string }
+        position: { $ref: '#/components/schemas/MapPoint' }
+        source: { type: string, enum: [gps, simulated], description: "gps = ponto real do entregador com menos de 30 s (028); simulated = posição pelo trajeto (plano B)" }
+    AddressLocation:
+      description: Ponto provável do endereço (014-B)
+      type: object
+      required: [point, found, source, tileUrl, attribution]
+      properties:
+        point: { $ref: '#/components/schemas/MapPoint' }
+        found: { type: boolean, description: "false = centro do setor ou a loja; o cliente arrasta o pino" }
+        source: { $ref: '#/components/schemas/MapSource' }
+        tileUrl: { type: string, nullable: true }
+        attribution: { type: string, nullable: true }
+    RoutePreview:
+      description: Trajeto, distância e taxa até um ponto (014-B)
+      type: object
+      required: [destination, route, distanceMeters, deliveryFee, source]
+      properties:
+        destination: { $ref: '#/components/schemas/MapPoint' }
+        route: { $ref: '#/components/schemas/MapRoute' }
+        distanceMeters: { type: integer, minimum: 0 }
+        deliveryFee: { $ref: '#/components/schemas/Money' }
+        source: { $ref: '#/components/schemas/MapSource' }
+    DeliveryMap:
+      type: object
+      required: [orderId, deliveryType, store, destination, route, courier, stage, stageLabel, etaMinutes, source, tileUrl, attribution]
+      properties:
+        orderId: { $ref: '#/components/schemas/Id' }
+        deliveryType: { $ref: '#/components/schemas/DeliveryType' }
+        store: { $ref: '#/components/schemas/MapPoint' }
+        destination:
+          description: "null na retirada (Retire aqui)"
+          allOf: [{ $ref: '#/components/schemas/MapPoint' }]
+          nullable: true
+        route:
+          allOf: [{ $ref: '#/components/schemas/MapRoute' }]
+          nullable: true
+        courier:
+          allOf: [{ $ref: '#/components/schemas/MapCourier' }]
+          nullable: true
+        stage: { $ref: '#/components/schemas/OrderStatus' }
+        stageLabel: { type: string }
+        etaMinutes: { type: integer, minimum: 0, nullable: true }
+        source: { $ref: '#/components/schemas/MapSource' }
+        tileUrl:
+          description: "Modelo {z}/{x}/{y} das imagens do mapa; null = só o mapa simplificado"
+          type: string
+          nullable: true
+        attribution: { type: string, nullable: true }
     OrderItem:
       type: object
       required: [productId, name, size, quantity, unitPrice]
@@ -941,6 +4305,67 @@ components:
         size: { $ref: '#/components/schemas/SizeCode' }
         quantity: { type: integer, minimum: 1 }
         unitPrice: { $ref: '#/components/schemas/Money' }
+        sizeMl: { type: integer, nullable: true, description: "1.4.0 (016): ml do momento da compra" }
+        imageUrl: { type: string, nullable: true }
+        customizationSummary: { type: string, nullable: true, description: "1.4.0 (016, 023): resumo da personalização" }
+    DeliveryProgress:
+      description: Progresso da entrega (016). A marcação escondida do entregador nunca aparece.
+      type: object
+      required: [atDoorAt, doorSeen, customerConfirmed, courierDelivered, notice]
+      properties:
+        atDoorAt: { type: string, format: date-time, nullable: true }
+        doorSeen: { type: boolean }
+        customerConfirmed: { type: boolean }
+        courierDelivered: { type: boolean }
+        notice: { type: string, enum: [absent_retry], nullable: true }
+    Refund:
+      description: Reembolso do cancelamento (016/017)
+      type: object
+      required: [status, amount, retainedDeliveryFee, retainedCancellationFee, method, cardLast4]
+      properties:
+        status: { type: string, enum: [processing, available, requested, refunded, failed] }
+        amount: { $ref: '#/components/schemas/Money' }
+        retainedDeliveryFee: { $ref: '#/components/schemas/Money' }
+        retainedCancellationFee: { $ref: '#/components/schemas/Money' }
+        method: { $ref: '#/components/schemas/PaymentMethod' }
+        cardLast4: { type: string, nullable: true }
+    InvoiceStatus:
+      type: string
+      enum: [processing, issued, cancelled]
+    Invoice:
+      type: object
+      description: "1.4.0 (018): NFC-e de demonstração (modelo 65), sem SEFAZ"
+      required: [status, number, series, accessKey, issuedAt, cancelledAt]
+      properties:
+        status: { $ref: '#/components/schemas/InvoiceStatus' }
+        number: { type: integer, nullable: true }
+        series: { type: integer }
+        accessKey: { type: string, pattern: '^\d{44}$', nullable: true }
+        issuedAt: { type: string, format: date-time, nullable: true }
+        cancelledAt: { type: string, format: date-time, nullable: true }
+    CancellationQuote:
+      type: object
+      description: "1.4.0 (017): prévia do cancelamento pela etapa de agora"
+      required: [allowed, reason, refundAmount, retainedDeliveryFee, retainedCancellationFee, feePercent]
+      properties:
+        allowed: { type: boolean }
+        reason:
+          type: string
+          enum: [already_out, not_paid, already_cancelled]
+          nullable: true
+        refundAmount: { $ref: '#/components/schemas/Money' }
+        retainedDeliveryFee: { $ref: '#/components/schemas/Money' }
+        retainedCancellationFee: { $ref: '#/components/schemas/Money' }
+        feePercent: { type: number, minimum: 0, maximum: 50 }
+    Cancellation:
+      type: object
+      required: [reason, cancelledAt, refund]
+      properties:
+        reason: { type: string, enum: [customer, absent, refused] }
+        cancelledAt: { type: string, format: date-time }
+        refund:
+          allOf: [{ $ref: '#/components/schemas/Refund' }]
+          nullable: true
     Courier:
       type: object
       required: [name, phone]
@@ -949,8 +4374,25 @@ components:
         phone: { type: string }
     Order:
       type: object
-      required: [id, userId, status, deliveryType, address, paymentMethod, items, summary, createdAt, estimatedMinutes, courier]
+      required: [id, userId, status, deliveryType, address, paymentMethod, items, summary, createdAt, estimatedMinutes, courier, payment, delivery, cancellation]
       properties:
+        invoice:
+          description: "1.4.0 (018): resumo da nota; null sem pagamento aprovado"
+          allOf: [{ $ref: '#/components/schemas/Invoice' }]
+          nullable: true
+        rating:
+          description: "1.4.0 (019): null se o pedido não foi recebido"
+          allOf: [{ $ref: '#/components/schemas/OrderRatingState' }]
+          nullable: true
+        delivery: { $ref: '#/components/schemas/DeliveryProgress' }
+        cancellation:
+          allOf: [{ $ref: '#/components/schemas/Cancellation' }]
+          nullable: true
+        payment: { $ref: '#/components/schemas/PaymentInfo' }
+        pix:
+          description: "Cobrança Pix mais recente (015); null fora do Pix ou no corpo antigo"
+          allOf: [{ $ref: '#/components/schemas/PixCharge' }]
+          nullable: true
         id: { $ref: '#/components/schemas/Id' }
         userId: { $ref: '#/components/schemas/Id' }
         status: { $ref: '#/components/schemas/OrderStatus' }
@@ -969,6 +4411,34 @@ components:
           allOf: [{ $ref: '#/components/schemas/Courier' }]
           nullable: true
   responses:
+    Forbidden:
+      description: "403 forbidden — a conta não tem o papel pedido (1.6.0, 024); a tentativa fica registrada"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: forbidden, message: Acesso negado. } }
+    StaffPasswordOnly:
+      description: "403 staff_password_only — conta ADM ou de entregador entra só com senha (1.6.0, 024 FR-002a); details.role e details.codeSent (conta sem senha recebeu o código da 005)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: staff_password_only, message: Contas ADM entram só com senha., details: { role: adm, codeSent: false } } }
+    AccountState:
+      description: "403 account_under_review (sem motivo) ou account_suspended (details.reason, até 250) — conta em análise ou bloqueada, só depois das credenciais certas; bloqueado vence análise. Qualquer rota com sessão pode responder o mesmo 403, e as sessões da conta são encerradas (1.6.0, 030)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: account_suspended, message: Seu perfil foi bloqueado., details: { reason: Uso indevido de cupons } } }
+    StaffOrAccountState:
+      description: "403 staff_password_only (conta ADM ou entregador, 024 FR-002a; details.role e details.codeSent) ou account_under_review / account_suspended (conta em análise ou bloqueada, 030; details.reason)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ReauthRequired:
+      description: "403 reauth_required — ação sensível sem o cabeçalho X-Admin-Password ou com a senha errada (1.6.0, 024 FR-008)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     ValidationError:
       description: "400 validation_error — campo ausente, tipo errado ou fora do formato"
       content:
@@ -999,7 +4469,22 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
           example: { error: { code: account_locked, message: Muitas tentativas. Tente novamente em 15 minutos., details: { retryAfterSeconds: 900 } } }
     DemoDisabled:
-      description: "403 demo_disabled — modo de demonstração desligado ou chave ausente/errada"
+      description: "403 demo_disabled — modo de demonstração desligado, ou sem a chave certa e sem sessão de ADM (1.6.0)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    PromotionNotFound:
+      description: "404 promotion_not_found (1.3.0, 022-A)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    CouponNotFound:
+      description: "404 coupon_not_found — cupom que não existe ou de outra conta (1.3.0, 022-A)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    CouponRejected:
+      description: "422 coupon_not_found | coupon_not_started | coupon_expired | coupon_already_used | coupon_no_products | coupon_min_not_met (1.3.0, 022-A)"
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -1008,13 +4493,108 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+    Conflict028:
+      description: "409 already_taken, courier_limit, trip_started, nothing_to_start, invalid_transition, courier_inactive ou invalid_order_state (1.6.0, 028)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict029:
+      description: "409 chat_not_open ou chat_closed; 429 chat_rate_limited (1.6.0, 029)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     OrderNotFound:
       description: "404 order_not_found — inexistente ou de outro cliente"
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+    ReceiptNotAvailable:
+      description: "409 receipt_not_available — sem pagamento aprovado (1.4.0, 018)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InvoiceNotReady:
+      description: "409 invoice_not_ready — a nota ainda está em processamento (1.4.0, 018)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ReviewNotAllowed:
+      description: "403 review_not_allowed (só quem recebeu o café avalia) ou terms_acceptance_required (1.4.0, 019)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    OrderNotReceived:
+      description: "409 order_not_received — o pedido ainda não foi recebido (1.4.0, 019)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotificationNotFound:
+      description: "404 notification_not_found — inclusive a de outra conta (1.4.0, 020)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    CancelNotAllowed:
+      description: "409 cancel_not_allowed — o pedido já saiu e não pode mais ser cancelado (1.4.0, 017)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RefundNotAvailable:
+      description: "409 refund_not_available — o reembolso ainda não está disponível (1.4.0, 017)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InvalidOrderState:
+      description: "409 invalid_order_state — a ação não vale para o status atual do pedido (1.4.0)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     InvalidOrder:
-      description: "422 invalid_item | invalid_size | product_unavailable | address_required | invalid_payment_method | idempotency_key_reused"
+      description: "422 invalid_item | invalid_size | product_unavailable | address_required | invalid_payment_method | idempotency_key_reused | card_required (1.3.0)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InvalidCartItem:
+      description: "422 invalid_size | product_unavailable | quantity_limit (mais de 20 unidades na linha) | cart_full (30 linhas) | invalid_customization (1.3.0, 023: details.fields com field e rule em not_offered, unavailable, max_quantity, too_long, not_allowed)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    CartLineNotFound:
+      description: "404 cart_line_not_found — linha inexistente ou de outro carrinho"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    CardDuplicate:
+      description: "409 card_duplicate — mesma bandeira, 4 últimos e validade já cadastrados na conta (1.3.0, 011-A)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    CardLimit:
+      description: "422 card_limit — a conta já tem 5 cartões (1.3.0, 011-A)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    CardNotFound:
+      description: "404 card_not_found — cartão inexistente ou de outra conta (mesma resposta)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TotalChanged:
+      description: "409 total_changed — o total recalculado é diferente do expectedTotal; details.cart traz o carrinho novo e nenhum pedido é criado"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TotalChangedOrPendingPayment:
+      description: "409 total_changed | pending_payment (015: já há um Pix valendo para a conta; details.orderId)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    OrderOrPixNotFound:
+      description: "404 order_not_found (inexistente ou de outro cliente) | pix_not_found (pedido sem Pix)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    PixConflict:
+      description: "409 pix_already_paid | pix_not_renewable (recusado ou cancelado) | pix_not_awaiting (atalho de demonstração)"
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -1034,7 +4614,7 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     TooManyAttempts:
-      description: "429 account_locked (conta) ou too_many_attempts (IP: login 20/15 min, recuperação 10/15 min, cadastro 10/h, CEP 30/min) — details.retryAfterSeconds"
+      description: "429 account_locked (conta) ou too_many_attempts (IP: login 20/15 min, recuperação 10/15 min, cadastro 10/h, CEP 30/min; cupons 10 códigos inválidos/h por conta → 15 min, 022-A) — details.retryAfterSeconds"
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -1094,12 +4674,12 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     InvalidAddress:
-      description: "422 invalid_cep (Informe um CEP com 8 dígitos.) | outside_service_area (Entregamos apenas em Palmas - TO.)"
+      description: "422 invalid_cep (Informe um CEP com 8 dígitos.) | outside_service_area (Entregamos apenas em Palmas - TO.) | no_route (Não achamos um caminho até este ponto. Arraste o pino para a rua.)"
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     DemoDisabledOrTerms:
-      description: "403 demo_disabled ou terms_acceptance_required"
+      description: "403 demo_disabled, forbidden (a conta não é ADM; 1.6.0, 024 FR-013) ou terms_acceptance_required"
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }

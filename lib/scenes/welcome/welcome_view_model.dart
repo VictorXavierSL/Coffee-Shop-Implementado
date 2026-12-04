@@ -30,10 +30,12 @@ class WelcomeViewModel extends ChangeNotifier with SafeChangeNotifier, InterScre
 
   String get greeting => 'Que bom te ver, ${account.name.split(' ').first}!';
 
+  bool get _usesProvider => account.provider != AuthProvider.password;
+
   Future<void> enter() async {
     if (_isLoading) return;
     if (!account.sessionActive) {
-      _coordinator.askPassword(account);
+      await _sessionEnded(expired: false);
       return;
     }
     _isLoading = true;
@@ -45,13 +47,35 @@ class WelcomeViewModel extends ChangeNotifier with SafeChangeNotifier, InterScre
     _isLoading = false;
     if (error != null) {
       if (error.code == 'session_expired') {
-        _coordinator.askPassword(account, expired: true);
-      } else if (error.code == 'remembered_not_found') {
+        notifyListeners();
+        await _sessionEnded(expired: true);
+        return;
+      } else if (error.code == 'remembered_not_found' || error.code == 'staff_password_only') {
+        // 024: conta que virou ADM ou entregador não entra pela boas-vindas; o aparelho já a esqueceu.
         _coordinator.goToLogin();
       } else {
         _message = ErrorCatalog.resolve(error).title;
       }
     }
+    notifyListeners();
+  }
+
+  /// Sessão vencida: conta com senha → tela de senha; Google/Apple → repete a folha do provedor e
+  /// entra, sem tela de senha (FR-017). Cancelar a folha deixa a pessoa na boas-vindas.
+  Future<void> _sessionEnded({required bool expired}) async {
+    if (!_usesProvider) {
+      _coordinator.askPassword(account, expired: expired);
+      return;
+    }
+    if (!await _coordinator.authorize(account.provider)) return;
+    _isLoading = true;
+    _message = null;
+    notifyListeners();
+    final error = await runBlocking(InterScreenTexts.welcomeBack, () => _server.external(account.provider),
+        (User user) => afterRecovery(() => _coordinator.signedIn(user)),
+        isRead: false);
+    _isLoading = false;
+    if (error != null) _message = ErrorCatalog.resolve(error).title;
     notifyListeners();
   }
 
@@ -63,4 +87,11 @@ class WelcomeViewModel extends ChangeNotifier with SafeChangeNotifier, InterScre
   AvatarViewModel get avatar => AvatarViewModel(
       initials: account.initials, image: avatarImage, size: AvatarSize.large, semanticLabel: 'Foto de ${account.name}');
   ActionButtonViewModel get enterButton => ActionButtonFactory.primary(label: 'Entrar', isLoading: _isLoading, onPressed: enter);
+
+  /// Rodapé "projeto de estudo" (021-A T013): abre os documentos sem login.
+  StudyFooterViewModel get footer => StudyFooterFactory.make(
+        onTerms: () => _coordinator.openDocument(LegalType.terms),
+        onPrivacy: () => _coordinator.openDocument(LegalType.privacy),
+        onCredits: () => _coordinator.openDocument(LegalType.credits),
+      );
 }

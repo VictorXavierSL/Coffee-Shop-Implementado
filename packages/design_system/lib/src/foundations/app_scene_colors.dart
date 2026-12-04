@@ -69,4 +69,29 @@ class AppSceneColors {
         end: Alignment.bottomCenter,
         colors: [stageStart, stageEnd],
       );
+
+  /// Frente do cartão no cadastro (011-A): gradiente por bandeira e o texto por cima, iguais nos
+  /// dois temas (é a imagem de um cartão).
+  (Color, Color) cardGradient(String brand) => switch (brand) {
+        'visa' => (AppCardColorValues.visaStart, AppCardColorValues.visaEnd),
+        'mastercard' => (AppCardColorValues.mastercardStart, AppCardColorValues.mastercardEnd),
+        'elo' => (AppCardColorValues.eloStart, AppCardColorValues.eloEnd),
+        _ => (AppCardColorValues.otherStart, AppCardColorValues.otherEnd),
+      };
+  Color get onCard => AppCardColorValues.onCard;
+  Color get onCardMuted => AppCardColorValues.onCardMuted;
+}
+
+/// Valores das cores do cartão (011-A), em tons que combinam com o café do app.
+abstract final class AppCardColorValues {
+  static const visaStart = Color(0xFF1F3A68);
+  static const visaEnd = Color(0xFF3B5B92);
+  static const mastercardStart = Color(0xFF3A2A25);
+  static const mastercardEnd = Color(0xFF8A4B2D);
+  static const eloStart = Color(0xFF1E1E1E);
+  static const eloEnd = Color(0xFF4A4A4A);
+  static const otherStart = Color(0xFF6B4A35);
+  static const otherEnd = Color(0xFFC67C4E);
+  static const onCard = Color(0xFFFFFFFF);
+  static const onCardMuted = Color(0xCCFFFFFF);
 }

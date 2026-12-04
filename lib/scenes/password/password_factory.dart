@@ -1,3 +1,4 @@
+import 'package:design_system/design_system.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
@@ -12,14 +13,16 @@ abstract final class PasswordFactory {
   static Widget make(RememberedAccount account, {bool overlay = false, String? reason}) {
     final deps = AppDependencies.instance;
     final url = deps.absoluteUrl(account.avatarUrl);
-    return PasswordView(
-      viewModel: PasswordViewModel(
-        account: account,
-        server: DefaultPasswordServer(authRepository: deps.authRepository),
-        coordinator: DefaultPasswordCoordinator(overlay: overlay),
-        reason: reason,
-        avatarImage: url == null ? null : NetworkImage(url),
-      ),
-    );
+    return SoundZone(
+        local: SoundLocal.conta,
+        child: PasswordView(
+          viewModel: PasswordViewModel(
+            account: account,
+            server: DefaultPasswordServer(authRepository: deps.authRepository),
+            coordinator: DefaultPasswordCoordinator(overlay: overlay),
+            reason: reason,
+            avatarImage: url == null ? null : NetworkImage(url),
+          ),
+        ));
   }
 }

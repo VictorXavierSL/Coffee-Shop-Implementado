@@ -1,0 +1,48 @@
+import 'package:design_system/design_system.dart';
+import 'package:flutter/material.dart';
+
+import '../../app/admin_scene.dart';
+import '../../app/inter_screens/inter_screen_host.dart';
+import 'admin_coupons_view_model.dart';
+
+class AdminCouponsView extends StatefulWidget {
+  const AdminCouponsView({super.key, required this.viewModel});
+  final AdminCouponsViewModel viewModel;
+
+  @override
+  State<AdminCouponsView> createState() => _AdminCouponsViewState();
+}
+
+class _AdminCouponsViewState extends State<AdminCouponsView> {
+  AdminCouponsViewModel get vm => widget.viewModel;
+
+  @override
+  void initState() {
+    super.initState();
+    vm.load();
+  }
+
+  @override
+  void dispose() {
+    vm.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => InterScreenHost(
+        controller: vm,
+        child: ListenableBuilder(
+          listenable: vm,
+          builder: (context, _) => Scaffold(
+            appBar: TopBarComponent(viewModel: vm.topBar),
+            body: AdminPage(
+              children: [
+                ActionButtonComponent(viewModel: vm.newButton),
+                const SizedBox(height: AppSpacing.sm),
+                for (final r in vm.rows) ShortcutRowComponent(viewModel: r),
+              ],
+            ),
+          ),
+        ),
+      );
+}

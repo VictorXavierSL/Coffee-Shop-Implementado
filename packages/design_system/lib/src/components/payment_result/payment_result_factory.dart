@@ -8,6 +8,9 @@ abstract final class PaymentDestination {
   static const menu = 'menu';
   static const otherPayment = 'other_payment';
   static const cart = 'cart';
+
+  /// "Gerar novo Pix" (015 US2).
+  static const renewPix = 'renew_pix';
 }
 
 abstract final class PaymentResultFactory {
@@ -39,6 +42,16 @@ abstract final class PaymentResultFactory {
         message: 'Nada foi cobrado. Seu carrinho continua salvo.',
         primary: const PaymentResultAction(label: 'Voltar ao carrinho', destination: PaymentDestination.cart),
         secondary: const PaymentResultAction(label: 'Voltar ao cardápio', destination: PaymentDestination.menu),
+        onExitTo: onExitTo,
+      );
+
+  /// Pix vencido (015 US2): fumaça do recusado, nada cobrado, "Gerar novo Pix" ou o carrinho.
+  static PaymentResultViewModel pixExpired({required ValueChanged<String> onExitTo}) => PaymentResultViewModel(
+        outcome: PaymentOutcome.declined,
+        title: 'O Pix expirou',
+        message: 'O Pix expirou. Nenhum valor foi cobrado.',
+        primary: const PaymentResultAction(label: 'Gerar novo Pix', destination: PaymentDestination.renewPix),
+        secondary: const PaymentResultAction(label: 'Voltar ao carrinho', destination: PaymentDestination.cart),
         onExitTo: onExitTo,
       );
 }

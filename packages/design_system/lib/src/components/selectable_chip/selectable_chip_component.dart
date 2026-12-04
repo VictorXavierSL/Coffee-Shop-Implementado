@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../sound/app_sounds.dart';
+import '../../sound/sound_zone.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_theme.dart';
 import '../../foundations/app_typography.dart';
@@ -41,13 +43,25 @@ class SelectableChipComponent extends StatelessWidget {
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: viewModel.isEnabled ? viewModel.onSelected : null,
+            onTap: viewModel.isEnabled ? context.withTapSound(TapKind.selecao, viewModel.onSelected) : null,
             child: Container(
               width: isSize ? 96 : null,
-              height: isSize ? 41 : 29,
+              height: isSize ? (viewModel.caption != null ? 52 : 41) : 29,
               padding: EdgeInsets.symmetric(horizontal: isSize ? 0 : AppSpacing.xs),
               alignment: Alignment.center,
-              child: Text(viewModel.label, style: textStyle),
+              child: isSize && viewModel.caption != null
+                  ? Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(viewModel.label, style: textStyle.copyWith(height: 1.2)),
+                        Text(viewModel.caption!,
+                            style: AppTypography.caption.copyWith(
+                              fontSize: 10,
+                              color: selected ? c.primary : c.textSecondary,
+                            )),
+                      ],
+                    )
+                  : Text(viewModel.label, style: textStyle),
             ),
           ),
         ),
