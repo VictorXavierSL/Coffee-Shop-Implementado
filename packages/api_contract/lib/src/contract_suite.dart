@@ -2908,6 +2908,24 @@ void runContractSuite(ContractTarget target) {
 
     String suffix() => DateTime.now().microsecondsSinceEpoch.toRadixString(36).toUpperCase();
 
+    test('FR-002: grão, índices de sabor e leite gravados e vistos pelo cliente; índice fora da faixa → 400', () async {
+      final adm = await admin();
+      final client = await login();
+      final beans = (await call('GET', '/admin/beans', token: adm)).body!['items'] as List;
+      expect(beans, isNotEmpty);
+      final beanId = (beans.first as Map)['id'] as String;
+      const profile = {'bitterness': 3.5, 'sweetness': 2.0, 'acidity': 1.0, 'body': 4.5};
+      final bad = await call('POST', '/admin/products',
+          token: adm, body: {...productBody(), 'profile': {...profile, 'body': 5.3}});
+      expect(bad.statusCode, 400);
+      final r = await call('POST', '/admin/products',
+          token: adm, body: {...productBody(), 'beanId': beanId, 'profile': profile, 'hasMilk': true});
+      expect(r.statusCode, 201, reason: '${r.body}');
+      expect((r.body!['beanId'], r.body!['hasMilk'], (r.body!['profile'] as Map)['body']), (beanId, true, 4.5));
+      final seen = (await call('GET', '/products/${r.body!['id']}', token: client)).body!;
+      expect(((seen['bean'] as Map)['id'], (seen['profile'] as Map)['bitterness']), (beanId, 3.5));
+    });
+
     test('regras 1 e 2: produto novo no catálogo; indisponível não entra no carrinho; arquivado some; vendido não sai',
         () async {
       final adm = await admin();

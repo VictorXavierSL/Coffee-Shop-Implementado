@@ -1242,7 +1242,8 @@ ações com o antes e o depois.
 
 | Rota | O que faz | Erros |
 |---|---|---|
-| `GET /admin/products?status=`, `POST /admin/products`, `GET`/`PUT`/`DELETE /admin/products/{id}` | `AdminProduct`: tamanhos com preço, custo, ml e `loss` (custo acima do preço, permitido com aviso), adicionais aceitos, `status` (`active`, `unavailable`, `archived`) e `sold` | `400`, `404`, `409 product_sold` (excluir produto já vendido: arquive) |
+| `GET /admin/products?status=`, `POST /admin/products`, `GET`/`PUT`/`DELETE /admin/products/{id}` | `AdminProduct`: tamanhos com preço, custo, ml e `loss` (custo acima do preço, permitido com aviso), adicionais aceitos, `status` (`active`, `unavailable`, `archived`), `sold`, `beanId`, `profile` (amargor, doçura, acidez e corpo de 0 a 5 em meios pontos, ou nulo) e `hasMilk` | `400`, `404`, `409 product_sold` (excluir produto já vendido: arquive) |
+| `GET /admin/beans` | Grãos (`Bean`) para o formulário do produto | — |
 | `PUT /admin/products/{id}/image` (bytes) | Foto JPG ou PNG até 5 MB, conferida pelos bytes (mesma regra da foto de perfil); `200 { imageUrl }`, servida em `GET /v1/product-images/{id}` | `404`, `413`, `415` |
 | `GET`/`POST /admin/categories`, `PUT /admin/categories/{id}` | Categoria (1 a 30 caracteres, sem repetir) com a contagem de produtos | `400`, `409` |
 | `GET`/`POST /admin/extras`, `PUT /admin/extras/{id}` | `AdminExtra`: preço, custo, limite (1 a 5) e disponível | `400` |

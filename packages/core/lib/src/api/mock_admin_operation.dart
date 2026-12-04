@@ -92,7 +92,7 @@ class MockAdminOperation {
         'sold': _sold(p['id'] as String),
         // 025 FR-002: grão, índices de sabor e leite.
         'beanId': p['beanId'],
-        'profile': p['profile'] == null ? null : {...(p['profile'] as Map).map((k, v) => MapEntry(k as String, (v as num).toDouble()))},
+        'profile': p['profile'] == null ? null : {...(p['profile'] as Map).map((k, v) => MapEntry(k as String, (v as num?)?.toDouble()))},
         'hasMilk': _db.cart.customization.milkProducts.contains(p['id']),
       };
 

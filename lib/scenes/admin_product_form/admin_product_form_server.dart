@@ -4,8 +4,8 @@ import 'package:image_picker/image_picker.dart';
 import '../register/register_server.dart' show PickedPhoto, sniffImage;
 
 abstract interface class AdminProductFormServer {
-  /// Produto ([id] nulo = novo), categorias e adicionais.
-  Future<(AdminProduct?, List<AdminCategory>, List<AdminExtra>)> load(String? id);
+  /// Produto ([id] nulo = novo), categorias, adicionais e grãos.
+  Future<(AdminProduct?, List<AdminCategory>, List<AdminExtra>, List<Bean>)> load(String? id);
   Future<AdminProduct> create(Json body);
   Future<AdminProduct> update(String id, Json body);
 
@@ -23,8 +23,12 @@ class DefaultAdminProductFormServer implements AdminProductFormServer {
   final ImagePicker _picker;
 
   @override
-  Future<(AdminProduct?, List<AdminCategory>, List<AdminExtra>)> load(String? id) async =>
-      (id == null ? null : await _operation.product(id), await _operation.categories(), await _operation.extras());
+  Future<(AdminProduct?, List<AdminCategory>, List<AdminExtra>, List<Bean>)> load(String? id) async => (
+        id == null ? null : await _operation.product(id),
+        await _operation.categories(),
+        await _operation.extras(),
+        await _operation.beans(),
+      );
 
   @override
   Future<AdminProduct> create(Json body) => _operation.createProduct(body);

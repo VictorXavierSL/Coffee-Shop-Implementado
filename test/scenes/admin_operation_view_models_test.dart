@@ -144,6 +144,32 @@ void main() {
     vm.dispose();
   });
 
+  test('produto: grão, índices de sabor e leite (FR-002); índice fora de 0 a 5 em meios pontos é marcado', () async {
+    final vm = AdminProductFormViewModel(productId: null, server: _ProductServer(operation), coordinator: coordinator);
+    await vm.load();
+    expect(vm.beanChips, isNotEmpty);
+    vm
+      ..setName('Café com Grão')
+      ..toggleSize('M', true)
+      ..setSizePrice('M', '12,00')
+      ..setSizeCost('M', '4,00')
+      ..toggleMilk()
+      ..toggleProfile();
+    vm.beanChips.first.onSelected!();
+    for (final k in AdminProductFormViewModel.profileKeys) {
+      vm.setProfile(k, '3,5');
+    }
+    vm.setProfile('body', '5,3');
+    await vm.save();
+    expect(vm.errors['profile_body'], 'De 0 a 5, em meios pontos.');
+
+    vm.setProfile('body', '4,5');
+    await vm.save();
+    final created = (await operation.products()).firstWhere((p) => p.name == 'Café com Grão');
+    expect((created.beanId, created.hasMilk, created.profile?.body, created.profile?.bitterness), (vm.beanId, true, 4.5, 3.5));
+    vm.dispose();
+  });
+
   test('produto nunca vendido se exclui; vendido só se arquiva', () async {
     final fresh = await operation.createProduct({
       'categoryId': (await operation.categories()).first.id,

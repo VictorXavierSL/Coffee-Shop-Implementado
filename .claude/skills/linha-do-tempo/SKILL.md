@@ -1313,8 +1313,8 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
   de cancelamento (`{{taxa}}`), como o servidor já fazia; `Formatters.percent` evita "15.0%".
 - **Corrigido no caminho**: cupom travado mandava o fim como "fim do dia" e o servidor recusava como
   "estender"; pedido que saiu da fila caía na inter tela genérica em vez do aviso próprio.
-- **Desvio a confirmar com o dono**: o formulário do produto não tem grão, índices de sabor nem "aceita
-  leite" (FR-002), porque a fatia 025 do contrato (T001) não os incluiu.
+- ~~**Desvio a confirmar com o dono**: o formulário do produto não tem grão, índices de sabor nem "aceita
+  leite" (FR-002)~~ → resolvido no ponto 80 (o dono pediu para acrescentar).
 - Suítes: app 285, core 332, DS 84, api_contract 23; a suíte do servidor foi interrompida a pedido do dono (o código do servidor não mudou nesta etapa); analisadores limpos. Docs:
   API, API_CHANGELOG, SIMULACOES, DESIGN_SYSTEM, ARQUITETURA, `info` do openapi e README.
 - **Para continuar:** o dono confere a 025 na tela (conta `admin` / `123456`) e pede o commit; depois
@@ -1337,18 +1337,17 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
     conjunto fixo para `MockCustomization.milkProducts` (começa pelo seed, o ADM muda).
   - Core: `AdminProduct.beanId/profile/hasMilk` e `AdminOperationRepository.beans()`. Analisador limpo.
 - **Falta:**
-  1. App: `admin_product_form` (server carrega `beans()`; ViewModel com grão em chips, os 4 índices
-     com campos de 0 a 5 em meios pontos ou "sem índices", e o interruptor "Aceita leite"; corpo com
-     `beanId`, `profile`, `hasMilk`) e a tela.
-  2. Teste: um caso na bateria de contrato "adm operação 1.6.0" (`contract_suite.dart`: grão e índices
-     gravados e vistos no `GET /products` do cliente; índice 5,3 → 400) e um no
-     `admin_operation_view_models_test.dart`.
-  3. Atualizar `response_validator_test` se ele conta operações (eram 115; agora 116 com `/admin/beans`).
-  4. Rodar as suítes: app, core, DS, api_contract e servidor (o dono pediu para parar a do servidor
-     uma vez; rodar de novo, pois o servidor mudou neste ponto).
-  5. Docs: tabela da 025 no `docs/API.md` (rota de grãos e campos), `API_CHANGELOG`, README (linha
-     da tela e rotas) e tirar o "desvio a confirmar" do ponto 79.
-  6. Commit e push na `dev` (decisão do dono) e seguir para a 026.
+  ~~1 a 5~~ → feitos depois do commit `1962e32` (o dono pediu o commit com esta parte em andamento):
+  - App: `admin_product_form` com a seção "Grão e sabor" (grão em chips, tocar de novo tira; "Aceita
+    leite"; "Tem índices de sabor" abre os 4 campos de 0 a 5 em meios pontos).
+  - Correção: produto do seed com índice nulo quebrava a leitura do cardápio do ADM (simulador e
+    servidor); agora cada índice pode ser nulo, como o `SensoryIndex` do contrato.
+  - Testes: caso novo na bateria "adm operação 1.6.0" (grãos, gravação vista pelo cliente, índice 5,3
+    → 400) e no `admin_operation_view_models_test.dart`; `response_validator_test` com 116 operações.
+  - Docs: `docs/API.md`, `API_CHANGELOG` e README (linha da tela e rota `/admin/beans`).
+  - Suítes: app 286, core 333 (bateria no simulador), api_contract 23; servidor 430 (com Postgres); analisadores limpos.
+  6. Falta: commit e push na `dev` (decisão do dono) e seguir para a 026 (+ T007 da 030) e a 027, com
+     `.specify/feature.json` → `specs/026-adm-pessoas`.
 
 ## Decisões vigentes
 

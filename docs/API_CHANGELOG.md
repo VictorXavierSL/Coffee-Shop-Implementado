@@ -40,7 +40,7 @@ As fatias 025 a 030 entram nesta mesma versão.
   `AccountState` e `StaffOrAccountState`. Migração `025_account_review` (`users.status`,
   `status_reason`, `status_by`, `status_at`, `review_note`). As rotas do ADM da 030
   (`/admin/users/{id}/review`) ficam para o bloco B, com a 026.
-- **025 — Painel de ADM (operação)**: cardápio (`/admin/products`, foto em
+- **025 — Painel de ADM (operação)**: cardápio (`/admin/products` com `beanId`, `profile` e `hasMilk`, `GET /admin/beans`, foto em
   `PUT /admin/products/{id}/image` e `GET /product-images/{id}`, `/admin/categories`, `/admin/extras`),
   promoções e cupons (`/admin/promotions`, `/admin/coupons` com `compatibility`, `uses`,
   `discountTotal`, `locked`), taxas (`GET`/`PUT /admin/fees`, senha a cada salvamento) e revisões

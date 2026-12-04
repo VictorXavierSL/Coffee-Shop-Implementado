@@ -47,6 +47,7 @@ class AdminProductFormViewModel extends ChangeNotifier with SafeChangeNotifier, 
   AdminProduct? _product;
   List<AdminCategory> _categories = const [];
   List<AdminExtra> _extras = const [];
+  List<Bean> _beans = const [];
 
   String name = '';
   String subtitle = '';
@@ -55,6 +56,14 @@ class AdminProductFormViewModel extends ChangeNotifier with SafeChangeNotifier, 
   ProductStatus status = ProductStatus.active;
   final sizes = {for (final c in const ['S', 'M', 'L']) c: SizeDraft(code: c, ml: defaultMl[c]!)};
   final Set<String> extras = {};
+
+  /// Grão, índices de sabor (0 a 5, em meios pontos) e leite (025 FR-002).
+  String? beanId;
+  bool hasMilk = false;
+  bool hasProfile = false;
+  final profile = {for (final k in profileKeys) k: ''};
+  static const profileKeys = ['bitterness', 'sweetness', 'acidity', 'body'];
+  static const profileLabels = {'bitterness': 'Amargor', 'sweetness': 'Doçura', 'acidity': 'Acidez', 'body': 'Corpo'};
   PickedPhoto? _pendingPhoto;
   String? _imageUrl;
   Map<String, String> _errors = const {};
@@ -69,9 +78,10 @@ class AdminProductFormViewModel extends ChangeNotifier with SafeChangeNotifier, 
 
   Future<void> load() async {
     final error = await runBlocking(InterScreenTexts.adminMenu, () => _server.load(productId),
-        ((AdminProduct?, List<AdminCategory>, List<AdminExtra>) r) {
+        ((AdminProduct?, List<AdminCategory>, List<AdminExtra>, List<Bean>) r) {
       _categories = r.$2;
       _extras = r.$3;
+      _beans = r.$4;
       final p = r.$1;
       if (p != null) _fill(p);
       categoryId ??= _categories.isEmpty ? null : _categories.first.id;
@@ -104,6 +114,16 @@ class AdminProductFormViewModel extends ChangeNotifier with SafeChangeNotifier, 
     extras
       ..clear()
       ..addAll(p.extras);
+    beanId = p.beanId;
+    hasMilk = p.hasMilk;
+    final s = p.profile;
+    hasProfile = s != null;
+    if (s != null) {
+      final values = {'bitterness': s.bitterness, 'sweetness': s.sweetness, 'acidity': s.acidity, 'body': s.body};
+      for (final k in profileKeys) {
+        profile[k] = values[k] == null ? '' : AdminInput.text(values[k]!, decimals: 1);
+      }
+    }
   }
 
   void setName(String v) => name = v;
@@ -137,6 +157,30 @@ class AdminProductFormViewModel extends ChangeNotifier with SafeChangeNotifier, 
 
   void setSizeMl(String code, String v) => sizes[code]!.ml = v;
 
+  /// Tocar no grão escolhido tira a escolha (sem grão).
+  void selectBean(String id) {
+    beanId = beanId == id ? null : id;
+    notifyListeners();
+  }
+
+  void toggleMilk() {
+    hasMilk = !hasMilk;
+    notifyListeners();
+  }
+
+  void toggleProfile() {
+    hasProfile = !hasProfile;
+    notifyListeners();
+  }
+
+  void setProfile(String key, String v) => profile[key] = v;
+
+  /// 0 a 5, em meios pontos ("3,5"); inválido → `null`.
+  static double? profileValue(String text) {
+    final v = AdminInput.number(text);
+    return v == null || v < 0 || v > 5 || (v * 2) % 1 != 0 ? null : v;
+  }
+
   void toggleExtra(String id) {
     if (!extras.remove(id)) extras.add(id);
     notifyListeners();
@@ -158,6 +202,11 @@ class AdminProductFormViewModel extends ChangeNotifier with SafeChangeNotifier, 
       final ml = int.tryParse(s.ml.trim());
       if (ml == null || ml <= 0) e['ml_${s.code}'] = 'ml inválido.';
     }
+    if (hasProfile) {
+      for (final k in profileKeys) {
+        if (profileValue(profile[k]!) == null) e['profile_$k'] = 'De 0 a 5, em meios pontos.';
+      }
+    }
     return e;
   }
 
@@ -178,6 +227,9 @@ class AdminProductFormViewModel extends ChangeNotifier with SafeChangeNotifier, 
               },
         ],
         'extras': [for (final e in _extras) if (extras.contains(e.id)) e.id],
+        'beanId': beanId,
+        'profile': hasProfile ? {for (final k in profileKeys) k: profileValue(profile[k]!)} : null,
+        'hasMilk': hasMilk,
       };
 
   Future<void> save() async {
@@ -306,6 +358,23 @@ class AdminProductFormViewModel extends ChangeNotifier with SafeChangeNotifier, 
               label: e.isAvailable ? e.name : '${e.name} (indisponível)',
               isSelected: extras.contains(e.id),
               onSelected: () => toggleExtra(e.id)),
+      ];
+
+  List<SelectableChipViewModel> get beanChips => [
+        for (final b in _beans)
+          SelectableChipFactory.category(label: b.name, isSelected: beanId == b.id, onSelected: () => selectBean(b.id)),
+      ];
+
+  List<SelectableChipViewModel> get tasteChips => [
+        SelectableChipFactory.category(label: 'Aceita leite', isSelected: hasMilk, onSelected: toggleMilk),
+        SelectableChipFactory.category(label: 'Tem índices de sabor', isSelected: hasProfile, onSelected: toggleProfile),
+      ];
+
+  List<AppTextFieldViewModel> get profileFields => [
+        if (hasProfile)
+          for (final k in profileKeys)
+            AppTextFieldFactory.money(
+                label: profileLabels[k]!, hint: '0 a 5', initialValue: profile[k]!, errorText: _errors['profile_$k'], onChanged: (v) => setProfile(k, v)),
       ];
 
   String get photoLabel => hasPendingPhoto

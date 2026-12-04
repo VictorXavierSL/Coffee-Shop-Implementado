@@ -69,10 +69,10 @@ class MenuAdminRoutes {
         'sold': r['sold'],
         // 025 FR-002: grão, índices de sabor e leite.
         'beanId': r['bean_id'],
-        'profile': r['bitterness'] == null
+        'profile': profileKeys.every((k) => r[k] == null)
             ? null
             : {
-                for (final k in profileKeys) k: double.parse(r[k] as String),
+                for (final k in profileKeys) k: r[k] == null ? null : double.parse(r[k] as String),
               },
         'hasMilk': r['has_milk'] == true,
       };
