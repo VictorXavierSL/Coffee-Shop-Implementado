@@ -49,6 +49,9 @@ class AdminProduct {
     this.imageUrl,
     this.extras = const [],
     this.sold = false,
+    this.beanId,
+    this.profile,
+    this.hasMilk = false,
   });
   final String id;
   final String categoryId;
@@ -63,6 +66,11 @@ class AdminProduct {
   /// Já vendido: não pode ser excluído, só arquivado.
   final bool sold;
 
+  /// Grão, índices de sabor e leite (025 FR-002).
+  final String? beanId;
+  final SensoryProfile? profile;
+  final bool hasMilk;
+
   factory AdminProduct.fromJson(Json j) => AdminProduct(
         id: j['id'] as String,
         categoryId: j['categoryId'] as String,
@@ -74,6 +82,9 @@ class AdminProduct {
         imageUrl: j['imageUrl'] as String?,
         extras: [for (final e in (j['extras'] as List? ?? const [])) e as String],
         sold: j['sold'] == true,
+        beanId: j['beanId'] as String?,
+        profile: j['profile'] is Json ? SensoryProfile.fromJson(j['profile'] as Json) : null,
+        hasMilk: j['hasMilk'] == true,
       );
 }
 

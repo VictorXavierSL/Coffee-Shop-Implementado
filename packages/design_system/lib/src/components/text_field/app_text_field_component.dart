@@ -50,6 +50,7 @@ class _AppTextFieldComponentState extends State<AppTextFieldComponent> {
         AppTextFieldKind.cardExpiry ||
         AppTextFieldKind.cardCvv =>
           TextInputType.number,
+        AppTextFieldKind.money => const TextInputType.numberWithOptions(decimal: true),
         _ => TextInputType.text,
       },
       inputFormatters: switch (_vm.kind) {
@@ -57,6 +58,7 @@ class _AppTextFieldComponentState extends State<AppTextFieldComponent> {
         AppTextFieldKind.cardNumber => [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(19)],
         AppTextFieldKind.cardExpiry => [FilteringTextInputFormatter.allow(RegExp(r'[0-9/]')), LengthLimitingTextInputFormatter(5)],
         AppTextFieldKind.cardCvv => [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+        AppTextFieldKind.money => [FilteringTextInputFormatter.allow(RegExp(r'[0-9,.]')), LengthLimitingTextInputFormatter(9)],
         _ => null,
       },
       autofillHints: switch (_vm.kind) {
@@ -122,6 +124,7 @@ class _AppTextFieldComponentState extends State<AppTextFieldComponent> {
       AppTextFieldKind.identifier => Icons.person_outline_rounded,
       AppTextFieldKind.number => Icons.pin_drop_outlined,
       AppTextFieldKind.cardNumber || AppTextFieldKind.cardExpiry || AppTextFieldKind.cardCvv => Icons.credit_card_rounded,
+      AppTextFieldKind.money => Icons.attach_money_rounded,
       AppTextFieldKind.text => null,
     };
     if (icon == null) return null;

@@ -50,6 +50,12 @@ abstract final class Validators {
 
 /// Formatação de valores para exibição.
 abstract final class Formatters {
+  /// 10 → "10"; 15.0 → "15"; 12.5 → "12,5" (taxa de cancelamento configurada, 025).
+  static String percent(num value) {
+    if (value == value.roundToDouble()) return '${value.round()}';
+    return value.toString().replaceAll('.', ',');
+  }
+
   /// 14.9 → "R$ 14,90"; 1234.5 → "R$ 1.234,50". Moeda obrigatória: real (constitution).
   static String money(double value) {
     final cents = (value * 100).round();

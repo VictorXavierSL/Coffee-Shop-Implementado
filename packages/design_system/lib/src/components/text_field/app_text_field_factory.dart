@@ -114,6 +114,25 @@ abstract final class AppTextFieldFactory {
         onChanged: onChanged,
       );
 
+  /// Valor em R$ ou percentual (Painel de ADM, 025): "12,90".
+  static AppTextFieldViewModel money({
+    required String label,
+    String? hint,
+    String initialValue = '',
+    String? errorText,
+    bool isEnabled = true,
+    ValueChanged<String>? onChanged,
+  }) =>
+      AppTextFieldViewModel(
+        kind: AppTextFieldKind.money,
+        label: label,
+        hint: hint,
+        initialValue: initialValue,
+        errorText: errorText,
+        isEnabled: isEnabled,
+        onChanged: onChanged,
+      );
+
   /// Busca escura do cabeçalho da Home.
   static AppTextFieldViewModel search({
     String hint = 'Buscar café',

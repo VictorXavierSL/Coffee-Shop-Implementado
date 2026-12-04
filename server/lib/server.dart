@@ -331,6 +331,7 @@ Handler buildHandler(AppContext ctx) {
     ..delete('/v1/admin/products/<id>', menuAdmin.deleteProduct)
     ..put('/v1/admin/products/<id>/image', menuAdmin.uploadImage)
     ..get('/v1/product-images/<id>', menuAdmin.image)
+    ..get('/v1/admin/beans', menuAdmin.beans)
     ..get('/v1/admin/categories', menuAdmin.categories)
     ..post('/v1/admin/categories', (Request r) => menuAdmin.saveCategory(r))
     ..put('/v1/admin/categories/<id>', (Request r, String id) => menuAdmin.saveCategory(r, id))

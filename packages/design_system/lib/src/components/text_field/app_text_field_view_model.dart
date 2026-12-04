@@ -11,7 +11,8 @@ import 'package:flutter/widgets.dart';
 /// - [number]   → só dígitos (CEP da 014-A), teclado numérico.
 /// - [cardNumber], [cardExpiry], [cardCvv] → cadastro de cartão (011-A): só dígitos, sem
 ///   sugestões do teclado; o CVV fica oculto.
-enum AppTextFieldKind { text, email, password, search, identifier, number, cardNumber, cardExpiry, cardCvv }
+/// - [money]    → valor em R$ ou percentual (Painel de ADM, 025): dígitos e vírgula, teclado decimal.
+enum AppTextFieldKind { text, email, password, search, identifier, number, cardNumber, cardExpiry, cardCvv, money }
 
 @immutable
 class AppTextFieldViewModel {

@@ -60,7 +60,7 @@ class MockAccounts {
               'Política de Privacidade do Coffee Shop (projeto de estudo). Baixar meus dados e Excluir conta ficam no Perfil.'),
           ('credits', 'Créditos', 'Projeto da disciplina Mobile II, prof. Malfate. Design original no Figma.'),
           ('cancellation', 'Políticas de cancelamento e reembolso',
-              'Demonstração. Antes do preparo volta 100% dos produtos; depois, ficam retidos 10% (taxa de cancelamento). A taxa de entrega não volta.'),
+              'Demonstração. Antes do preparo volta 100% dos produtos; depois, ficam retidos {{taxa}}% (taxa de cancelamento). A taxa de entrega não volta.'),
         ])
           {
             'type': t.$1,
@@ -690,7 +690,11 @@ class MockAccounts {
   ApiResponse legalDocument(String type) {
     // 017: as políticas de cancelamento são lidas, mas não entram no aceite nem no `GET /legal`.
     final d = MockAccountValidation.legalTypes.contains(type) || type == 'cancellation' ? _doc(type) : null;
-    return d == null ? _error(404, 'not_found', 'Documento não encontrado.') : ApiResponse(200, d);
+    if (d == null) return _error(404, 'not_found', 'Documento não encontrado.');
+    // 017 R5 e 025 FR-006: a taxa configurada no texto, como no servidor.
+    final percent = _db.operation.fees['cancellationPercent'] ?? 10;
+    final text = percent == percent.roundToDouble() ? '${percent.round()}' : '$percent';
+    return ApiResponse(200, {...d, 'body': (d['body'] as String).replaceAll('{{taxa}}', text)});
   }
 
   ApiResponse accept(String userId, Json body) {

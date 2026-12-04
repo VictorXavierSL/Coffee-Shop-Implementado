@@ -103,8 +103,8 @@ class AdminHomeViewModel extends ChangeNotifier with SafeChangeNotifier, InterSc
 
   TopBarViewModel get topBar => TopBarFactory.title(title: 'Painel ADM');
 
-  /// Ordem do FR-003. "Vendas do dia" (dashboard, 027) e "Análises" (revisões, 025) ficam sem
-  /// toque até as telas delas existirem.
+  /// Ordem do FR-003. "Vendas do dia" (dashboard, 027) fica sem toque até a tela dela existir;
+  /// "Análises humanas" abre a fila de revisão (025).
   List<StatTileViewModel> get stats {
     final d = _dashboard;
     if (d == null) return const [];
@@ -124,7 +124,8 @@ class AdminHomeViewModel extends ChangeNotifier with SafeChangeNotifier, InterSc
           value: '${d.pendingReviews}',
           label: 'Análises humanas',
           icon: Icons.fact_check_outlined,
-          highlight: d.pendingReviews > 0),
+          highlight: d.pendingReviews > 0,
+          onTap: _coordinator.openReviews),
     ];
   }
 
@@ -134,6 +135,27 @@ class AdminHomeViewModel extends ChangeNotifier with SafeChangeNotifier, InterSc
             title: 'Pedidos',
             subtitle: 'Do dia, em aberto e por etapa',
             onTap: () => _coordinator.openOrders(AdminOrderFilter.today)),
+        AdminMenuTileFactory.make(
+            icon: Icons.fact_check_outlined,
+            title: 'Revisões',
+            subtitle: 'Análise humana das entregas',
+            count: _dashboard?.pendingReviews,
+            onTap: _coordinator.openReviews),
+        AdminMenuTileFactory.make(
+            icon: Icons.local_cafe_outlined,
+            title: 'Cardápio',
+            subtitle: 'Produtos, preço e custo, categorias e adicionais',
+            onTap: _coordinator.openMenu),
+        AdminMenuTileFactory.make(
+            icon: Icons.local_offer_outlined,
+            title: 'Promoções e cupons',
+            subtitle: 'Banner, cupons e compatibilidade',
+            onTap: _coordinator.openPromotions),
+        AdminMenuTileFactory.make(
+            icon: Icons.tune_rounded,
+            title: 'Taxas',
+            subtitle: 'Entrega pela distância e cancelamento',
+            onTap: _coordinator.openFees),
         AdminMenuTileFactory.make(
             icon: Icons.history_rounded,
             title: 'Registro de ações',

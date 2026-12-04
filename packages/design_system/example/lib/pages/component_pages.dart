@@ -1130,6 +1130,80 @@ class _AccountPageState extends State<AccountPage> {
           ],
         ),
         ShowcaseSection(
+          title: 'Painel de ADM: operação (025)',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Produto do cardápio',
+              child: SizedBox(
+                width: 340,
+                child: AdminProductTileComponent(
+                  viewModel: AdminProductTileFactory.make(
+                    name: 'Caffe Mocha',
+                    category: 'Clássicos',
+                    prices: const [r'P R$ 12,90', r'M R$ 14,90', r'G R$ 17,90'],
+                    status: AdminProductTileStatus.active,
+                    hasLoss: true,
+                    onTap: _noop,
+                  ),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Preço e custo (prejuízo)',
+              child: SizedBox(
+                width: 340,
+                child: PriceCostRowComponent(
+                  viewModel: PriceCostRowFactory.make(title: 'G · 350 ml', price: '10,00', cost: '11,20'),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Fila de revisão',
+              child: SizedBox(
+                width: 340,
+                child: ReviewQueueTileComponent(
+                  viewModel: ReviewQueueTileFactory.make(
+                    reason: 'divergence',
+                    orderLabel: 'Pedido 1003',
+                    customer: 'Ana Souza',
+                    total: r'R$ 32,80',
+                    waiting: const Duration(minutes: 25),
+                    onTap: _noop,
+                  ),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Compatibilidade do cupom',
+              child: SizedBox(
+                width: 340,
+                child: CompatibilityPickerComponent(
+                  viewModel: CompatibilityPickerFactory.make(groups: [
+                    CompatibilityGroup(
+                      title: 'Tipos',
+                      options: const [
+                        CompatibilityOption(id: 'c1', label: 'Clássicos', isSelected: false),
+                        CompatibilityOption(id: 'c2', label: 'Gelados', isSelected: true),
+                      ],
+                      onToggle: (_) {},
+                    ),
+                    CompatibilityGroup(
+                      title: 'Tamanhos',
+                      options: const [
+                        CompatibilityOption(id: 'S', label: 'P', isSelected: false),
+                        CompatibilityOption(id: 'M', label: 'M', isSelected: false),
+                        CompatibilityOption(id: 'L', label: 'G', isSelected: true),
+                      ],
+                      onToggle: (_) {},
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
           title: 'Código de 6 dígitos',
           wrap: false,
           items: [

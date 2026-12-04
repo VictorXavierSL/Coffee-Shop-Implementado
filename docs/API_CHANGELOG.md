@@ -40,6 +40,15 @@ As fatias 025 a 030 entram nesta mesma versão.
   `AccountState` e `StaffOrAccountState`. Migração `025_account_review` (`users.status`,
   `status_reason`, `status_by`, `status_at`, `review_note`). As rotas do ADM da 030
   (`/admin/users/{id}/review`) ficam para o bloco B, com a 026.
+- **025 — Painel de ADM (operação)**: cardápio (`/admin/products`, foto em
+  `PUT /admin/products/{id}/image` e `GET /product-images/{id}`, `/admin/categories`, `/admin/extras`),
+  promoções e cupons (`/admin/promotions`, `/admin/coupons` com `compatibility`, `uses`,
+  `discountTotal`, `locked`), taxas (`GET`/`PUT /admin/fees`, senha a cada salvamento) e revisões
+  (`/admin/reviews`, `/admin/reviews/{orderId}`, `.../decision`). Erros novos: `409 product_sold`,
+  `409 coupon_code_taken`, `409 coupon_locked`, `409 review_already_decided`. Migração
+  `020_admin_operation` (situação do produto, custos, compatibilidade do cupom, custo do momento da
+  compra em `order_items`, decisão com nota). Produto indisponível no carrinho continua
+  `422 product_unavailable` (da 1.3.0).
 
 ## 1.5.0 — 2026-12-03 (onda 6: 010, 011-B, 014-C, 021-B, 022-B)
 

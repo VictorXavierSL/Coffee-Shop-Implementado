@@ -19,17 +19,17 @@
 
 ## Fase 3 — Design System
 
-- [ ] T009 [P] `AdminProductTile`, `PriceCostRow`, `ReviewQueueTile`, `CompatibilityPicker`; teste e Sample App
+- [X] T009 [P] `AdminProductTile`, `PriceCostRow`, `ReviewQueueTile`, `CompatibilityPicker`; teste e Sample App
 
 ## Fase 4 — App
 
-- [ ] T010 [US1] Cenas do cardápio (lista com status, formulário com tamanhos, preço e custo, foto, adicionais, categorias)
-- [ ] T011 [US2] Cenas de promoções e cupons (compatibilidade, usos, travado)
-- [ ] T012 [US3] Cena de taxas (3 valores da entrega e cancelamento; senha a cada salvamento; último a mudar)
-- [ ] T013 [US4] Cenas da fila e do detalhe da revisão (decisões com nota; "já revisado por")
-- [ ] T014 Textos das taxas para o cliente (aviso antes de "Fazer pedido", políticas da 017) com os valores configurados
-- [ ] T015 [P] Testes das ViewModels
+- [X] T010 [US1] Cenas do cardápio (lista com status, formulário com tamanhos, preço e custo, foto, adicionais, categorias)
+- [X] T011 [US2] Cenas de promoções e cupons (compatibilidade, usos, travado)
+- [X] T012 [US3] Cena de taxas (3 valores da entrega e cancelamento; senha a cada salvamento; último a mudar)
+- [X] T013 [US4] Cenas da fila e do detalhe da revisão (decisões com nota; "já revisado por")
+- [X] T014 Textos das taxas para o cliente (aviso antes de "Fazer pedido", políticas da 017) com os valores configurados
+- [X] T015 [P] Testes das ViewModels
 
 ## Fase 5 — Fechamento
 
-- [ ] T016 Docs (API, API_CHANGELOG, SIMULACOES, DESIGN_SYSTEM, README) e suítes verdes
+- [X] T016 Docs (API, API_CHANGELOG, SIMULACOES, DESIGN_SYSTEM, README) e suítes verdes

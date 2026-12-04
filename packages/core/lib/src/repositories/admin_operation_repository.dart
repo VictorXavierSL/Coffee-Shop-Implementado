@@ -18,8 +18,23 @@ class AdminOperationRepository {
   Future<AdminProduct> updateProduct(String id, Json body) async =>
       AdminProduct.fromJson((await _api.put('/admin/products/$id', body))!);
 
+  /// `PUT /admin/products/{id}/image`: JPG ou PNG até 5 MB, conferido pelos bytes. Devolve a URL.
+  Future<String> uploadImage(String id, List<int> bytes, {required String contentType}) async {
+    final response = await _api.send(ApiRequest(
+      method: HttpMethod.put,
+      path: '/admin/products/$id/image',
+      headers: {'Content-Type': contentType},
+      bytes: bytes,
+    ));
+    if (!response.isSuccess) throw ApiException.fromResponse(response);
+    return response.body!['imageUrl'] as String;
+  }
+
   /// Só produto nunca vendido; vendido → `409 product_sold` (arquive).
   Future<void> deleteProduct(String id) => _api.delete('/admin/products/$id');
+
+  /// `GET /admin/beans`: grãos para o formulário do produto.
+  Future<List<Bean>> beans() async => _items(await _api.get('/admin/beans'), Bean.fromJson);
 
   Future<List<AdminCategory>> categories() async => _items(await _api.get('/admin/categories'), AdminCategory.fromJson);
   Future<AdminCategory> saveCategory(String name, {String? id}) async => AdminCategory.fromJson(

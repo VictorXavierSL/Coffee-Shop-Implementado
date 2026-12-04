@@ -11,7 +11,7 @@ info:
     cadastro de cartão de demonstração da 011-A;
     promoções e cupons da 022-A) e fatia da onda 5 (1.4.0: mapa de entrega com trajeto da 008;
     ponto do endereço da 014-B; detalhamento e encerramento do pedido da 016; cancelamento e
-    reembolso da 017; comprovante e NFC-e simulada da 018; avaliações da 019; notificações da 020) e fatia da onda 6 (1.5.0: perfil, edição e histórico de compras da 010; Meus cartões da 011-B; baixar meus dados e excluir conta da 021-B; Meus cupons da 022-B) e fatia da onda 7 (1.6.0: Painel de ADM, base, da 024; as rotas /demo/* passam a exigir papel ADM, exceto /demo/inbox, /demo/nfce e o reset e a nova versão dos termos, que aceitam a chave das suítes; perfil em análise e bloqueado da 030: 403 account_under_review e account_suspended no login e em qualquer rota com sessão).
+    reembolso da 017; comprovante e NFC-e simulada da 018; avaliações da 019; notificações da 020) e fatia da onda 6 (1.5.0: perfil, edição e histórico de compras da 010; Meus cartões da 011-B; baixar meus dados e excluir conta da 021-B; Meus cupons da 022-B) e fatia da onda 7 (1.6.0: Painel de ADM, base, da 024; as rotas /demo/* passam a exigir papel ADM, exceto /demo/inbox, /demo/nfce e o reset e a nova versão dos termos, que aceitam a chave das suítes; perfil em análise e bloqueado da 030: 403 account_under_review e account_suspended no login e em qualquer rota com sessão; Painel de ADM, operação, da 025: cardápio com preço, custo e foto, categorias, adicionais, promoções e cupons com compatibilidade, taxas com senha a cada salvamento e fila de revisão).
     Fonte única do contrato; resumo no README e detalhe em docs/API.md.
     - Todos os valores monetários são em real (R$), número com até 2 casas (ex.: 14.90).
     - Datas em ISO 8601, UTC, com "Z".
@@ -1889,6 +1889,14 @@ paths:
       responses:
         '200': { description: Imagem, content: { image/jpeg: { schema: { type: string, format: binary } }, image/png: { schema: { type: string, format: binary } } } }
         '404': { $ref: '#/components/responses/NotFound' }
+  /admin/beans:
+    get:
+      tags: [ADM]
+      summary: "Grãos para o formulário do produto (1.6.0, 025)"
+      responses:
+        '200': { description: Grãos, content: { application/json: { schema: { $ref: '#/components/schemas/AdminBeanList' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /admin/categories:
     get:
       tags: [ADM]
@@ -2149,6 +2157,9 @@ components:
         sizes: { type: array, items: { $ref: '#/components/schemas/AdminProductSize' } }
         extras: { type: array, items: { type: string } }
         sold: { type: boolean }
+        beanId: { type: string, nullable: true, description: "grão (006); 025 FR-002" }
+        profile: { allOf: [ { $ref: '#/components/schemas/SensoryProfile' } ], nullable: true, description: "índices de sabor de 0 a 5, em meios pontos" }
+        hasMilk: { type: boolean, description: "aceita leite na personalização (023)" }
     AdminProductList:
       type: object
       required: [items]
@@ -2173,6 +2184,14 @@ components:
               cost: { type: number }
               ml: { type: integer }
         extras: { type: array, items: { type: string } }
+        beanId: { type: string, nullable: true }
+        profile: { allOf: [ { $ref: '#/components/schemas/SensoryProfile' } ], nullable: true }
+        hasMilk: { type: boolean }
+    AdminBeanList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Bean' } }
     AdminCategory:
       type: object
       required: [id, name, position]

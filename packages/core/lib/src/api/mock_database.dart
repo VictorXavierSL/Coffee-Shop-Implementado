@@ -418,6 +418,8 @@ class MockDatabase {
       'summary': summary,
       'createdAt': now().toUtc().toIso8601String(),
       'estimatedMinutes': isDelivery ? 10 : 5,
+      // 025 FR-005: a taxa de cancelamento do momento da compra (como `orders.cancellation_fee_percent`).
+      'cancellationFeePercent': operation.fees['cancellationPercent'],
       'courier': isDelivery ? courier : null,
       // Corpo antigo (1.2.0): pago na hora, sem banco (007 R8).
       'payment': payment ??

@@ -180,7 +180,7 @@ class OrderDetailViewModel extends ChangeNotifier with SafeChangeNotifier, Inter
         'Você recebe de volta ${money(q.refundAmount)}.',
         if (q.retainedDeliveryFee > 0) 'A taxa de entrega (${money(q.retainedDeliveryFee)}) não é devolvida.',
         if (q.retainedCancellationFee > 0)
-          'Ficam retidos ${money(q.retainedCancellationFee)} (taxa de cancelamento de ${q.feePercent}%).',
+          'Ficam retidos ${money(q.retainedCancellationFee)} (taxa de cancelamento de ${Formatters.percent(q.feePercent)}%).',
         'Veja as políticas de cancelamento e reembolso.',
       ].join('\n');
 

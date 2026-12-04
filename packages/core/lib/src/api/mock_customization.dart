@@ -38,6 +38,9 @@ class MockCustomization {
   ];
 
   static const withMilk = {'p_caffe_mocha', 'p_flat_white', 'p_caramel_machiato', 'p_iced_latte', 'p_mocha_fusi'};
+
+  /// Produtos que aceitam leite; começa pelo seed e o ADM muda pelo cardápio (025 FR-002).
+  final milkProducts = <String>{...withMilk};
   static const extrasLeftOut = {
     'p_americano': {'extra_whipped', 'extra_caramel', 'extra_chocolate'},
     'p_caffe_panna': {'extra_whipped'},
@@ -75,7 +78,7 @@ class MockCustomization {
         };
     return {
       'sugar': group('sugar'),
-      'milk': withMilk.contains(productId) ? group('milk') : null,
+      'milk': milkProducts.contains(productId) ? group('milk') : null,
       'extras': [
         for (final e in _extrasOf(productId))
           {'id': e.$1, 'name': e.$2, 'price': e.$5 / 100, 'maxQuantity': e.$6, 'isAvailable': _on(e.$1)},
@@ -142,7 +145,7 @@ class MockCustomization {
         sugar = o.$1;
       }
     }
-    final hasMilk = withMilk.contains(productId);
+    final hasMilk = milkProducts.contains(productId);
     String? milk = hasMilk ? _default('milk') : null;
     final milkId = raw['milk'] as String?;
     if (milkId != null) {

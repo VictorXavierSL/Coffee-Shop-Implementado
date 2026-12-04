@@ -2,6 +2,8 @@ import 'dart:math';
 
 import '../models/models.dart';
 import 'api_client.dart';
+import 'mock_accounts.dart';
+import 'mock_catalog.dart';
 import 'mock_database.dart';
 
 /// Operação do Painel de ADM no simulador (025), com as mesmas regras do servidor: cardápio com
@@ -88,7 +90,18 @@ class MockAdminOperation {
         ],
         'extras': [...?(p['extras'] as List?)],
         'sold': _sold(p['id'] as String),
+        // 025 FR-002: grão, índices de sabor e leite.
+        'beanId': p['beanId'],
+        'profile': p['profile'] == null ? null : {...(p['profile'] as Map).map((k, v) => MapEntry(k as String, (v as num).toDouble()))},
+        'hasMilk': _db.cart.customization.milkProducts.contains(p['id']),
       };
+
+  static const profileKeys = ['bitterness', 'sweetness', 'acidity', 'body'];
+
+  /// `GET /admin/beans`.
+  ApiResponse beans() => ApiResponse(200, {
+        'items': [...MockCatalog.beans.values]..sort((a, b) => (a['name'] as String).compareTo(b['name'] as String)),
+      });
 
   Json? _product(String id) => _db.products.where((p) => p['id'] == id).firstOrNull;
 
@@ -116,7 +129,27 @@ class MockAdminOperation {
         if (create || b.containsKey('categoryId'))
           if (!_db.categories.any((c) => c['id'] == b['categoryId'])) _f('categoryId', 'not_found'),
         if (create || b.containsKey('sizes')) ..._sizes(b['sizes']),
+        if (b['beanId'] != null && !MockCatalog.beans.containsKey(b['beanId'])) _f('beanId', 'not_found'),
+        if (b['profile'] != null)
+          if (b['profile'] is! Map)
+            _f('profile', 'format')
+          else
+            for (final k in profileKeys)
+              if ((b['profile'] as Map)[k] is! num || ((b['profile'] as Map)[k] as num) < 0 || ((b['profile'] as Map)[k] as num) > 5 || (((b['profile'] as Map)[k] as num) * 2) % 1 != 0)
+                _f('profile.$k', 'range'),
+        if (b.containsKey('hasMilk') && b['hasMilk'] is! bool) _f('hasMilk', 'format'),
       ];
+
+  void _writeTaste(Json p, Json b) {
+    if (b.containsKey('beanId')) p['beanId'] = b['beanId'];
+    if (b.containsKey('profile')) {
+      p['profile'] = b['profile'] == null ? null : {for (final k in profileKeys) k: ((b['profile'] as Map)[k] as num).toDouble()};
+    }
+    if (b['hasMilk'] is bool) {
+      final milk = _db.cart.customization.milkProducts;
+      b['hasMilk'] == true ? milk.add(p['id'] as String) : milk.remove(p['id']);
+    }
+  }
 
   static List<Map<String, String>> _sizes(Object? value) {
     if (value is! List || value.isEmpty || value.length > 3) return [_f('sizes', 'format')];
@@ -162,6 +195,7 @@ class MockAdminOperation {
       'extras': [...?(b['extras'] as List?)],
     };
     _db.products.add(p);
+    _writeTaste(p, b);
     final after = productJson(p);
     _db.admin.record(adminId, 'product.create', 'product', targetId: p['id'] as String, after: after);
     return ApiResponse(201, after);
@@ -179,6 +213,7 @@ class MockAdminOperation {
     if (b['categoryId'] is String) p['categoryId'] = b['categoryId'];
     if (b['sizes'] is List) p['sizes'] = _sizesFrom(b['sizes'] as List);
     if (b['extras'] is List) p['extras'] = [...(b['extras'] as List)];
+    _writeTaste(p, b);
     if (b['status'] is String) {
       p['status'] = b['status'];
       p['isAvailable'] = b['status'] == 'active';
@@ -554,6 +589,35 @@ class MockAdminOperation {
     _db.admin.record(adminId, 'review.decision', 'order',
         targetId: id, before: {'reason': reason, 'status': status}, after: {'decision': decision, 'status': order['status']});
     return ApiResponse(200, _detail(id)!);
+  }
+
+  // ---------------------------------------------------------------- foto do produto
+
+  final _images = <String, ({String type, List<int> bytes, String productId})>{};
+
+  /// `PUT /admin/products/{id}/image`: mesma regra da foto de perfil (tipo pelos bytes, 5 MB).
+  ApiResponse uploadImage(String adminId, String id, List<int>? bytes) {
+    final p = _product(id);
+    if (p == null) return _productNotFound();
+    final data = bytes ?? const <int>[];
+    if (data.length > 5 * 1024 * 1024) return _error(413, 'payload_too_large', 'A foto passa de 5 MB. Escolha outra.');
+    final type = MockAccounts.sniff(data);
+    if (type == null) return _error(415, 'unsupported_media_type', 'Envie uma foto JPG ou PNG.');
+    _images.removeWhere((_, i) => i.productId == id);
+    final imageId = _id('img');
+    _images[imageId] = (type: type, bytes: List.of(data), productId: id);
+    final before = p['imageUrl'];
+    final url = '/v1/product-images/$imageId';
+    p['imageUrl'] = url;
+    _db.admin.record(adminId, 'product.image', 'product', targetId: id, before: {'imageUrl': before}, after: {'imageUrl': url});
+    return ApiResponse(200, {'imageUrl': url});
+  }
+
+  /// `GET /product-images/{id}`: público, como a foto de perfil.
+  ApiResponse image(String id) {
+    final i = _images[id];
+    if (i == null) return _error(404, 'not_found', 'Foto não encontrada.');
+    return ApiResponse(200, null, {'content-type': i.type, 'x-content-type-options': 'nosniff'}, i.bytes);
   }
 
   static ApiResponse _productNotFound() => _error(404, 'product_not_found', 'Produto não encontrado.');

@@ -24,6 +24,7 @@ class MenuAdminRoutes {
 
   static const statuses = {'active', 'unavailable', 'archived'};
   static const sizeCodes = ['S', 'M', 'L'];
+  static const profileKeys = ['bitterness', 'sweetness', 'acidity', 'body'];
 
   QueryFn get _q => (sql, [params = const {}]) => ctx.db.query(sql, params);
 
@@ -36,6 +37,8 @@ class MenuAdminRoutes {
 
   static const _productSql = '''
     SELECT p.id, p.category_id, p.name, p.subtitle, p.description, p.image_url, p.status, p.position,
+           p.bean_id, p.bitterness::text AS bitterness, p.sweetness::text AS sweetness, p.acidity::text AS acidity,
+           p.body::text AS body, p.has_milk,
            (SELECT json_agg(json_build_object('code', s.code, 'price', s.price, 'cost', s.cost, 'ml', s.ml)
                             ORDER BY array_position(ARRAY['S','M','L'], s.code))
               FROM product_sizes s WHERE s.product_id = p.id) AS sizes,
@@ -64,11 +67,29 @@ class MenuAdminRoutes {
         ],
         'extras': r['extras'],
         'sold': r['sold'],
+        // 025 FR-002: grão, índices de sabor e leite.
+        'beanId': r['bean_id'],
+        'profile': r['bitterness'] == null
+            ? null
+            : {
+                for (final k in profileKeys) k: double.parse(r[k] as String),
+              },
+        'hasMilk': r['has_milk'] == true,
       };
 
   Future<Map<String, Object?>?> _product(QueryFn q, String id) async {
     final r = await q('$_productSql WHERE p.id = @id', {'id': id});
     return r.isEmpty ? null : productJson(r.first.toColumnMap());
+  }
+
+  /// `GET /admin/beans` — grãos para o formulário do produto (FR-002).
+  Future<Response> beans(Request request) async {
+    final r = await ctx.db.query('SELECT id, name, origin, roast, illustration FROM beans ORDER BY name');
+    return jsonOk({
+      'items': [
+        for (final b in r) {'id': b[0], 'name': b[1], 'origin': b[2], 'roast': b[3], 'illustration': b[4]},
+      ],
+    });
   }
 
   /// `GET /admin/products?status=` — todos, com o arquivado (o cliente não o vê).
@@ -106,11 +127,19 @@ class MenuAdminRoutes {
       if (b.containsKey('extras') &&
           (b['extras'] is! List || (b['extras'] as List).any((e) => e is! String || Validator.pathId(e).isNotEmpty)))
         Validator.field('extras', 'format'),
+      if (b.containsKey('beanId') && b['beanId'] != null && (b['beanId'] is! String || Validator.pathId(b['beanId'] as String).isNotEmpty))
+        Validator.field('beanId', 'format'),
+      if (b.containsKey('profile')) ..._profile(b['profile']),
+      if (b.containsKey('hasMilk') && b['hasMilk'] is! bool) Validator.field('hasMilk', 'format'),
     ];
     if (problems.isNotEmpty) return (null, validationError(problems));
     if (b['categoryId'] is String) {
       final cat = await ctx.db.query('SELECT 1 FROM categories WHERE id = @id', {'id': b['categoryId']});
       if (cat.isEmpty) return (null, validationError([Validator.field('categoryId', 'not_found')]));
+    }
+    if (b['beanId'] is String) {
+      final bean = await ctx.db.query('SELECT 1 FROM beans WHERE id = @id', {'id': b['beanId']});
+      if (bean.isEmpty) return (null, validationError([Validator.field('beanId', 'not_found')]));
     }
     return (b, null);
   }
@@ -132,6 +161,29 @@ class MenuAdminRoutes {
       if (ml != null && (ml is! int || ml < 30 || ml > 1000)) problems.add(Validator.field('sizes[$i].ml', 'range'));
     }
     return problems;
+  }
+
+  /// Índices de sabor: nulo (sem índices) ou os quatro, de 0 a 5 em meios pontos.
+  static List<Map<String, String>> _profile(Object? value) {
+    if (value == null) return const [];
+    if (value is! Map) return [Validator.field('profile', 'format')];
+    return [
+      for (final k in profileKeys)
+        if (value[k] is! num || (value[k] as num) < 0 || (value[k] as num) > 5 || ((value[k] as num) * 2) % 1 != 0)
+          Validator.field('profile.$k', 'range'),
+    ];
+  }
+
+  /// Grão, índices e leite, quando vieram no corpo.
+  Future<void> _writeTaste(QueryFn q, String id, Map<String, dynamic> b) async {
+    if (b.containsKey('beanId')) await q('UPDATE products SET bean_id = @bean WHERE id = @id', {'id': id, 'bean': b['beanId']});
+    if (b.containsKey('hasMilk')) await q('UPDATE products SET has_milk = @milk WHERE id = @id', {'id': id, 'milk': b['hasMilk']});
+    if (b.containsKey('profile')) {
+      final p = b['profile'] as Map?;
+      TypedValue? n(String k) => p == null ? null : TypedValue(Type.numeric, (p[k] as num).toStringAsFixed(1));
+      await q('UPDATE products SET bitterness = @b, sweetness = @s, acidity = @a, body = @y WHERE id = @id',
+          {'id': id, 'b': n('bitterness'), 's': n('sweetness'), 'a': n('acidity'), 'y': n('body')});
+    }
   }
 
   Future<void> _writeSizes(QueryFn q, String id, List sizes) async {
@@ -185,6 +237,7 @@ class MenuAdminRoutes {
       });
       await _writeSizes(q, id, b['sizes'] as List);
       if (b['extras'] is List) await _writeExtras(q, id, b['extras'] as List);
+      await _writeTaste(q, id, b);
       final p = (await _product(q, id))!;
       await AuditLog.record(q,
           adminId: request.userId, action: 'product.create', targetType: 'product', targetId: id, after: p, now: ctx.now());
@@ -224,6 +277,7 @@ class MenuAdminRoutes {
       });
       if (b['sizes'] is List) await _writeSizes(q, id, b['sizes'] as List);
       if (b['extras'] is List) await _writeExtras(q, id, b['extras'] as List);
+      await _writeTaste(q, id, b);
       final after = (await _product(q, id))!;
       await AuditLog.record(q,
           adminId: request.userId,

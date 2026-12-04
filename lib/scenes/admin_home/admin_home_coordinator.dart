@@ -4,6 +4,10 @@ import '../../app/app_navigator.dart';
 import '../../app/session_expired.dart';
 import '../admin_audit/admin_audit_factory.dart';
 import '../admin_demo/admin_demo_factory.dart';
+import '../admin_fees/admin_fees_factory.dart';
+import '../admin_menu_items/admin_menu_items_factory.dart';
+import '../admin_promotions/admin_promotions_factory.dart';
+import '../admin_reviews/admin_reviews_factory.dart';
 import '../admin_orders/admin_orders_factory.dart';
 import '../login/login_factory.dart';
 
@@ -11,6 +15,10 @@ abstract interface class AdminHomeCoordinator {
   void openOrders(AdminOrderFilter filter);
   void openAudit();
   void openDemo();
+  void openMenu();
+  void openPromotions();
+  void openFees();
+  void openReviews();
   void loggedOut();
   void accessDenied();
   void sessionExpired();
@@ -25,6 +33,18 @@ class DefaultAdminHomeCoordinator implements AdminHomeCoordinator {
 
   @override
   void openDemo() => AppNavigator.push<void>(AdminDemoFactory.make());
+
+  @override
+  void openMenu() => AppNavigator.push<void>(AdminMenuItemsFactory.make());
+
+  @override
+  void openPromotions() => AppNavigator.push<void>(AdminPromotionsFactory.make());
+
+  @override
+  void openFees() => AppNavigator.push<void>(AdminFeesFactory.make());
+
+  @override
+  void openReviews() => AppNavigator.push<void>(AdminReviewsFactory.make());
 
   @override
   void loggedOut() => AppNavigator.resetTo(LoginFactory.make());

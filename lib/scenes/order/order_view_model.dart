@@ -97,7 +97,7 @@ class OrderViewModel extends ChangeNotifier
   /// 017 FR-010: aviso acima de "Fazer pedido" (entrega × retirada).
   String? get cancellationNotice {
     if (_cart.isEmpty) return null;
-    final p = _cart.cart.cancellationFeePercent;
+    final p = Formatters.percent(_cart.cart.cancellationFeePercent); // 025 FR-006: o valor configurado
     return isDelivery
         ? 'Se cancelar, a taxa de entrega não é devolvida e, depois que o preparo começar, ficam retidos $p% dos produtos.'
         : 'Se cancelar depois que o preparo começar, ficam retidos $p% dos produtos.';

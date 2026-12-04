@@ -276,7 +276,7 @@ class MockCart {
       'summary': coupon.summary,
       'notices': [...notices, if (coupon.notice != null) coupon.notice!],
       'coupon': coupon.summary['coupon'],
-      'cancellationFeePercent': 10, // 017 FR-010
+      'cancellationFeePercent': _db.operation.fees['cancellationPercent'], // 017 FR-010, configurável na 025
       'pendingPayment': switch (_pendingOf(userId)) {
         final c? => {
             'orderId': c['orderId'],

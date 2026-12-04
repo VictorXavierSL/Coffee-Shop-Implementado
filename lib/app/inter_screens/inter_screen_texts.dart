@@ -70,6 +70,12 @@ abstract final class InterScreenTexts {
   static const adminOrders = 'Buscando os pedidos…';
   static const adminAudit = 'Abrindo o registro…';
   static const adminDemo = 'Preparando a demonstração…';
+  static const adminMenu = 'Abrindo o cardápio…';
+  static const adminSaving = 'Salvando…';
+  static const adminPromotions = 'Buscando as promoções…';
+  static const adminCoupons = 'Buscando os cupons…';
+  static const adminFees = 'Buscando as taxas…';
+  static const adminReviews = 'Abrindo a fila de revisão…';
 
   // ----------------------------------------------------------------- onda 2 (005, 021-A, 014-A)
   static const register = 'Criando sua conta…';

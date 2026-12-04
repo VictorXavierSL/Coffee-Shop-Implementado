@@ -354,8 +354,8 @@ Promoções ativas: "Leve 2, pague 1" (`LEVE2`, banner) e "10% para o seu café"
 conta nova recebe o `BEMVINDO10` (30 dias, só para o primeiro pedido pago).
 
 **Como trocar por cupons reais**: os cupons são dados (tabelas `coupons`, `coupon_products` e
-`promotions`, migração `010_coupons`); basta apagá-los do seed e cadastrar os reais (o cadastro
-pelo ADM chega na 025, onda 7).
+`promotions`, migração `010_coupons`); basta apagá-los do seed e cadastrar os reais pelo Painel
+de ADM (Promoções e cupons, 025).
 
 ## Mapa da entrega (008)
 
@@ -420,8 +420,9 @@ entregador e a decisão da análise são **operações de demonstração** (`DEM
 ### Como trocar pelo real
 
 - A 028 grava as mesmas marcações pela conta do entregador (as rotas `/demo/.../courier` saem).
-- A 025 lê a fila `delivery_reviews` e decide pela tela do ADM (as rotas `/demo/.../review`
-  saem).
+- A 025 já lê a fila `delivery_reviews` e decide pela tela do ADM (Revisões, `POST
+  /admin/reviews/{orderId}/decision`, com nota). A rota `/demo/.../review` continua na aba
+  Demonstração só para os testes.
 - O simulador do app (`packages/core/lib/src/api/mock_delivery.dart`) segue as mesmas regras.
 
 ## Cancelamento e reembolso (017)
@@ -431,8 +432,10 @@ entregador e a decisão da análise são **operações de demonstração** (`DEM
   não esperar, `POST /demo/orders/{id}/cancellation/settle` (**Simulado**).
 - "Solicitar reembolso" chama o `PaymentGateway.refund` com o valor parcial; o banco simulado
   sempre aceita. Nada é devolvido de verdade (cartão ou Pix).
-- A taxa de cancelamento fica em `settings.cancellation_fee_percent` (10); cada pedido guarda a
-  sua no momento da compra. A tela do ADM para mudar a taxa vem na 025 (onda 7).
+- A taxa de cancelamento fica em `settings.cancellation_fee_percent` (10) e o ADM a muda na tela
+  Taxas (025), junto com a taxa de entrega pela distância; cada pedido guarda a sua no momento da
+  compra. O simulador do app (`mock_admin_operation.dart`) usa os mesmos valores no carrinho, na
+  cotação e na política de cancelamento.
 - Como trocar: implemente `PaymentGateway.refund` com o banco real e troque o
   `CancellationSettler` pela resposta (webhook) do banco.
 

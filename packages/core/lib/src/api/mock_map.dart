@@ -54,17 +54,24 @@ class MockMap {
     return (points: points, meters: meters, seconds: (meters / 7).round());
   }
 
-  /// Taxa (centavos) pela distância até o endereço da conta: R$ 5 até 3 km, + R$ 1/km, teto R$ 15.
+  /// Taxa (centavos) pela distância até o endereço da conta, com os valores das Taxas do ADM (025;
+  /// padrão: R$ 5 até 3 km, + R$ 1/km, teto R$ 15). Sem endereço salvo vale a base.
   int feeCents(String? userId) {
     final p = userId == null ? null : addressPoint(userId);
-    if (p == null) return MockDatabase.deliveryFeeCents;
+    if (p == null) return _cents('deliveryBase');
     return feeForMeters(approximate(p).meters);
   }
 
-  static int feeForMeters(int meters) {
-    if (meters <= 3000) return 500;
-    final fee = 500 + ((meters - 3000) / 1000).ceil() * 100;
-    return fee > 1500 ? 1500 : fee;
+  int _cents(String key) => ((_db.operation.fees[key] ?? 0) * 100).round();
+
+  /// Mesma regra do servidor (`DeliveryFeeRule.chargedCents`).
+  int feeForMeters(int meters) {
+    final base = _cents('deliveryBase');
+    final baseMeters = ((_db.operation.fees['deliveryBaseKm'] ?? 3) * 1000).round();
+    if (meters <= baseMeters) return base;
+    final fee = base + ((meters - baseMeters) / 1000).ceil() * _cents('deliveryPerKm');
+    final max = _cents('deliveryMax');
+    return fee > max ? max : fee;
   }
 
   // ------------------------------------------------------------ 014-B

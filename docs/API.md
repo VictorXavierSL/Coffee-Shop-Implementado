@@ -1235,6 +1235,28 @@ erro → `403 reauth_required`; 5 erros → `429` (limitador `pwd:<id>`).
 **Registro de ações.** A tabela `audit_log` só aceita acréscimos (gatilho no Postgres). Antes e
 depois são montados pelo servidor, sem senhas, tokens nem dados de cartão.
 
+## Painel de ADM: operação (025)
+
+Contrato 1.6.0. Mesmo portão da 024 (papel `adm` em toda chamada) e toda escrita vai ao registro de
+ações com o antes e o depois.
+
+| Rota | O que faz | Erros |
+|---|---|---|
+| `GET /admin/products?status=`, `POST /admin/products`, `GET`/`PUT`/`DELETE /admin/products/{id}` | `AdminProduct`: tamanhos com preço, custo, ml e `loss` (custo acima do preço, permitido com aviso), adicionais aceitos, `status` (`active`, `unavailable`, `archived`) e `sold` | `400`, `404`, `409 product_sold` (excluir produto já vendido: arquive) |
+| `PUT /admin/products/{id}/image` (bytes) | Foto JPG ou PNG até 5 MB, conferida pelos bytes (mesma regra da foto de perfil); `200 { imageUrl }`, servida em `GET /v1/product-images/{id}` | `404`, `413`, `415` |
+| `GET`/`POST /admin/categories`, `PUT /admin/categories/{id}` | Categoria (1 a 30 caracteres, sem repetir) com a contagem de produtos | `400`, `409` |
+| `GET`/`POST /admin/extras`, `PUT /admin/extras/{id}` | `AdminExtra`: preço, custo, limite (1 a 5) e disponível | `400` |
+| `GET`/`POST /admin/promotions`, `PUT /admin/promotions/{id}` | `AdminPromotion`: título, selo, regra, período e o cupom ligado; a primeira é o banner da Home | `400` |
+| `GET`/`POST /admin/coupons`, `GET`/`PUT /admin/coupons/{id}` | `AdminCoupon` com `uses`, `discountTotal`, `locked` e `compatibility { categories, sizes, products }` (grupos somados por "e"; vazio = todos) | `400`, `409 coupon_code_taken`, `409 coupon_locked` (cupom usado: só encurtar `endsAt` e mudar `rule`) |
+| `GET /admin/fees`, `PUT /admin/fees` (pede `X-Admin-Password`) | `Fees`: `deliveryBase`, `deliveryBaseKm`, `deliveryPerKm`, `deliveryMax`, `cancellationPercent`, `updatedBy`, `updatedAt`. Valem para cotações e pedidos novos; o pedido guarda as suas | `400` (fora da faixa, teto menor que a base), `403 reauth_required`, `429` |
+| `GET /admin/reviews` | Fila da 016: divergência, depois não recebido e recusado, depois aguardando confirmação; o mais antigo primeiro | — |
+| `GET /admin/reviews/{orderId}` | `ReviewDetail`: pedido, marcações do cliente e do entregador, decisões permitidas e a decisão tomada | `404` (saiu da fila) |
+| `POST /admin/reviews/{orderId}/decision` `{ decision, note }` | A primeira decisão vale; estornos pelo fluxo idempotente da 007; o cliente recebe a notificação | `400`, `404`, `409 review_already_decided` (com `decidedBy` e `decidedAt`) |
+
+Os textos do cliente que citam a taxa de cancelamento (aviso antes de "Fazer pedido", detalhamento e
+"Políticas de cancelamento e reembolso") usam o valor configurado: `Cart.cancellationFeePercent`,
+`CancellationQuote.feePercent` e a marcação `{{taxa}}` do documento.
+
 ## Perfil em análise e bloqueado (030)
 
 Contrato 1.6.0. A situação da conta é conferida **depois das credenciais certas** no login, no

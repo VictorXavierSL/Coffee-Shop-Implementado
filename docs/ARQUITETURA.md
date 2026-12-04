@@ -415,6 +415,22 @@ LoginStep` e em `stepsFor`.
   `AdminRoutes`, `AuditLog.record` e `redact`); migração `019_admin_base` (`audit_log` só de
   acréscimo por gatilho, `access_denials`). Simulador: `packages/core/lib/src/api/mock_admin.dart`.
 
+## Onda 7: Painel de ADM, operação (025)
+
+- **Cenas** (cinco papéis cada), abertas pelo menu do início: `admin_menu_items` (lista com filtro por
+  situação) → `admin_product_form` (tamanhos com `PriceCostRow`, foto pelo `image_picker`, arquivar
+  ou excluir), `admin_categories` e `admin_extras`; `admin_promotions` → `admin_coupons` →
+  `admin_coupon_form` (`CompatibilityPicker`, cupom usado travado); `admin_fees` (senha a cada
+  salvamento); `admin_reviews` → `admin_review_detail` (decisões com nota). O índice "Análises
+  humanas" do início também abre a fila (SC-005: decidir em 3 toques).
+- **Comum** em `lib/app/admin_scene.dart`: `AdminSceneCoordinator` (fechar, aviso, senha, sim ou não,
+  janela de edição com campos), `AdminErrorHandling` (`403 forbidden` e `401` voltam ao login; o
+  `validation_error` vira "Confira: ..." com os campos em português), `AdminPage` (largura máxima de
+  480) e `AdminInput` (valores com vírgula, datas dd/mm/aaaa, P/M/G).
+- Todas usam o `AdminOperationRepository` (`packages/core`). Simulador:
+  `packages/core/lib/src/api/mock_admin_operation.dart`; as taxas dele valem no carrinho, na cotação, no
+  pedido e na política de cancelamento, como no servidor.
+
 ## Onda 7: perfil em análise e bloqueado (030)
 
 - **Servidor**: `AccountState` (`server/lib/src/auth/account_state.dart`) confere `users.status` no

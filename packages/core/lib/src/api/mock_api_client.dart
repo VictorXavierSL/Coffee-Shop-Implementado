@@ -100,6 +100,8 @@ class MockApiClient implements ApiClient {
         return _accounts.legalDocument(type);
       case (HttpMethod.get, ['avatars', final id]):
         return _accounts.avatar(id);
+      case (HttpMethod.get, ['product-images', final id]):
+        return _db.operation.image(id);
     }
 
     if (!_knownPath(segments)) {
@@ -138,6 +140,8 @@ class MockApiClient implements ApiClient {
         (HttpMethod.get, ['admin', 'products', final id]) => _db.operation.product(id),
         (HttpMethod.put, ['admin', 'products', final id]) => _db.operation.updateProduct(userId, id, body),
         (HttpMethod.delete, ['admin', 'products', final id]) => _db.operation.deleteProduct(userId, id),
+        (HttpMethod.put, ['admin', 'products', final id, 'image']) => _db.operation.uploadImage(userId, id, r.bytes),
+        (HttpMethod.get, ['admin', 'beans']) => _db.operation.beans(),
         (HttpMethod.get, ['admin', 'categories']) => _db.operation.categories(),
         (HttpMethod.post, ['admin', 'categories']) => _db.operation.saveCategory(userId, body),
         (HttpMethod.put, ['admin', 'categories', final id]) => _db.operation.saveCategory(userId, body, id),
@@ -294,10 +298,11 @@ class MockApiClient implements ApiClient {
         ['me', 'data-export' || 'deletion' || 'delete'] => true,
         ['me', 'notifications', _, 'read'] || ['demo', 'pix', _, 'expiring'] => true,
         ['admin', 'dashboard' || 'orders' || 'audit' || 'demo'] || ['admin', 'orders', _] => true, // 024
+        ['admin', 'beans'] => true,
         ['admin', 'products' || 'categories' || 'extras' || 'promotions' || 'coupons' || 'fees' || 'reviews'] =>
           true, // 025
         ['admin', 'products' || 'categories' || 'extras' || 'promotions' || 'coupons' || 'reviews', _] => true,
-        ['admin', 'reviews', _, 'decision'] => true,
+        ['admin', 'reviews', _, 'decision'] || ['admin', 'products', _, 'image'] => true,
         ['promotions', _, 'products'] || ['me', 'coupons'] || ['me', 'coupons', _] || ['me', 'cart', 'coupon'] => true,
         _ => false,
       };

@@ -1298,6 +1298,58 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
   em seguida 026 (+ T007 da 030) e 027. Perguntas do ponto 76 e desvios do ponto 75 continuam
   abertos.
 
+### 2026-12-04 — 79. 025 concluída (T009–T016), sem commit
+- **Design System (T009)**: `AdminProductTile`, `PriceCostRow` (margem e "Este tamanho dá
+  prejuízo."), `ReviewQueueTile`, `CompatibilityPicker` e o campo `money` no `AppTextField`; teste e
+  seção "Painel de ADM: operação (025)" no Sample App.
+- **App (T010–T013)**: 10 cenas novas (`admin_menu_items`, `admin_product_form`, `admin_categories`,
+  `admin_extras`, `admin_promotions`, `admin_coupons`, `admin_coupon_form`, `admin_fees`,
+  `admin_reviews`, `admin_review_detail`), com o comum em `lib/app/admin_scene.dart` (erros, senha,
+  janela de edição, `AdminPage`). Menu do início com Revisões, Cardápio, Promoções e cupons e Taxas;
+  o índice "Análises humanas" abre a fila.
+- **Lacuna do T008 completada**: o simulador e o `AdminOperationRepository` não tinham a foto do
+  produto (`PUT /admin/products/{id}/image`, `GET /product-images/{id}`); acrescentada.
+- **T014**: o simulador passou a usar as taxas do ADM no carrinho, na cotação, no pedido e na política
+  de cancelamento (`{{taxa}}`), como o servidor já fazia; `Formatters.percent` evita "15.0%".
+- **Corrigido no caminho**: cupom travado mandava o fim como "fim do dia" e o servidor recusava como
+  "estender"; pedido que saiu da fila caía na inter tela genérica em vez do aviso próprio.
+- **Desvio a confirmar com o dono**: o formulário do produto não tem grão, índices de sabor nem "aceita
+  leite" (FR-002), porque a fatia 025 do contrato (T001) não os incluiu.
+- Suítes: app 285, core 332, DS 84, api_contract 23; a suíte do servidor foi interrompida a pedido do dono (o código do servidor não mudou nesta etapa); analisadores limpos. Docs:
+  API, API_CHANGELOG, SIMULACOES, DESIGN_SYSTEM, ARQUITETURA, `info` do openapi e README.
+- **Para continuar:** o dono confere a 025 na tela (conta `admin` / `123456`) e pede o commit; depois
+  026 (+ T007 da 030) e 027, com `.specify/feature.json` → `specs/026-adm-pessoas`.
+
+### 2026-12-04 — 80. Grão, índices e leite no cardápio do ADM (em andamento, sem commit)
+- Respostas do dono: (1) **acrescentar agora** grão, índices de sabor e "aceita leite" ao formulário
+  do produto (025 FR-002); (2) depois, **commit e push da 025 na `dev`** e seguir para a 026
+  (+ T007 da 030) e a 027.
+- Sem migração: as colunas já existem (`bean_id`, `bitterness`, `sweetness`, `acidity`, `body` de 0 a
+  5 em meios pontos, `has_milk`).
+- **Feito:**
+  - Contrato (`openapi.yaml`): rota nova `GET /admin/beans` (`AdminBeanList` de `Bean`);
+    `AdminProduct` e `AdminProductInput` ganham `beanId` (nulo), `profile` (`SensoryProfile`, nulo) e
+    `hasMilk`.
+  - Servidor (`menu_admin_routes.dart` e `server.dart`): leitura, validação (grão existente; índices
+    de 0 a 5 em meios pontos; `hasMilk` booleano), gravação (`_writeTaste`) e a rota `beans`.
+    `dart analyze` limpo.
+  - Simulador: `MockAdminOperation` com os mesmos campos, `beans()` e a rota; o leite passou de
+    conjunto fixo para `MockCustomization.milkProducts` (começa pelo seed, o ADM muda).
+  - Core: `AdminProduct.beanId/profile/hasMilk` e `AdminOperationRepository.beans()`. Analisador limpo.
+- **Falta:**
+  1. App: `admin_product_form` (server carrega `beans()`; ViewModel com grão em chips, os 4 índices
+     com campos de 0 a 5 em meios pontos ou "sem índices", e o interruptor "Aceita leite"; corpo com
+     `beanId`, `profile`, `hasMilk`) e a tela.
+  2. Teste: um caso na bateria de contrato "adm operação 1.6.0" (`contract_suite.dart`: grão e índices
+     gravados e vistos no `GET /products` do cliente; índice 5,3 → 400) e um no
+     `admin_operation_view_models_test.dart`.
+  3. Atualizar `response_validator_test` se ele conta operações (eram 115; agora 116 com `/admin/beans`).
+  4. Rodar as suítes: app, core, DS, api_contract e servidor (o dono pediu para parar a do servidor
+     uma vez; rodar de novo, pois o servidor mudou neste ponto).
+  5. Docs: tabela da 025 no `docs/API.md` (rota de grãos e campos), `API_CHANGELOG`, README (linha
+     da tela e rotas) e tirar o "desvio a confirmar" do ponto 79.
+  6. Commit e push na `dev` (decisão do dono) e seguir para a 026.
+
 ## Decisões vigentes
 
 | Tema | Decisão |
@@ -1403,7 +1455,7 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 ## Estado atual (em 2026-12-04)
 
 - **Onda 7, bloco A implementado** (ponto 75): 024 completa e 030 sem a T007 (fica para o bloco B); contrato 1.6.0; commitado e enviado (`528800c`, ponto 77), junto com o gateway, as inter telas forçadas e o painel compacto (ponto 76).
-- **Bloco B em andamento:** 025 com servidor e simulador prontos (T001–T008), commitados e enviados (ponto 78); faltam o DS, as telas e os docs da 025, depois 026 (+ T007 da 030) e 027. Depois, blocos C (028, 029) e D (009).
+- **Bloco B em andamento:** ~~025 com servidor e simulador prontos (T001–T008)~~ → **025 concluída** (ponto 79), com o acréscimo de grão, índices e leite em andamento (ponto 80, lista "Falta"); depois commit e push (decisão do dono); faltam 026 (+ T007 da 030) e 027. Depois, blocos C (028, 029) e D (009).
 - Feature ativa: `specs/025-adm-operacao` (`.specify/feature.json`).
 
 - Branch de trabalho: `dev`. ~~PR `dev` → `main` pendente~~ → PR #1 mesclado (`5a2b5b3`).

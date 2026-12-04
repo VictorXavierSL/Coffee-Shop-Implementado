@@ -38,6 +38,14 @@ class _Coordinator
   @override
   void openDemo() => events.add('demo');
   @override
+  void openMenu() => events.add('menu');
+  @override
+  void openPromotions() => events.add('promotions');
+  @override
+  void openFees() => events.add('fees');
+  @override
+  void openReviews() => events.add('reviews');
+  @override
   void openOrder(String id) => events.add('order:$id');
   @override
   void loggedOut() => events.add('logged_out');
@@ -114,7 +122,10 @@ void main() {
     await vm.load();
     expect(vm.stats.map((s) => s.label), ['Vendas do dia', 'Pedidos do dia', 'Pedidos em aberto', 'Análises humanas']);
     expect(vm.updatedLabel, startsWith('Atualizado às '));
-    expect(vm.menu.map((m) => m.title), ['Pedidos', 'Registro de ações', 'Demonstração']);
+    expect(vm.menu.map((m) => m.title),
+        ['Pedidos', 'Revisões', 'Cardápio', 'Promoções e cupons', 'Taxas', 'Registro de ações', 'Demonstração']);
+    vm.stats[3].onTap!();
+    expect(coordinator.events.last, 'reviews');
 
     final before = vm.dashboard;
     server.fail = const ApiException(statusCode: 0, code: 'network_error', message: 'x');

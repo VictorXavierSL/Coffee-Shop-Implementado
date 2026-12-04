@@ -205,6 +205,11 @@ Pix" + "Voltar ao carrinho"; destino `PaymentDestination.renewPix`), 015.
 | **StatTile** | `make(value, label, icon, highlight, onTap)`: um índice com valor grande e rótulo; `highlight` em destaque; sem `onTap` não é tocável | Início do Painel de ADM (024) |
 | **AdminMenuTile** | `make(icon, title, subtitle, count, onTap)`: item do menu do ADM com seta e contador (acima de 99 mostra `99+`) | Menu do Painel de ADM (024) |
 | **AuditEntryTile** | `make(actionLabel, adminUsername, dateLabel, targetLabel, before, after)`: linha do registro de ações; antes e depois viram linhas de texto simples (até 600 caracteres) | Registro de ações (024) |
+| **AdminProductTile** | `make(name, category, prices, status, hasLoss, onTap)`: produto do cardápio com o selo da situação (Ativo, Indisponível, Arquivado), os preços por tamanho e o aviso "Este tamanho dá prejuízo." | Cardápio do ADM (025) |
+| **PriceCostRow** | `make(title, price, cost, ..., included, onIncludedChanged, extraField)`: preço e custo de um tamanho com interruptor "vende este tamanho", campo extra (ml), margem e o aviso de prejuízo; `parse` e `money` para os valores digitados | Formulário do produto (025) |
+| **ReviewQueueTile** | `make(reason, orderLabel, customer, total, waiting, onTap)`: pedido da fila de revisão com a faixa da prioridade (divergência em vermelho, não recebido em âmbar, aguardando em cinza) e "Na fila há ..." | Revisões (025) |
+| **CompatibilityPicker** | `make(groups, locked, warning)`: grupos de opções marcáveis (tipos, tamanhos, produtos) com o resumo por "e"; travado mostra o motivo e não responde | Formulário do cupom (025) |
+| **AppTextField `money`** | `AppTextFieldFactory.money(label, ...)`: teclado decimal, só dígitos e vírgula | Valores do Painel de ADM (025) |
 
 Ilustrações **BeanGlyph**, **BeanBagArt** (com o `BeanBagRegistry`) e **ProfileMugPainter** (`profile_mug`, 010): ver [ASSETS.md](ASSETS.md).
 
