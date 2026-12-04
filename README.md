@@ -274,6 +274,10 @@ testes de contrato.
   (OpenAPI 3.0.3) · **versão 1.6.0** (onda 7, fatias prontas: Painel de ADM, 024 e 025, e perfil em análise e bloqueado, 030; antes, 1.5.0 da onda 6: perfil, edição e histórico de compras; antes, 1.4.0 da onda 5: mapa da entrega, detalhamento, cancelamento e reembolso, comprovante e nota, avaliações e notificações) · histórico em
   [docs/API_CHANGELOG.md](docs/API_CHANGELOG.md).
 - **Endereço base:** `http://localhost:8080/v1` (web e iOS) · `http://10.0.2.2:8080/v1` (emulador Android).
+- **Pagamento:** o resultado do cartão e do Pix vem do bloco de confirmação do gateway (simulado):
+  [ver no contrato](docs/API.md#bloco-de-confirma%C3%A7%C3%A3o-do-gateway-de-pagamento-simulado).
+- **Conta em análise ou bloqueada:** toda rota com sessão pode responder `403 account_under_review`
+  ou `403 account_suspended` (030).
 - **Autenticação:** `Authorization: Bearer <token>` em todas as rotas, menos as marcadas "não";
   o token vale 24 h (`SESSION_TTL_SECONDS`). A conta lembrada usa um lembrete à parte: na web, o
   cookie `cs_remember` (`HttpOnly`); no celular, no corpo da resposta, guardado no armazenamento
@@ -715,7 +719,7 @@ A versão anterior deste repositório era só um catálogo de componentes (`lib/
   as telas inteiras (`account_review`, `account_blocked`) e esquece a conta lembrada. Contas
   `cliente_analise` e `cliente_bloqueado` no seed (migração `025_account_review`). **Decisão do dono:**
   a 030 entrou no bloco A sem a parte do ADM; os botões "Colocar em análise" e "Encerrar análise"
-  (030 T007) vão para o bloco B, com a ficha do usuário da 026. Desvio a confirmar: "Tentar de novo"
+  (030 T007) vão para o bloco B, com a ficha do usuário da 026. Confirmado pelo dono (2026-12-04): "Tentar de novo"
   só aparece quando a tela vem do login (fora dele, o app não tem as credenciais para entrar de novo).
 - 2026-12-04: decisões do dono no teste do bloco A: (1) **forçar inter tela** é só para os clientes e
   entregadores, nunca para o ADM. O botão da aba Demonstração chama `POST /demo/inter-screens`, e
@@ -732,7 +736,7 @@ A versão anterior deste repositório era só um catálogo de componentes (`lib/
   banco em toda chamada; sem ele, `403 forbidden` ("Acesso negado."), a tentativa vai para
   `access_denials` e o app volta ao login. Registro de ações só de acréscimo (gatilho no Postgres,
   migração `019_admin_base`). O cliente perdeu "Atualizar status" e "Simular pagamento agora".
-  Desvios da spec, a confirmar com o dono: `/demo/nfce` continua aberta (o cliente a abre pelo QR
+  Desvios da spec, confirmados pelo dono em 2026-12-04: `/demo/nfce` continua aberta (o cliente a abre pelo QR
   da nota); o Pix de demonstração continua com resultado sorteado (o contrato não deixa escolher
   aprovado ou negado); "emitir a nota" não tem botão (a nota sai sozinha na aprovação).
 - 2026-12-04: **onda 7, spec 025**, contrato 1.6.0: Painel de ADM, operação. Cardápio (produtos com

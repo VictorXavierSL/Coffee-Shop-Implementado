@@ -227,6 +227,11 @@ botão de responder; "Forçar: fora do ar" mostra a inter tela e "Tentar novamen
   inter tela de erro da 004 (~~mostrado só no app do ADM~~; desde 2026-12-04, decisão do dono: mostrado
   a todas as contas de cliente e entregador, nunca ao ADM, por `POST /demo/inter-screens`). A caixa de demonstração da recuperação de
   senha (005) continua na tela do cliente, porque quem esqueceu a senha não tem sessão de ADM.
+  Decisões do dono (2026-12-04, desvios do bloco A): `/demo/nfce` também fica aberta (o cliente
+  abre a nota pelo QR Code impresso nela); a resposta do Pix de demonstração continua sorteada (os
+  cafés de cenário permitem testar cada resultado); não há botão "emitir a nota", porque a NFC-e sai
+  sozinha na aprovação; as inter telas forçadas valem por 2 minutos e a sessão expirada fica fora
+  da lista.
 - **FR-012** (segurança de texto — **verificar no `/speckit-plan`**, portão da constitution
   1.5.0): filtros e buscas do registro e das listas de pedidos MUST ser validados no servidor e
   usados só em consultas parametrizadas; textos guardados no registro (antes/depois) MUST ser

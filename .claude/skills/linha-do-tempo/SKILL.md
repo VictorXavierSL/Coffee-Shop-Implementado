@@ -1252,7 +1252,7 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
   - Bloco C (27 tarefas): 028 painel do entregador (16; também deve receber as inter telas
     forçadas), 029 chat da entrega (11).
   - Bloco D: 009 esteira (15 tarefas, testes robustos e ponta a ponta).
-- **Perguntas em aberto com o dono:** (1) link no README para a seção do gateway no contrato ou nada;
+- ~~**Perguntas em aberto com o dono:**~~ → respondidas no ponto 81. (1) link no README para a seção do gateway no contrato ou nada;
   (2) atualizar o `docs/SIMULACOES.md` com o bloco do gateway; (3) a mensagem de início do servidor
   ainda cita só "Ana, Bia, Caio e Davi".
 
@@ -1346,8 +1346,22 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
     → 400) e no `admin_operation_view_models_test.dart`; `response_validator_test` com 116 operações.
   - Docs: `docs/API.md`, `API_CHANGELOG` e README (linha da tela e rota `/admin/beans`).
   - Suítes: app 286, core 333 (bateria no simulador), api_contract 23; servidor 430 (com Postgres); analisadores limpos.
-  6. Falta: commit e push na `dev` (decisão do dono) e seguir para a 026 (+ T007 da 030) e a 027, com
-     `.specify/feature.json` → `specs/026-adm-pessoas`.
+  6. ~~Falta: commit e push na `dev`~~ → commit `b17bc35`, enviado com o `1962e32`. Falta seguir para a
+     026 (+ T007 da 030) e a 027, com `.specify/feature.json` → `specs/026-adm-pessoas`.
+
+### 2026-12-04 — 81. Respostas do dono aos desvios do ponto 75 e às perguntas do ponto 76
+- Questionário respondido pelo dono; todas as respostas foram as recomendadas:
+  - `/demo/nfce` **continua aberta** (QR da nota); resposta do Pix de demonstração **continua
+    sorteada**; **sem botão** "emitir a nota" (a NFC-e sai na aprovação). Registrado na 024 FR-013.
+  - 030: "Tentar de novo" **só vindo do login**; `403 account_*` com **nota geral** no início do
+    `openapi.yaml` (e no README), sem repetir em cada rota. Registrado nas clarificações da 030.
+  - Inter telas forçadas: **2 minutos** de validade e **sem a sessão expirada** (confirmado).
+  - Gateway: seção nova "Bloco de confirmação do gateway" no `docs/SIMULACOES.md` e **link no
+    README** (seção do contrato), sem repetir o conteúdo.
+  - A mensagem de início do servidor passou a listar todas as contas de demonstração.
+- O item 6 do ponto 75 ("Forçar: sessão expirada" só com aviso) já tinha saído no ponto 76.
+- **Sem pendências de perguntas.** Falta só a implementação: 026 (14) + T007 da 030, 027 (11), 028
+  (16), 029 (11) e 009 (15), e o dono testar a 025 na tela.
 
 ## Decisões vigentes
 

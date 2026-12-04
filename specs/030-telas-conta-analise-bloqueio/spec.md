@@ -18,6 +18,14 @@ mostrar um café atrás das grades com o rosto triste, informando que o perfil f
 
 ## Clarifications
 
+### Session 2026-12-04 (desvios do bloco A, decisões do dono)
+
+- Q: "Tentar de novo" aparece fora do login? → A: **Não.** Só quando a tela vem do login, porque no
+  meio do uso o app não guarda a senha para entrar de novo; fora do login fica "Voltar ao login".
+- Q: O `403 account_*` vai em todas as rotas do `openapi.yaml`? → A: **Não.** Uma nota geral no
+  início do contrato diz que toda rota com sessão pode responder esses dois códigos; o detalhe fica
+  em `GET /me` e nas rotas de entrada.
+
 ### Session 2026-12-02 (antes da escrita da spec)
 
 - Q: O que coloca um perfil "em análise"? → A: **O ADM**, por uma ação nova na 026 ("Colocar em

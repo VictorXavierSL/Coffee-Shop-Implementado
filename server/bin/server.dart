@@ -25,8 +25,11 @@ Future<void> main() async {
   if (applied.isNotEmpty) print('Migrações aplicadas: ${applied.join(', ')}');
   if (await SeedBase(ctx.db, ctx.hasher).seedIfEmpty()) print('Seed base aplicado.');
   if (await SeedBase(ctx.db, ctx.hasher).upgradeIfOutdated()) {
-    print('Base de uma onda anterior: restaurada ao seed atual (contas Ana, Bia, Caio e Davi).');
+    print('Base de uma onda anterior: restaurada ao seed atual.');
   }
+  // Contas de demonstração (senha 123456; Bia e Caio entram pelo Google/Apple simulado).
+  print('Contas de demonstração: ana (cliente), bia (Google), caio (Apple), davi (sem endereço), '
+      'admin (ADM, só com senha), cliente_analise (em análise), cliente_bloqueado (bloqueado).');
   await ctx.db.cleanup(ctx.now());
 
   // 015: liquida e expira o Pix a cada segundo (research R3).

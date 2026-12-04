@@ -302,6 +302,20 @@ Escreva uma classe que implemente `PaymentGateway` (`charge` e `refund`) e passe
 `AppContext` (`paymentGateway:` em `createContext`). As rotas não mudam. Depois, apague as marcas
 `payment_scenario` dos produtos (ou ignore-as com `PAYMENT_SIMULATION=random`).
 
+### Bloco de confirmação do gateway
+
+**O que é simulado.** O resultado do cartão (crédito e débito) e do Pix vem de um bloco que imita a
+resposta de um gateway real (`server/lib/src/payments/gateway_confirmation.dart`,
+`GatewayConfirmation`). Ele recebe `reference`, `amountCents` e `method` e devolve aprovado ou
+recusado. Não há chamada de rede: o bloco só sorteia, aprovando com a chance de
+`PAYMENT_APPROVAL_RATE` (padrão 0,8). O endereço do gateway real que ele cita
+(`https://gateway-de-pagamento.exemplo/v1/confirmations`) é fictício. Os cafés de cenário (acima)
+são decididos antes do bloco.
+
+**Como trocar pelo real.** Troque só o corpo de `GatewayConfirmation.respond` pela chamada HTTP ao
+gateway escolhido. As rotas e o formato das respostas não mudam. Detalhes no contrato:
+[docs/API.md, "Bloco de confirmação do gateway de pagamento"](API.md#bloco-de-confirma%C3%A7%C3%A3o-do-gateway-de-pagamento-simulado).
+
 ## Pix (015)
 
 O Pix também é **simulado**: nenhum valor é cobrado e o código não pode ser pago em banco

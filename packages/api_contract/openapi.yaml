@@ -18,6 +18,8 @@ info:
     - Toda resposta traz o cabeçalho X-Contract-Version.
     - Rotas marcadas "Simulado" estão descritas em docs/SIMULACOES.md.
     - O cliente MUST ignorar campos desconhecidos (mudanças compatíveis).
+    - Toda rota com sessão pode responder 403 account_under_review ou 403 account_suspended (030),
+      mesmo quando a rota não lista esse 403; o detalhe está em GET /me.
 servers:
   - url: http://localhost:8080/v1
     description: Servidor local de demonstração (web e simulador iOS)
