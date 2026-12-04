@@ -31,7 +31,7 @@ class MockAdmin {
     'placed', 'preparing', 'awaiting_courier', 'on_the_way', 'at_door', 'delivered', 'completed',
     'ready_for_pickup', 'picked_up', 'cancelled', 'awaiting_payment', 'not_paid',
   };
-  static const _auditTypes = {'demo', 'product', 'promotion', 'coupon', 'fee', 'review', 'user', 'rating', 'courier'};
+  static const _auditTypes = {'demo', 'product', 'promotion', 'coupon', 'fee', 'review', 'user', 'rating', 'courier', 'chat'};
   static const _secret = {'password', 'passwordhash', 'password_hash', 'token', 'number', 'cvv', 'remembertoken'};
 
   static const demoOperations = [

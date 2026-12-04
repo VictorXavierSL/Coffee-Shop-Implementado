@@ -486,9 +486,18 @@ class OrderDetailViewModel extends ChangeNotifier with SafeChangeNotifier, Inter
   ActionButtonViewModel get trackButton =>
       ActionButtonFactory.secondary(label: 'Acompanhar pedido', onPressed: openMap);
 
-  /// Espaço do chat (029, onda 7): desativado com a dica.
-  ActionButtonViewModel get chatButton =>
-      ActionButtonFactory.secondary(label: 'Chat (em breve)', isEnabled: false);
+  /// 029: o chat abre quando o pedido sai para entrega; depois do encerramento, só leitura.
+  bool get chatOpenYet {
+    final s = _order?.status;
+    return s != null &&
+        !const {OrderStatus.placed, OrderStatus.preparing, OrderStatus.awaitingCourier, OrderStatus.awaitingPayment, OrderStatus.notPaid}
+            .contains(s);
+  }
+
+  ActionButtonViewModel get chatButton => ActionButtonFactory.secondary(
+      label: _order?.status.isClosed == true ? 'Ver conversa' : 'Chat com o entregador',
+      isEnabled: chatOpenYet,
+      onPressed: () => _coordinator.openChat(orderId));
 }
 
 /// Arquivos do pedido (018).

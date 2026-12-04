@@ -165,6 +165,9 @@ abstract final class ErrorCatalog {
     'nothing_to_start': _field('nothing_to_start', InterScreenKind.inlineMessage, InterScreenTexts.nothingToStart),
     'invalid_transition': _field('invalid_transition', InterScreenKind.inlineMessage, InterScreenTexts.invalidTransition),
     'courier_inactive': _field('courier_inactive', InterScreenKind.inlineMessage, InterScreenTexts.courierInactive),
+    // Onda 7 (029): chat da entrega.
+    'chat_not_open': _field('chat_not_open', InterScreenKind.inlineMessage, InterScreenTexts.chatNotOpen),
+    'chat_rate_limited': _field('chat_rate_limited', InterScreenKind.inlineMessage, InterScreenTexts.chatRateLimited),
     // Onda 7 (030): perfil em análise ou bloqueado; a tela própria abre pelo `accountRefused`.
     'account_under_review': const InterScreenSpec(
       code: 'account_under_review',

@@ -5,6 +5,7 @@ import '../../app/app_navigator.dart';
 import '../../app/session_expired.dart';
 import '../home/home_factory.dart';
 import '../legal_document/legal_document_factory.dart';
+import '../order_chat/order_chat_factory.dart';
 import '../order_rating/order_rating_factory.dart';
 import '../order_tracking/order_tracking_factory.dart';
 
@@ -27,6 +28,9 @@ abstract interface class OrderDetailCoordinator {
 
   /// 019: "Avaliar pedido"; volta ao detalhamento.
   Future<void> openRating(String orderId);
+
+  /// 029: chat da entrega com o entregador.
+  Future<void> openChat(String orderId);
 }
 
 class DefaultOrderDetailCoordinator implements OrderDetailCoordinator {
@@ -58,4 +62,7 @@ class DefaultOrderDetailCoordinator implements OrderDetailCoordinator {
 
   @override
   Future<void> openRating(String orderId) => AppNavigator.push<void>(OrderRatingFactory.make(orderId));
+
+  @override
+  Future<void> openChat(String orderId) => AppNavigator.push<void>(OrderChatFactory.make(orderId));
 }

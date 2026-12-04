@@ -464,6 +464,19 @@ LoginStep` e em `stepsFor`.
   `PositionGuard`); o "Cliente ausente" usa a mesma regra de encerramento da 016
   (`DeliveryClosing`), agora com o motivo `absent` na revisão.
 
+## Onda 7: chat da entrega (029)
+
+- **Cenas** (cinco papéis cada): `order_chat` (a mesma para o cliente e o entregador, escolhida por
+  `asCourier`; `Timer` de 2 s que busca só as mensagens depois da última; mensagens locais "Enviando…"
+  e "Não enviada" com o mesmo `clientMessageId` no reenvio), `admin_chats` (uma busca que separa
+  número, @usuário e entregador) e `admin_chat_detail` (só leitura). Abertas pelo detalhamento do pedido
+  (016), pela entrega do entregador (028), pelo menu do ADM, pela revisão (025) e pelo aviso
+  `chat_message` da 020 (`NotificationDestinations.asCourier` escolhe as rotas). O painel do entregador
+  segura o `NotificationPoller`, como a Home.
+- Todas usam o `ChatRepository` (`packages/core`). Simulador: `packages/core/lib/src/api/mock_chat.dart`.
+- **Servidor**: `server/lib/src/chat/chat_routes.dart` (janela pelo status do pedido, quem vê, limite
+  por minuto, aviso da 020, leitura do ADM auditada e a varredura dos 6 meses na `DeliverySweeper`).
+
 ## Onda 7: perfil em análise e bloqueado (030)
 
 - **Servidor**: `AccountState` (`server/lib/src/auth/account_state.dart`) confere `users.status` no

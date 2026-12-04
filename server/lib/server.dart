@@ -11,6 +11,7 @@ import 'src/admin/admin_routes.dart';
 import 'src/admin/coupon_admin_routes.dart';
 import 'src/admin/dashboard_routes.dart';
 import 'src/courier/courier_routes.dart';
+import 'src/chat/chat_routes.dart';
 import 'src/admin/status_routes.dart';
 import 'src/admin/fee_admin_routes.dart';
 import 'src/admin/user_admin_routes.dart';
@@ -185,6 +186,13 @@ final _known = <RegExp>[
     r'courier/trip/start',
     r'courier/deliveries/[^/]+/(take|return|marks)',
     r'admin/orders/[^/]+/courier',
+    // 029: chat da entrega.
+    r'orders/[^/]+/chat',
+    r'orders/[^/]+/chat/messages',
+    r'courier/deliveries/[^/]+/chat',
+    r'courier/deliveries/[^/]+/chat/messages',
+    r'admin/chats',
+    r'admin/chats/[^/]+',
   ])
     RegExp('^v1/$p\$'),
 ];
@@ -252,6 +260,7 @@ Handler buildHandler(AppContext ctx, {StatusRoutes? status}) {
   final courierAdmin = CourierAdminRoutes(ctx, userAdmin);
   final ratingAdmin = RatingAdminRoutes(ctx);
   final courier = CourierRoutes(ctx, guard); // 028
+  final chat = ChatRoutes(ctx); // 029
   final dashboard = DashboardRoutes(ctx); // 027
   final statusRoutes = status ?? StatusRoutes(ctx);
 
@@ -363,6 +372,13 @@ Handler buildHandler(AppContext ctx, {StatusRoutes? status}) {
     ..post('/v1/courier/deliveries/<id>/return', courier.giveBack)
     ..post('/v1/courier/deliveries/<id>/marks', courier.mark)
     ..post('/v1/admin/orders/<id>/courier', (Request r, String id) => courier.assign(r, id, admin.order))
+    // 029: chat da entrega.
+    ..get('/v1/orders/<id>/chat', chat.customerThread)
+    ..post('/v1/orders/<id>/chat/messages', chat.customerSend)
+    ..get('/v1/courier/deliveries/<id>/chat', chat.courierThread)
+    ..post('/v1/courier/deliveries/<id>/chat/messages', chat.courierSend)
+    ..get('/v1/admin/chats', chat.adminList)
+    ..get('/v1/admin/chats/<id>', chat.adminThread)
     ..get('/v1/admin/orders', admin.orders)
     ..get('/v1/admin/orders/<id>', admin.order)
     ..get('/v1/admin/audit', admin.audit)

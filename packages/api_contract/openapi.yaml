@@ -11,7 +11,7 @@ info:
     cadastro de cartão de demonstração da 011-A;
     promoções e cupons da 022-A) e fatia da onda 5 (1.4.0: mapa de entrega com trajeto da 008;
     ponto do endereço da 014-B; detalhamento e encerramento do pedido da 016; cancelamento e
-    reembolso da 017; comprovante e NFC-e simulada da 018; avaliações da 019; notificações da 020) e fatia da onda 6 (1.5.0: perfil, edição e histórico de compras da 010; Meus cartões da 011-B; baixar meus dados e excluir conta da 021-B; Meus cupons da 022-B) e fatia da onda 7 (1.6.0: Painel de ADM, base, da 024; as rotas /demo/* passam a exigir papel ADM, exceto /demo/inbox, /demo/nfce e o reset e a nova versão dos termos, que aceitam a chave das suítes; perfil em análise e bloqueado da 030: 403 account_under_review e account_suspended no login e em qualquer rota com sessão; Painel de ADM, operação, da 025: cardápio com preço, custo e foto, categorias, adicionais, promoções e cupons com compatibilidade, taxas com senha a cada salvamento e fila de revisão; Painel de ADM, pessoas, da 026: usuários, entregadores, suspensão, análise da 030, papéis e moderação das avaliações; Painel de ADM, monitoramento, da 027: dashboard de lucros com rankings e regiões por bairro, e status do servidor; Painel do entregador da 028: disponíveis, pegar e devolver, viagem, GPS, marcações idempotentes e designação pelo ADM).
+    reembolso da 017; comprovante e NFC-e simulada da 018; avaliações da 019; notificações da 020) e fatia da onda 6 (1.5.0: perfil, edição e histórico de compras da 010; Meus cartões da 011-B; baixar meus dados e excluir conta da 021-B; Meus cupons da 022-B) e fatia da onda 7 (1.6.0: Painel de ADM, base, da 024; as rotas /demo/* passam a exigir papel ADM, exceto /demo/inbox, /demo/nfce e o reset e a nova versão dos termos, que aceitam a chave das suítes; perfil em análise e bloqueado da 030: 403 account_under_review e account_suspended no login e em qualquer rota com sessão; Painel de ADM, operação, da 025: cardápio com preço, custo e foto, categorias, adicionais, promoções e cupons com compatibilidade, taxas com senha a cada salvamento e fila de revisão; Painel de ADM, pessoas, da 026: usuários, entregadores, suspensão, análise da 030, papéis e moderação das avaliações; Painel de ADM, monitoramento, da 027: dashboard de lucros com rankings e regiões por bairro, e status do servidor; Painel do entregador da 028: disponíveis, pegar e devolver, viagem, GPS, marcações idempotentes e designação pelo ADM; chat da entrega da 029: cliente e entregador da vez, de "Saiu para entrega" até a porta, e leitura auditada pelo ADM).
     Fonte única do contrato; resumo no README e detalhe em docs/API.md.
     - Todos os valores monetários são em real (R$), número com até 2 casas (ex.: 14.90).
     - Datas em ISO 8601, UTC, com "Z".
@@ -45,6 +45,7 @@ tags:
   - name: Privacidade
   - name: ADM
   - name: Entregador
+  - name: Chat
 paths:
   /health:
     get:
@@ -1893,6 +1894,132 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/OrderNotFound' }
         '409': { $ref: '#/components/responses/Conflict028' }
+  /orders/{id}/chat:
+    get:
+      tags: [Chat]
+      summary: "Chat da entrega do pedido (1.6.0, 029): estado, nome do entregador e mensagens depois de `after`"
+      description: |
+        Só o cliente do pedido; pedido de retirada ou de outra conta → 404. state: not_open (antes de
+        sair para entrega), open (na rua e na porta) ou closed (encerrado). Consultado a cada 2 s com
+        a tela aberta.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+        - $ref: '#/components/parameters/ChatAfter'
+      responses:
+        '200':
+          description: Conversa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatThread' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+  /orders/{id}/chat/messages:
+    post:
+      tags: [Chat]
+      summary: "Enviar mensagem como cliente (1.6.0, 029): 1 a 250 caracteres; o mesmo clientMessageId não duplica"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body, clientMessageId]
+              properties:
+                body: { type: string, description: "1 a 250 caracteres visíveis; controles e marcas de direção são removidos" }
+                clientMessageId: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Mensagem gravada (ou a mesma de antes, se o clientMessageId repetir)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatMessage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/Conflict029' }
+        '429': { $ref: '#/components/responses/Conflict029' }
+  /courier/deliveries/{id}/chat:
+    get:
+      tags: [Chat]
+      summary: "Chat da entrega para o entregador da vez (1.6.0, 029), com as respostas rápidas"
+      description: Entregador que não é o da vez, ou entrega encerrada → 404.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+        - $ref: '#/components/parameters/ChatAfter'
+      responses:
+        '200':
+          description: Conversa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatThread' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+  /courier/deliveries/{id}/chat/messages:
+    post:
+      tags: [Chat]
+      summary: "Enviar mensagem como entregador (1.6.0, 029)"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body, clientMessageId]
+              properties:
+                body: { type: string, description: "1 a 250 caracteres visíveis; controles e marcas de direção são removidos" }
+                clientMessageId: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Mensagem gravada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatMessage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/Conflict029' }
+        '429': { $ref: '#/components/responses/Conflict029' }
+  /admin/chats:
+    get:
+      tags: [ADM]
+      summary: "Chats das entregas para o ADM (1.6.0, 029): filtros por entregador, número do pedido e @usuário; 20 por vez"
+      parameters:
+        - { name: courier, in: query, required: false, schema: { type: string, maxLength: 40 } }
+        - { name: order, in: query, required: false, schema: { type: string, pattern: '^[0-9]{1,12}$' } }
+        - { name: username, in: query, required: false, schema: { type: string, maxLength: 40 } }
+        - { name: cursor, in: query, required: false, schema: { type: string, maxLength: 120 } }
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminChatList' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/chats/{id}:
+    get:
+      tags: [ADM]
+      summary: "Ler o chat de um pedido (1.6.0, 029): só leitura; cada leitura vai ao registro (chat.read)"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Conversa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
   /admin/dashboard/summary:
     get:
       tags: [ADM]
@@ -2039,7 +2166,7 @@ paths:
         - name: type
           in: query
           required: false
-          schema: { type: string, enum: [demo, product, promotion, coupon, fee, review, user, rating, courier] }
+          schema: { type: string, enum: [demo, product, promotion, coupon, fee, review, user, rating, courier, chat] }
         - name: cursor
           in: query
           required: false
@@ -2620,6 +2747,12 @@ components:
       required: false
       description: Só com period=custom (obrigatório). Inclusivo; no máximo 366 dias desde from; antes de from → 400.
       schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+    ChatAfter:
+      name: after
+      in: query
+      required: false
+      description: Id da última mensagem já recebida; volta só as mais novas
+      schema: { type: string, pattern: '^msg_[0-9]{1,18}$' }
   headers:
     X-Contract-Version:
       schema: { type: string, example: 1.3.0 }
@@ -3153,6 +3286,44 @@ components:
               date: { type: string, format: date-time }
               district: { type: string }
               result: { type: string, enum: [received, absent, refused, cancelled] }
+        nextCursor: { type: string, nullable: true }
+    # 1.6.0 (029): chat da entrega.
+    ChatMessage:
+      type: object
+      required: [id, author, authorName, body, createdAt]
+      properties:
+        id: { type: string }
+        author: { type: string, enum: [customer, courier] }
+        authorName: { type: string, description: 'Primeiro nome; conta excluída → "Cliente removido"' }
+        body: { type: string, description: Texto puro (o app nunca transforma em link) }
+        createdAt: { type: string, format: date-time }
+    ChatThread:
+      type: object
+      required: [orderId, state, peerName, messages]
+      properties:
+        orderId: { $ref: '#/components/schemas/Id' }
+        state: { type: string, enum: [not_open, open, closed] }
+        peerName: { type: string, description: Primeiro nome do outro lado }
+        messages: { type: array, items: { $ref: '#/components/schemas/ChatMessage' } }
+        quickReplies: { type: array, items: { type: string }, description: Só para o entregador }
+    AdminChatList:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [orderId, number, courierName, customerUsername, date, messageCount, state]
+            properties:
+              orderId: { $ref: '#/components/schemas/Id' }
+              number: { type: string }
+              courierName: { type: string, nullable: true }
+              customerUsername: { type: string, nullable: true }
+              date: { type: string, format: date-time, description: Última mensagem }
+              messageCount: { type: integer, minimum: 1 }
+              state: { type: string, enum: [not_open, open, closed] }
         nextCursor: { type: string, nullable: true }
     AdminOrderSummary:
       type: object
@@ -4324,6 +4495,11 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
     Conflict028:
       description: "409 already_taken, courier_limit, trip_started, nothing_to_start, invalid_transition, courier_inactive ou invalid_order_state (1.6.0, 028)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict029:
+      description: "409 chat_not_open ou chat_closed; 429 chat_rate_limited (1.6.0, 029)"
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }

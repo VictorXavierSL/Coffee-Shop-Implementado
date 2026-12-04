@@ -105,6 +105,8 @@ class _Coordinator implements CourierHomeCoordinator, CourierDeliveryCoordinator
   @override
   Future<void> openDelivery(String orderId) async => events.add('open:$orderId');
   @override
+  Future<void> openChat(String orderId) async => events.add('chat:$orderId');
+  @override
   void loggedOut() => events.add('logged_out');
   @override
   Future<String?> chooseOutcome(OutcomeSheetViewModel Function(void Function(String) pick) build) async {
@@ -196,7 +198,7 @@ void main() {
     await vm.load();
     expect(vm.delivery!.customerFirstName, 'Pedro');
     expect(vm.map, isNotNull);
-    expect(vm.actions.map((a) => a.label), ['Abrir no app de navegação', 'Cheguei']);
+    expect(vm.actions.map((a) => a.label), ['Abrir no app de navegação', 'Cheguei', 'Chat com o cliente']);
     await vm.openNavigation();
     expect(nav.opened, hasLength(1));
     await vm.arrived();

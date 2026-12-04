@@ -2,6 +2,7 @@ import 'package:design_system/design_system.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app/app_dependencies.dart';
+import '../../app/notifications/notification_destinations.dart';
 import '../../app/app_navigator.dart';
 import '../catalog/catalog_factory.dart';
 import '../favorites/favorites_factory.dart';
@@ -13,6 +14,7 @@ import 'home_view_model.dart';
 abstract final class HomeFactory {
   static Widget make() {
     final deps = AppDependencies.instance;
+    NotificationDestinations.asCourier = false; // 029
     final server = DefaultHomeServer(
       catalogRepository: deps.catalogRepository,
       authRepository: deps.authRepository,

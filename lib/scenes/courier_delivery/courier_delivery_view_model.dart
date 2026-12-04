@@ -170,6 +170,9 @@ class CourierDeliveryViewModel extends ChangeNotifier with SafeChangeNotifier, I
         BigActionButtonFactory.make(
             label: 'Abrir no app de navegação', icon: Icons.navigation_rounded, tone: BigActionTone.success, onPressed: openNavigation),
       if (d.onTheWay) BigActionButtonFactory.make(label: 'Cheguei', icon: Icons.flag_rounded, onPressed: arrived),
+      if (d.onTheWay || d.atDoor)
+        BigActionButtonFactory.make(
+            label: 'Chat com o cliente', icon: Icons.chat_bubble_outline_rounded, onPressed: () => _coordinator.openChat(orderId)),
       if (d.atDoor && d.mark == null)
         BigActionButtonFactory.make(label: 'Registrar o resultado', icon: Icons.fact_check_rounded, onPressed: chooseOutcome),
       if (d.status == OrderStatus.delivered && d.mark == null)

@@ -59,6 +59,25 @@ class MockNotifications {
   }
 
   /// Cria a notificação do pedido para o dono dele (idempotente por pedido e tipo).
+  /// 029: aviso do chat para o outro lado (cliente ou entregador), um por conversa até ser lido.
+  void chat(String userId, String orderId, {required bool fromCustomer}) {
+    if (_items.any((n) => n['userId'] == userId && n['type'] == 'chat_message' && (n['link'] as Json)['orderId'] == orderId && n['read'] != true)) {
+      return;
+    }
+    final seq = ++_seq;
+    _items.add({
+      'id': 'ntf_$seq',
+      'seq': seq,
+      'userId': userId,
+      'type': 'chat_message',
+      'title': fromCustomer ? 'Nova mensagem do cliente' : 'Nova mensagem do entregador',
+      'body': 'Pedido ${orderId.replaceFirst('ord_', '')}.',
+      'link': {'screen': 'chat', 'orderId': orderId},
+      'read': false,
+      'createdAt': _db.now().toUtc().toIso8601String(),
+    });
+  }
+
   void emit(Json order, String type, {num? amount}) {
     final orderId = order['id'] as String;
     if (!_repeatable.contains(type) && _items.any((n) => (n['link'] as Json)['orderId'] == orderId && n['type'] == type)) {

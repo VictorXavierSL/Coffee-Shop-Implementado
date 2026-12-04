@@ -9,6 +9,7 @@ import 'mock_admin_operation.dart';
 import 'mock_admin_people.dart';
 import 'mock_admin_monitoring.dart';
 import 'mock_courier.dart';
+import 'mock_chat.dart';
 import 'mock_cart.dart';
 import 'mock_coupons.dart';
 import 'mock_catalog.dart';
@@ -81,6 +82,7 @@ class MockDatabase {
   late final MockAdminPeople people = MockAdminPeople(this); // 026
   late final MockAdminMonitoring monitoring = MockAdminMonitoring(this); // 027
   late final MockCourier couriers = MockCourier(this); // 028
+  late final MockChat chat = MockChat(this); // 029
 
   /// Taxa de entrega em centavos: cheia R$ 7,00, cobrada R$ 5,00.
   static const deliveryFeeOriginalCents = 700;
@@ -174,6 +176,7 @@ class MockDatabase {
     admin.reset();
     monitoring.reset();
     couriers.reset();
+    chat.reset();
     _orders = {for (final o in _seedOrders(now().toUtc())) o['id'] as String: o};
     for (final o in _orders.values) {
       MockDelivery.decorate(o, products);

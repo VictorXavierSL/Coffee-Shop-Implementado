@@ -44,6 +44,8 @@ class _Coordinator
   String? password = '123456';
   bool confirmAnswer = true;
   Map<String, String>? fields;
+  @override
+  Future<void> openChat(String orderId) async => events.add('chat:$orderId');
 
   @override
   void close() => events.add('close');

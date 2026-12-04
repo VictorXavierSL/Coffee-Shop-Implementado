@@ -37,7 +37,7 @@ Instruções para o Claude Code neste repositório. Valem em qualquer máquina.
 - Constitution: `.specify/memory/constitution.md`. Ela prevalece sobre preferências e deve ser
   checada em todo plano.
 - Specs em `specs/`. A numeração é só a ordem em que foram escritas. **A ordem de
-  implementação está em [`specs/ONDAS.md`](specs/ONDAS.md)** (8 ondas, aprovadas em
+  implementação está em [`specs/ONDAS.md`](specs/ONDAS.md)** (9 ondas; as 8 primeiras aprovadas em
   2026-12-02), com as regras de contrato em fatias, notas cruzadas e partes A/B/C.
   - Onda 1 Base: 001 e 002 (base), 003, 004
   - Onda 2 Conta: 005, 021-A, 014-A
@@ -47,7 +47,8 @@ Instruções para o Claude Code neste repositório. Valem em qualquer máquina.
   - Onda 6 Perfil: 010, 011-B, 014-C, 021-B, 022-B
   - Onda 7 ADM e entregador: 024, 025, 026, 027, 028, 029, 030
   - Onda 8 Acabamento: 012 (sons), 013 (bônus)
-  - A esteira (009) fica no fim da onda 7 (decisão de 2026-12-03).
+  - Onda 9 Esteira: 009 e os testes robustos adiados (decisão de 2026-12-04; antes, fim da onda 7).
+    O teste de sincronia de som (009 FR-006) fica na onda 8, com a 012.
 - Para reanalisar as ondas, encaixar uma spec nova ou procurar incompatibilidades entre specs,
   rode **`/ondas-specs`**.
 - Painel de ADM: 024 base (acesso, início, auditoria), 025 operação (cardápio, promoções e

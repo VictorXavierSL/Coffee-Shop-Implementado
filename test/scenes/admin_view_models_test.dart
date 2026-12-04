@@ -57,6 +57,8 @@ class _Coordinator
   @override
   void openStatus() => events.add('status');
   @override
+  void openChats() => events.add('chats');
+  @override
   void openOrder(String id) => events.add('order:$id');
   @override
   void loggedOut() => events.add('logged_out');
@@ -137,7 +139,7 @@ void main() {
     expect(vm.updatedLabel, startsWith('Atualizado às '));
     expect(vm.menu.map((m) => m.title),
         ['Dashboard', 'Pedidos', 'Revisões', 'Cardápio', 'Promoções e cupons', 'Taxas', 'Usuários', 'Entregadores',
-          'Avaliações', 'Status do servidor', 'Registro de ações', 'Demonstração']);
+          'Avaliações', 'Chats', 'Status do servidor', 'Registro de ações', 'Demonstração']);
     vm.stats[3].onTap!();
     expect(coordinator.events.last, 'reviews');
     vm.stats[0].onTap!(); // 027: "Vendas do dia" abre o dashboard no Hoje

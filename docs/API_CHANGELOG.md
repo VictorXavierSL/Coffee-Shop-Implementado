@@ -69,6 +69,11 @@ As fatias 025 a 030 entram nesta mesma versão.
   `wait_retry` e `cancel_refund`. Erros novos: `409 already_taken`, `courier_limit`, `trip_started`,
   `nothing_to_start`, `invalid_transition`, `courier_inactive`. Migração `023_courier`. Política de
   Privacidade **3.0** (localização do entregador e guarda do chat).
+- **029 — Chat da entrega**: `GET /orders/{id}/chat` e `POST .../chat/messages` (cliente),
+  `GET /courier/deliveries/{id}/chat` e `POST .../chat/messages` (entregador da vez), `GET /admin/chats`
+  e `GET /admin/chats/{orderId}` (ADM, só leitura, auditada como `chat.read`). Erros novos:
+  `409 chat_not_open`, `409 chat_closed`, `429 chat_rate_limited`. O filtro `type` do registro aceita
+  `chat`. Migração `024_chat`.
 
 ## 1.5.0 — 2026-12-03 (onda 6: 010, 011-B, 014-C, 021-B, 022-B)
 

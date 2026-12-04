@@ -129,6 +129,10 @@ class AdminReviewDetailViewModel extends ChangeNotifier with SafeChangeNotifier,
 
   TopBarViewModel get topBar => TopBarFactory.back(title: 'Revisão ${AdminFormat.orderNumber(orderId)}', onBack: _coordinator.close);
 
+  /// 029: atalho para ler a conversa do pedido (auditado).
+  ActionButtonViewModel get chatButton =>
+      ActionButtonFactory.outline(label: 'Ver chat do pedido', onPressed: () => _coordinator.openChat(orderId));
+
   List<SummaryRowViewModel> get headerRows {
     final d = _detail;
     if (d == null) return const [];

@@ -47,6 +47,8 @@ class _AdminReviewDetailViewState extends State<AdminReviewDetailView> {
                   ...section('Itens', vm.itemRows),
                   ...section('Valores e entrega', vm.valueRows),
                   ...section('Decisão', vm.decisionRows),
+                  ActionButtonComponent(viewModel: vm.chatButton),
+                  const SizedBox(height: AppSpacing.xs),
                   if (buttons.isNotEmpty) ...[
                     const AdminSectionTitle('Decidir'),
                     for (final b in buttons) ...[

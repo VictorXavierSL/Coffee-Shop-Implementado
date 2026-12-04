@@ -1510,6 +1510,53 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
   enviado ao GitHub; a `main` não foi tocada.
 - **Próximo:** 029 (chat da entrega), com `.specify/feature.json` → `specs/029-chat-entrega`.
 
+### 2026-12-04 — 89. 029 implementada (11/11), fecha o bloco C, sem commit
+- O dono pediu para seguir. `.specify/feature.json` → `specs/029-chat-entrega`; checklist 16/16.
+- **Servidor**:
+  - Migração `024_chat`: só a tabela `chat_messages`. O estado vem do status do pedido e a guarda de
+    6 meses conta de `orders.closed_at`.
+  - `server/lib/src/chat/chat_routes.dart`: cliente e entregador da vez leem e enviam, de "Saiu para
+    entrega" até a porta. Texto de até 250 caracteres, limpo e tratado como texto; até 10 por minuto;
+    o mesmo `clientMessageId` não duplica. Cada mensagem gera o aviso `chat_message` da 020 para o
+    outro lado, só com o número do pedido.
+  - ADM: `GET /admin/chats` (busca) e `GET /admin/chats/{orderId}` (só leitura, registro `chat.read`;
+    o filtro do registro aceita `chat`).
+  - A varredura das entregas apaga as conversas encerradas há mais de 6 meses.
+- **Contrato**: fatia 029 no `openapi.yaml` (151 operações, tag "Chat"). Bateria "chat 1.6.0 (029)"
+  com 5 testes cobrindo as regras 1–9, verde no servidor e no simulador.
+- **Core**: `mock_chat.dart`, `chat_models.dart`, `ChatRepository` e o teste do repositório.
+- **DS**: `ChatBubble`, `ChatComposer` (contador N/250) e `QuickReplies` (teste e Sample App).
+- **App**:
+  - Cena `order_chat`, a mesma para o cliente e o entregador: consulta a cada 2 s, "Enviando…",
+    "Não enviada" com "Tentar de novo", respostas rápidas, "Conversa encerrada".
+  - "Chat com o entregador" no detalhamento (antes "Chat (em breve)") e "Chat com o cliente" na
+    entrega do entregador.
+  - O aviso `chat_message` abre a conversa; o painel do entregador passou a segurar o
+    `NotificationPoller`.
+  - ADM: tela **Chats** (uma busca por número, @usuário ou entregador), `admin_chat_detail` e o atalho
+    "Ver chat do pedido" na revisão.
+  - Códigos novos no catálogo de erros.
+- Desvios registrados no `tasks.md` da 029: sem a tabela `chats`; o "Recebi" já encerra o chat (R3 à
+  risca); uma busca só na tela Chats.
+- Docs: API, API_CHANGELOG, ARQUITETURA, DESIGN_SYSTEM, README; `specs/ONDAS.md` com o bloco C
+  concluído.
+- Suítes: servidor 457, core 365, app 304, DS 98, api_contract 23; analisadores limpos.
+- **Para continuar**: o dono testa o chat (cliente `ana`, entregador `entregador`, ADM `admin`; o
+  servidor aplica a migração 024 ao subir) e pede o commit. Depois vem o bloco D, a esteira **009**,
+  com `.specify/feature.json` → `specs/009-esteira-testes-fluxos`.
+
+### 2026-12-04 — 90. 029 testada e commitada; onda 7 concluída; esteira vai para a onda 9
+- O dono testou o chat: funcionou. Commit da 029 na `dev`, enviado ao GitHub.
+- **Decisão do dono**, por causa do tempo curto: a esteira (**009**) sai do fim da onda 7 e ganha uma
+  **onda 9** própria, depois da onda 8. Respostas do questionário (as recomendadas):
+  - os testes robustos adiados das ondas 3 a 7 vão junto para a onda 9;
+  - o teste de sincronia de som (009 FR-006) fica na onda 8, com a 012.
+- A **onda 7 fica concluída** com 024–030. Atualizados: `specs/ONDAS.md` (regra 6, tabela,
+  checklist, histórico), `CLAUDE.md`, a linha "Onda" da spec 009 e o README. A constitution não cita a
+  onda da esteira, então não mudou.
+- **Próximo:** onda 8 (012 sons; 013 bônus, opcional), ciclo plan → tasks → analyze, parando para
+  aprovação antes do implement.
+
 ## Decisões vigentes
 
 | Tema | Decisão |
@@ -1542,7 +1589,7 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Cartão no pedido | Só o cartão salvo + código de segurança (nunca guardado); "Adicionar cartão" cadastra um cartão de demonstração (011-A); 20 s só no envio do pedido com cartão (pontos 64 e 65) |
 | Sacola | Aba Sacola = pedido completo; ícone da sacola no topo (Home inclusa) = painel lateral (ponto 64) |
 | Cupons | Um por pedido; folha com o campo + "Seus cupons"; `LEVE2` = 50% no Caffe Mocha e no Flat White; desconto só nos produtos, total nunca abaixo de R$ 1,00; reservado no pedido e consumido na aprovação (pontos 64 e 65) |
-| Esteira (009) | No fim da onda 7 (ponto 64) |
+| Esteira (009) | ~~No fim da onda 7 (ponto 64)~~ → **onda 9** própria, com os testes robustos adiados; o teste de sincronia de som fica na onda 8 (ponto 90) |
 | Notificações | Criadas pelo servidor nos eventos do pedido; aba "Notificações" da barra inferior com o contador ("9+") abre a lista, sem sino em cima (020 A-1, ponto 68); consulta a cada 5 s; aviso curto no topo fora da Home |
 | PDF do comprovante e da nota | Gerador próprio no servidor (`simple_pdf.dart`): o pacote `pdf` conflita com o `qr` (ponto 68) |
 | Erro de validação | Sempre `400 validation_error` (o `422 validation_failed` dos rascunhos da 019 e da 020 foi corrigido, ponto 68) |
@@ -1615,8 +1662,8 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 ## Estado atual (em 2026-12-04)
 
 - **Onda 7, bloco A implementado** (ponto 75): 024 completa e 030 sem a T007 (fica para o bloco B); contrato 1.6.0; commitado e enviado (`528800c`, ponto 77), junto com o gateway, as inter telas forçadas e o painel compacto (ponto 76).
-- **Bloco B concluído:** 025 (pontos 79 e 80) e 026 com a T007 da 030 (ponto 82) testadas e commitadas (ponto 83); **027 implementada** (ponto 84), testada e commitada (ponto 85). **Bloco C em andamento**: 028 concluída, testada e commitada (pontos 86 a 88); falta a 029; depois o bloco D (009).
-- Feature ativa: `specs/029-chat-entrega` (bloco C, ponto 88).
+- **Bloco B concluído:** 025 (pontos 79 e 80) e 026 com a T007 da 030 (ponto 82) testadas e commitadas (ponto 83); **027 implementada** (ponto 84), testada e commitada (ponto 85). **Bloco C em andamento**: 028 concluída, testada e commitada (pontos 86 a 88); **029** testada e commitada (pontos 89 e 90). **Onda 7 concluída**; a esteira (009) foi para a onda 9 (ponto 90). Próximo: onda 8.
+- Feature ativa: `specs/029-chat-entrega` (concluída; a próxima é a onda 8, `specs/012-sons-interface`).
 
 - Branch de trabalho: `dev`. ~~PR `dev` → `main` pendente~~ → PR #1 mesclado (`5a2b5b3`).
 - Máquinas: `C:\Users\07115605106\project\meu-app` (ponto 58) e `C:\Users\joaov\Downloads\projecto`

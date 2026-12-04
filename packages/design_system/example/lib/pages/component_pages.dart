@@ -1130,6 +1130,37 @@ class _AccountPageState extends State<AccountPage> {
           ],
         ),
         ShowcaseSection(
+          title: 'Chat da entrega (029)',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Conversa',
+              child: SizedBox(
+                width: 340,
+                child: Column(children: [
+                  ChatBubbleComponent(
+                      viewModel: ChatBubbleFactory.make(body: 'Estou a 5 minutos', time: '14:32', mine: false, authorName: 'Carlos')),
+                  ChatBubbleComponent(viewModel: ChatBubbleFactory.make(body: 'Portão azul, casa 10', time: '14:33', mine: true)),
+                  ChatBubbleComponent(
+                      viewModel: ChatBubbleFactory.make(
+                          body: 'Pode descer?', time: '14:34', mine: true, status: ChatBubbleStatus.failed, onRetry: _noop)),
+                ]),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Respostas rápidas e campo',
+              child: SizedBox(
+                width: 340,
+                child: Column(children: [
+                  QuickRepliesComponent(
+                      viewModel: QuickRepliesFactory.make(replies: const ['Cheguei', 'Estou a 5 minutos', 'Pode descer?'], onSelected: (_) {})),
+                  ChatComposerComponent(viewModel: ChatComposerFactory.make(onSend: (_) {})),
+                ]),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
           title: 'Painel do entregador (028)',
           wrap: false,
           items: [

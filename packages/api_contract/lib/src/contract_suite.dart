@@ -3659,6 +3659,158 @@ void runContractSuite(ContractTarget target) {
     });
   });
 
+  group('chat 1.6.0 (029)', () {
+    var seqId = 0;
+    String uuid() {
+      final hex = (DateTime.now().microsecondsSinceEpoch * 1000 + seqId++).toRadixString(16).padLeft(12, '0');
+      return '00000000-0000-4000-9000-${hex.substring(hex.length - 12)}';
+    }
+
+    Future<String> courier() => login('entregador@coffee.dev');
+
+    Future<String> placed(String client) async {
+      final r = await placeOrder(client, deliverOrder());
+      expect(r.statusCode, 201, reason: '${r.body}');
+      return r.body!['id'] as String;
+    }
+
+    /// Pedido da Ana na rua com o entregador de demonstração.
+    Future<String> onTheWay(String client, String courierToken) async {
+      final id = await placed(client);
+      for (var i = 0; i < 2; i++) {
+        await call('POST', '/demo/orders/$id/advance', token: await admin());
+      }
+      final deliveries = ((await call('GET', '/courier/deliveries', token: courierToken)).body!['items'] as List).cast<Map>();
+      for (final d in deliveries.where((d) => d['status'] == 'awaiting_courier')) {
+        await call('POST', '/courier/deliveries/${d['orderId']}/return', token: courierToken);
+      }
+      expect((await call('POST', '/courier/deliveries/$id/take', token: courierToken)).statusCode, 200);
+      expect((await call('POST', '/courier/trip/start', token: courierToken)).statusCode, 200);
+      return id;
+    }
+
+    Future<ContractResponse> send(String token, String path, String body, [String? clientId]) =>
+        call('POST', '$path/chat/messages', token: token, body: {'body': body, 'clientMessageId': clientId ?? uuid()});
+
+    test('regras 1 e 9: antes de sair → not_open e 409; retirada não tem chat', () async {
+      final client = await login();
+      final id = await placed(client);
+      final thread = await call('GET', '/orders/$id/chat', token: client);
+      expect((thread.statusCode, thread.body!['state']), (200, 'not_open'));
+      final r = await send(client, '/orders/$id', 'Oi');
+      expect((r.statusCode, code(r)), (409, 'chat_not_open'));
+      final pickUp = await placeOrder(client, {...deliverOrder(), 'deliveryType': 'pick_up'}..remove('address'));
+      expect(pickUp.statusCode, 201, reason: '${pickUp.body}');
+      final none = await call('GET', '/orders/${pickUp.body!['id']}/chat', token: client);
+      expect(none.statusCode, 404);
+    });
+
+    test('regras 2, 3 e 4: cliente e entregador conversam; after traz só as novas; texto como texto; sem duplicar', () async {
+      final client = await login();
+      final c = await courier();
+      final id = await onTheWay(client, c);
+      final first = await send(client, '/orders/$id', '<script>alert(1)</script>');
+      expect((first.statusCode, first.body!['body'], first.body!['author']), (201, '<script>alert(1)</script>', 'customer'));
+      final seen = (await call('GET', '/courier/deliveries/$id/chat', token: c)).body!;
+      expect((seen['state'], (seen['messages'] as List).length), ('open', 1));
+      expect((seen['quickReplies'] as List), isNotEmpty);
+      final reply = await send(c, '/courier/deliveries/$id', 'Estou a 5 minutos');
+      expect((reply.statusCode, reply.body!['author']), (201, 'courier'));
+      final after = (await call('GET', '/orders/$id/chat', token: client, query: {'after': first.body!['id'] as String})).body!;
+      expect([for (final m in (after['messages'] as List).cast<Map>()) m['body']], ['Estou a 5 minutos']);
+
+      final long = await send(client, '/orders/$id', 'a' * 251);
+      expect(long.statusCode, 400);
+      final blank = await send(client, '/orders/$id', '   ');
+      expect(blank.statusCode, 400);
+      final bidi = await send(client, '/orders/$id', '${String.fromCharCode(0x202E)}olá'); // marca de direção (RLO)
+      expect(bidi.body!['body'], 'olá');
+
+      final key = uuid();
+      final a = await send(client, '/orders/$id', 'Uma vez só', key);
+      final b = await send(client, '/orders/$id', 'Uma vez só', key);
+      expect(b.body!['id'], a.body!['id']);
+      final all = ((await call('GET', '/orders/$id/chat', token: client)).body!['messages'] as List).cast<Map>();
+      expect(all.where((m) => m['body'] == 'Uma vez só').length, 1);
+    });
+
+    test('regra 5: mais de 10 mensagens por minuto → 429 chat_rate_limited', () async {
+      final client = await login();
+      final id = await onTheWay(client, await courier());
+      var accepted = 0;
+      ContractResponse? limited;
+      for (var i = 0; i < 11; i++) {
+        final r = await send(client, '/orders/$id', 'Mensagem $i');
+        if (r.statusCode == 201) {
+          accepted++;
+        } else {
+          limited = r;
+          break;
+        }
+      }
+      expect(accepted, lessThanOrEqualTo(10));
+      expect((limited?.statusCode, limited == null ? null : code(limited)), (429, 'chat_rate_limited'));
+    });
+
+    test('regra 6: outro cliente e entregador redesignado → 404; o novo vê o histórico', () async {
+      final client = await login();
+      final c = await courier();
+      final id = await onTheWay(client, c);
+      await send(client, '/orders/$id', 'Portão azul');
+      final other = await target.otherUserToken!();
+      expect((await call('GET', '/orders/$id/chat', token: other)).statusCode, 404);
+
+      final account = newAccount();
+      final reg = await call('POST', '/auth/register', body: account);
+      final otherId = (reg.body!['user'] as Map)['id'] as String;
+      final adm = await admin();
+      await call('PUT', '/admin/users/$otherId/role', token: adm, body: {'role': 'entregador'}, headers: {'X-Admin-Password': demoPassword});
+      final assign = await call('POST', '/admin/orders/$id/courier', token: adm, body: {'courierId': otherId});
+      expect(assign.statusCode, 200, reason: '${assign.body}');
+      expect((await call('GET', '/courier/deliveries/$id/chat', token: c)).statusCode, 404);
+      final newToken = (await call('POST', '/auth/login', body: {'email': account['email'], 'password': account['password']}))
+          .body!['token'] as String;
+      final history = (await call('GET', '/courier/deliveries/$id/chat', token: newToken)).body!;
+      expect((history['messages'] as List).map((m) => (m as Map)['body']), contains('Portão azul'));
+    }, skip: target.otherUserToken == null ? 'sem outra conta no alvo' : false);
+
+    test('regras 7 e 8: encerrado → cliente lê, entregador 404, envio 409; ADM lê com registro e não escreve', () async {
+      final client = await login();
+      final c = await courier();
+      final id = await onTheWay(client, c);
+      await send(client, '/orders/$id', 'Obrigado!');
+      for (final kind in const ['arrived', 'received']) {
+        await call('POST', '/courier/deliveries/$id/marks',
+            token: c, body: {'markId': uuid(), 'kind': kind, 'at': DateTime.now().toUtc().toIso8601String()});
+      }
+      await call('POST', '/orders/$id/received', token: client);
+      final closed = (await call('GET', '/orders/$id/chat', token: client)).body!;
+      expect((closed['state'], (closed['messages'] as List).length), ('closed', 1));
+      expect((await call('GET', '/courier/deliveries/$id/chat', token: c)).statusCode, 404);
+      final late = await send(client, '/orders/$id', 'Mais uma');
+      expect((late.statusCode, code(late)), (409, 'chat_closed'));
+
+      final adm = await admin();
+      final list = ((await call('GET', '/admin/chats', token: adm, query: {'order': id.replaceFirst('ord_', '')})).body!['items'] as List)
+          .cast<Map>();
+      expect(list.single['orderId'], id);
+      final read = await call('GET', '/admin/chats/$id', token: adm);
+      expect((read.statusCode, (read.body!['messages'] as List).length), (200, 1));
+      final audit = ((await call('GET', '/admin/audit', token: adm, query: {'type': 'chat'})).body!['items'] as List).cast<Map>();
+      expect(audit.any((a) => a['action'] == 'chat.read' && a['targetId'] == id), isTrue);
+      // Sem rota de envio para o ADM (chamada crua: a rota não existe no contrato).
+      final write = await api(ContractRequest(
+          method: 'POST',
+          path: '/admin/chats/$id/messages',
+          body: {'body': 'x', 'clientMessageId': uuid()},
+          headers: {'Authorization': 'Bearer $adm'}));
+      expect(write.statusCode, anyOf(404, 405));
+      final bad = await call('GET', '/admin/chats', token: adm, query: {'order': "1' OR '1'='1"});
+      expect(bad.statusCode, 400);
+      expect((await call('GET', '/admin/chats', token: client)).statusCode, 403);
+    });
+  });
+
   // -- fim da onda 5 --
 }
 

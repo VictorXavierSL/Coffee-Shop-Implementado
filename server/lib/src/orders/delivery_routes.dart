@@ -4,6 +4,7 @@ import 'package:postgres/postgres.dart';
 import 'package:shelf/shelf.dart';
 
 import '../app_context.dart';
+import '../chat/chat_routes.dart';
 import '../coupons/coupon_service.dart';
 import '../fiscal/invoice_service.dart';
 import '../http/auth.dart';
@@ -240,6 +241,7 @@ class DeliveryRoutes {
     await ctx.db.query('''
       DELETE FROM courier_positions p USING orders o
        WHERE o.id = p.order_id AND o.closed_at IS NOT NULL AND o.closed_at < @limit''', {'limit': now.subtract(const Duration(hours: 24))});
+    await ChatRoutes.sweep(ctx.db.query, now); // 029 R7: conversas encerradas há mais de 6 meses
     final open = await ctx.db.query("SELECT id FROM orders WHERE status IN ('at_door', 'delivered')");
     var changed = 0;
     for (final row in open) {

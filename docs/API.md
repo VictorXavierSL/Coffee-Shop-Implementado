@@ -1355,6 +1355,31 @@ recomeça no próximo "Cheguei". **Recusado** segue a regra da 016/017.
 menos de 30 s; senão `simulated` (a posição pelo trajeto, plano B da 008). O trajeto do GPS é apagado
 24 h depois de a entrega terminar. Migração `023_courier`.
 
+## Chat da entrega (029)
+
+Contrato 1.6.0. Um chat por pedido de **entrega**. Escreve-se só com o pedido em "Saiu para entrega"
+ou "Estamos na porta" (inclui o "Tentar de novo" da 028); antes, `state: not_open`; depois do "Recebi",
+concluído ou cancelado, `state: closed` (só leitura para o cliente). Quem vê: o **cliente do pedido**, o
+**entregador da vez** (enquanto a entrega não encerra; o redesignado perde o acesso e o novo vê o
+histórico) e o **ADM**, só lendo. Outros → `404` (não revela que existe).
+
+| Rota | Quem | O que faz | Erros |
+|---|---|---|---|
+| `GET /orders/{id}/chat?after` | cliente | `ChatThread { orderId, state, peerName, messages }`; com `after` (id da última), só as novas | `400`, `404` |
+| `POST /orders/{id}/chat/messages { body, clientMessageId }` | cliente | `201 ChatMessage`; o mesmo `clientMessageId` devolve a mesma mensagem (não duplica) | `400`, `404`, `409 chat_not_open`, `409 chat_closed`, `429 chat_rate_limited` |
+| `GET /courier/deliveries/{id}/chat?after` | entregador da vez | Igual, mais `quickReplies` ("Cheguei", "Estou a 5 minutos", "Não encontrei o endereço", "Pode descer?") | `400`, `404` |
+| `POST /courier/deliveries/{id}/chat/messages` | entregador da vez | Igual ao do cliente | idem |
+| `GET /admin/chats?courier&order&username&cursor` | ADM | Pedidos com mensagens (número, entregador, @usuário, data da última, quantidade, estado), 20 por vez; `%`, `_` e `\` como texto; `order` só dígitos | `400` |
+| `GET /admin/chats/{orderId}` | ADM | A conversa, só leitura; cada leitura vai ao registro (`chat.read`, filtro `type=chat`) | `404` |
+
+**Texto** (portão 1.5.0): de 1 a 250 caracteres como a pessoa vê; controles, invisíveis e marcas de
+direção (`U+202E` e afins) são removidos; só espaços → `400`; nunca vira link nem HTML no app.
+**Limite**: 10 mensagens por minuto por pessoa (`429 chat_rate_limited`, "Aguarde um pouco para
+enviar."). **Aviso**: cada mensagem cria uma notificação `chat_message` (020) para o outro lado, uma por
+conversa até ser lida, sem o texto da mensagem; o entregador recebe pelo painel. **Guarda**: as
+mensagens são apagadas 6 meses depois do encerramento do pedido (na varredura das entregas); conta
+excluída (021-B) aparece como "Cliente removido". Migração `024_chat`.
+
 ## Perfil em análise e bloqueado (030)
 
 Contrato 1.6.0. A situação da conta é conferida **depois das credenciais certas** no login, no

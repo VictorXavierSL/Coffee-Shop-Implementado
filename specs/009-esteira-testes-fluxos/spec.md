@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Onda**: 7 (esteira completa, no fim da onda, depois da 024–030; ~~onda 8~~, decisão do dono em 2026-12-03) — ver [ONDAS.md](../ONDAS.md)
+**Onda**: 9 (esteira completa, sozinha, depois da onda 8; ~~fim da onda 7~~, decisão do dono em 2026-12-04; o teste de sincronia de som, FR-006, fica na onda 8) — ver [ONDAS.md](../ONDAS.md)
 
 **Padrão visual**: não se aplica (sem tela própria); os testes visuais seguem a prévia 04 — ver [ONDAS.md](../ONDAS.md), regra 8
 

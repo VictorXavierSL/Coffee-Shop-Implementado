@@ -68,6 +68,9 @@ abstract final class InterScreenTexts {
   static const nothingToStart = 'Pegue uma entrega antes de iniciar a viagem.';
   static const invalidTransition = 'Esta marcação não vale para a entrega agora. Atualize a tela.';
   static const courierInactive = 'Escolha um entregador ativo.';
+  // 029: chat da entrega.
+  static const chatNotOpen = 'O chat abre quando o pedido sair para entrega.';
+  static const chatRateLimited = 'Aguarde um pouco para enviar.';
   static const reauthRequired = 'Confirme sua senha para continuar.';
   // 030: perfil em análise e bloqueado.
   static const accountReviewTitle = 'Seu perfil está em análise';
@@ -93,6 +96,8 @@ abstract final class InterScreenTexts {
   static const courierHome = 'Buscando as entregas…'; // 028
   static const courierDelivery = 'Abrindo a entrega…';
   static const courierSaving = 'Registrando…';
+  static const orderChat = 'Abrindo a conversa…'; // 029
+  static const adminChats = 'Buscando as conversas…';
 
   // ----------------------------------------------------------------- onda 2 (005, 021-A, 014-A)
   static const register = 'Criando sua conta…';

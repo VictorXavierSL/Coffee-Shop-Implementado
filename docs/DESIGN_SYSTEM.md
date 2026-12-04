@@ -221,6 +221,9 @@ Pix" + "Voltar ao carrinho"; destino `PaymentDestination.renewPix`), 015.
 | **BigActionButton** | `make(label, icon, tone, onPressed)`: botão grande para a rua (mínimo 64 de altura), tons primário, sucesso, atenção e perigo | Painel do entregador (028) |
 | **DeliveryCard** | `make(title, lines, badges, actions, onTap)`: entrega disponível ou minha, com selos ("Designada pelo ADM") e ações | Painel do entregador (028) |
 | **OutcomeSheet** | `make(title, options, hint)` e `confirmText(opção)`: opções na porta em botões grandes ("Cliente recebeu", "Cliente ausente", "Recusado") | Entrega do entregador (028) |
+| **ChatBubble** | `make(body, time, mine, authorName, status, onRetry)`: mensagem como texto puro; "Enviando…" e "Não enviada" com "Tentar de novo" | Chat da entrega (029) |
+| **ChatComposer** | `make(onSend, maxLength, disabledText)` e `counter(texto, máx)`: campo com contador N/250 e enviar; com `disabledText`, só o aviso | Chat da entrega (029) |
+| **QuickReplies** | `make(replies, onSelected)`: respostas rápidas do entregador | Chat da entrega (029) |
 
 Ilustrações **BeanGlyph**, **BeanBagArt** (com o `BeanBagRegistry`) e **ProfileMugPainter** (`profile_mug`, 010): ver [ASSETS.md](ASSETS.md).
 

@@ -181,6 +181,11 @@ class AdminHomeViewModel extends ChangeNotifier with SafeChangeNotifier, InterSc
             subtitle: 'Bloquear, destacar e excluir',
             onTap: _coordinator.openRatings),
         AdminMenuTileFactory.make(
+            icon: Icons.chat_outlined,
+            title: 'Chats',
+            subtitle: 'Conversas das entregas, só leitura',
+            onTap: _coordinator.openChats),
+        AdminMenuTileFactory.make(
             icon: Icons.monitor_heart_outlined,
             title: 'Status do servidor',
             subtitle: 'Serviços, números e erros das últimas 24 horas',

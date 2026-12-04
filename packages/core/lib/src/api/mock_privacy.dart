@@ -147,6 +147,7 @@ class MockPrivacy {
       o['userId'] = null; // o pedido e a nota ficam, sem o dono
     }
     _db.catalog.forgetUser(userId);
+    _db.chat.forgetUser(userId); // 029: "Cliente removido"
     _db.catalog.forgetFavorites(userId);
     _db.cart.forgetUser(userId);
     _db.coupons.forgetUser(userId);

@@ -158,10 +158,11 @@ class _OrderDetailViewState extends State<OrderDetailView> with WidgetsBindingOb
                                     onPressed: vm.openPolicies,
                                     child: const Text('Políticas de cancelamento e reembolso'),
                                   ),
-                                if (vm.isDelivery && !(vm.order!.status.isClosed)) ...[
+                                if (vm.isDelivery) ...[
                                   ActionButtonComponent(viewModel: vm.chatButton),
-                                  Text(OrderDetailViewModel.chatHint,
-                                      style: AppTypography.caption.copyWith(color: c.textSecondary)),
+                                  if (!vm.chatOpenYet)
+                                    Text(OrderDetailViewModel.chatHint,
+                                        style: AppTypography.caption.copyWith(color: c.textSecondary)),
                                 ],
                               ],
                             ),

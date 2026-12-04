@@ -27,9 +27,9 @@ Para reanalisar, encaixar uma spec nova ou procurar incompatibilidades, use **`/
 6. **Testes.** Cada spec entrega os próprios testes na sua onda (constitution, princípio IX),
    incluindo os textos maliciosos do portão de segurança de texto (constitution 1.5.0). Nas ondas
    3 a 6, só os testes que mostram que nada quebrou; os robustos (integração, textos maliciosos,
-   acesso negado, ponta a ponta) ficam para a onda 7 (decisão do dono, 2026-12-03). A 009, no fim
-   da onda 7, junta tudo na esteira e acrescenta os testes de ponta a ponta; o teste de sincronia
-   de som entra nela na onda 8, com a 012.
+   acesso negado, ponta a ponta) ficam para a **onda 9** (decisão do dono, 2026-12-04; antes, onda 7).
+   A 009, sozinha na onda 9, junta tudo na esteira e acrescenta os testes de ponta a ponta; o teste
+   de sincronia de som (009 FR-006) entra na onda 8, com a 012.
 7. **Divergências.** Se uma spec pedir algo de uma onda que ainda não chegou, a parte que falta
    fica para aquela onda e o plano registra isso. Nada de implementar antes da hora.
 8. **Padrão visual: prévia 04** (decisão do dono, 2026-12-02). O visual, as animações e os sons
@@ -50,12 +50,13 @@ Para reanalisar, encaixar uma spec nova ou procurar incompatibilidades, use **`/
 | 4 | Compra | 007, 015, 023, 011-A, 022-A |
 | 5 | Pedido e entrega | 008, 014-B, 016, 017, 018, 019, 020 |
 | 6 | Perfil | 010, 011-B, 014-C, 021-B, 022-B |
-| 7 | ADM, entregador e esteira | 024, 025, 026, 027, 028, 029, 030, 009 (esteira completa) |
-| 8 | Acabamento | 012, 013 (bônus, opcional) |
+| 7 | ADM e entregador | 024, 025, 026, 027, 028, 029, 030 |
+| 8 | Acabamento | 012, 013 (bônus, opcional), teste de sincronia de som (009 FR-006) |
+| 9 | Esteira | 009 (esteira completa) e os testes robustos adiados das ondas 3 a 7 |
 
 ## Checklist das ondas
 
-Estado em 2026-12-03 (atualize a cada onda; detalhes em `/linha-do-tempo`).
+Estado em 2026-12-04 (atualize a cada onda; detalhes em `/linha-do-tempo`).
 
 - [x] **Onda 1 — Base** (001 base, 002 base, 003, 004): implementada e commitada (`8b543fd`).
   Pendentes só na tela: 002 T042 e 004 T022 (conferência do dono).
@@ -72,14 +73,14 @@ Estado em 2026-12-03 (atualize a cada onda; detalhes em `/linha-do-tempo`).
   - [x] 014-C Endereço pelo perfil — 3/3
   - [x] 021-B Termos no perfil, baixar meus dados e excluir conta — 10/10 (T084 adiada para a onda 7)
   - [x] 022-B Meus cupons — 6/6
-- [ ] **Onda 7 — ADM, entregador e esteira** (024, 025, 026, 027, 028, 029, 030, 009 no fim):
-  planejada (contrato 1.6.0) e em implementação. Recebe os testes robustos adiados das ondas 3 a 6
-  (maliciosos, acesso negado, ponta a ponta).
+- [x] **Onda 7 — ADM e entregador** (024, 025, 026, 027, 028, 029, 030): implementada, testada e
+  commitada (contrato 1.6.0). A esteira (009) e os testes robustos adiados foram para a onda 9.
   - [x] Bloco A: 024 Painel de ADM base — 20/20; 030 Perfil em análise e bloqueado — 9/9 (T007 no bloco B)
   - [x] Bloco B: 025 operação — 16/16; 026 pessoas — 14/14; 027 monitoramento — 11/11 (2026-12-04)
-  - [ ] Bloco C: 028 painel do entregador — 16/16 (2026-12-04, testada e commitada); 029 chat da entrega
-  - [ ] Bloco D: 009 esteira
+  - [x] Bloco C: 028 painel do entregador — 16/16 (testada e commitada); 029 chat da entrega — 11/11 (2026-12-04, testada e commitada)
+  - ~~Bloco D: 009 esteira~~ → onda 9 (decisão do dono, 2026-12-04)
 - [ ] **Onda 8 — Acabamento** (012 sons, 013 bônus opcional): não iniciada.
+- [ ] **Onda 9 — Esteira** (009 e os testes robustos adiados das ondas 3 a 7): não iniciada.
 
 ## Partes
 
@@ -128,3 +129,7 @@ Estado em 2026-12-03 (atualize a cada onda; detalhes em `/linha-do-tempo`).
 - 2026-12-03: a esteira (**009**) passou da onda 8 para o **fim da onda 7**, depois da 024–030,
   junto dos testes robustos adiados das ondas 3 a 6 (decisão do dono). O teste de sincronia de som
   (009 FR-006) entra na onda 8, com a 012.
+- 2026-12-04: a esteira (**009**) saiu do fim da onda 7 e ganhou uma **onda 9** própria, depois da
+  onda 8, porque o tempo do projeto ficou curto (decisão do dono). Os testes robustos adiados das ondas
+  3 a 7 vão junto. O teste de sincronia de som (009 FR-006) continua na onda 8, com a 012. A onda 7
+  fecha com 024–030.

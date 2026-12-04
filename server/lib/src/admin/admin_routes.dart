@@ -36,7 +36,7 @@ class AdminRoutes {
 
   /// Prefixos do tipo de ação aceitos no filtro do registro.
   static const auditTypes = {
-    'demo', 'product', 'promotion', 'coupon', 'fee', 'review', 'user', 'rating', 'courier',
+    'demo', 'product', 'promotion', 'coupon', 'fee', 'review', 'user', 'rating', 'courier', 'chat',
   };
 
   // ------------------------------------------------------------------ índices

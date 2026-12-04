@@ -78,6 +78,7 @@ class AppDependencies {
   late final AdminPeopleRepository adminPeopleRepository = AdminPeopleRepository(api: apiClient); // 026
   late final AdminMonitoringRepository adminMonitoringRepository = AdminMonitoringRepository(api: apiClient); // 027
   late final CourierRepository courierRepository = CourierRepository(api: apiClient); // 028
+  late final ChatRepository chatRepository = ChatRepository(api: apiClient); // 029
 
   /// 028: fila das marcações do entregador sem internet, GPS e o app de navegação (trocáveis nos testes).
   final PendingMarks pendingMarks = PendingMarks();

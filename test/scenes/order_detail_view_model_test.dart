@@ -137,6 +137,8 @@ class _Coordinator implements OrderDetailCoordinator {
   int ratings = 0;
   @override
   Future<void> openRating(String orderId) async => ratings++;
+  @override
+  Future<void> openChat(String orderId) async {}
 }
 
 void main() {

@@ -139,6 +139,8 @@ class MockApiClient implements ApiClient {
         (HttpMethod.post, ['courier', 'deliveries', final id, 'take']) => c.take(userId, id),
         (HttpMethod.post, ['courier', 'deliveries', final id, 'return']) => c.giveBack(userId, id),
         (HttpMethod.post, ['courier', 'deliveries', final id, 'marks']) => c.mark(userId, id, body),
+        (HttpMethod.get, ['courier', 'deliveries', final id, 'chat']) => _db.chat.thread(userId, id, r.query, role: 'courier'),
+        (HttpMethod.post, ['courier', 'deliveries', final id, 'chat', 'messages']) => _db.chat.send(userId, id, body, role: 'courier'),
         _ => _error(405, 'method_not_allowed', 'Método não permitido nesta rota.'),
       };
     }
@@ -151,6 +153,8 @@ class MockApiClient implements ApiClient {
         (HttpMethod.get, ['admin', 'orders']) => _db.admin.orders(r.query),
         (HttpMethod.get, ['admin', 'orders', final id]) => _db.admin.order(id),
         (HttpMethod.post, ['admin', 'orders', final id, 'courier']) => _db.couriers.assign(userId, id, body), // 028
+        (HttpMethod.get, ['admin', 'chats']) => _db.chat.adminList(r.query), // 029
+        (HttpMethod.get, ['admin', 'chats', final id]) => _db.chat.adminThread(userId, id),
         (HttpMethod.get, ['admin', 'audit']) => _db.admin.auditPage(r.query),
         (HttpMethod.get, ['admin', 'demo']) => _db.admin.demo(demoMode: demoMode),
         // 025: operação.
@@ -277,6 +281,9 @@ class MockApiClient implements ApiClient {
       (HttpMethod.post, ['orders']) => _createOrder(userId, body, headers['idempotency-key']),
       (HttpMethod.get, ['orders', final id]) => _getOrder(userId, id),
       (HttpMethod.get, ['orders', final id, 'map']) => _orderMap(userId, id),
+      // 029: chat da entrega (cliente).
+      (HttpMethod.get, ['orders', final id, 'chat']) => _db.chat.thread(userId, id, r.query, role: 'customer'),
+      (HttpMethod.post, ['orders', final id, 'chat', 'messages']) => _db.chat.send(userId, id, body, role: 'customer'),
       (HttpMethod.get, ['orders', final id, 'receipt']) => _withOrder(userId, id, _db.documents.receipt),
       (HttpMethod.get, ['orders', final id, 'invoice']) => _withOrder(userId, id, _db.documents.invoice),
       (HttpMethod.get, ['orders', final id, 'invoice', final kind]) when kind == 'pdf' || kind == 'xml' => _withOrder(
@@ -326,6 +333,8 @@ class MockApiClient implements ApiClient {
         ['me', 'recommendation'] || ['catalog', 'products'] || ['catalog', 'popular'] => true,
         ['me', 'cart'] || ['me', 'cart', 'items'] || ['me', 'cart', 'items', _] || ['me', 'cards'] => true,
         ['orders', _, 'map'] || ['orders', _, 'rating'] || ['me', 'reviews', 'products', _] => true,
+        ['orders', _, 'chat'] || ['orders', _, 'chat', 'messages'] || ['admin', 'chats'] || ['admin', 'chats', _] => true, // 029
+        ['courier', 'deliveries', _, 'chat'] || ['courier', 'deliveries', _, 'chat', 'messages'] => true,
         ['orders', _, 'received' || 'door-seen'] || ['demo', 'orders', _, 'courier' || 'review'] => true,
         ['demo', 'deliveries', 'sweep'] => true,
         ['demo', 'inter-screens'] => true,

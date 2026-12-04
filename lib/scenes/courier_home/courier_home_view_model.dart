@@ -10,6 +10,7 @@ import '../../app/inter_screens/inter_screen_controller.dart';
 import '../../app/inter_screens/inter_screen_priority.dart';
 import '../../app/inter_screens/inter_screen_texts.dart';
 import '../../app/location/location_source.dart';
+import '../../app/notifications/notification_poller.dart';
 import '../../app/pending_marks.dart';
 import '../../app/safe_change_notifier.dart';
 import 'courier_home_coordinator.dart';
@@ -25,8 +26,10 @@ class CourierHomeViewModel extends ChangeNotifier with SafeChangeNotifier, Inter
     required CourierHomeCoordinator coordinator,
     required LocationSource location,
     required PendingMarks pending,
+    NotificationPoller? notifications,
     this.tick = const Duration(seconds: 10),
-  })  : _server = server,
+  })  : _notifications = notifications,
+        _server = server,
         _coordinator = coordinator,
         _location = location,
         _pending = pending;
@@ -36,6 +39,9 @@ class CourierHomeViewModel extends ChangeNotifier with SafeChangeNotifier, Inter
   final LocationSource _location;
   final PendingMarks _pending;
   final Duration tick;
+
+  /// 029: avisos da 020 (chat do cliente) e as inter telas forçadas pelo ADM (024), como na Home.
+  final NotificationPoller? _notifications;
 
   @override
   AdminSceneCoordinator get adminCoordinator => _coordinator;
@@ -63,6 +69,7 @@ class CourierHomeViewModel extends ChangeNotifier with SafeChangeNotifier, Inter
   bool get canStart => _mine.any((d) => d.status == OrderStatus.awaitingCourier);
 
   Future<void> load() async {
+    _notifications?.hold();
     final error = await runBlocking(InterScreenTexts.courierHome, _server.load, ((List<CourierAvailable>, List<CourierDelivery>) r) {
       _available = r.$1;
       _mine = r.$2;
@@ -151,6 +158,7 @@ class CourierHomeViewModel extends ChangeNotifier with SafeChangeNotifier, Inter
   @override
   void dispose() {
     _timer?.cancel();
+    _notifications?.release();
     super.dispose();
   }
 
