@@ -27,8 +27,30 @@ class CouponRoutes {
        WHERE ac.user_id = @user AND ac.status IN ('available', 'reserved') AND ac.uses < c.uses_per_account
          AND COALESCE(ac.expires_at, c.ends_at) > @now AND c.starts_at <= @now
        ORDER BY expires, c.code''', {'user': request.userId, 'now': now});
+    // 1.5.0 (022-B): usados e vencidos nos últimos 90 dias, mais recente primeiro.
+    final h = await _q('''
+      SELECT * FROM (
+        SELECT c.code, c.rule_text, 'used' AS status, ac.used_at AS at, ac.used_order_id AS order_id
+          FROM account_coupons ac JOIN coupons c ON c.id = ac.coupon_id
+         WHERE ac.user_id = @user AND ac.used_at IS NOT NULL AND ac.used_at > @since
+        UNION ALL
+        SELECT c.code, c.rule_text, 'expired', COALESCE(ac.expires_at, c.ends_at), NULL
+          FROM account_coupons ac JOIN coupons c ON c.id = ac.coupon_id
+         WHERE ac.user_id = @user AND ac.status IN ('available', 'reserved') AND ac.uses < c.uses_per_account
+           AND COALESCE(ac.expires_at, c.ends_at) <= @now AND COALESCE(ac.expires_at, c.ends_at) > @since
+      ) t ORDER BY at DESC, code''', {'user': request.userId, 'now': now, 'since': now.subtract(const Duration(days: 90))});
     return jsonOk({
-      'items': [for (final row in r) _coupon(row.toColumnMap())],
+      'items': [for (final row in r) _coupon(row.toColumnMap(), now)],
+      'history': [
+        for (final row in h)
+          {
+            'code': row[0],
+            'rule': row[1],
+            'status': row[2],
+            'date': utc(row[3] as DateTime),
+            'orderId': row[4],
+          },
+      ],
     });
   }
 
@@ -49,7 +71,7 @@ class CouponRoutes {
       SELECT c.code, c.rule_text, COALESCE(ac.expires_at, c.ends_at) AS expires, ac.status, ac.origin
         FROM account_coupons ac JOIN coupons c ON c.id = ac.coupon_id
        WHERE ac.user_id = @user AND ac.coupon_id = @coupon''', {'user': userId, 'coupon': c.id});
-    return jsonOk(_coupon(r.first.toColumnMap()));
+    return jsonOk(_coupon(r.first.toColumnMap(), now));
   }
 
   /// Aplica (ou troca) o cupom do carrinho. Ordem: formato → bloqueio → existe → regras (R4, R5).
@@ -99,11 +121,13 @@ class CouponRoutes {
     return jsonOk(await CartService.cartJson(_q, request.userId, deliveryType: delivery, now: ctx.now().toUtc()));
   }
 
-  static Map<String, Object?> _coupon(Map<String, dynamic> r) => {
+  static Map<String, Object?> _coupon(Map<String, dynamic> r, DateTime now) => {
         'code': r['code'],
         'rule': r['rule_text'],
         'expiresAt': utc(r['expires'] as DateTime),
         'status': r['status'],
         'origin': r['origin'],
+        // 1.5.0 (022-B): vence em menos de 24 h.
+        'expiresToday': (r['expires'] as DateTime).toUtc().difference(now) < const Duration(hours: 24),
       };
 }

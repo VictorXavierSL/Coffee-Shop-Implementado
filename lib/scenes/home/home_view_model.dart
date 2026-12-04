@@ -9,6 +9,7 @@ import '../../app/inter_screens/error_catalog.dart';
 import '../../app/inter_screens/inter_screen_controller.dart';
 import '../../app/inter_screens/inter_screen_priority.dart';
 import '../../app/inter_screens/inter_screen_texts.dart';
+import '../profile/profile_coordinator.dart';
 import 'home_coordinator.dart';
 import 'home_server.dart';
 
@@ -28,7 +29,9 @@ class HomeViewModel extends ChangeNotifier
     RecommendationLottery? lottery,
     Listenable? menuRequests,
     NotificationPoller? notificationPoller,
+    ImageProvider? Function(String? avatarUrl)? imageFor,
   })  : _server = server,
+        _imageFor = imageFor ?? ((_) => null),
         _notifications = notificationPoller,
         _menuRequests = menuRequests,
         _coordinator = coordinator,
@@ -46,6 +49,7 @@ class HomeViewModel extends ChangeNotifier
   }
 
   final NotificationPoller? _notifications;
+  final ImageProvider? Function(String? avatarUrl) _imageFor;
 
   /// "Voltar ao cardápio": a Home volta na aba Início.
   final Listenable? _menuRequests;
@@ -223,6 +227,34 @@ class HomeViewModel extends ChangeNotifier
   }
 
   void toggleTheme() => _theme.toggle();
+
+  /// Foto no topo (010 R1): abre o perfil; na volta, busca nome e foto e faz o que ele pediu.
+  Future<void> openProfile() async {
+    final exit = await _coordinator.goToProfile();
+    try {
+      _user = await _server.me();
+      notifyListeners();
+    } on ApiException catch (_) {
+      // Sem problema: a Home continua com o que já tinha.
+    }
+    switch (exit) {
+      case ProfileExit.logout:
+        await logout();
+      case ProfileExit.favorites:
+        selectTab(CoffeeTab.favorites);
+      case ProfileExit.catalog:
+        selectTab(CoffeeTab.home);
+      case null:
+        break;
+    }
+  }
+
+  AvatarViewModel get avatar => AvatarViewModel(
+        initials: AvatarFactory.initialsOf(_user?.name ?? ''),
+        image: _imageFor(_user?.avatarUrl),
+        size: AvatarSize.small,
+        semanticLabel: 'Abrir meu perfil',
+      );
 
   Future<void> logout() async {
     await _server.logout();

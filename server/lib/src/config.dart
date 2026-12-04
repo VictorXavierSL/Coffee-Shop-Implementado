@@ -116,8 +116,8 @@ class Config {
   final String fiscalIssuer;
   final Duration fiscalRetryInterval;
 
-  static const contractVersion = '1.4.0';
-  static const serverVersion = '1.4.0';
+  static const contractVersion = '1.5.0';
+  static const serverVersion = '1.5.0';
 
   /// Lê o ambiente. [envFile] padrão: `.env` na pasta atual (rode dentro de `server/`).
   /// Valor inválido → [ConfigException] citando a variável, sem mostrar segredos.

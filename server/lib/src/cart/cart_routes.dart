@@ -245,6 +245,15 @@ class CardRoutes {
     });
   }
 
+  /// `DELETE /me/cards/{id}` (011-B): só do dono; outro dono ou inexistente → 404 (mesma resposta).
+  Future<Response> remove(Request request, String id) async {
+    if (Validator.pathId(id).isNotEmpty) return apiError(404, 'card_not_found', 'Cartão não encontrado.');
+    final r = await ctx.db.query('DELETE FROM saved_cards WHERE id = @id AND user_id = @user RETURNING id',
+        {'id': id, 'user': request.userId});
+    if (r.isEmpty) return apiError(404, 'card_not_found', 'Cartão não encontrado.');
+    return Response(204);
+  }
+
   Future<Response> list(Request request) async {
     final r = await ctx.db.query('''
       SELECT id, brand, last4, holder_name, expiry_month, expiry_year FROM saved_cards

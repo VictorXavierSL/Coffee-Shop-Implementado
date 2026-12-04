@@ -36,6 +36,7 @@ class User {
     this.emailConfirmed = true,
     this.termsAccepted = true,
     this.deliveryAddress,
+    this.hasPassword = true,
   });
 
   final String id;
@@ -59,6 +60,9 @@ class User {
   /// Endereço de entrega estruturado (014-A); `null` = precisa cadastrar.
   final DeliveryAddress? deliveryAddress;
 
+  /// Tem senha local (1.5.0, 010)? `false` em conta Google/Apple que nunca criou: "Criar senha".
+  final bool hasPassword;
+
   bool get hasAddress => deliveryAddress != null;
 
   factory User.fromJson(Json json) => User(
@@ -76,6 +80,7 @@ class User {
         deliveryAddress: json['deliveryAddress'] is Map
             ? DeliveryAddress.fromJson((json['deliveryAddress'] as Map).cast<String, dynamic>())
             : null,
+        hasPassword: json['hasPassword'] as bool? ?? true,
       );
 }
 
@@ -507,6 +512,7 @@ class AccountCoupon {
     required this.expiresAt,
     this.status = CouponStatus.available,
     this.origin = CouponOrigin.applied,
+    this.expiresToday = false,
   });
 
   final String code;
@@ -515,13 +521,38 @@ class AccountCoupon {
   final CouponStatus status;
   final CouponOrigin origin;
 
+  /// 1.5.0 (022-B): vence em menos de 24 h ("Vence hoje").
+  final bool expiresToday;
+
   factory AccountCoupon.fromJson(Json json) => AccountCoupon(
         code: json['code'] as String,
         rule: json['rule'] as String,
         expiresAt: DateTime.parse(json['expiresAt'] as String),
         status: CouponStatus.values.firstWhere((s) => s.name == json['status'], orElse: () => CouponStatus.available),
         origin: CouponOrigin.values.firstWhere((o) => o.name == json['origin'], orElse: () => CouponOrigin.applied),
+        expiresToday: json['expiresToday'] as bool? ?? false,
       );
+}
+
+/// Cupom usado ou vencido nos últimos 90 dias (1.5.0, 022-B).
+class CouponHistoryItem {
+  const CouponHistoryItem({required this.code, required this.rule, required this.used, required this.date, this.orderId});
+
+  factory CouponHistoryItem.fromJson(Json json) => CouponHistoryItem(
+        code: json['code'] as String,
+        rule: json['rule'] as String,
+        used: json['status'] == 'used',
+        date: DateTime.parse(json['date'] as String),
+        orderId: json['orderId'] as String?,
+      );
+
+  final String code;
+  final String rule;
+
+  /// `false`: venceu sem uso.
+  final bool used;
+  final DateTime date;
+  final String? orderId;
 }
 
 enum DeliveryType {
@@ -1814,6 +1845,64 @@ class NotificationPage {
   factory NotificationPage.fromJson(Json json) => NotificationPage(
         items: [
           for (final i in (json['items'] as List? ?? const [])) AppNotification.fromJson((i as Map).cast<String, dynamic>()),
+        ],
+        nextCursor: json['nextCursor'] as String?,
+      );
+}
+
+/// Um pedido no histórico do perfil (010, `GET /me/orders`).
+@immutable
+class OrderSummary {
+  const OrderSummary({
+    required this.id,
+    required this.number,
+    required this.createdAt,
+    required this.status,
+    required this.itemsSummary,
+    required this.itemCount,
+    required this.total,
+    required this.paymentMethod,
+    this.cardLast4,
+  });
+
+  final String id;
+
+  /// Número mostrado ao cliente ("1001").
+  final String number;
+  final DateTime createdAt;
+  final OrderStatus status;
+
+  /// "Caffe Mocha M ×2 + 1 item", montado no servidor.
+  final String itemsSummary;
+  final int itemCount;
+  final double total;
+  final PaymentMethod paymentMethod;
+  final String? cardLast4;
+
+  factory OrderSummary.fromJson(Json json) => OrderSummary(
+        id: json['id'] as String,
+        number: json['number'] as String,
+        createdAt: DateTime.parse(json['createdAt'] as String),
+        status: OrderStatus.fromApi(json['status'] as String),
+        itemsSummary: json['itemsSummary'] as String,
+        itemCount: (json['itemCount'] as num).toInt(),
+        total: (json['total'] as num).toDouble(),
+        paymentMethod: PaymentMethod.fromApi(json['paymentMethod'] as String?),
+        cardLast4: json['cardLast4'] as String?,
+      );
+}
+
+/// Página do histórico (010): 10 por vez, `nextCursor` nulo no fim.
+@immutable
+class OrderHistoryPage {
+  const OrderHistoryPage({required this.items, this.nextCursor});
+
+  final List<OrderSummary> items;
+  final String? nextCursor;
+
+  factory OrderHistoryPage.fromJson(Json json) => OrderHistoryPage(
+        items: [
+          for (final i in (json['items'] as List? ?? const [])) OrderSummary.fromJson((i as Map).cast<String, dynamic>()),
         ],
         nextCursor: json['nextCursor'] as String?,
       );

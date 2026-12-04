@@ -20,6 +20,7 @@ export 'src/primitives/section_title.dart';
 // Ilustrações (onda 3: grão da escala e saco de grãos)
 export 'src/illustrations/bean_bag_art.dart';
 export 'src/illustrations/bean_glyph.dart';
+export 'src/illustrations/profile_mug_painter.dart';
 
 // Animações de estado (spec 003): linha do tempo, ids, registro e o widget que toca
 export 'src/animations/animation_timeline.dart';
@@ -62,6 +63,9 @@ export 'src/components/card_preview/card_preview_view_model.dart';
 export 'src/components/coupon_sheet/coupon_sheet_component.dart';
 export 'src/components/coupon_sheet/coupon_sheet_factory.dart';
 export 'src/components/coupon_sheet/coupon_sheet_view_model.dart';
+export 'src/components/coupon_tile/coupon_tile_component.dart';
+export 'src/components/coupon_tile/coupon_tile_factory.dart';
+export 'src/components/coupon_tile/coupon_tile_view_model.dart';
 export 'src/components/extra_stepper_row/extra_stepper_row_component.dart';
 export 'src/components/extra_stepper_row/extra_stepper_row_factory.dart';
 export 'src/components/extra_stepper_row/extra_stepper_row_view_model.dart';
@@ -178,6 +182,18 @@ export 'src/components/order_cancelled/order_cancelled_view_model.dart';
 export 'src/components/notification_tile/notification_tile_component.dart';
 export 'src/components/notification_tile/notification_tile_factory.dart';
 export 'src/components/notification_tile/notification_tile_view_model.dart';
+export 'src/components/profile_mug/profile_mug_component.dart';
+export 'src/components/profile_mug/profile_mug_factory.dart';
+export 'src/components/profile_mug/profile_mug_view_model.dart';
+export 'src/components/order_history_tile/order_history_tile_component.dart';
+export 'src/components/order_history_tile/order_history_tile_factory.dart';
+export 'src/components/order_history_tile/order_history_tile_view_model.dart';
+export 'src/components/shortcut_row/shortcut_row_component.dart';
+export 'src/components/shortcut_row/shortcut_row_factory.dart';
+export 'src/components/shortcut_row/shortcut_row_view_model.dart';
+export 'src/components/saved_card_tile/saved_card_tile_component.dart';
+export 'src/components/saved_card_tile/saved_card_tile_factory.dart';
+export 'src/components/saved_card_tile/saved_card_tile_view_model.dart';
 export 'src/components/notification_banner/notification_banner_component.dart';
 export 'src/components/notification_banner/notification_banner_factory.dart';
 export 'src/components/notification_banner/notification_banner_view_model.dart';

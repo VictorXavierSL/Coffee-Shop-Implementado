@@ -19,6 +19,9 @@ abstract interface class HomeServer {
   /// `GET /me` + `GET /categories` + `GET /promotions` + `GET /products`.
   Future<HomeData> load();
 
+  /// `GET /me` de novo (depois do perfil: nome e foto podem ter mudado, 010).
+  Future<User> me();
+
   /// `GET /products?categoryId=` (a busca por texto mudou para a tela de busca, 031 FR-015).
   Future<List<Product>> products({String? categoryId});
 
@@ -57,6 +60,9 @@ class DefaultHomeServer implements HomeServer {
       products: results[2] as List<Product>,
     );
   }
+
+  @override
+  Future<User> me() => _auth.me();
 
   @override
   Future<List<Product>> products({String? categoryId}) => _catalog.products(categoryId: categoryId);

@@ -18,7 +18,7 @@ Future<void> main() async {
   final handler = buildHandler(server.ctx);
   final leak = RegExp(r'(select\s|insert\s|\bfrom\s|stack|exception|\.dart|postgres|sqlstate)', caseSensitive: false);
 
-  const terms = {'termsVersion': '1.0', 'privacyVersion': '1.0'};
+  const terms = {'termsVersion': '1.0', 'privacyVersion': '2.0'};
   final register = {'name': 'Joana Prado', 'username': 'joana', 'email': 'joana@coffee.dev', 'password': 'cafe1234', 'acceptedTerms': terms};
 
   /// Rota, corpo válido e os campos que recebem o texto.

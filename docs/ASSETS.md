@@ -49,6 +49,15 @@ prévia 04:
 | Saco de grãos (`BeanBagArt`) | `bean_bag_art.dart` | `bag_classic` (padrão), `bag_light`, `bag_dark` | cartão "GRÃO" dos detalhes |
 
 O servidor manda a chave do saco no campo `bean.illustration`; chave desconhecida usa o padrão.
+
+## Ilustração do perfil (onda 6, 010)
+
+| Ilustração | Arquivo | Onde aparece |
+|---|---|---|
+| `profile_mug` — caneca vista de cima (`ProfileMugPainter`) | `illustrations/profile_mug_painter.dart` | Perfil e Editar perfil: a foto (ou as iniciais) fica na superfície do café, recortada em círculo pelo centro |
+
+Para trocar a caneca, troque só o painter (borda, alça, anel de crema); o `ProfileMugComponent`
+usa `ProfileMugPainter.surfaceRect` para saber onde fica a foto.
 Para trocar ou acrescentar um saco: `BeanBagRegistry.register('bag_novo', BeanBagStyle(...))`,
 sem mexer nas telas.
 

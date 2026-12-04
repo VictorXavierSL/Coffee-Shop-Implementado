@@ -53,6 +53,30 @@ Para reanalisar, encaixar uma spec nova ou procurar incompatibilidades, use **`/
 | 7 | ADM, entregador e esteira | 024, 025, 026, 027, 028, 029, 030, 009 (esteira completa) |
 | 8 | Acabamento | 012, 013 (bônus, opcional) |
 
+## Checklist das ondas
+
+Estado em 2026-12-03 (atualize a cada onda; detalhes em `/linha-do-tempo`).
+
+- [x] **Onda 1 — Base** (001 base, 002 base, 003, 004): implementada e commitada (`8b543fd`).
+  Pendentes só na tela: 002 T042 e 004 T022 (conferência do dono).
+- [x] **Onda 2 — Conta** (005, 021-A, 014-A): contrato 1.1.0, commitada (`f432596`).
+- [x] **Onda 3 — Catálogo** (006, 031): contrato 1.2.0, commitada (`109bff8`, `33530ff`).
+- [x] **Onda 4 — Compra** (007, 015, 023, 011-A, 022-A): contrato 1.3.0, testada no celular e
+  commitada (`54921a5`).
+- [x] **Onda 5 — Pedido e entrega** (008, 014-B, 016, 017, 018, 019, 020): contrato 1.4.0,
+  conferida pelo dono, commitada e enviada (`7c92ca8`).
+- [x] **Onda 6 — Perfil** (010, 011-B, 014-C, 021-B, 022-B): contrato 1.5.0, testada pelo dono,
+  commitada e enviada na `dev`.
+  - [x] 010 Tela de usuário (perfil) — 18/18
+  - [x] 011-B Meus cartões — 6/6
+  - [x] 014-C Endereço pelo perfil — 3/3
+  - [x] 021-B Termos no perfil, baixar meus dados e excluir conta — 10/10 (T084 adiada para a onda 7)
+  - [x] 022-B Meus cupons — 6/6
+- [ ] **Onda 7 — ADM, entregador e esteira** (024, 025, 026, 027, 028, 029, 030, 009 no fim):
+  não iniciada (specs escritas; falta plan → tasks → analyze → aprovação → implement). Recebe os
+  testes robustos adiados das ondas 3 a 6 (maliciosos, acesso negado, ponta a ponta).
+- [ ] **Onda 8 — Acabamento** (012 sons, 013 bônus opcional): não iniciada.
+
 ## Partes
 
 | Parte | O que entra |

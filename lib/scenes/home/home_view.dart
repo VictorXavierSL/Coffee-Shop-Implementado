@@ -162,9 +162,17 @@ class _HomeHeader extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(child: _Location(label: viewModel.locationLabel)),
-                    ActionButtonComponent(viewModel: viewModel.themeButton),
-                    const SizedBox(width: AppSpacing.xs),
-                    ActionButtonComponent(viewModel: viewModel.logoutButton),
+                    // 010 R1: a foto abre o perfil (tema e Sair ficam nos atalhos dele).
+                    Semantics(
+                      button: true,
+                      label: 'Abrir meu perfil',
+                      excludeSemantics: true,
+                      child: GestureDetector(
+                        key: const ValueKey('home_profile_button'),
+                        onTap: viewModel.openProfile,
+                        child: AvatarComponent(viewModel: viewModel.avatar),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.lg),

@@ -378,6 +378,25 @@ LoginStep` e em `stepsFor`.
   (abre o assunto). Cena `lib/scenes/notifications/` (cinco papéis), aberta pela aba
   "Notificações" da barra inferior (020 A-1).
 
+## Onda 6: perfil (010)
+
+- **Perfil** (`lib/scenes/profile/`, cinco papéis): aberto pela foto no topo da Home. Busca
+  `GET /me` (loading da 004) e o histórico (`GET /me/orders`, loading compacto, rolagem infinita;
+  falha só no histórico). Devolve à Home um `ProfileExit` (sair, Favoritos, cardápio), e a Home faz
+  o resto (logout com a limpeza do carrinho e dos favoritos). Os atalhos das partes 011-B, 022-B e
+  021-B entram pela Factory (`accountShortcuts`, `privacyShortcuts`).
+- **Editar perfil** (`lib/scenes/profile_edit/`): rascunho de nome e usuário com `PopScope`
+  ("Descartar alterações?"); foto e endereço salvam na hora; e-mail e senha com o próprio botão.
+- **Servidor**: `server/lib/src/auth/profile_routes.dart` (consultas parametrizadas; troca de
+  senha revoga as outras sessões e lembretes na mesma transação; senha atual errada conta no
+  limitador por conta) e `server/lib/src/orders/order_history.dart` (cursor `created_at|id`).
+- **Meus cartões (011-B)**: `lib/scenes/my_cards/`, aberta pelo atalho do perfil; adicionar reusa a
+  `card_form` da 011-A.
+- **Meus dados e excluir conta (021-B)**: `lib/scenes/data_export/` (salva pelo `FileSaver` da 018) e
+  `lib/scenes/account_deletion/` (prévia do servidor, senha ou "EXCLUIR", segunda confirmação, limpeza
+  local e volta ao login). Servidor: `server/lib/src/privacy/privacy_routes.dart` (transação tudo ou
+  nada; as sessões saem em cascata); simulador: `packages/core/lib/src/api/mock_privacy.dart`.
+
 ## Padrões de projeto usados
 
 | Padrão | Onde |

@@ -37,7 +37,7 @@ Future<void> main() async {
     final token = await api.login();
     await publish();
     final accepted = await api.post('/me/legal-acceptance',
-        token: token, body: {'termsVersion': '1.1', 'privacyVersion': '1.0'});
+        token: token, body: {'termsVersion': '1.1', 'privacyVersion': '2.0'});
     expect(accepted.statusCode, 200);
     expect((await api.get('/categories', token: token)).statusCode, 200);
   });
@@ -49,7 +49,7 @@ Future<void> main() async {
       'username': 'joana',
       'email': 'joana@coffee.dev',
       'password': 'cafe1234',
-      'acceptedTerms': {'termsVersion': '1.1', 'privacyVersion': '1.0'},
+      'acceptedTerms': {'termsVersion': '1.1', 'privacyVersion': '2.0'},
     });
     expect(r.statusCode, 201);
     expect((await api.get('/categories', token: r.body!['token'] as String)).statusCode, 200);

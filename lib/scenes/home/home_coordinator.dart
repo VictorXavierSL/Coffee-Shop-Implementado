@@ -8,6 +8,8 @@ import '../cart_panel/cart_panel_factory.dart';
 import '../login/login_factory.dart';
 import '../notifications/notifications_factory.dart';
 import '../order/order_factory.dart';
+import '../profile/profile_coordinator.dart';
+import '../profile/profile_factory.dart';
 import '../product_detail/product_detail_factory.dart';
 import '../promotions/promotions_factory.dart';
 import '../search/search_factory.dart';
@@ -18,6 +20,9 @@ abstract interface class HomeCoordinator {
 
   /// Aba "Notificações" (020 A-1): a lista.
   void goToNotifications();
+
+  /// Foto no topo (010 R1): o perfil. Devolve o pedido dele à Home (sair, Favoritos, cardápio).
+  Future<ProfileExit?> goToProfile();
 
   /// Banner (022-A R9): Promoções com a do banner em destaque.
   void goToPromotions(String highlightId);
@@ -48,6 +53,9 @@ class DefaultHomeCoordinator implements HomeCoordinator {
 
   @override
   void goToNotifications() => AppNavigator.push<void>(NotificationsFactory.make());
+
+  @override
+  Future<ProfileExit?> goToProfile() => AppNavigator.push<ProfileExit>(ProfileFactory.make());
 
   @override
   void goToPromotions(String highlightId) =>

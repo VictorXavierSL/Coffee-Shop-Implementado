@@ -9,6 +9,11 @@ abstract final class LegalTexts {
   static final effectiveAt = DateTime.utc(2026, 12, 2);
   static const version = '1.0';
 
+  /// Política de Privacidade versão 2.0 (021-B, B-1 aprovado em 2026-12-03): baixar meus dados e
+  /// excluir a conta. O seed já nasce com ela e com o aceite das contas de demonstração.
+  static const privacyVersion = '2.0';
+  static const privacyChanges = 'Agora você pode baixar os seus dados e excluir a sua conta pelo perfil.';
+
   static const termsTitle = 'Termos de Uso';
   static const privacyTitle = 'Política de Privacidade';
   static const creditsTitle = 'Créditos';
@@ -60,7 +65,9 @@ abstract final class LegalTexts {
 - Com ninguém. É um projeto de estudo e os dados ficam no servidor de demonstração.
 
 ## Seus direitos
-- Você pode ver e corrigir seus dados no app. Baixar os dados e excluir a conta entram numa próxima versão do app.''';
+- Você pode ver e corrigir seus dados no app (Perfil, "Editar perfil").
+- Baixar meus dados: no Perfil, um arquivo JSON com o seu perfil, endereço, cartões (só bandeira, 4 últimos dígitos, nome e validade), pedidos, pagamentos, avaliações, favoritos, notificações, cupons e aceites. Pede a sua senha; um arquivo por hora.
+- Excluir conta: no Perfil. Apaga perfil, foto, nome de usuário, endereço, cartões, favoritos, notificações, cupons, sessões e aparelhos lembrados. Ficam os pedidos e as notas fiscais, sem o seu nome, e as avaliações, como "Cliente". Com pedido em andamento, a exclusão espera a entrega ou o cancelamento.''';
 
   static const cancellationTitle = 'Políticas de cancelamento e reembolso';
 

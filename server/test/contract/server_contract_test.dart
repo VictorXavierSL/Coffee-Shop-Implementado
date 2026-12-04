@@ -31,7 +31,7 @@ Future<void> main() async {
       // Onda 2: sem o aceite dos termos a barreira da 021-A responderia 403 antes do 404.
       await server.ctx.db.query('''
         INSERT INTO legal_acceptances (id, user_id, terms_version, privacy_version, accepted_at, origin)
-        VALUES ('acc_u_2', 'u_2', '1.0', '1.0', '2026-12-02T00:00:00Z', 'register')''');
+        VALUES ('acc_u_2', 'u_2', '1.0', '2.0', '2026-12-02T00:00:00Z', 'register')''');
       return (await server.ctx.sessions.create('u_2')).token;
     },
   ));

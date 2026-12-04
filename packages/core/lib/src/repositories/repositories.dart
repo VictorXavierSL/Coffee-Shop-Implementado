@@ -495,6 +495,15 @@ class CouponRepository {
   Future<List<AccountCoupon>> wallet() async =>
       _items(await _api.get('/me/coupons')).map(AccountCoupon.fromJson).toList();
 
+  /// "Meus cupons" (022-B): disponíveis e o histórico (usados e vencidos, 90 dias).
+  Future<({List<AccountCoupon> available, List<CouponHistoryItem> history})> mine() async {
+    final json = await _api.get('/me/coupons');
+    return (
+      available: _items(json).map(AccountCoupon.fromJson).toList(),
+      history: ((json?['history'] as List?) ?? const []).cast<Json>().map(CouponHistoryItem.fromJson).toList(),
+    );
+  }
+
   /// `PUT /me/coupons/{code}` — salva o cupom de uma promoção (idempotente).
   Future<AccountCoupon> save(String code) async =>
       AccountCoupon.fromJson((await _api.put('/me/coupons/${Uri.encodeComponent(code)}'))!);
@@ -519,6 +528,9 @@ class CardRepository {
 
   /// `POST /me/cards` (011-A) — devolve só o mascarado; o rascunho não é guardado.
   Future<SavedCard> create(CardDraft draft) async => SavedCard.fromJson((await _api.post('/me/cards', draft.toJson()))!);
+
+  /// `DELETE /me/cards/{id}` (011-B) — pedidos antigos continuam com os 4 últimos dígitos.
+  Future<void> remove(String id) => _api.delete('/me/cards/$id');
 }
 
 List<Json> _items(Json? json) => ((json?['items'] as List?) ?? const []).cast<Json>();
@@ -554,6 +566,61 @@ class DownloadedFile {
 
 /// Comprovante e NFC-e simulada (018). Só o dono do pedido baixa; o conteúdo vem pronto do
 /// servidor.
+/// O que a exclusão da conta apaga e guarda (021-B).
+class AccountDeletionPreview {
+  const AccountDeletionPreview({
+    required this.deletes,
+    required this.keeps,
+    required this.orderInProgress,
+    required this.refundAvailable,
+    required this.confirmWithPassword,
+  });
+
+  factory AccountDeletionPreview.fromJson(Json json) => AccountDeletionPreview(
+        deletes: (json['deletes'] as List).cast<String>(),
+        keeps: (json['keeps'] as List).cast<String>(),
+        orderInProgress: json['orderInProgress'] as bool,
+        refundAvailable: json['refundAvailable'] as num?,
+        confirmWithPassword: json['confirmWith'] == 'password',
+      );
+
+  final List<String> deletes;
+  final List<String> keeps;
+  final bool orderInProgress;
+  final num? refundAvailable;
+
+  /// `false`: conta Google/Apple, confirma digitando "EXCLUIR".
+  final bool confirmWithPassword;
+}
+
+/// Baixar meus dados e excluir a conta (021-B, contrato 1.5.0).
+class PrivacyRepository {
+  PrivacyRepository({required ApiClient api}) : _api = api;
+  final ApiClient _api;
+
+  /// `POST /me/data-export`: um JSON formatado ("meus-dados-AAAA-MM-DD.json").
+  /// [password] em conta com senha; sem senha, a autorização simulada do provedor.
+  Future<DownloadedFile> export({String? password}) async {
+    final json = (await _api.post('/me/data-export', password != null ? {'password': password} : {'grant': 'simulado'}))!;
+    final day = ((json['geradoEm'] as String?) ?? DateTime.now().toUtc().toIso8601String()).substring(0, 10);
+    return DownloadedFile(
+      bytes: utf8.encode(const JsonEncoder.withIndent('  ').convert(json)),
+      contentType: 'application/json',
+      fileName: 'meus-dados-$day.json',
+    );
+  }
+
+  /// `GET /me/deletion`.
+  Future<AccountDeletionPreview> preview() async => AccountDeletionPreview.fromJson((await _api.get('/me/deletion'))!);
+
+  /// `POST /me/delete`: senha ou a palavra "EXCLUIR".
+  Future<void> delete({String? password, String? word, bool acceptRefundLoss = false}) => _api.post('/me/delete', {
+        if (password != null) 'password': password,
+        if (word != null) 'word': word,
+        'acceptRefundLoss': acceptRefundLoss,
+      });
+}
+
 class DocumentRepository {
   DocumentRepository({required ApiClient api}) : _api = api;
 
@@ -641,4 +708,29 @@ class NotificationRepository {
 
   /// `POST /me/notifications/read-all`.
   Future<void> markAllRead() => _api.post('/me/notifications/read-all');
+}
+
+/// Perfil (010, contrato 1.5.0): editar nome e usuário, trocar e-mail e senha, histórico.
+class ProfileRepository {
+  ProfileRepository({required ApiClient api}) : _api = api;
+
+  final ApiClient _api;
+
+  /// `PATCH /me` — só os campos informados.
+  Future<User> update({String? name, String? username}) async => User.fromJson((await _api.patch('/me', {
+        if (name != null) 'name': name,
+        if (username != null) 'username': username,
+      }))!);
+
+  /// `PUT /me/email` — [password] quando a conta tem senha.
+  Future<User> changeEmail({required String email, String? password}) async =>
+      User.fromJson((await _api.put('/me/email', {'email': email, if (password != null) 'password': password}))!);
+
+  /// `PUT /me/password` — [currentPassword] quando a conta tem senha; encerra as outras sessões.
+  Future<void> changePassword({String? currentPassword, required String newPassword}) =>
+      _api.put('/me/password', {if (currentPassword != null) 'currentPassword': currentPassword, 'newPassword': newPassword});
+
+  /// `GET /me/orders?cursor=` — mais novo primeiro, 10 por vez.
+  Future<OrderHistoryPage> history({String? cursor}) async =>
+      OrderHistoryPage.fromJson((await _api.get('/me/orders', query: {if (cursor != null) 'cursor': cursor}))!);
 }

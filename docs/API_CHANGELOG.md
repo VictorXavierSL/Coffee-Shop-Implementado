@@ -13,6 +13,24 @@ Fonte única: [`packages/api_contract/openapi.yaml`](../packages/api_contract/op
 O app **ignora campos desconhecidos**, então uma mudança MINOR não quebra versões antigas do
 app. A versão vai em `info.version`, em `GET /v1/health` e no cabeçalho `X-Contract-Version`.
 
+## 1.5.0 — 2026-12-03 (onda 6: 010, 011-B, 014-C, 021-B, 022-B)
+
+MINOR, em fatias (uma por spec). Rotas e campos novos; nada removido.
+
+- **010 — Perfil**: `PATCH /me`, `PUT /me/email`, `PUT /me/password` (encerra as outras
+  sessões), `GET /me/orders` (histórico com cursor, `OrderSummary`, `OrderHistoryPage`);
+  `User.hasPassword`.
+- **011-B — Meus cartões**: `DELETE /me/cards/{id}` (`204`; outro dono ou inexistente → `404
+  card_not_found`).
+- **014-C — Endereço pelo perfil**: nenhuma rota nova (usa `PUT /me/address` da 014-A/B); regra
+  nova na bateria: trocar o endereço não muda o endereço dos pedidos já feitos.
+- **021-B — Meus dados e excluir conta**: `POST /me/data-export` (JSON formatado, 1 por hora, `429
+  export_too_soon`), `GET /me/deletion` (`AccountDeletionPreview`), `POST /me/delete` (`204`; `409
+  order_in_progress`, `refund_not_accepted`, `last_admin`); `ReauthRequest`, `DataExport`,
+  `AccountDeletionRequest`. **Política de Privacidade 2.0** (as contas de demonstração já vêm com o aceite).
+- **022-B — Meus cupons**: `GET /me/coupons` ganha `history` (`CouponHistoryItem`: usados e vencidos nos
+  últimos 90 dias) e `AccountCoupon.expiresToday` (vence em menos de 24 h). Só campos novos.
+
 ## 1.4.0 — 2026-12-03 (onda 5: 008, 014-B, 016, 017, 018, 019, 020)
 
 MINOR, em fatias (uma por spec). Rotas e campos novos; nada removido.

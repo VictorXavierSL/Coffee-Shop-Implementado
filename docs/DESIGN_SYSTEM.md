@@ -197,8 +197,13 @@ Pix" + "Voltar ao carrinho"; destino `PaymentDestination.renewPix`), 015.
 | **NotificationTile** | `make(type, title, body, timeLabel, unread, onTap)`: ícone do tipo, título, texto e "há 5 min" (texto literal); não lida com fundo destacado, negrito e o ponto | Notificações (020) |
 | **NotificationBanner** | `make(type, title, body, extraCount, onTap, onDismiss)`: o cartão do aviso curto no topo, "+N" quando vieram várias (quem mostra e conta os 4 s é o app) | Aviso curto (020) |
 | **BottomNavBar** (contador) | `BottomNavItem.badgeMax`: o contador das notificações para em "9+"; a Sacola mostra o número | Barra inferior (020) |
+| **ProfileMug** | `make(name, image, size, onTap)`: a caneca vista de cima (`profile_mug`) com a foto recortada em círculo pelo centro; sem foto ou com falha, as iniciais | Perfil e Editar perfil (010) |
+| **OrderHistoryTile** | `make(number, dateLabel, itemsLabel, totalLabel, statusLabel, tone, onTap)`: "Pedido 1001 · data", resumo dos itens, total e a etiqueta da situação (neutra, verde ou vermelha) | Histórico de compras (010) |
+| **ShortcutRow** | `make(icon, label, trailing, destructive, onTap)`: atalho da conta com seta; destrutivo ("Sair") em vermelho, sem seta | Atalhos do perfil (010) |
+| **SavedCardTile** | `make(brandLabel, last4, holderName, expiry, isRemoving, onRemove)`: mini cartão, "Visa •••• 4242", nome e validade e a lixeira ("Remover Visa •••• 4242" no leitor de tela) | Meus cartões (011-B) |
+| **CouponTile** | `available(code, rule, dateLabel, expiresToday, isLoading, onUse)` e `past(code, rule, dateLabel)`: o código em destaque, a regra, a validade, "Vence hoje" e "Usar"; usados e vencidos esmaecidos, sem botão | Meus cupons (022-B) |
 
-Ilustrações **BeanGlyph** e **BeanBagArt** (com o `BeanBagRegistry`): ver [ASSETS.md](ASSETS.md).
+Ilustrações **BeanGlyph**, **BeanBagArt** (com o `BeanBagRegistry`) e **ProfileMugPainter** (`profile_mug`, 010): ver [ASSETS.md](ASSETS.md).
 
 Primitiva **CoffeeArt** (`CoffeeArt(variant, rings)` e `CoffeeArt.forKey(key)`): o café visto de
 cima, com anéis, da prévia 04. É o placeholder do `ProductImage` e a xícara do `PromoBanner`.

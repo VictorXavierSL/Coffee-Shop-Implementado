@@ -28,6 +28,10 @@ abstract final class HomeFactory {
       lottery: deps.recommendationLottery,
       menuRequests: AppNavigator.menuRequests,
       notificationPoller: deps.notificationPoller,
+      imageFor: (url) {
+        final absolute = deps.absoluteUrl(url);
+        return absolute == null ? null : NetworkImage(absolute);
+      },
     );
     void backHome() => viewModel.selectTab(CoffeeTab.home);
     return HomeView(

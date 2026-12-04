@@ -6,7 +6,7 @@ import '../legal/legal_service.dart';
 Future<Map<String, Object?>> userJson(AppContext ctx, String id) async {
   final r = await ctx.db.query('''
     SELECT u.id, u.name, u.email, u.username, u.role, u.avatar_id, u.member_since, u.address_title,
-           u.address_line, u.provider, u.email_confirmed_at,
+           u.address_line, u.provider, u.email_confirmed_at, (u.password_hash IS NOT NULL) AS has_password,
            a.cep, a.street, a.district, a.block, a.lot, a.complement, a.reference, a.point_status,
            a.latitude, a.longitude
       FROM users u LEFT JOIN addresses a ON a.user_id = u.id
@@ -27,6 +27,7 @@ Future<Map<String, Object?>> userJson(AppContext ctx, String id) async {
     'termsAccepted': await LegalService(ctx).hasAccepted(id),
     'hasAddress': hasAddress,
     'deliveryAddress': hasAddress ? deliveryAddressJson(u) : null,
+    'hasPassword': u['has_password'] == true, // 1.5.0 (010)
   };
 }
 

@@ -79,3 +79,19 @@ cartão e do Pix, preço com extras).
 
 Setup → Foundational → US2 → US1 → boas-vindas → Polish. US1 usa os cupons salvos de US2 na lista
 "Seus cupons".
+
+---
+
+# Tasks: Parte B — "Meus cupons" no perfil (022-B, onda 6)
+
+**Input**: [plan.md](plan.md) (parte B), [contracts/coupons-1.5.0.md](contracts/coupons-1.5.0.md).
+**Pré-requisito**: 010 implementada. Substitui o ~~T027~~ acima.
+
+- [X] T029 Fatia 022-B no `openapi.yaml` (`AccountCoupon.expiresToday`, `history`, `CouponHistoryItem`); docs da API; regras 1–5 na bateria
+- [X] T030 [P] Servidor: `GET /me/coupons` com `history` (usados e vencidos nos últimos 90 dias) e `expiresToday`
+- [X] T031 [P] Core: modelos e simulador com as mesmas regras
+- [X] T032 [P] DS: `CouponTile` (código, regra, validade, "Vence hoje", "Usar"); teste e Sample App
+- [X] T033 [US3] Cena `lib/scenes/my_coupons/`: seções Disponíveis e Usados e expirados; "Usar" aplica no carrinho e abre o pedido, ou mostra o motivo; atalho no perfil; teste da ViewModel
+- [X] T034 Docs (API, INTER_TELAS, README) e suítes verdes
+
+Total da parte B: **6 tarefas**.

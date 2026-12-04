@@ -34,7 +34,7 @@ class MockApiClient implements ApiClient {
   /// `DEMO_RESET_KEY` do servidor.
   final String? demoKey;
 
-  static const contractVersion = '1.4.0';
+  static const contractVersion = '1.5.0';
 
   MockDatabase get database => _db;
   MockAccounts get _accounts => _db.accounts;
@@ -127,6 +127,10 @@ class MockApiClient implements ApiClient {
       (HttpMethod.post, ['me', 'address', 'locate']) => _accounts.locate(userId, body),
       (HttpMethod.post, ['me', 'address', 'preview']) => _accounts.preview(userId, body),
       (HttpMethod.get, ['me']) => ApiResponse(200, _db.userJson(userId)),
+      (HttpMethod.patch, ['me']) => _accounts.updateProfile(userId, body),
+      (HttpMethod.put, ['me', 'email']) => _accounts.changeEmail(userId, body),
+      (HttpMethod.put, ['me', 'password']) => _accounts.changePassword(userId, token!, body),
+      (HttpMethod.get, ['me', 'orders']) => _db.orderHistory(userId, r.query),
       (HttpMethod.get, ['categories']) => ApiResponse(200, {'items': _db.categories}),
       (HttpMethod.get, ['products']) => _products(r.query),
       (HttpMethod.get, ['products', final id]) => _product(id, userId),
@@ -152,6 +156,10 @@ class MockApiClient implements ApiClient {
       (HttpMethod.delete, ['me', 'cart', 'items', final id]) => _db.cart.remove(userId, id),
       (HttpMethod.get, ['me', 'cards']) => _db.cart.cards(userId),
       (HttpMethod.post, ['me', 'cards']) => _db.cart.createCard(userId, body),
+      (HttpMethod.delete, ['me', 'cards', final id]) => _db.cart.removeCard(userId, id),
+      (HttpMethod.post, ['me', 'data-export']) => _db.privacy.export(userId, body),
+      (HttpMethod.get, ['me', 'deletion']) => _db.privacy.preview(userId),
+      (HttpMethod.post, ['me', 'delete']) => _db.privacy.delete(userId, body),
       (HttpMethod.post, ['orders']) => _createOrder(userId, body, headers['idempotency-key']),
       (HttpMethod.get, ['orders', final id]) => _getOrder(userId, id),
       (HttpMethod.get, ['orders', final id, 'map']) => _orderMap(userId, id),
@@ -210,6 +218,9 @@ class MockApiClient implements ApiClient {
         ['orders', _, 'pix'] || ['orders', _, 'pix', 'renew' || 'cancel'] => true,
         ['demo', 'orders', _, 'pix', 'settle'] => true,
         ['me', 'notifications'] || ['me', 'notifications', 'unread-count' || 'read-all'] => true,
+        ['me', 'email' || 'password' || 'orders'] => true,
+        ['me', 'cards', _] => true,
+        ['me', 'data-export' || 'deletion' || 'delete'] => true,
         ['me', 'notifications', _, 'read'] || ['demo', 'pix', _, 'expiring'] => true,
         ['promotions', _, 'products'] || ['me', 'coupons'] || ['me', 'coupons', _] || ['me', 'cart', 'coupon'] => true,
         _ => false,

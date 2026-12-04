@@ -581,7 +581,7 @@ void runContractSuite(ContractTarget target) {
 
   // ================================================================ onda 2 (contrato 1.1.0)
 
-  const terms = {'termsVersion': '1.0', 'privacyVersion': '1.0'};
+  const terms = {'termsVersion': '1.0', 'privacyVersion': '2.0'};
   var seq = 0;
   Map<String, dynamic> newAccount({String? password}) {
     final n = '${random.nextInt(1 << 20)}${seq++}';
@@ -629,7 +629,7 @@ void runContractSuite(ContractTarget target) {
       final rules = [for (final f in ((weak.body!['error'] as Map)['details'] as Map)['fields'] as List) (f as Map)['rule']];
       expect(rules, contains('digit'));
       final old = await call('POST', '/auth/register',
-          body: {...newAccount(), 'acceptedTerms': {'termsVersion': '0.1', 'privacyVersion': '1.0'}});
+          body: {...newAccount(), 'acceptedTerms': {'termsVersion': '0.1', 'privacyVersion': '2.0'}});
       expect((old.statusCode, code(old)), (409, 'terms_outdated'));
     });
 
@@ -752,7 +752,7 @@ void runContractSuite(ContractTarget target) {
       final old = await call('POST', '/me/legal-acceptance', token: token, body: terms);
       expect((old.statusCode, code(old)), (409, 'terms_outdated'));
       final ok = await call('POST', '/me/legal-acceptance',
-          token: token, body: {'termsVersion': '1.1', 'privacyVersion': '1.0'});
+          token: token, body: {'termsVersion': '1.1', 'privacyVersion': '2.0'});
       expect(ok.body!['termsAccepted'], isTrue);
       expect((await call('GET', '/products', token: token)).statusCode, 200);
     });
@@ -2433,6 +2433,254 @@ void runContractSuite(ContractTarget target) {
       expect(await unread(), items.length);
       final bad = await call('GET', '/me/notifications', token: token, query: {'limit': '21'});
       expect((bad.statusCode, code(bad)), (400, 'validation_error'));
+    });
+  });
+
+  group('perfil 1.5.0 (010)', () {
+    late Map<String, dynamic> account;
+    late String token;
+    setUp(() async {
+      account = newAccount();
+      final reg = await call('POST', '/auth/register', body: account);
+      expect(reg.statusCode, anyOf(200, 201));
+      token = reg.body!['token'] as String;
+    });
+
+    Future<Map> me([String? t]) async => (await call('GET', '/me', token: t ?? token)).body!;
+
+    test('regra 1: PATCH /me muda nome e usuário; o login aceita o usuário novo', () async {
+      expect((await me())['hasPassword'], true);
+      final novo = 'nova${random.nextInt(1 << 20)}';
+      final r = await call('PATCH', '/me', token: token, body: {'name': 'Joana Nova', 'username': novo.toUpperCase()});
+      expect(r.statusCode, 200, reason: '${r.body}');
+      expect((r.body!['name'], r.body!['username']), ('Joana Nova', novo));
+      expect(((await me())['username']), novo);
+      final l = await call('POST', '/auth/login', body: {'identifier': novo, 'password': account['password']});
+      expect(l.statusCode, 200);
+    });
+
+    test('regras 2 e 3: usuário de outra conta → 409; vazio, extra ou formato → 400', () async {
+      final taken = await call('PATCH', '/me', token: token, body: {'username': demoUsername.toUpperCase()});
+      expect((taken.statusCode, code(taken)), (409, 'username_taken'));
+      expect((await me())['username'], account['username']);
+      for (final body in <Map<String, dynamic>>[
+        {},
+        {'name': 'Ok', 'email': 'x@y.z'},
+        {'username': '9abc'},
+        {'name': '   '},
+      ]) {
+        final r = await call('PATCH', '/me', token: token, body: body);
+        expect((r.statusCode, code(r)), (400, 'validation_error'), reason: '$body');
+      }
+    });
+
+    test('regras 4 e 5: troca de e-mail com a senha; e-mail em uso → 409; senha errada → 400', () async {
+      final email = 'troca${random.nextInt(1 << 20)}${seq++}@coffee.dev';
+      final wrong = await call('PUT', '/me/email', token: token, body: {'email': email, 'password': 'errada123'});
+      expect((wrong.statusCode, code(wrong)), (400, 'validation_error'));
+      final taken = await call('PUT', '/me/email', token: token, body: {'email': demoEmail, 'password': account['password']});
+      expect((taken.statusCode, code(taken)), (409, 'email_taken'));
+      final ok = await call('PUT', '/me/email', token: token, body: {'email': email.toUpperCase(), 'password': account['password']});
+      expect(ok.statusCode, 200, reason: '${ok.body}');
+      expect((ok.body!['email'], ok.body!['emailConfirmed']), (email, true));
+      final novo = await call('POST', '/auth/login', body: {'email': email, 'password': account['password']});
+      expect(novo.statusCode, 200);
+      final velho = await call('POST', '/auth/login', body: {'email': account['email'], 'password': account['password']});
+      expect(velho.statusCode, 401);
+    });
+
+    test('regras 6 e 7: senha atual errada → 400; certa → 204 e só a sessão atual continua', () async {
+      final other = await login(account['email'] as String, account['password'] as String);
+      final wrong = await call('PUT', '/me/password', token: token, body: {'currentPassword': 'errada123', 'newPassword': 'novaSenha9'});
+      expect((wrong.statusCode, code(wrong)), (400, 'validation_error'));
+      final weak = await call('PUT', '/me/password', token: token, body: {'currentPassword': account['password'], 'newPassword': 'semnumero'});
+      expect((weak.statusCode, code(weak)), (400, 'validation_error'));
+      final ok = await call('PUT', '/me/password', token: token, body: {'currentPassword': account['password'], 'newPassword': 'novaSenha9'});
+      expect(ok.statusCode, 204, reason: '${ok.body}');
+      expect((await call('GET', '/me', token: token)).statusCode, 200);
+      expect((await call('GET', '/me', token: other)).statusCode, 401);
+      final l = await call('POST', '/auth/login', body: {'email': account['email'], 'password': 'novaSenha9'});
+      expect(l.statusCode, 200);
+    });
+
+    test('regra 8: conta Google sem senha cria a senha sem a atual', () async {
+      final g = await call('POST', '/auth/external', body: {'provider': 'google', 'grant': 'demo-google'});
+      final gt = g.body!['token'] as String;
+      if ((await me(gt))['hasPassword'] == false) {
+        final r = await call('PUT', '/me/password', token: gt, body: {'newPassword': 'cafeGoogle1'});
+        expect(r.statusCode, 204, reason: '${r.body}');
+        expect((await me(gt))['hasPassword'], true);
+      } else {
+        // Já criou a senha numa rodada anterior: agora a atual é exigida.
+        final r = await call('PUT', '/me/password', token: gt, body: {'newPassword': 'cafeGoogle1'});
+        expect((r.statusCode, code(r)), (400, 'validation_error'));
+      }
+    });
+
+    test('regras 9 e 10: histórico do dono, mais novo primeiro, cursor sem repetir nem pular', () async {
+      final empty = await call('GET', '/me/orders', token: token);
+      expect(empty.statusCode, 200);
+      expect(empty.body!['items'], isEmpty);
+      expect(empty.body!['nextCursor'], isNull);
+      final ids = <String>[];
+      for (var i = 0; i < 3; i++) {
+        ids.add((await placeOrder(token, deliverOrder(quantity: i + 1))).body!['id'] as String);
+      }
+      final seen = <Map>[];
+      String? cursor;
+      do {
+        final r = await call('GET', '/me/orders', token: token, query: {'limit': '2', if (cursor != null) 'cursor': cursor});
+        expect(r.statusCode, 200, reason: '${r.body}');
+        seen.addAll((r.body!['items'] as List).cast<Map>());
+        cursor = r.body!['nextCursor'] as String?;
+      } while (cursor != null);
+      expect(seen.map((o) => o['id']).toList(), ids.reversed.toList());
+      final first = seen.last;
+      final detail = (await call('GET', '/orders/${first['id']}', token: token)).body!;
+      expect(first['total'], (detail['summary'] as Map)['total']);
+      expect(first['itemsSummary'], 'Caffe Mocha M ×1');
+      expect(seen.first['itemsSummary'], 'Caffe Mocha M ×3');
+      expect(first['number'], (first['id'] as String).replaceFirst('ord_', ''));
+      final demo = await call('GET', '/me/orders', token: await login());
+      expect((demo.body!['items'] as List).any((o) => ids.contains((o as Map)['id'])), false);
+      final bad = await call('GET', '/me/orders', token: token, query: {'limit': '50'});
+      expect((bad.statusCode, code(bad)), (400, 'validation_error'));
+    });
+  });
+
+  group('meus cartões 1.5.0 (011-B)', () {
+    test('regras 1 a 3: remover tira da lista e do pagamento; de novo ou de outra conta → 404', () async {
+      final reg = await call('POST', '/auth/register', body: newAccount());
+      final token = reg.body!['token'] as String;
+      final exp = '12/${(DateTime.now().year + 4) % 100}';
+      final created = await call('POST', '/me/cards',
+          token: token, body: {'number': '4242 4242 4242 4242', 'holderName': 'Joana Prado', 'expiry': exp, 'cvv': '123'});
+      expect(created.statusCode, 201, reason: '${created.body}');
+      final id = created.body!['id'] as String;
+      await call('POST', '/me/cart/items', token: token, body: {'productId': 'p_caffe_mocha', 'size': 'M', 'quantity': 1});
+      final paid = await placeOrder(token, cartOrder(cardId: id), key());
+      expect(paid.statusCode, anyOf(200, 201), reason: '${paid.body}');
+      final orderId = paid.body!['id'] as String;
+
+      final other = await login();
+      final foreign = await call('DELETE', '/me/cards/$id', token: other);
+      expect((foreign.statusCode, code(foreign)), (404, 'card_not_found'));
+
+      final removed = await call('DELETE', '/me/cards/$id', token: token);
+      expect(removed.statusCode, 204);
+      final list = (await call('GET', '/me/cards', token: token)).body!['items'] as List;
+      expect(list.any((c) => (c as Map)['id'] == id), false);
+      final again = await call('DELETE', '/me/cards/$id', token: token);
+      expect((again.statusCode, code(again)), (404, 'card_not_found'));
+
+      await call('POST', '/me/cart/items', token: token, body: {'productId': 'p_caffe_mocha', 'size': 'M', 'quantity': 1});
+      final refused = await placeOrder(token, cartOrder(cardId: id), key());
+      expect((refused.statusCode, code(refused)), (404, 'card_not_found'));
+      final old = await call('GET', '/orders/$orderId', token: token);
+      expect((old.body!['payment'] as Map)['cardLast4'], '4242');
+    });
+  });
+
+  group('endereço pelo perfil 1.5.0 (014-C)', () {
+    test('trocar o endereço não muda o endereço dos pedidos já feitos', () async {
+      final token = (await call('POST', '/auth/register', body: newAccount())).body!['token'] as String;
+      final first = await call('PUT', '/me/address', token: token, body: {
+        'cep': '77001-002', 'street': 'Praça Girassóis', 'district': 'Plano Diretor Norte', 'block': 'Quadra 104 Norte', 'lot': '10'
+      });
+      expect(first.statusCode, 200, reason: '${first.body}');
+      final order = await placeOrder(token, deliverOrder());
+      final id = order.body!['id'] as String;
+      final before = (await call('GET', '/orders/$id', token: token)).body!['address'];
+      final changed = await call('PUT', '/me/address', token: token, body: {
+        'cep': '77001-002', 'street': 'Praça Girassóis', 'district': 'Plano Diretor Norte', 'block': 'Quadra 104 Norte', 'lot': '22'
+      });
+      expect(changed.statusCode, 200, reason: '${changed.body}');
+      expect(changed.body!['lot'], '22');
+      final after = (await call('GET', '/orders/$id', token: token)).body!['address'];
+      expect(after, before);
+    });
+  });
+
+  group('meus dados e excluir conta 1.5.0 (021-B)', () {
+    Future<(String, Map<String, dynamic>)> fresh() async {
+      final body = newAccount();
+      final reg = await call('POST', '/auth/register', body: body);
+      expect(reg.statusCode, 201, reason: '${reg.body}');
+      return (reg.body!['token'] as String, body);
+    }
+
+    test('regras 1 a 4: exportar com a senha; sem segredos; senha errada 400; de novo 429', () async {
+      final (token, acc) = await fresh();
+      await call('PATCH', '/me', token: token, body: {'name': '=SOMA(A1)'});
+      final wrong = await call('POST', '/me/data-export', token: token, body: {'password': 'errada123'});
+      expect(wrong.statusCode, 400);
+      final ok = await call('POST', '/me/data-export', token: token, body: {'password': acc['password']});
+      expect(ok.statusCode, 200, reason: '${ok.body}');
+      for (final k in ['perfil', 'cartoes', 'pedidos', 'pagamentos', 'avaliacoes', 'favoritos', 'notificacoes', 'cupons', 'aceites']) {
+        expect(ok.body!.containsKey(k), isTrue, reason: k);
+      }
+      final text = ok.body.toString();
+      for (final secret in [acc['password'] as String, token, 'password_hash', 'cvv']) {
+        expect(text.contains(secret), isFalse, reason: secret);
+      }
+      final name = (ok.body!['perfil'] as Map)['nome'] as String;
+      if (name.contains('SOMA')) expect(name, "'=SOMA(A1)");
+      final again = await call('POST', '/me/data-export', token: token, body: {'password': acc['password']});
+      expect((again.statusCode, code(again)), (429, 'export_too_soon'));
+    });
+
+    test('regras 5 e 7: pedido em andamento impede; excluir encerra a sessão e libera e-mail e usuário', () async {
+      final (token, acc) = await fresh();
+      await call('PUT', '/me/address', token: token, body: {
+        'cep': '77001-002', 'street': 'Praça Girassóis', 'district': 'Plano Diretor Norte', 'block': 'Quadra 104 Norte', 'lot': '10'
+      });
+      final order = await placeOrder(token, deliverOrder());
+      expect(order.statusCode, anyOf(200, 201), reason: '${order.body}');
+      final preview = await call('GET', '/me/deletion', token: token);
+      expect(preview.statusCode, 200);
+      expect((preview.body!['orderInProgress'], preview.body!['confirmWith']), (true, 'password'));
+      final blocked = await call('POST', '/me/delete', token: token, body: {'password': acc['password']});
+      expect((blocked.statusCode, code(blocked)), (409, 'order_in_progress'));
+      final cancel = await call('POST', '/orders/${order.body!['id']}/cancel', token: token);
+      expect(cancel.statusCode, 200, reason: '${cancel.body}');
+      final withRefund = (await call('GET', '/me/deletion', token: token)).body!;
+      expect(withRefund['orderInProgress'], false);
+      if (withRefund['refundAvailable'] != null) {
+        final refused = await call('POST', '/me/delete', token: token, body: {'password': acc['password']});
+        expect((refused.statusCode, code(refused)), (409, 'refund_not_accepted'));
+      }
+      final wrong = await call('POST', '/me/delete', token: token, body: {'password': 'errada123'});
+      expect(wrong.statusCode, 400);
+      final done = await call('POST', '/me/delete', token: token, body: {'password': acc['password'], 'acceptRefundLoss': true});
+      expect(done.statusCode, 204, reason: '${done.body}');
+      expect((await call('GET', '/me', token: token)).statusCode, 401);
+      final login = await call('POST', '/auth/login', body: {'identifier': acc['email'], 'password': acc['password']});
+      expect(login.statusCode, 401);
+      final again = await call('POST', '/auth/register', body: acc);
+      expect(again.statusCode, 201, reason: '${again.body}');
+    });
+  });
+
+  group('meus cupons 1.5.0 (022-B)', () {
+    test('regras 1, 2 e 5: conta nova tem BEMVINDO10 sem "vence hoje"; usado vai para o histórico', () async {
+      final token = (await call('POST', '/auth/register', body: newAccount())).body!['token'] as String;
+      final wallet = await call('GET', '/me/coupons', token: token);
+      expect(wallet.statusCode, 200);
+      expect(wallet.body!['history'], isEmpty);
+      final welcome = (wallet.body!['items'] as List).cast<Map>().singleWhere((c) => c['code'] == 'BEMVINDO10');
+      expect(welcome['expiresToday'], false);
+      final exp = '12/${(DateTime.now().year + 4) % 100}';
+      final card = await call('POST', '/me/cards',
+          token: token, body: {'number': '4242 4242 4242 4242', 'holderName': 'Joana Prado', 'expiry': exp, 'cvv': '123'});
+      await call('POST', '/me/cart/items', token: token, body: {'productId': 'p_caffe_mocha', 'size': 'M', 'quantity': 2});
+      final applied = await call('PUT', '/me/cart/coupon', token: token, body: {'code': 'BEMVINDO10'});
+      expect(applied.statusCode, 200, reason: '${applied.body}');
+      final paid = await placeOrder(token, cartOrder(cardId: card.body!['id'] as String), key());
+      expect(paid.statusCode, anyOf(200, 201), reason: '${paid.body}');
+      final after = await call('GET', '/me/coupons', token: token);
+      expect((after.body!['items'] as List).any((c) => (c as Map)['code'] == 'BEMVINDO10'), false);
+      final used = (after.body!['history'] as List).cast<Map>().singleWhere((c) => c['code'] == 'BEMVINDO10');
+      expect((used['status'], used['orderId']), ('used', paid.body!['id']));
     });
   });
 

@@ -136,3 +136,37 @@ README.md  cupons de demonstração, Promoções
 ## Complexity Tracking
 
 Sem violações da constitution.
+
+---
+
+# Parte B — "Meus cupons" no perfil (022-B, onda 6)
+
+**Date**: 2026-12-03 | Estende a parte A acima; a entrada é o atalho do perfil da **010**.
+
+## Summary (022-B)
+
+Nova cena `my_coupons` com duas seções: **Disponíveis** (vencem antes primeiro, etiqueta "Vence
+hoje" quando faltam menos de 24 h) e **Usados e expirados** (últimos 90 dias). Cada cupom mostra
+código, regra e validade. "Usar" aplica o cupom no carrinho (`PUT /me/cart/coupon`, parte A) e
+abre o pedido (007); se o carrinho não cumprir a regra ou estiver vazio, mostra o motivo que o
+servidor devolveu. O `GET /me/coupons` ganha, sem quebrar a parte A, o campo `history` e o
+indicador `expiresToday` (calculado no servidor, princípio V). Contrato **1.5.0** (fatia 022-B).
+
+## Technical Context (022-B)
+
+- Dependências e storage: nenhum (`account_coupons` já tem `status`, `used_at`, `expires_at`).
+- Testing: regras da [fatia 1.5.0](contracts/coupons-1.5.0.md); ViewModel da `my_coupons`
+  (seções, "Vence hoje", "Usar" com sucesso e com motivo).
+
+## Constitution Check (022-B)
+
+| Princípio | Situação |
+|---|---|
+| I–IV | OK. Cena `my_coupons`; DS ganha o `CouponTile` (código, regra, validade, etiqueta "Vence hoje", "Usar"), no estilo do cupom da `coupon_sheet` da parte A. |
+| V–VI | OK. Situação e "vence hoje" vêm do servidor; campos novos no 1.5.0 antes do código. |
+| VIII | OK. Só cupons do dono; nenhum texto novo digitado. |
+| README | Mudança a refletir: "Meus cupons" no perfil. |
+
+## A confirmar com o dono (022-B)
+
+- Nenhum item aberto.

@@ -15,6 +15,9 @@ import 'src/coupons/coupon_routes.dart';
 import 'src/catalog/catalog_routes.dart';
 import 'src/catalog/review_routes.dart';
 import 'src/notifications/notification_routes.dart';
+import 'src/auth/profile_routes.dart';
+import 'src/privacy/privacy_routes.dart';
+import 'src/orders/order_history.dart';
 import 'src/config.dart';
 import 'src/db/database.dart';
 import 'src/demo/demo_routes.dart';
@@ -127,6 +130,8 @@ final _known = <RegExp>[
     r'me/notifications',
     r'me/notifications/(unread-count|read-all)',
     r'me/notifications/[^/]+/read',
+    r'me/(email|password|orders|data-export|deletion|delete)',
+    r'me/cards/[^/]+',
     r'demo/pix/[^/]+/expiring',
     r'orders/[^/]+/pix',
     r'orders/[^/]+/pix/(renew|cancel)',
@@ -188,6 +193,9 @@ Handler buildHandler(AppContext ctx) {
   final documents = DocumentRoutes(ctx);
   final reviews = ReviewRoutes(ctx);
   final notifications = NotificationRoutes(ctx);
+  final profile = ProfileRoutes(ctx);
+  final history = OrderHistoryRoutes(ctx);
+  final privacy = PrivacyRoutes(ctx, profile);
 
   final router = Router(notFoundHandler: (Request request) {
     return _isKnown(request.url.path)
@@ -204,6 +212,13 @@ Handler buildHandler(AppContext ctx) {
     ..post('/v1/auth/password/forgot', auth.forgot)
     ..post('/v1/auth/password/reset', auth.resetPassword)
     ..get('/v1/me', auth.me)
+    ..patch('/v1/me', profile.update)
+    ..put('/v1/me/email', profile.changeEmail)
+    ..put('/v1/me/password', profile.changePassword)
+    ..get('/v1/me/orders', history.list)
+    ..post('/v1/me/data-export', privacy.export)
+    ..get('/v1/me/deletion', privacy.preview)
+    ..post('/v1/me/delete', privacy.delete)
     ..put('/v1/me/avatar', avatars.upload)
     ..delete('/v1/me/avatar', avatars.remove)
     ..get('/v1/avatars/<id>', avatars.get)
@@ -237,6 +252,7 @@ Handler buildHandler(AppContext ctx) {
     ..delete('/v1/me/cart/items/<lineId>', cart.remove)
     ..get('/v1/me/cards', cards.list)
     ..post('/v1/me/cards', cards.create)
+    ..delete('/v1/me/cards/<id>', cards.remove)
     ..post('/v1/orders/quote', orders.quote)
     ..post('/v1/orders', orders.create)
     ..get('/v1/orders/<id>', orders.get)

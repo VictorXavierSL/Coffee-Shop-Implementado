@@ -140,11 +140,11 @@ class CatalogRoutes {
         FROM product_reviews WHERE product_id = @id AND status = 'visible' ''', {'id': id});
     final total = summary.first[1] as int;
     final rows = await ctx.db.query('''
-      SELECT r.id, u.name, r.rating, r.comment, r.created_at,
+      SELECT r.id, COALESCE(u.name, 'Cliente'), r.rating, r.comment, r.created_at,
              EXISTS (SELECT 1 FROM orders o JOIN order_items i ON i.order_id = o.id
                       WHERE o.user_id = r.user_id AND i.product_id = r.product_id
                         AND o.status IN ('delivered', 'completed', 'picked_up')) AS verified
-        FROM product_reviews r JOIN users u ON u.id = r.user_id
+        FROM product_reviews r LEFT JOIN users u ON u.id = r.user_id
        WHERE r.product_id = @id AND r.status = 'visible'
        ORDER BY r.created_at DESC, r.id
        LIMIT @limit OFFSET @offset''', {'id': id, 'limit': limit, 'offset': offset});

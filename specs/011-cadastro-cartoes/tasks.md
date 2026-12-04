@@ -66,9 +66,25 @@ na onda 6.
 - [X] T015 README: cadastro de cartão de demonstração e os números de teste
 - [X] T016 Suítes e analisador verdes
 - [ ] ~~T017~~ (adiada para a onda 7) Textos maliciosos (research R5) e busca do número completo/CVV no banco e nos logs (SC-002); acesso sem token
-- [ ] ~~T018~~ (parte B, onda 6) "Meus cartões" no perfil, remover com confirmação, estado vazio (US3, FR-006)
+- [ ] ~~T018~~ (parte B, onda 6) "Meus cartões" no perfil — ver a parte B abaixo (T019–T024)
 
 ## Dependencies & Execution Order
 
 Setup → Foundational → US1 → US2 → US4 → Polish. US2 desenha sobre o formulário de US1; US4 liga a
 cena ao pedido.
+
+---
+
+# Tasks: Parte B — "Meus cartões" no perfil (011-B, onda 6)
+
+**Input**: [plan.md](plan.md) (parte B), [contracts/cards-1.5.0.md](contracts/cards-1.5.0.md).
+**Pré-requisito**: 010 implementada (atalhos do perfil).
+
+- [X] T019 Fatia 011-B no `openapi.yaml` (`DELETE /me/cards/{id}`); `docs/API.md`, `API_CHANGELOG.md`; regras 1–3 na bateria e contagem de operações
+- [X] T020 [P] Servidor: `DELETE /me/cards/{id}` (só do dono; senão `404 card_not_found`)
+- [X] T021 [P] Core: `CardRepository.remove` e o simulador
+- [X] T022 [P] DS: `SavedCardTile` (mini cartão da bandeira, `•••• 4242`, nome, validade, lixeira); teste e Sample App
+- [X] T023 [US3] Cena `lib/scenes/my_cards/`: lista, vazio com "Adicionar cartão", adicionar pela `card_form` e voltar atualizado, remover com confirmação, falha mantém o cartão; atalho no perfil; teste da ViewModel
+- [X] T024 Docs (API, INTER_TELAS, README) e suítes verdes
+
+Total da parte B: **6 tarefas**.

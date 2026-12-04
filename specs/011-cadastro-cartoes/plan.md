@@ -118,3 +118,50 @@ docs/  API.md, API_CHANGELOG.md, SIMULACOES.md (cartões), DESIGN_SYSTEM.md, INT
 ## Complexity Tracking
 
 Sem violações da constitution.
+
+---
+
+# Parte B — "Meus cartões" no perfil (011-B, onda 6)
+
+**Date**: 2026-12-03 | Estende a parte A acima (ONDAS.md, regra 4); a entrada é o atalho do
+perfil da **010** ([plan da 010](../010-tela-usuario/plan.md)).
+
+## Summary (011-B)
+
+Nova cena `my_cards` (cinco papéis), aberta pelo atalho "Meus cartões" do perfil: lista os cartões
+(`GET /me/cards`, já existente) com o mini cartão da bandeira, `•••• 4242`, nome e validade;
+"＋ Adicionar cartão" abre a `card_form` da parte A e volta com a lista atualizada; o ícone de
+lixeira pede confirmação ("Remover o cartão •••• 4242?") e chama a rota nova
+`DELETE /me/cards/{id}`. Sem cartões: estado vazio com "Adicionar cartão". O texto da prévia 04
+fica no rodapé: "Até 5 cartões. No pagamento, o CVV é pedido de novo a cada compra." Contrato
+**1.5.0** (fatia 011-B).
+
+## Technical Context (011-B)
+
+- Dependências: nenhuma. Storage: `saved_cards` (007) sem mudança; remover é `DELETE` de verdade
+  (o pedido guarda os 4 últimos dígitos dele, então pedidos antigos não mudam).
+- Testing: regras da [fatia 1.5.0](contracts/cards-1.5.0.md) no simulador e no servidor;
+  ViewModel da `my_cards` (lista, vazio, remover com confirmação, falha ao remover mantém o cartão).
+
+## Constitution Check (011-B)
+
+| Princípio | Situação |
+|---|---|
+| I–IV | OK. Cena `my_cards`; DS ganha `SavedCardTile` (mini cartão + lixeira) fiel à prévia 04. |
+| V–VI | OK. Lista e remoção pelo servidor; `DELETE /me/cards/{id}` entra no 1.5.0 antes do código. |
+| VIII | OK. Portão de acesso: só cartões do dono do token (outro dono → `404 card_not_found`, sem revelar que existe). Nenhum texto novo. |
+| README | Mudança a refletir: "Meus cartões" no perfil e a rota nova. |
+
+## Project Structure (011-B)
+
+```text
+packages/api_contract/openapi.yaml      # DELETE /me/cards/{id}, 404 card_not_found
+server/lib/src/payments/card_routes.dart
+packages/core/…/mock_cart.dart, repositories.dart (CardRepository.remove)
+packages/design_system/…/saved_card_tile/
+lib/scenes/my_cards/
+```
+
+## A confirmar com o dono (011-B)
+
+- Nenhum item aberto.

@@ -4,6 +4,7 @@ import 'package:coffee_shop/app/recommendation_lottery.dart';
 import 'package:coffee_shop/scenes/home/home_coordinator.dart';
 import 'package:coffee_shop/scenes/home/home_server.dart';
 import 'package:coffee_shop/scenes/home/home_view_model.dart';
+import 'package:coffee_shop/scenes/profile/profile_coordinator.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/widgets.dart';
@@ -20,6 +21,9 @@ class FakeHomeServer implements HomeServer {
   List<Promotion> promotions = const [Promotion(id: 'p', tag: 'Promo', title: 'Leve 2, pague 1')];
   String? lastCategoryId;
   ApiException? loadError;
+
+  @override
+  Future<User> me() async => testUser;
 
   @override
   Future<HomeData> load() async {
@@ -71,6 +75,14 @@ class FakeHomeCoordinator implements HomeCoordinator {
 
   @override
   void goToNotifications() => events.add('notifications');
+
+  ProfileExit? profileExit;
+
+  @override
+  Future<ProfileExit?> goToProfile() async {
+    events.add('profile');
+    return profileExit;
+  }
 
   @override
   void goToPromotions(String highlightId) => events.add('promotions:$highlightId');

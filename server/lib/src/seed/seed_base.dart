@@ -186,20 +186,32 @@ class SeedBase {
     // Termos, Política e Créditos 1.0 (021-A) e o aceite das contas de demonstração.
     for (final d in [
       ('terms', LegalTexts.termsTitle, LegalTexts.terms),
-      ('privacy', LegalTexts.privacyTitle, LegalTexts.privacy),
+      ('privacy', LegalTexts.privacyTitle, LegalTexts.privacy), // versão 2.0 (021-B)
       ('credits', LegalTexts.creditsTitle, LegalTexts.credits),
       ('cancellation', LegalTexts.cancellationTitle, LegalTexts.cancellation), // 017
     ]) {
       await run('''
         INSERT INTO legal_documents (type, version, title, body, changes_summary, effective_at)
-        VALUES (@type, @version, @title, @body, NULL, @at)''',
-          {'type': d.$1, 'version': LegalTexts.version, 'title': d.$2, 'body': d.$3, 'at': LegalTexts.effectiveAt});
+        VALUES (@type, @version, @title, @body, @changes, @at)''', {
+        'type': d.$1,
+        'version': d.$1 == 'privacy' ? LegalTexts.privacyVersion : LegalTexts.version,
+        'title': d.$2,
+        'body': d.$3,
+        'changes': d.$1 == 'privacy' ? LegalTexts.privacyChanges : null,
+        'at': LegalTexts.effectiveAt,
+      });
     }
     for (final a in const [('u_1', 'register'), ('u_bia', 'google'), ('u_caio', 'apple'), ('u_davi', 'register')]) {
       await run('''
         INSERT INTO legal_acceptances (id, user_id, terms_version, privacy_version, accepted_at, origin)
-        VALUES (@id, @user, @v, @v, @at, @origin)''',
-          {'id': 'acc_${a.$1}', 'user': a.$1, 'v': LegalTexts.version, 'at': LegalTexts.effectiveAt, 'origin': a.$2});
+        VALUES (@id, @user, @v, @pv, @at, @origin)''', {
+        'id': 'acc_${a.$1}',
+        'user': a.$1,
+        'v': LegalTexts.version,
+        'pv': LegalTexts.privacyVersion, // 021-B: contas de demonstração já aceitaram a 2.0
+        'at': LegalTexts.effectiveAt,
+        'origin': a.$2,
+      });
     }
 
     // Endereços reais de Palmas (014-A, CEPs conferidos no ViaCEP em 2026-12-02). Davi fica sem.

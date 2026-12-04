@@ -39,3 +39,17 @@ Migração: `server/migrations/003_legal.sql` (depois da `002_auth.sql` da 005).
 - **`LegalVersions`**: `termsVersion`, `privacyVersion`, `creditsVersion`.
 - `User.termsAccepted` (bool, tolerante a ausência: ausente = `true` para não travar servidores
   antigos).
+
+---
+
+## Parte B (021-B, onda 6) — migração `018_account_deletion.sql`
+
+| Mudança | Motivo |
+|---|---|
+| `orders.user_id` → `NULL` permitido, `ON DELETE SET NULL` | pedido e nota ficam, sem o dono ("Cliente removido") |
+| `product_reviews.user_id` e `order_ratings.user_id` → `NULL` permitido, `ON DELETE SET NULL` | avaliações ficam como "Cliente" |
+| `account_deletions (id TEXT PK, deleted_at TIMESTAMPTZ)` | registro mínimo, sem dados pessoais |
+| `data_exports (user_id → users ON DELETE CASCADE, created_at)` | limite de 1 exportação por hora |
+
+O restante já tem `ON DELETE CASCADE` desde as migrações anteriores (endereço, cartões, favoritos,
+notificações, sessões, lembretes, cupons, carrinho, foto, aceites).

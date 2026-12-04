@@ -10,6 +10,7 @@ import 'onda2_scenes_test.dart' show FakeAddressCoordinator, FakeAddressServer;
 /// "Sair da conta". (O caminho feliz e o plano B básico estão em `onda2_scenes_test.dart`.)
 void main() {
   tearDown(InterScreenEnvironment.reset);
+  editModeTests();
 
   AddressFormViewModel make(FakeAddressServer server, FakeAddressCoordinator coordinator, {bool firstAccess = true}) =>
       AddressFormViewModel(server: server, coordinator: coordinator, firstAccess: firstAccess);
@@ -166,5 +167,28 @@ void main() {
       await vm.confirmPoint();
       expect(server.saved!.point, isNull);
     });
+  });
+}
+
+/// 014-C T035: pelo perfil, a tela abre preenchida; desistir não salva nada.
+void editModeTests() {
+  test('modo edição: campos com o endereço atual; voltar fecha sem salvar', () async {
+    final server = FakeAddressServer()
+      ..current = const DeliveryAddress(
+        cep: '77001002',
+        street: 'Praça Girassóis',
+        district: 'Plano Diretor Norte',
+        block: 'Quadra 104 Norte',
+        lot: '10',
+        formatted: 'Quadra 104 Norte, Praça Girassóis, Lote 10, Plano Diretor Norte, Palmas-TO',
+      );
+    final coordinator = FakeAddressCoordinator();
+    final vm = AddressFormViewModel(server: server, coordinator: coordinator, firstAccess: false);
+    expect(vm.cepField.initialValue, '77001-002');
+    expect((vm.streetField.initialValue, vm.lotField.initialValue), ('Praça Girassóis', '10'));
+    expect(vm.cepOk, isTrue);
+    vm.close();
+    expect(coordinator.closed, isTrue);
+    expect(server.saved, isNull);
   });
 }

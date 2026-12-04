@@ -20,6 +20,10 @@ class MockCatalog {
   var _favoriteSeq = 0;
   late List<Json> reviews;
 
+  /// 021-B: favoritos da conta (exportar) e apagar na exclusão.
+  List<String> favoriteIdsOf(String userId) => [...?_favorites[userId]?.keys];
+  void forgetFavorites(String userId) => _favorites.remove(userId);
+
   static const beans = <String, Json>{
     'bean_cerrado': {
       'id': 'bean_cerrado',
@@ -137,12 +141,14 @@ class MockCatalog {
         for (final r in page)
           {
             'id': r['id'],
-            'authorName': reviewers[r['userId']] ?? _shortName(_db.userJson(r['userId'] as String)['name'] as String),
+            'authorName': r['userId'] == null
+                ? 'Cliente' // conta excluída (021-B)
+                : reviewers[r['userId']] ?? _shortName(_db.userJson(r['userId'] as String)['name'] as String),
             'rating': r['rating'],
             'comment': r['comment'],
             'createdAt': r['createdAt'],
             // 1.4.0 (019): selo "Comprou este café".
-            'verifiedPurchase': _db.ratings.bought(r['userId'] as String, productId),
+            'verifiedPurchase': r['userId'] != null && _db.ratings.bought(r['userId'] as String, productId),
           },
       ],
       'nextOffset': page.isNotEmpty && next < mine.length ? next : null,
@@ -410,5 +416,14 @@ abstract final class MockRecommender {
     }
     final top = [...available]..sort(best);
     return (productId: top.first.id, basedOn: null, relation: null);
+  }
+}
+
+/// 021-B: excluir conta apaga os favoritos e deixa as avaliações como "Cliente".
+extension MockCatalogForget on MockCatalog {
+  void forgetUser(String userId) {
+    for (final r in reviews.where((r) => r['userId'] == userId)) {
+      r['userId'] = null;
+    }
   }
 }

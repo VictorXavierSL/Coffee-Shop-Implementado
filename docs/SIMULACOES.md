@@ -87,6 +87,12 @@ rota simulada aparece no contrato com `x-simulated: true` e "Simulado" no resumo
 - **Como trocar pelo real:** escrever outro `EmailConfirmer` que envie um link ou código e só
   preencha `email_confirmed_at` quando o cliente confirmar, e passá-lo ao `AuthRoutes`. O contrato
   já tem `User.emailConfirmed`; o app não muda.
+- **Reautenticação de conta Google/Apple (021-B):** "Baixar meus dados" manda `grant` (a autorização
+  simulada do provedor, como no login da 005) no lugar da senha; para excluir, a conta sem senha digita
+  "EXCLUIR". Com um provedor real, o `grant` seria o comprovante de um novo login no Google/Apple.
+- **Troca de e-mail pelo perfil (010):** `PUT /me/email` usa o mesmo `EmailConfirmer` (`ProfileRoutes`):
+  o e-mail novo vale na hora. Com um confirmador real, o e-mail novo ficaria pendente até a
+  confirmação (`emailConfirmed: false`).
 
 ### Entrar com Google ou Apple
 

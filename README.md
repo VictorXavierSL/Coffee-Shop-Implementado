@@ -60,7 +60,7 @@ O repositório é dividido em três partes independentes:
 | **Aceite dos termos** | Aparece quando há versão nova dos Termos ou da Política, ou no primeiro acesso pelo Google/Apple. "Aceitar" segue; "Sair" / "Agora não" sai da conta |
 | **Documento legal** | Termos de Uso, Política de Privacidade e Créditos, em texto puro, com a versão e a data de vigência |
 | **Endereço** | Obrigatório no primeiro acesso: CEP (busca rua e setor), quadra, lote, complemento e referência. Só Palmas-TO |
-| **Home** | Localização, barra de busca (abre a tela de busca), filtro e "Ver todos" (abrem o catálogo), banner promocional (abre **Promoções**; sem promoção ativa, o banner some), abas de categoria, grade de produtos, botão "+" que adiciona ao carrinho, barra inferior com 5 abas (Início, Catálogo, Favoritos, Sacola com contador, Notificações com o contador de não lidas até "9+", que abre a lista; 020 A-1), fixa na tela: entre Início, Catálogo e Favoritos só o conteúdo troca, com esmaecer, popup "Indicação do dia", tema claro/escuro e sair |
+| **Home** | Localização, barra de busca (abre a tela de busca), filtro e "Ver todos" (abrem o catálogo), banner promocional (abre **Promoções**; sem promoção ativa, o banner some), abas de categoria, grade de produtos, botão "+" que adiciona ao carrinho, barra inferior com 5 abas (Início, Catálogo, Favoritos, Sacola com contador, Notificações com o contador de não lidas até "9+", que abre a lista; 020 A-1), fixa na tela: entre Início, Catálogo e Favoritos só o conteúdo troca, com esmaecer, popup "Indicação do dia" e a **foto do cliente no topo**, que abre o **Perfil** (onde ficam o tema claro/escuro e o Sair; 010 R1) |
 | **Busca** | A barra sobe ao topo (380 ms); busca por nome, descrição, grão e origem, sem diferenciar acentos, depois de 300 ms sem digitar e com 2 a 50 caracteres; últimas 5 buscas guardadas só no aparelho; "Mais pedidos" com o campo vazio; sem resultado, "Ver catálogo" |
 | **Catálogo** | Todos os cafés, com as categorias do servidor, o total ("7 cafés") e a lista paginada; aberto já filtrado pelo "Ver todos" |
 | **Favoritos** | Os favoritos da conta, guardados no servidor (o mesmo em qualquer aparelho); o coração muda na hora e volta se a gravação falhar |
@@ -72,6 +72,7 @@ O repositório é dividido em três partes independentes:
 | **Acompanhamento** | Tempo restante, barra de 4 etapas, status do pedido e card do entregador. "Atualizar status" avança o pedido pela rota de demonstração (`POST /demo/orders/{id}/advance`) |
 | **Detalhamento do pedido** | Barras das etapas (5 na entrega, 3 na retirada), itens do momento da compra, resumo com cupom e cartão mascarado, "Recebi meu café", "Seu café está na porta!", "Acompanhar pedido" (mapa), "Cancelar pedido" com reembolso e, com pagamento aprovado, **"Baixar comprovante"** e **"Nota fiscal"** (situação "(demonstração)", PDF do DANFE e XML; salvos no aparelho ou compartilhados) |
 | **Avaliar pedido** | Aberta pelo "Avaliar pedido" ou pelo cartão "Avalie seu pedido" do detalhamento (só pedido recebido): "Como foi o pedido?" (só para a loja) e cada café do pedido, um por vez, com 1 a 5 estrelas e comentário opcional de até 250 caracteres ("N/250"); "Obrigado pela avaliação!", marcado como avaliado e "Editar avaliação" |
+| **Perfil** | Aberto pela foto no topo da Home: a foto do cliente dentro de uma **caneca vista de cima** (iniciais sem foto), nome, @usuário, e-mail (com Google/Apple), endereço padrão e "Cliente desde"; **histórico de compras** (10 por vez, rolagem infinita; tocar abre o detalhamento; sem pedidos: "Você ainda não fez pedidos" e "Ver cardápio"); atalhos Favoritos, **Meus cartões** (lista com bandeira, 4 últimos, nome e validade; "＋ Adicionar cartão" pela tela de cadastro; remover com confirmação; vazio com "Adicionar cartão"), **Meus cupons** (Disponíveis com "Vence hoje" e "Usar", que aplica no carrinho e abre o pedido ou mostra o motivo; Usados e expirados dos últimos 90 dias), Tema escuro e Sair (com confirmação); **Termos, privacidade e dados**: Termos de Uso, Política de Privacidade (versão 2.0), Créditos, **Baixar meus dados** (um JSON formatado, pede a senha, 1 por hora) e **Excluir conta** (mostra o que apaga e o que guarda; senha ou "EXCLUIR" em conta Google/Apple; com pedido em andamento não deixa; reembolso disponível pede para abrir mão; "Sua conta foi excluída." e volta ao login). "Editar perfil": nome e usuário (descartar ao sair sem salvar), foto (galeria, câmera ou remover), endereço (tela da 014), e-mail (com a senha) e "Alterar senha" (pede a atual e encerra as outras sessões) ou "Criar senha" em conta Google/Apple |
 | **Notificações** | Aberta pela aba "Notificações" da barra inferior: avisos do pedido criados pelo servidor (confirmado, pronto, saiu, na porta, entregue, estorno, cancelado, reembolso, Pix a 2 minutos de expirar, nota emitida, "Conte como foi seu pedido"), mais nova primeiro, 20 por vez ("Ver mais"), últimos 30 dias; não lidas destacadas, "há 5 min", "Marcar todas como lidas"; tocar marca como lida e abre o detalhamento, o Pix ou a avaliação. Vazia: "Nenhuma notificação por enquanto." Fora da Home, uma nova aparece como **aviso curto no topo** por 4 s (tocável, "+N"), menos na tela do mesmo assunto e durante o resultado do pagamento |
 
 **Contas de demonstração** (detalhes em [docs/SIMULACOES.md](docs/SIMULACOES.md)):
@@ -234,7 +235,8 @@ flowchart LR
   Pedido -->|Fazer pedido com Pix| Pix[Tela do Pix]
   Pix -->|pago, negado ou expirado| Resultado
   Acompanhamento --> Home
-  Home -->|Sair| Login
+  Home -->|Foto| Perfil
+  Perfil -->|Sair| Login
 ```
 
 ### Padrões de projeto aplicados
@@ -263,7 +265,7 @@ em memória (`MockApiClient`) fica só para os testes, e os dois passam pela mes
 testes de contrato.
 
 - **Fonte única:** [`packages/api_contract/openapi.yaml`](packages/api_contract/openapi.yaml)
-  (OpenAPI 3.0.3) · **versão 1.4.0** (onda 5: mapa da entrega, detalhamento, cancelamento e reembolso, comprovante e nota, avaliações e notificações) · histórico em
+  (OpenAPI 3.0.3) · **versão 1.5.0** (onda 6: perfil, edição e histórico de compras; antes, 1.4.0 da onda 5: mapa da entrega, detalhamento, cancelamento e reembolso, comprovante e nota, avaliações e notificações) · histórico em
   [docs/API_CHANGELOG.md](docs/API_CHANGELOG.md).
 - **Endereço base:** `http://localhost:8080/v1` (web e iOS) · `http://10.0.2.2:8080/v1` (emulador Android).
 - **Autenticação:** `Authorization: Bearer <token>` em todas as rotas, menos as marcadas "não";
@@ -310,7 +312,7 @@ testes de contrato.
 | GET | `/catalog/popular` | sim | Busca ("Mais pedidos") | [ver](docs/API.md#get-catalogpopular) |
 | GET | `/promotions` | sim | Home (banner) e Promoções (022-A) | [ver](docs/API.md#get-promotions) |
 | GET | `/promotions/{id}/products` | sim | "Ver cafés" da promoção (022-A) | [ver](docs/API.md#cupons-022-a) |
-| GET | `/me/coupons` | sim | "Seus cupons" no pedido (022-A) | [ver](docs/API.md#cupons-022-a) |
+| GET | `/me/coupons` | sim | "Seus cupons" no pedido (022-A); "Meus cupons" no perfil, com o histórico de 90 dias e "Vence hoje" (1.5.0, 022-B) | [ver](docs/API.md#cupons-022-a) |
 | PUT | `/me/coupons/{code}` | sim | "Salvar cupom" (022-A) | [ver](docs/API.md#cupons-022-a) |
 | PUT, DELETE | `/me/cart/coupon` | sim | Aplicar, trocar e remover o cupom (022-A) | [ver](docs/API.md#cupons-022-a) |
 | GET | `/me/cart?deliveryType=` | sim | Painel lateral e Pedido (carrinho da conta) | [ver](docs/API.md#get-mecart) |
@@ -340,6 +342,14 @@ testes de contrato.
 | GET | `/demo/nfce?chave=` | não | **Não utilizada pelo app**: página aberta pelo QR da NFC-e — **Simulado** | [ver](docs/API.md#comprovante-e-nota-fiscal-de-demonstra%C3%A7%C3%A3o-018) |
 | PUT | `/me/reviews/products/{id}` | sim | Avaliar pedido e detalhes do café: avaliação do café (só quem recebeu; 1.4.0, 019) | [ver](docs/API.md#avalia%C3%A7%C3%B5es-dos-caf%C3%A9s-e-do-pedido-019) |
 | PUT | `/orders/{id}/rating` | sim | Avaliar pedido: "Como foi o pedido?" (019) | [ver](docs/API.md#avalia%C3%A7%C3%B5es-dos-caf%C3%A9s-e-do-pedido-019) |
+| PATCH | `/me` | sim | Editar perfil: nome e usuário (1.5.0, 010) | [ver](docs/API.md#perfil-e-hist%C3%B3rico-de-compras-010) |
+| PUT | `/me/email` | sim | Editar perfil: trocar o e-mail (com a senha) | [ver](docs/API.md#perfil-e-hist%C3%B3rico-de-compras-010) |
+| PUT | `/me/password` | sim | Editar perfil: alterar ou criar a senha (encerra as outras sessões) | [ver](docs/API.md#perfil-e-hist%C3%B3rico-de-compras-010) |
+| GET | `/me/orders?cursor=&limit=` | sim | Perfil: histórico de compras (10 por vez) | [ver](docs/API.md#perfil-e-hist%C3%B3rico-de-compras-010) |
+| DELETE | `/me/cards/{id}` | sim | Meus cartões: remover (1.5.0, 011-B) | [ver](docs/API.md#delete-mecardsid-011-b) |
+| POST | `/me/data-export` | sim | Perfil: baixar meus dados (JSON, 1 por hora; 1.5.0, 021-B) | [ver](docs/API.md#meus-dados-e-excluir-conta-021-b) |
+| GET | `/me/deletion` | sim | Excluir conta: o que apaga, o que guarda e o que impede | [ver](docs/API.md#meus-dados-e-excluir-conta-021-b) |
+| POST | `/me/delete` | sim | Excluir conta (senha ou "EXCLUIR") | [ver](docs/API.md#meus-dados-e-excluir-conta-021-b) |
 | GET | `/me/notifications?cursor=&limit=` | sim | Notificações: lista (20 por vez, 30 dias; 1.4.0, 020) | [ver](docs/API.md#notifica%C3%A7%C3%B5es-no-app-020) |
 | GET | `/me/notifications/unread-count` | sim | Contador da aba "Notificações" (a cada 5 s) | [ver](docs/API.md#notifica%C3%A7%C3%B5es-no-app-020) |
 | POST | `/me/notifications/{id}/read` | sim | Tocar numa notificação | [ver](docs/API.md#notifica%C3%A7%C3%B5es-no-app-020) |
@@ -654,6 +664,21 @@ A versão anterior deste repositório era só um catálogo de componentes (`lib/
   criadas pelo servidor nos eventos do pedido (aviso do Pix a 2 minutos incluído), lista aberta pela
   aba "Notificações" (020 A-1: a aba, sem sino em cima), contador a cada 5 s e aviso curto no topo;
   componentes `NotificationTile` e `NotificationBanner`; migração `016_notifications`.
+- 2026-12-03: **onda 6, spec 010**, contrato 1.5.0 (primeira fatia): tela de **Perfil** aberta pela
+  foto no topo da Home (caneca com a foto, dados, histórico de compras 10 por vez e atalhos), "Editar
+  perfil" (nome, usuário, foto, endereço, e-mail e senha; trocar a senha encerra as outras sessões),
+  componentes `ProfileMug`, `OrderHistoryTile` e `ShortcutRow`; migração `017_profile` (só índice).
+- 2026-12-03: **onda 6, spec 011-B**, contrato 1.5.0: "Meus cartões" no perfil (listar, adicionar
+  pela tela da 011-A e remover com confirmação), `DELETE /me/cards/{id}`, componente `SavedCardTile`.
+- 2026-12-03: **onda 6, spec 014-C**: o endereço abre pelo "Editar perfil", já preenchido; salvar
+  troca o endereço padrão e os pedidos já feitos continuam com o endereço deles.
+- 2026-12-03: **onda 6, spec 021-B**, contrato 1.5.0: "Baixar meus dados" (JSON formatado, decisão do
+  dono) e "Excluir conta" no perfil; rotas `/me/data-export`, `/me/deletion`, `/me/delete`; migração
+  `018_account_deletion` (pedidos, notas e avaliações ficam sem dono); **Política de Privacidade 2.0**
+  (B-1 aprovado: as contas de demonstração já vêm com o aceite; as outras aceitam no próximo login).
+- 2026-12-03: **onda 6, spec 022-B**, contrato 1.5.0: "Meus cupons" no perfil (Disponíveis com "Vence
+  hoje" e "Usar"; Usados e expirados de 90 dias), `history` e `expiresToday` em `GET /me/coupons`,
+  componente `CouponTile`. **Onda 6 concluída.**
 - 2026-12-03: correções da onda 5 achadas no teste do dono: o aviso curto não usa mais tooltip
   (ficava acima do Navigator, sem `Overlay`, e quebrava a tela do mapa) e o download pelo navegador
   voltou a funcionar (o `Blob` do JavaScript precisava do nome certo).

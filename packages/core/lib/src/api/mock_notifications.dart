@@ -11,6 +11,10 @@ class MockNotifications {
   final MockDatabase _db;
 
   final _items = <Json>[];
+
+  /// 021-B.
+  List<Json> allOf(String userId) => [for (final n in _items) if (n['userId'] == userId) n];
+  void forgetUser(String userId) => _items.removeWhere((n) => n['userId'] == userId);
   int _seq = 0;
 
   void reset() {

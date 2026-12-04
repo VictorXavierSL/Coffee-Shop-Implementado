@@ -159,3 +159,35 @@ lib/scenes/order/                             # ponto "a confirmar" → "Confirm
 
 - Os mesmos A-1 e A-2 da 008 (pacote de mapa e serviços do OpenStreetMap).
 
+---
+
+# Parte C — Endereço pelo perfil (014-C, onda 6)
+
+**Date**: 2026-12-03 | Estende as partes A e B acima; a entrada é a edição de perfil da **010**.
+
+## Summary (014-C)
+
+O item "Endereço" da `profile_edit` (010) abre a mesma cena `address_form` (A + B) no modo
+**edição**: campos preenchidos com o endereço atual (`GET /me`), pino no ponto salvo. Salvar usa o
+`PUT /me/address` existente; o endereço novo vira o dos próximos pedidos e os pedidos já feitos
+mantêm o deles (as colunas de endereço do pedido são copiadas na criação, 007). Desistir (voltar)
+não muda nada. **Nenhuma mudança de contrato** (fatia vazia no 1.5.0).
+
+## Technical Context (014-C)
+
+- Dependências e storage: nenhum.
+- Testing: ViewModel da `address_form` no modo edição (preenche, salva, desiste sem salvar);
+  regra nova na bateria "endereço": pedido antigo mantém o endereço depois do `PUT /me/address`.
+
+## Constitution Check (014-C)
+
+| Princípio | Situação |
+|---|---|
+| I–IV | OK. Mesma cena; o coordinator ganha a origem "perfil" (volta à edição do perfil). |
+| V–VI | OK. Nada novo no contrato. |
+| VIII | OK. Mesmos campos e validações da 014-A/B. |
+| README | Mudança a refletir: "Endereço" também pelo perfil. |
+
+## A confirmar com o dono (014-C)
+
+- Nenhum item aberto.

@@ -39,6 +39,7 @@ class MockAccounts {
   void reset() {
     _remembered.clear();
     _resets.clear();
+    _passwordFailures.clear();
     _lastResetRequest.clear();
     inbox.clear();
     acceptances.clear();
@@ -55,22 +56,24 @@ class MockAccounts {
       ..addAll([
         for (final t in const [
           ('terms', 'Termos de Uso', 'Termos de Uso do Coffee Shop (projeto de estudo).'),
-          ('privacy', 'Política de Privacidade', 'Política de Privacidade do Coffee Shop (projeto de estudo).'),
+          ('privacy', 'Política de Privacidade',
+              'Política de Privacidade do Coffee Shop (projeto de estudo). Baixar meus dados e Excluir conta ficam no Perfil.'),
           ('credits', 'Créditos', 'Projeto da disciplina Mobile II, prof. Malfate. Design original no Figma.'),
           ('cancellation', 'Políticas de cancelamento e reembolso',
               'Demonstração. Antes do preparo volta 100% dos produtos; depois, ficam retidos 10% (taxa de cancelamento). A taxa de entrega não volta.'),
         ])
           {
             'type': t.$1,
-            'version': '1.0',
+            'version': t.$1 == 'privacy' ? '2.0' : '1.0', // Política 2.0 (021-B)
             'title': t.$2,
             'body': t.$3,
             'effectiveAt': '2026-12-02T00:00:00.000Z',
-            'changesSummary': null,
+            'changesSummary':
+                t.$1 == 'privacy' ? 'Agora você pode baixar os seus dados e excluir a sua conta pelo perfil.' : null,
           },
       ]);
     for (final u in const ['u_1', 'u_bia', 'u_caio', 'u_davi']) {
-      acceptances.add({'userId': u, 'termsVersion': '1.0', 'privacyVersion': '1.0'});
+      acceptances.add({'userId': u, 'termsVersion': '1.0', 'privacyVersion': '2.0'});
     }
     for (final a in mockSeedAddresses.entries) {
       addresses[a.key] = Map.of(a.value);
@@ -100,6 +103,7 @@ class MockAccounts {
     return {
       'provider': u['provider'] ?? 'password',
       'emailConfirmed': u['emailConfirmed'] ?? true,
+      'hasPassword': u['passwordHash'] != null, // 1.5.0 (010)
       'termsAccepted': hasAccepted(userId),
       'hasAddress': address != null,
       'deliveryAddress': address == null ? null : _deliveryJson(address),
@@ -519,6 +523,81 @@ class MockAccounts {
     avatars[id] = (type: type, bytes: List.of(data), userId: userId);
     _db.users.firstWhere((u) => u['id'] == userId)['avatarUrl'] = '/v1/avatars/$id';
     return ApiResponse(200, _db.userJson(userId));
+  }
+
+
+  // ------------------------------------------------------------ perfil (010, 1.5.0)
+
+  final _passwordFailures = <String, ({int count, DateTime? lockedUntil})>{};
+
+  /// 021-B: esquece os aparelhos lembrados e as falhas de senha da conta excluída.
+  void forgetUser(String userId) {
+    _remembered.removeWhere((_, d) => d.userId == userId);
+    _passwordFailures.remove(userId);
+  }
+
+  /// `PATCH /me`.
+  ApiResponse updateProfile(String userId, Json body) {
+    final problems = MockAccountValidation.profileUpdate(body);
+    if (problems.isNotEmpty) return _validation(problems);
+    final u = _db.users.firstWhere((u) => u['id'] == userId);
+    final username = (body['username'] as String?)?.trim().toLowerCase();
+    if (username != null &&
+        _db.users.any((o) => o['id'] != userId && (o['username'] as String).toLowerCase() == username)) {
+      return _error(409, 'username_taken', 'Este nome de usuário já está em uso. Escolha outro.');
+    }
+    if (body['name'] is String) u['name'] = (body['name'] as String).trim();
+    if (username != null) u['username'] = username;
+    return ApiResponse(200, _db.userJson(userId));
+  }
+
+  /// `PUT /me/email` (confirmação simulada, como no cadastro).
+  ApiResponse changeEmail(String userId, Json body) {
+    final problems = MockAccountValidation.emailChange(body);
+    if (problems.isNotEmpty) return _validation(problems);
+    final check = checkPassword(userId, body['password'], 'password');
+    if (check != null) return check;
+    final email = MockAccountValidation.normalizeEmail(body['email'] as String);
+    if (_db.users.any((o) => o['id'] != userId && o['email'] == email)) {
+      return _error(409, 'email_taken', 'Este e-mail já está em uso.');
+    }
+    final u = _db.users.firstWhere((u) => u['id'] == userId);
+    u['email'] = email;
+    u['emailConfirmed'] = true;
+    return ApiResponse(200, _db.userJson(userId));
+  }
+
+  /// `PUT /me/password`: encerra as outras sessões e os lembretes; a atual continua.
+  ApiResponse changePassword(String userId, String token, Json body) {
+    final problems = MockAccountValidation.passwordChange(body);
+    if (problems.isNotEmpty) return _validation(problems);
+    final check = checkPassword(userId, body['currentPassword'], 'currentPassword');
+    if (check != null) return check;
+    _db.users.firstWhere((u) => u['id'] == userId)['passwordHash'] =
+        MockDatabase.testHash(body['newPassword'] as String);
+    _db.revokeOtherSessions(userId, token);
+    _remembered.removeWhere((_, d) => d.userId == userId && d.sessionToken != token);
+    return const ApiResponse(204, null);
+  }
+
+  /// Confere a senha atual quando a conta tem senha (5 erros em 15 min → 429). `null` = segue.
+  ApiResponse? checkPassword(String userId, Object? given, String field) {
+    final hash = _db.users.firstWhere((u) => u['id'] == userId)['passwordHash'];
+    if (hash == null) return null; // conta Google/Apple sem senha local
+    if (given is! String || given.isEmpty) return _validation([MockAccountValidation.field(field, 'required')]);
+    final f = _passwordFailures[userId];
+    final until = f?.lockedUntil;
+    if (until != null && until.isAfter(_now)) {
+      return _error(429, 'too_many_attempts', 'Muitas tentativas. Tente de novo em alguns minutos.',
+          {'retryAfterSeconds': (until.difference(_now).inMilliseconds / 1000).ceil()});
+    }
+    if (MockDatabase.testHash(given) != hash) {
+      final count = (until != null ? 0 : (f?.count ?? 0)) + 1;
+      _passwordFailures[userId] = (count: count, lockedUntil: count >= 5 ? _now.add(MockDatabase.lockDuration) : null);
+      return _validation([MockAccountValidation.field(field, 'invalid')]);
+    }
+    _passwordFailures.remove(userId);
+    return null;
   }
 
   ApiResponse removeAvatar(String userId) {

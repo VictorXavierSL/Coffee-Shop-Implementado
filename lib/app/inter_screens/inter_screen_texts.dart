@@ -15,6 +15,10 @@ abstract final class InterScreenTexts {
   static const orderDetail = 'Carregando seu pedido…';
   static const orderRating = 'Preparando a avaliação…';
   static const notifications = 'Buscando suas notificações…'; // 020
+  static const profile = 'Abrindo seu perfil…'; // 010
+  static const myCards = 'Buscando seus cartões…'; // 011-B
+  static const accountDeletion = 'Conferindo a sua conta…'; // 021-B
+  static const myCoupons = 'Buscando seus cupons…'; // 022-B
   static const notificationNotFound = 'Esta notificação não existe mais. Atualize a lista.'; // 020
 
   // ------------------------------------------------------------- telas inteiras (FR-005)

@@ -1032,6 +1032,51 @@ class _AccountPageState extends State<AccountPage> {
           ],
         ),
         ShowcaseSection(
+          title: 'Perfil (010)',
+          wrap: false,
+          items: [
+            ShowcaseItem(caption: 'Caneca sem foto (iniciais)', child: ProfileMugComponent(viewModel: ProfileMugFactory.make(name: 'Ana Souza', onTap: _noop))),
+            ShowcaseItem(
+              caption: 'Pedido no histórico',
+              child: SizedBox(
+                width: 340,
+                child: OrderHistoryTileComponent(
+                  viewModel: OrderHistoryTileFactory.make(
+                    number: '1001',
+                    dateLabel: '03/12/2026',
+                    itemsLabel: 'Caffe Mocha M ×2 + 1 item',
+                    totalLabel: r'R$ 25,90',
+                    statusLabel: 'Entregue',
+                    tone: OrderStatusTone.ok,
+                    onTap: _noop,
+                  ),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Cupom (022-B)',
+              child: SizedBox(
+                width: 340,
+                child: CouponTileComponent(
+                  viewModel: CouponTileFactory.available(
+                      code: 'BEMVINDO10', rule: '10% no pedido', dateLabel: 'Válido até 31/12', expiresToday: true, onUse: _noop),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Atalhos',
+              child: SizedBox(
+                width: 340,
+                child: Column(children: [
+                  ShortcutRowComponent(viewModel: ShortcutRowFactory.make(icon: Icons.favorite_border_rounded, label: 'Favoritos', onTap: _noop)),
+                  ShortcutRowComponent(viewModel: ShortcutRowFactory.make(icon: Icons.dark_mode_outlined, label: 'Tema escuro', trailing: 'Desligado', onTap: _noop)),
+                  ShortcutRowComponent(viewModel: ShortcutRowFactory.make(icon: Icons.logout_rounded, label: 'Sair', destructive: true, onTap: _noop)),
+                ]),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
           title: 'Código de 6 dígitos',
           wrap: false,
           items: [

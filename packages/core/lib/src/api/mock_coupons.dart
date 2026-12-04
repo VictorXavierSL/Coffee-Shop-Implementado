@@ -98,6 +98,14 @@ class MockCoupons {
 
   Json? _walletOf(String userId, Json c) => _wallet[userId]?[c['id']];
 
+  /// 021-B.
+  List<Json> walletOf(String userId) => [...?_wallet[userId]?.values];
+  void forgetUser(String userId) {
+    _wallet.remove(userId);
+    _cartCoupon.remove(userId);
+    _attempts.remove(userId);
+  }
+
   DateTime _expiresAt(String userId, Json c) =>
       (_walletOf(userId, c)?['expiresAt'] as DateTime?) ?? c['endsAt'] as DateTime;
 
@@ -237,6 +245,7 @@ class MockCoupons {
       'expiresAt': _expiresAt(userId, c).toIso8601String(),
       'status': w['status'],
       'origin': w['origin'],
+      'expiresToday': _expiresAt(userId, c).difference(_now) < const Duration(hours: 24), // 1.5.0 (022-B)
     };
   }
 
@@ -252,7 +261,23 @@ class MockCoupons {
         final byDate = _expiresAt(userId, a).compareTo(_expiresAt(userId, b));
         return byDate != 0 ? byDate : (a['code'] as String).compareTo(b['code'] as String);
       });
-    return ApiResponse(200, {'items': [for (final c in items) _walletJson(userId, c)]});
+    // 1.5.0 (022-B): usados e vencidos nos últimos 90 dias, mais recente primeiro.
+    final since = now.subtract(const Duration(days: 90));
+    final history = <({String code, String rule, String status, DateTime at, String? orderId})>[
+      for (final c in coupons)
+        if (_walletOf(userId, c) case final w?)
+          if (w['usedAt'] case final DateTime at when at.isAfter(since))
+            (code: c['code'] as String, rule: c['rule'] as String, status: 'used', at: at, orderId: w['usedOrderId'] as String?)
+          else if (w['status'] != 'used' && !_expiresAt(userId, c).isAfter(now) && _expiresAt(userId, c).isAfter(since))
+            (code: c['code'] as String, rule: c['rule'] as String, status: 'expired', at: _expiresAt(userId, c), orderId: null),
+    ]..sort((a, b) => b.at.compareTo(a.at));
+    return ApiResponse(200, {
+      'items': [for (final c in items) _walletJson(userId, c)],
+      'history': [
+        for (final h in history)
+          {'code': h.code, 'rule': h.rule, 'status': h.status, 'date': h.at.toIso8601String(), 'orderId': h.orderId},
+      ],
+    });
   }
 
   ApiResponse save(String userId, String raw) {
@@ -352,6 +377,7 @@ class MockCoupons {
         w['status'] = 'used';
         w['reservedOrderId'] = null;
         w['usedOrderId'] = orderId;
+        w['usedAt'] = _now; // 022-B: histórico
         if (_cartCoupon[userId] == couponId) _cartCoupon.remove(userId);
       }
     }
@@ -374,6 +400,7 @@ class MockCoupons {
         if (w['usedOrderId'] != orderId) continue;
         w['uses'] = ((w['uses'] as int) - 1).clamp(0, 1 << 30);
         w['usedOrderId'] = null;
+        w['usedAt'] = null;
         final expires = w['expiresAt'];
         final expired = expires is DateTime && !expires.isAfter(_now);
         if (!expired) w['status'] = 'available';

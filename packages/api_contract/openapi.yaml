@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Coffee Shop API
-  version: 1.4.0
+  version: 1.5.0
   description: |
     Contrato da API do Coffee Shop (Mobile II) — parte BASE (onda 1), fatia da onda 2
     (1.1.0: contas e login da 005, termos e créditos da 021-A, endereço da 014-A), fatia da onda 3
@@ -11,7 +11,7 @@ info:
     cadastro de cartão de demonstração da 011-A;
     promoções e cupons da 022-A) e fatia da onda 5 (1.4.0: mapa de entrega com trajeto da 008;
     ponto do endereço da 014-B; detalhamento e encerramento do pedido da 016; cancelamento e
-    reembolso da 017; comprovante e NFC-e simulada da 018; avaliações da 019; notificações da 020).
+    reembolso da 017; comprovante e NFC-e simulada da 018; avaliações da 019; notificações da 020) e fatia da onda 6 (1.5.0: perfil, edição e histórico de compras da 010; Meus cartões da 011-B; baixar meus dados e excluir conta da 021-B; Meus cupons da 022-B).
     Fonte única do contrato; resumo no README e detalhe em docs/API.md.
     - Todos os valores monetários são em real (R$), número com até 2 casas (ex.: 14.90).
     - Datas em ISO 8601, UTC, com "Z".
@@ -39,6 +39,8 @@ tags:
   - name: Cartões
   - name: Cupons
   - name: Mapa
+  - name: Perfil
+  - name: Privacidade
 paths:
   /health:
     get:
@@ -98,6 +100,82 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [Perfil]
+      summary: "Edita nome e nome de usuário (1.5.0, 010): mesmas regras do cadastro (005)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProfileUpdate' }
+            example: { name: Ana Souza, username: ana.souza }
+      responses:
+        '200':
+          description: Usuário atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /me/email:
+    put:
+      tags: [Perfil]
+      summary: "Troca o e-mail (1.5.0, 010): pede a senha se a conta tem senha; confirmação simulada (005)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailChange' }
+      responses:
+        '200':
+          description: Usuário com o e-mail novo (já confirmado, simulado)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+  /me/password:
+    put:
+      tags: [Perfil]
+      summary: "Troca ou cria a senha (1.5.0, 010): pede a atual se a conta tem senha; encerra as outras sessões"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasswordChange' }
+      responses:
+        '204': { description: Senha trocada; as outras sessões e os lembretes da conta foram encerrados }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+  /me/orders:
+    get:
+      tags: [Perfil]
+      summary: "Histórico de compras (1.5.0, 010): mais novo primeiro, 10 por vez"
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string, maxLength: 120 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 20, default: 10 }
+      responses:
+        '200':
+          description: Página do histórico
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderHistoryPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
   /categories:
     get:
       tags: [Catálogo]
@@ -1416,11 +1494,15 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [items, history]
                 properties:
                   items:
                     type: array
                     items: { $ref: '#/components/schemas/AccountCoupon' }
+                  history:
+                    type: array
+                    description: "1.5.0 (022-B): usados e vencidos nos últimos 90 dias, mais recente primeiro"
+                    items: { $ref: '#/components/schemas/CouponHistoryItem' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
   /me/coupons/{code}:
@@ -1518,6 +1600,64 @@ paths:
         '409': { $ref: '#/components/responses/CardDuplicate' }
         '422': { $ref: '#/components/responses/CardLimit' }
 
+  /me/cards/{id}:
+    delete:
+      tags: [Cartões]
+      summary: "Remove um cartão salvo (1.5.0, 011-B): \"Meus cartões\" no perfil"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '204': { description: Cartão removido; pedidos antigos continuam com os 4 últimos dígitos }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/CardNotFound' }
+  /me/data-export:
+    post:
+      tags: [Privacidade]
+      summary: "Baixar meus dados (1.5.0, 021-B): JSON formatado, 1 por hora"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReauthRequest' }
+      responses:
+        '200':
+          description: 'Arquivo (Content-Disposition: attachment; filename="meus-dados-AAAA-MM-DD.json")'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DataExport' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+  /me/deletion:
+    get:
+      tags: [Privacidade]
+      summary: "O que a exclusão apaga e guarda, e o que impede (1.5.0, 021-B)"
+      responses:
+        '200':
+          description: Prévia
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountDeletionPreview' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /me/delete:
+    post:
+      tags: [Privacidade]
+      summary: "Excluir a conta (1.5.0, 021-B): tudo ou nada; encerra todas as sessões"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccountDeletionRequest' }
+      responses:
+        '204': { description: Conta excluída }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
 components:
   securitySchemes:
     bearerAuth:
@@ -1649,7 +1789,7 @@ components:
         line: { type: string, minLength: 1, maxLength: 160 }
     User:
       type: object
-      required: [id, name, email, username, role, avatarUrl, memberSince, address, provider, emailConfirmed, termsAccepted, hasAddress, deliveryAddress]
+      required: [id, name, email, username, role, avatarUrl, memberSince, address, provider, emailConfirmed, termsAccepted, hasAddress, deliveryAddress, hasPassword]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         name: { type: string }
@@ -1668,6 +1808,88 @@ components:
         deliveryAddress:
           allOf: [{ $ref: '#/components/schemas/DeliveryAddress' }]
           nullable: true
+        hasPassword: { type: boolean, description: "1.5.0 (010): tem senha local; false em conta Google/Apple que nunca criou senha" }
+    ProfileUpdate:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        username: { type: string, minLength: 3, maxLength: 20 }
+    EmailChange:
+      type: object
+      required: [email]
+      additionalProperties: false
+      properties:
+        email: { type: string, maxLength: 254 }
+        password: { type: string, minLength: 1, maxLength: 128, description: "obrigatória quando hasPassword" }
+    PasswordChange:
+      type: object
+      required: [newPassword]
+      additionalProperties: false
+      properties:
+        currentPassword: { type: string, minLength: 1, maxLength: 128, description: "obrigatória quando hasPassword" }
+        newPassword: { type: string, minLength: 8, maxLength: 72 }
+    OrderSummary:
+      type: object
+      required: [id, number, createdAt, status, itemsSummary, itemCount, total, paymentMethod, cardLast4]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        number: { type: string }
+        createdAt: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        itemsSummary: { type: string, description: 'ex.: "Caffe Mocha M ×2 + 1 item"' }
+        itemCount: { type: integer, minimum: 0 }
+        total: { $ref: '#/components/schemas/Money' }
+        paymentMethod: { $ref: '#/components/schemas/PaymentMethod' }
+        cardLast4: { type: string, nullable: true, pattern: '^[0-9]{4}$' }
+    OrderHistoryPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/OrderSummary' }
+        nextCursor: { type: string, nullable: true }
+    ReauthRequest:
+      type: object
+      description: "021-B: senha (conta com senha) ou a autorização simulada do provedor (Google/Apple)"
+      additionalProperties: false
+      properties:
+        password: { type: string, minLength: 1, maxLength: 128 }
+        grant: { type: string, minLength: 1, maxLength: 200 }
+    DataExport:
+      type: object
+      description: "021-B: o arquivo \"meus-dados-AAAA-MM-DD.json\" (sem hash de senha, tokens, número de cartão ou CVV)"
+      required: [geradoEm, perfil, cartoes, pedidos, pagamentos, avaliacoes, favoritos, notificacoes, cupons, aceites]
+      properties:
+        geradoEm: { type: string, format: date-time }
+        perfil: { type: object }
+        endereco: { type: object, nullable: true }
+        cartoes: { type: array, items: { type: object } }
+        pedidos: { type: array, items: { type: object } }
+        pagamentos: { type: array, items: { type: object } }
+        avaliacoes: { type: array, items: { type: object } }
+        favoritos: { type: array, items: { type: object } }
+        notificacoes: { type: array, items: { type: object } }
+        cupons: { type: array, items: { type: object } }
+        aceites: { type: array, items: { type: object } }
+    AccountDeletionPreview:
+      type: object
+      required: [deletes, keeps, orderInProgress, refundAvailable, confirmWith]
+      properties:
+        deletes: { type: array, items: { type: string } }
+        keeps: { type: array, items: { type: string } }
+        orderInProgress: { type: boolean }
+        refundAvailable: { type: number, nullable: true, description: Reembolso disponível não solicitado (017) }
+        confirmWith: { type: string, enum: [password, word], description: "word = digitar EXCLUIR" }
+    AccountDeletionRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        password: { type: string, minLength: 1, maxLength: 128 }
+        word: { type: string, minLength: 1, maxLength: 20 }
+        acceptRefundLoss: { type: boolean }
     Session:
       type: object
       required: [token, expiresAt, user]
@@ -2012,13 +2234,24 @@ components:
         label: { type: string, description: 'Ex.: "Desconto (CAFE10)"' }
     AccountCoupon:
       type: object
-      required: [code, rule, expiresAt, status, origin]
+      required: [code, rule, expiresAt, status, origin, expiresToday]
       properties:
         code: { type: string }
         rule: { type: string }
         expiresAt: { type: string, format: date-time }
         status: { type: string, enum: [available, reserved] }
         origin: { type: string, enum: [welcome, promotion, applied] }
+        expiresToday: { type: boolean, description: "1.5.0 (022-B): vence em menos de 24 h" }
+    CouponHistoryItem:
+      type: object
+      description: "1.5.0 (022-B): cupom usado ou vencido nos últimos 90 dias"
+      required: [code, rule, status, date, orderId]
+      properties:
+        code: { type: string }
+        rule: { type: string }
+        status: { type: string, enum: [used, expired] }
+        date: { type: string, format: date-time, description: usado em ou venceu em }
+        orderId: { type: string, nullable: true }
     ApplyCouponRequest:
       type: object
       required: [code]

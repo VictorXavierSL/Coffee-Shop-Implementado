@@ -120,3 +120,96 @@ docs.
 ## Complexity Tracking
 
 Nenhuma violação a justificar.
+
+---
+
+# Parte B — Termos no perfil, "Baixar meus dados" e "Excluir minha conta" (021-B, onda 6)
+
+**Date**: 2026-12-03 | Estende a parte A acima; a entrada é a seção do perfil da **010**.
+
+## Summary (021-B)
+
+O perfil (010) ganha a seção **"Termos, privacidade e créditos"**: os três textos abrem a cena
+`legal_document` da parte A (com versão e "Vigente desde"), e mais duas ações:
+
+- **Baixar meus dados** (US4, FR-010): folha que pede a senha (ou, em conta Google/Apple, repete a
+  autorização simulada do provedor, como no login da 005). O servidor monta **um único JSON
+  formatado** (decisão do dono, 2026-12-03) com perfil, endereço, cartões mascarados, pedidos,
+  pagamentos sem dados de cartão, avaliações, favoritos, notificações, cupons e aceites, e o app
+  salva ou compartilha pelo mesmo `FileSaver` da 018 (`meus-dados-AAAA-MM-DD.json`). No máximo 1
+  por hora: "Você já baixou seus dados há pouco. Tente de novo em alguns minutos."
+- **Excluir minha conta** (US5, FR-011): tela de confirmação que mostra o que será apagado, o que
+  fica sem o nome (pedidos e notas) e "Não pode ser desfeito"; pede a senha, ou digitar
+  `EXCLUIR` em conta Google/Apple. Com pedido em andamento, o servidor recusa; com reembolso
+  disponível não solicitado (017), avisa e pede uma segunda confirmação. Ao concluir: sessão
+  encerrada em todos os aparelhos, conta lembrada esquecida (005), aviso "Sua conta foi excluída."
+  e volta ao login completo.
+
+Contrato **1.5.0** (fatia 021-B).
+
+## Technical Context (021-B)
+
+- Dependências: nenhuma (JSON pelo `dart:convert`; download pelo `FileSaver` da 018).
+- Storage: migração `018_account_deletion.sql` ([data-model](data-model.md), seção 021-B):
+  - `orders.user_id`, `product_reviews.user_id` e `order_ratings.user_id` passam a aceitar `NULL`
+    com `ON DELETE SET NULL` (anonimizar em vez de apagar); o nome exibido vira "Cliente removido"
+    no pedido/nota e "Cliente" nas avaliações;
+  - tabela `account_deletions (id, deleted_at)` — só o registro mínimo, sem dados pessoais;
+  - tabela `data_exports (user_id, created_at)` para o limite de 1 por hora (apagada com a conta).
+- A exclusão roda **numa transação** (tudo ou nada): anonimiza, apaga a foto (`user_avatars`),
+  apaga o usuário (o resto sai em cascata: endereço, cartões, favoritos, notificações, sessões,
+  lembretes, cupons, carrinho), grava `account_deletions`.
+- Restaurar o banco (`POST /demo/reset`, 002) já recria as contas de demonstração (FR-012).
+- ADM (024–026): uma conta ADM só exclui a si mesma se não for o último ADM ativo
+  (`409 last_admin`); a regra entra agora no servidor, a tela de ADM é da onda 7.
+- Testing: regras da [fatia 1.5.0](contracts/lgpd-1.5.0.md) no simulador e no servidor;
+  ViewModels da seção do perfil, da folha de exportação e da confirmação de exclusão.
+
+## Constitution Check (021-B)
+
+| Princípio | Situação |
+|---|---|
+| I–IV | OK. Cena nova `account_deletion`; folha de exportação dentro da `profile`; DS reaproveita `text_field`, `action_tile` e `app_message`. |
+| V–VI | OK. O arquivo é montado no servidor; as rotas entram no 1.5.0 antes do código. |
+| VII | OK. A "autorização do provedor" é a simulada da 005; documentado em `docs/SIMULACOES.md`. |
+| VIII | OK, portão de texto abaixo. Portão de acesso: só a própria conta (`/me`). |
+| X | OK. Nenhum pacote novo. |
+| README | Mudanças a refletir: seção no perfil, rotas novas, o que a exclusão apaga e o que guarda. |
+
+### Portão de segurança de texto (FR-014)
+
+- Senha e a palavra `EXCLUIR`: validadas no servidor (senha pelo hash; `EXCLUIR` comparada
+  exatamente, sem diferenciar espaços nas pontas); erro genérico, sem dizer o que está errado além
+  do campo.
+- Textos legais: exibidos sempre como texto (parte A, sem interpretar marcação).
+- Arquivo exportado: JSON (`jsonEncode` escapa aspas e controles); textos do cliente que começam
+  com `=`, `+`, `-`, `@`, tab ou CR recebem um apóstrofo na frente (contra fórmula ao abrir em
+  planilha). Campos tratados: nome, nome de usuário, endereço, comentários de avaliações, nome
+  impresso dos cartões.
+- Casos maliciosos para a esteira (009, onda 7): comentário `=HYPERLINK(...)`, nome
+  `<script>`, `' OR '1'='1` na senha, `EXCLUIR` com espaços e minúsculas.
+
+## Project Structure (021-B)
+
+```text
+packages/api_contract/openapi.yaml       # fatia 021-B do 1.5.0
+server/migrations/018_account_deletion.sql
+server/lib/src/legal/data_export.dart    # monta o JSON
+server/lib/src/legal/account_deletion.dart
+packages/core/…/mock_lgpd.dart, repositories.dart (PrivacyRepository)
+lib/scenes/profile/                      # seção "Termos, privacidade e créditos" + folha de exportação
+lib/scenes/account_deletion/
+```
+
+## Decidido com o dono (021-B) — 2026-12-03
+
+- Arquivo de "Baixar meus dados": um único JSON formatado.
+
+## A confirmar com o dono (021-B) — RESPONDIDO em 2026-12-03
+
+- **B-1 — Nova versão da Política.** A Política atual diz "Baixar os dados e excluir a conta entram
+  numa próxima versão do app". Com a 021-B ela precisa explicar as duas ações. Proposta: publicar
+  a **versão 2** da Política (o seed já nasce com ela e com o aceite das contas de demonstração);
+  contas criadas fora do seed veem "Atualizamos nossos termos" no próximo login (021-A US3).
+  **Resposta do dono: aprovado.** As contas de demonstração já vêm com o aceite; só as criadas
+  depois precisam aceitar de novo.

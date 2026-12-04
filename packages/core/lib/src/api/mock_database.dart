@@ -11,6 +11,7 @@ import 'mock_map.dart';
 import 'mock_delivery.dart';
 import 'mock_documents.dart';
 import 'mock_notifications.dart';
+import 'mock_privacy.dart';
 import 'mock_ratings.dart';
 
 /// "Banco de dados" em memória do simulador ([MockApiClient]), usado **só nos testes**.
@@ -63,6 +64,9 @@ class MockDatabase {
 
   /// Notificações (020).
   late final MockNotifications notifications = MockNotifications(this);
+
+  /// Baixar meus dados e excluir conta (021-B).
+  late final MockPrivacy privacy = MockPrivacy(this);
 
   /// Taxa de entrega em centavos: cheia R$ 7,00, cobrada R$ 5,00.
   static const deliveryFeeOriginalCents = 700;
@@ -135,6 +139,7 @@ class MockDatabase {
     documents.reset();
     ratings.reset();
     notifications.reset();
+    privacy.reset();
     _orders = {for (final o in _seedOrders()) o['id'] as String: o};
     for (final o in _orders.values) {
       MockDelivery.decorate(o, products);
@@ -180,6 +185,90 @@ class MockDatabase {
       'memberSince': u['memberSince'],
       'address': u['address'],
       ...accounts.userExtras(id),
+    };
+  }
+
+  /// Troca de senha pelo perfil (010): encerra as outras sessões; a atual continua.
+  void revokeOtherSessions(String userId, String keep) =>
+      _sessions.removeWhere((token, s) => s.userId == userId && token != keep);
+
+  /// `GET /me/orders` (010): mais novo primeiro, cursor `createdAt|id`, 10 por vez (1–20).
+  ApiResponse orderHistory(String userId, Map<String, String> query) {
+    final problems = <Map<String, String>>[];
+    var limit = 10;
+    if (query['limit'] != null) {
+      final l = int.tryParse(query['limit']!);
+      if (l == null || l < 1 || l > 20) {
+        problems.add({'field': 'limit', 'rule': 'range'});
+      } else {
+        limit = l;
+      }
+    }
+    ({DateTime at, String id})? cursor;
+    if (query['cursor'] != null) {
+      cursor = _decodeCursor(query['cursor']!);
+      if (cursor == null) problems.add({'field': 'cursor', 'rule': 'format'});
+    }
+    for (final k in query.keys) {
+      if (k != 'limit' && k != 'cursor') problems.add({'field': k, 'rule': 'unknown'});
+    }
+    if (problems.isNotEmpty) {
+      return ApiResponse(400, {
+        'error': {'code': 'validation_error', 'message': 'Confira os campos destacados.', 'details': {'fields': problems}},
+      });
+    }
+    int seqOf(String id) => int.tryParse(id.replaceFirst('ord_', '')) ?? 0;
+    int compare(Json a, Json b) {
+      final byDate = DateTime.parse(b['createdAt'] as String).compareTo(DateTime.parse(a['createdAt'] as String));
+      return byDate != 0 ? byDate : seqOf(b['id'] as String).compareTo(seqOf(a['id'] as String));
+    }
+
+    final all = _orders.values.where((o) => o['userId'] == userId).toList()..sort(compare);
+    final after = cursor == null
+        ? all
+        : all.where((o) {
+            final at = DateTime.parse(o['createdAt'] as String);
+            return at.isBefore(cursor!.at) || (at == cursor.at && seqOf(o['id'] as String) < seqOf(cursor.id));
+          }).toList();
+    final page = after.take(limit).toList();
+    return ApiResponse(200, {
+      'items': [for (final o in page) _summary(o)],
+      'nextCursor': after.length > limit
+          ? base64Url
+              .encode(utf8.encode('${DateTime.parse(page.last['createdAt'] as String).microsecondsSinceEpoch}|${page.last['id']}'))
+              .replaceAll('=', '')
+          : null,
+    });
+  }
+
+  static ({DateTime at, String id})? _decodeCursor(String raw) {
+    if (raw.length > 120) return null;
+    try {
+      final parts = utf8.decode(base64Url.decode(base64Url.normalize(raw))).split('|');
+      if (parts.length != 2 || !RegExp(r'^[a-z0-9_]{1,40}$').hasMatch(parts[1])) return null;
+      return (at: DateTime.fromMicrosecondsSinceEpoch(int.parse(parts[0]), isUtc: true), id: parts[1]);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// "Caffe Mocha M ×2 + 1 item" (010, US3).
+  static Json _summary(Json o) {
+    final items = (o['items'] as List).cast<Json>();
+    final first = items.isEmpty ? '' : '${items.first['name']} ${items.first['size']} ×${items.first['quantity']}';
+    final more = items.length - 1;
+    final id = o['id'] as String;
+    final payment = o['payment'] as Json?;
+    return {
+      'id': id,
+      'number': id.startsWith('ord_') ? id.substring(4) : id,
+      'createdAt': o['createdAt'],
+      'status': o['status'],
+      'itemsSummary': more <= 0 ? first : '$first + $more ${more == 1 ? 'item' : 'itens'}',
+      'itemCount': items.fold<int>(0, (s, i) => s + (i['quantity'] as int)),
+      'total': (o['summary'] as Json)['total'],
+      'paymentMethod': o['paymentMethod'],
+      'cardLast4': o['paymentMethod'] == 'pix' ? null : payment?['cardLast4'],
     };
   }
 

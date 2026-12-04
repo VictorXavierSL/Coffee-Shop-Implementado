@@ -117,3 +117,24 @@ com o perfil, a exportação e a exclusão.
 - Total: **32 tarefas** (Setup 1 · Foundational 5 · US2 7 · US1 9 · US3 6 · Polish 4).
 - Trechos dos termos que dependem de specs futuras (017, 019, 008, 012) entram na onda delas, com
   versão nova (regra 3).
+
+---
+
+# Tasks: Parte B — Termos no perfil, meus dados e excluir conta (021-B, onda 6)
+
+**Input**: [plan.md](plan.md) (parte B), [data-model.md](data-model.md) (parte B),
+[contracts/lgpd-1.5.0.md](contracts/lgpd-1.5.0.md). **Pré-requisito**: 010 implementada.
+
+- [X] T074 Fatia 021-B no `openapi.yaml` (`ReauthRequest`, `AccountDeletionPreview`, `AccountDeletionRequest`, `POST /me/data-export`, `GET /me/deletion`, `POST /me/delete`, erros `export_too_soon`, `order_in_progress`, `refund_not_accepted`, `last_admin`); docs da API; regras 1–10 na bateria
+- [X] T075 `server/migrations/018_account_deletion.sql` (FKs `SET NULL`, `account_deletions`, `data_exports`); pedido/nota sem dono mostram "Cliente removido", avaliação sem dono "Cliente"
+- [X] T076 [P] Servidor: `data_export.dart` (JSON formatado, sem segredos, proteção contra fórmula, limite 1/h)
+- [X] T077 [P] Servidor: `account_deletion.dart` (prévia, recusas, transação tudo ou nada, revogar sessões e lembretes, último ADM)
+- [X] T078 [P] Core: `PrivacyRepository` (export como `DownloadedFile`, preview, delete) e o simulador com as mesmas regras
+- [X] T079 [US2] Perfil: seção "Termos, privacidade e créditos" abrindo a `legal_document` da parte A
+- [X] T080 [US4] Folha "Baixar meus dados" (senha ou autorização simulada), salvar/compartilhar pelo `FileSaver` da 018, mensagem do limite
+- [X] T081 [US5] Cena `lib/scenes/account_deletion/`: o que apaga e o que guarda, senha ou `EXCLUIR`, recusa com pedido em andamento, segunda confirmação com reembolso, "Sua conta foi excluída." e volta ao login esquecendo a conta lembrada
+- [X] T082 [P] Testes das ViewModels (exportar, limite, exclusão com cada recusa); textos no `ErrorCatalog`
+- [X] T083 Docs: Política versão 2 (B-1: baixar meus dados e o que a exclusão apaga e guarda; seed com o aceite), `SIMULACOES.md`, API, README; suítes verdes
+- [ ] ~~T084~~ (adiada para a onda 7) Textos maliciosos (FR-014) e acesso negado
+
+Total da parte B: **10 tarefas** (+1 adiada).

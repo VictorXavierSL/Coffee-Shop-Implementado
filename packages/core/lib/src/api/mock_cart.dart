@@ -42,6 +42,13 @@ class MockCart {
   /// conta → linhas na ordem em que entraram.
   late Map<String, List<Json>> _lines;
   late Map<String, List<Json>> _cards;
+
+  /// 021-B.
+  List<Json> cardsOf(String userId) => [...?_cards[userId]];
+  void forgetUser(String userId) {
+    _cards.remove(userId);
+    _lines.remove(userId);
+  }
   var _lineSeq = 0;
   var _attemptSeq = 0;
 
@@ -282,6 +289,15 @@ class MockCart {
   }
 
   // ------------------------------------------------------------------- cartões
+
+  /// `DELETE /me/cards/{id}` (011-B): só do dono; senão 404 (mesma resposta).
+  ApiResponse removeCard(String userId, String id) {
+    final list = _cards[userId];
+    final before = list?.length ?? 0;
+    list?.removeWhere((c) => c['id'] == id);
+    if ((list?.length ?? 0) == before) return _error(404, 'card_not_found', 'Cartão não encontrado.');
+    return const ApiResponse(204, null);
+  }
 
   ApiResponse cards(String userId) =>
       ApiResponse(200, {'items': [...?_cards[userId]], 'limit': cardLimit});

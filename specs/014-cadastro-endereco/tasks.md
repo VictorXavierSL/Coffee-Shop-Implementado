@@ -111,3 +111,14 @@
 
 Total da parte B: **10 tarefas**.
 
+---
+
+# Tasks: Parte C — Endereço pelo perfil (014-C, onda 6)
+
+**Input**: [plan.md](plan.md) (parte C). **Pré-requisito**: 010 (edição de perfil). Sem contrato novo.
+
+- [X] T033 [US3] `address_form` no modo edição: preenche com o endereço atual e o pino salvo; origem "perfil" no coordinator (volta à edição do perfil); desistir não muda nada
+- [X] T034 Regra na bateria "endereço": pedido antigo mantém o endereço depois do `PUT /me/address`
+- [X] T035 Teste da ViewModel no modo edição; README ("Endereço" também pelo perfil); suítes verdes
+
+Total da parte C: **3 tarefas**.

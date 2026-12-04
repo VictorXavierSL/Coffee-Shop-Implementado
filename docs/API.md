@@ -1102,6 +1102,48 @@ lê. Só as da própria conta, últimos 30 dias, mais nova primeiro.
 - A marcação escondida do entregador (divergência da 016) **não** gera notificação.
 - Título e texto só levam números do pedido e valores em R$; o app mostra sempre como texto.
 
+### Perfil e histórico de compras (010)
+
+**1.5.0 (onda 6).** Só a própria conta (`/me`); textos com as mesmas regras do cadastro (005).
+
+| Rota | Corpo | Resposta | Erros |
+|---|---|---|---|
+| `PATCH /me` | `{ name?, username? }` (ao menos um) | `200 User` | `400 validation_error`, `409 username_taken` |
+| `PUT /me/email` | `{ email, password? }` (senha se `hasPassword`) | `200 User` (e-mail novo já confirmado, simulado) | `400` (`password: invalid`), `409 email_taken`, `429` |
+| `PUT /me/password` | `{ currentPassword?, newPassword }` | `204`; as outras sessões e lembretes são encerrados | `400` (`currentPassword: invalid`/`required`, regras da senha), `429` (5 erros em 15 min) |
+| `GET /me/orders?cursor&limit` | — | `200 { items: OrderSummary[], nextCursor }`, 10 por vez (1–20), mais novo primeiro | `400` (`cursor`, `limit`) |
+
+`User.hasPassword` (novo): `false` em conta Google/Apple que nunca criou senha ("Criar senha", sem
+a atual). `OrderSummary`: `id`, `number`, `createdAt`, `status`, `itemsSummary` ("Caffe Mocha M ×2
++ 1 item"), `itemCount`, `total`, `paymentMethod`, `cardLast4` (só os 4 últimos dígitos).
+
+### Meus cupons (022-B)
+
+**1.5.0.** `GET /me/coupons` continua com `items` (disponíveis) e ganha `history`: `{ code, rule,
+status: used|expired, date, orderId }`, usados e vencidos nos últimos 90 dias, mais recente primeiro.
+Cada cupom disponível traz `expiresToday` (`true` quando faltam menos de 24 h: "Vence hoje").
+
+### Meus dados e excluir conta (021-B)
+
+**1.5.0.** Só a própria conta; barreira de termos.
+
+| Rota | Corpo | Resposta | Erros |
+|---|---|---|---|
+| `POST /me/data-export` | `{ password }` ou `{ grant }` (Google/Apple, simulado) | `200` JSON formatado, `Content-Disposition: attachment; filename="meus-dados-AAAA-MM-DD.json"` | `400` (`password`/`grant: invalid`), `429 export_too_soon` (1 por hora) ou `429` de senha errada |
+| `GET /me/deletion` | — | `200 { deletes, keeps, orderInProgress, refundAvailable, confirmWith }` | — |
+| `POST /me/delete` | `{ password }` ou `{ word: "EXCLUIR" }`, `acceptRefundLoss` | `204`; todas as sessões encerradas | `400`, `409 order_in_progress`, `409 refund_not_accepted`, `409 last_admin`, `429` |
+
+O arquivo traz `perfil`, `endereco`, `cartoes` (bandeira, 4 últimos, nome e validade), `pedidos`,
+`pagamentos`, `avaliacoes`, `favoritos`, `notificacoes`, `cupons` e `aceites`; nunca hash de senha,
+tokens, número de cartão ou CVV. Texto que começa com `=`, `+` ou `@` sai com apóstrofo (planilhas).
+Na exclusão, pedidos e notas ficam sem dono e as avaliações aparecem como "Cliente".
+
+### `DELETE /me/cards/{id}` (011-B)
+
+**1.5.0.** Remove um cartão salvo da própria conta ("Meus cartões" no perfil): `204`. Cartão de outra
+conta ou que não existe → `404 card_not_found` (a mesma resposta, sem revelar que existe). Pedidos
+antigos continuam com os 4 últimos dígitos; pagar com o cartão removido → `404 card_not_found`.
+
 ### `POST /me/address/locate` e `POST /me/address/preview`
 
 **1.4.0 (014-B).** Passo do mapa do cadastro de endereço; nenhuma das duas grava nada.

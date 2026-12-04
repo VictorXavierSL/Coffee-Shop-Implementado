@@ -1046,6 +1046,51 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
   servidor; (4) ao fim, docs, README, suítes e ponto novo aqui. Onda 5 e estas correções continuam
   **sem commit**.
 
+### 2026-12-03 — 70. Onda 5 commitada; onda 6 aprovada e em implementação
+- Commit `7c92ca8` na `dev` (onda 5 + correções do mapa e do download), **não enviado** ao GitHub.
+  Os planos da onda 6 ficaram fora dele (entram com a implementação da onda 6).
+- Respostas do dono: **B-1 aprovada** (Política versão 2; contas de demonstração já vêm com o
+  aceite, só as criadas depois aceitam de novo) e **onda 6 aprovada**.
+- Regra do dono para esta implementação: se o contexto chegar a 90%, parar, atualizar esta linha
+  do tempo (feito, falta, como continuar) e aguardar.
+- Progresso da implementação (atualizado ao longo do trabalho): ver "Andamento da onda 6" abaixo.
+
+#### Andamento da onda 6
+- 010: T001–T005 feitos (contrato 1.5.0 com a fatia 010 e bateria "perfil 1.5.0" com 6 testes; migração `017_profile`; servidor com `profile_routes.dart` e `order_history.dart`; bateria verde no servidor). T006–T007 feitos: `User.hasPassword`, `OrderSummary`, `OrderHistoryPage`, `ProfileRepository` (update, changeEmail, changePassword, history); simulador com as mesmas regras (`mock_accounts.dart` perfil, `MockDatabase.orderHistory`/`revokeOtherSessions`); versão 1.5.0 no servidor (`config.dart`) e no simulador; teste `packages/core/test/profile_repository_test.dart`; core 298 verdes. T008 feito: DS com `ProfileMug` (+ `profile_mug_painter.dart`), `OrderHistoryTile`, `ShortcutRow` e teste `profile_components_test.dart` (DS 68 verdes); o `AvatarButton` virou o `AvatarComponent` existente com toque na Home. Faltam no T008: seção no Sample App e `docs/ASSETS.md` (`profile_mug`). T009–T015 feitos: cenas `lib/scenes/profile/` (caneca, dados, histórico com rolagem infinita, erro só no histórico, vazio com "Ver cardápio", atalhos Favoritos/Tema/Sair; `accountShortcuts` e `privacyShortcuts` para 011-B, 022-B e 021-B) e `lib/scenes/profile_edit/` (nome e usuário com descarte, foto, endereço pela `address_form`, e-mail e senha na mesma tela em seções, não em folhas); Home com a foto no topo (`openProfile`, `ProfileExit`), tema e Sair fora do topo; `profileRepository` no `AppDependencies`; app 251 verdes. T016–T018 feitos: `test/scenes/profile_view_model_test.dart` (6), docs (API, API_CHANGELOG 1.5.0, ARQUITETURA, DESIGN_SYSTEM, SIMULACOES, ASSETS `profile_mug`), README (Perfil, Home com a foto, rotas, 1.5.0, histórico), Sample App (seção "Perfil (010)"); suítes: app 257, core 298, DS 68, api_contract 23, analyze limpo. **010 concluída (18/18).**
+- 011-B concluída (6/6): contrato `DELETE /me/cards/{id}` + bateria "meus cartões 1.5.0"; servidor `CardRoutes.remove`; simulador `removeCard`; `CardRepository.remove`; DS `SavedCardTile`; cena `lib/scenes/my_cards/` ligada ao atalho do perfil (`profile_factory.dart`); teste `my_cards_view_model_test.dart`; docs e README.
+- 014-C concluída (3/3): regra "endereço pelo perfil 1.5.0" na bateria (servidor e simulador verdes), teste do modo edição em `address_form_view_model_test.dart`, docs e README. A `address_form` já abria preenchida pela sessão.
+- 021-B concluída (10/10, T084 adiada para a onda 7): contrato (84 operações), bateria "meus dados e excluir conta 1.5.0", migração `018_account_deletion.sql`, `privacy_routes.dart`, `mock_privacy.dart`, `PrivacyRepository`, cenas `data_export` e `account_deletion` ligadas aos atalhos "Termos, privacidade e dados" do perfil (Termos, Política, Créditos, Baixar meus dados, Excluir conta), teste `privacy_view_models_test.dart` (3), **Política de Privacidade 2.0** (servidor `LegalTexts.privacyVersion` e simulador; seed com o aceite das contas demo; testes passaram a usar `privacyVersion: 2.0`), docs e README.
+- 022-B concluída (6/6): `history` e `expiresToday` em `GET /me/coupons` (servidor `coupon_routes.dart`, simulador `mock_coupons.dart`, `CouponRepository.mine`), DS `CouponTile` (teste e Sample App), cena `lib/scenes/my_coupons/` no atalho do perfil, teste `my_coupons_view_model_test.dart`, docs e README.
+- **Onda 6 implementada (2026-12-03)**, sem commit (aguardando o dono). Suítes: servidor 402, core 303, app 263, DS 70, api_contract 23, analyze limpo (app e Sample App). Correções de testes no caminho: aceite do Bruno de teste e testes de integração com `privacyVersion 2.0`; `middlewares_test` com 1.5.0.
+- Próximo: o dono testa (servidor :8080 e app :5000 reiniciados com a 1.5.0); depois, se ele pedir, commit da onda 6 na `dev`; então onda 7 (024–030 e a esteira 009).
+
+
+### 2026-12-03 — 71. Onda 6 implementada (010, 011-B, 014-C, 021-B, 022-B), sem commit
+- Contrato **1.5.0** (aditivo, 84 operações), com bateria por spec contra o servidor e o simulador.
+- **010 Perfil**: aberto pela foto no topo da Home; caneca com a foto, dados, histórico de compras
+  (10 por vez) e atalhos (tema e Sair saíram do topo da Home). "Editar perfil": nome, usuário, foto,
+  endereço, e-mail e senha (trocar a senha encerra as outras sessões; Google/Apple: "Criar senha").
+- **011-B Meus cartões**: listar, adicionar (tela da 011-A) e remover (`DELETE /me/cards/{id}`).
+- **014-C**: endereço pelo "Editar perfil", já preenchido; pedidos antigos não mudam.
+- **021-B**: Termos, Política e Créditos no perfil; **Baixar meus dados** (um JSON formatado, senha,
+  1 por hora); **Excluir conta** (prévia do que apaga e guarda, senha ou "EXCLUIR", recusa com pedido
+  em andamento, abrir mão do reembolso, volta ao login). Migração `018_account_deletion` (pedidos,
+  notas e avaliações ficam sem dono, "Cliente"). **Política de Privacidade 2.0** (B-1).
+- **022-B Meus cupons**: Disponíveis ("Vence hoje", "Usar" aplica no carrinho e abre o pedido) e
+  Usados e expirados (90 dias).
+- Suítes: servidor 402, core 303, app 263, DS 70, api_contract 23; `flutter analyze` limpo.
+- Pendências conhecidas: regras 8 e 10 da 021-B e "último ADM" sem teste automático; T084 da 021-B
+  na onda 7. Servidor :8080 e app :5000 reiniciados com a 1.5.0 para o teste do dono.
+- `specs/ONDAS.md` ganhou o **checklist das ondas** (concluídas e o estado das outras).
+
+
+### 2026-12-03 — 72. Onda 6 testada pelo dono, commitada e enviada
+- O dono testou a onda 6 na tela: o envio da foto do perfil e as demais telas (perfil, edição,
+  Meus cartões, endereço, privacidade e Meus cupons) funcionaram.
+- Commit `feat: onda 6 (010, 011-B, 014-C, 021-B, 022-B) com contrato 1.5.0` na `dev` e **push**
+  da `dev` ao GitHub (leva junto a onda 5, `7c92ca8`, que estava só local). A `main` não foi tocada.
+- `specs/ONDAS.md`: onda 6 marcada como concluída no checklist.
+
 ## Decisões vigentes
 
 | Tema | Decisão |
@@ -1148,14 +1193,13 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 - Branch de trabalho: `dev`. ~~PR `dev` → `main` pendente~~ → PR #1 mesclado (`5a2b5b3`).
 - Máquinas: `C:\Users\07115605106\project\meu-app` (ponto 58) e `C:\Users\joaov\Downloads\projecto`
   (ponto 64), com Flutter, PostgreSQL e specify-cli em `%USERPROFILE%\tools`.
-- Feature ativa: `specs/010-tela-usuario` (primeira da onda 6, planejada) (`.specify/feature.json`, fora do git).
-- **Onda 6 planejada** (ponto 69): 010, 011-B, 014-C, 021-B, 022-B, contrato 1.5.0; aguarda a B-1 e a aprovação.
-- **Onda 5 implementada** (ponto 68): 008, 014-B, 016, 017, 018, 019 e 020, contrato 1.4.0; **sem commit**.
+- Feature ativa: `specs/010-tela-usuario` (onda 6 implementada; a próxima é a onda 7) (`.specify/feature.json`, fora do git).
+- **Onda 6 implementada** (ponto 71): 010, 011-B, 014-C, 021-B, 022-B, contrato 1.5.0; testada pelo dono, commitada e enviada (ponto 72).
+- **Onda 5 implementada** (ponto 68): 008, 014-B, 016, 017, 018, 019 e 020, contrato 1.4.0; commitada (`7c92ca8`, ponto 70) e enviada (ponto 72).
 - **Onda 4 implementada** (ponto 65), testada no celular pelo dono e corrigida (ponto 66);
   commitada na `dev`.
 - **Onda 3 implementada** (ponto 60) e commitada (`109bff8`, `33530ff`, enviados).
-- **Onda 2 implementada** (pontos 57 e 58): código, testes, docs e README
-  prontos; faltam a conferência na tela com o dono e a bateria por HTTP repetida.
+- **Onda 2 implementada** (pontos 57 e 58) e commitada (`f432596`).
 - **Onda 1 implementada** (ponto 50) e ajustada ao padrão da prévia 04 (pontos 51 e 52),
   commitada e enviada na `dev` (`8b543fd`): 001 33/33, 002 41/42 (T042 aguarda a conferência na tela), 003 28/28,
   004 21/22 (T022 aguarda a conferência na tela).
@@ -1176,7 +1220,7 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 6. ~~Onda 4: plan → tasks → analyze~~ → feito (ponto 62) → ~~implement~~ → feito (ponto 65).
    Commitada (ponto 66).
 7. Onda 5: ~~plan → tasks → analyze~~ → feito (ponto 67) → ~~implement~~ → feito (ponto 68).
-   Falta: o dono conferir na tela (mapa, detalhamento, cancelamento, comprovante e nota,
-   avaliações, notificações), revisar as decisões do ponto 68 e pedir o commit na `dev`.
-8. Onda 6 (perfil: 010, 011-B, 014-C, 021-B, 022-B): ~~plan → tasks → analyze~~ → feito (ponto 69). Falta: o dono responder a B-1 da 021-B e aprovar; depois `/speckit-implement` na ordem 010 → 011-B → 014-C → 021-B → 022-B.
-9. **No final do projeto** (depois da onda 8): GIFs das animações no README (ponto 59).
+   Conferida pelo dono, corrigida (ponto 69) e commitada (`7c92ca8`, ponto 70).
+8. Onda 6 (perfil: 010, 011-B, 014-C, 021-B, 022-B): ~~plan → tasks → analyze~~ → feito (ponto 69) → ~~implement~~ → feito (ponto 71). Testada, commitada e enviada (ponto 72).
+9. Onda 7 (ADM e entregador: 024–030, esteira 009 no fim): plan → tasks → analyze → aprovação → implement.
+10. **No final do projeto** (depois da onda 8): GIFs das animações no README (ponto 59).
