@@ -2,6 +2,7 @@ import 'package:core/core.dart';
 
 import '../scenes/address_form/address_form_factory.dart';
 import '../scenes/admin_home/admin_home_factory.dart';
+import '../scenes/courier_home/courier_home_factory.dart';
 import '../scenes/home/home_factory.dart';
 import '../scenes/terms_acceptance/terms_acceptance_factory.dart';
 import 'app_navigator.dart';
@@ -18,6 +19,9 @@ enum LoginStep {
 
   /// Painel de ADM (024 FR-002): sem endereço e sem as funções de cliente.
   adminHome,
+
+  /// Painel do entregador (028): sem endereço e sem as funções de cliente.
+  courierHome,
 }
 
 /// Fila de etapas pós-login: cada cena que entra (login, cadastro, boas-vindas, Google/Apple)
@@ -27,6 +31,8 @@ abstract final class PostLoginRouter {
         if (!user.termsAccepted) LoginStep.terms,
         if (user.role == UserRole.adm)
           LoginStep.adminHome
+        else if (user.role == UserRole.entregador)
+          LoginStep.courierHome
         else ...[
           if (!user.hasAddress) LoginStep.address,
           LoginStep.home,
@@ -46,6 +52,8 @@ abstract final class PostLoginRouter {
         AppNavigator.resetTo(HomeFactory.make());
       case LoginStep.adminHome:
         AppNavigator.resetTo(AdminHomeFactory.make());
+      case LoginStep.courierHome:
+        AppNavigator.resetTo(CourierHomeFactory.make());
     }
   }
 }

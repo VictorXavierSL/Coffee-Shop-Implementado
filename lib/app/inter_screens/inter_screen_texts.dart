@@ -55,10 +55,19 @@ abstract final class InterScreenTexts {
   static const invalidPaymentMethod = 'Escolha Pix ou cartão para pagar.';
   static const demoDisabled = 'Função de demonstração desligada.';
   // 024: Painel de ADM.
-  static String staffPasswordOnly({required bool codeSent}) => codeSent
-      ? 'Contas ADM entram só com senha. Enviamos um código para você criar a sua.'
-      : 'Contas ADM entram só com senha.';
+  // 028 R1: o mesmo código para o ADM e o entregador; o texto vem do `details.role`.
+  static String staffPasswordOnly({required bool codeSent, String? role}) {
+    final who = role == 'entregador' ? 'Contas de entregador' : 'Contas ADM';
+    return codeSent ? '$who entram só com senha. Enviamos um código para você criar a sua.' : '$who entram só com senha.';
+  }
   static const forbidden = 'Acesso negado.';
+  // 028: painel do entregador.
+  static const alreadyTaken = 'Outro entregador já pegou este pedido.';
+  static const courierLimit = 'Você já tem 3 entregas. Conclua uma antes de pegar outra.';
+  static const tripStarted = 'A viagem já começou. Fale com a loja para devolver esta entrega.';
+  static const nothingToStart = 'Pegue uma entrega antes de iniciar a viagem.';
+  static const invalidTransition = 'Esta marcação não vale para a entrega agora. Atualize a tela.';
+  static const courierInactive = 'Escolha um entregador ativo.';
   static const reauthRequired = 'Confirme sua senha para continuar.';
   // 030: perfil em análise e bloqueado.
   static const accountReviewTitle = 'Seu perfil está em análise';
@@ -81,6 +90,9 @@ abstract final class InterScreenTexts {
   static const adminDashboard = 'Somando o período…'; // 027
   static const adminRegions = 'Buscando as regiões…';
   static const adminStatus = 'Conferindo os serviços…';
+  static const courierHome = 'Buscando as entregas…'; // 028
+  static const courierDelivery = 'Abrindo a entrega…';
+  static const courierSaving = 'Registrando…';
 
   // ----------------------------------------------------------------- onda 2 (005, 021-A, 014-A)
   static const register = 'Criando sua conta…';

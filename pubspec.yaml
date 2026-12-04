@@ -26,6 +26,10 @@ dependencies:
   # Exceção ao princípio X (emenda 1.4.0, 018 A-2 aprovada em 2026-12-03): salvar ou compartilhar o
   # comprovante e a nota no celular (BSD-3, gratuito). Na web o download é por link, sem pacote.
   share_plus: ^12.0.2
+  # Exceção ao princípio X (constitution 1.7.0, 028 R7): GPS do entregador (MIT) e abrir o app de
+  # navegação (BSD). Só no painel do entregador, atrás de LocationSource e NavigationLauncher.
+  geolocator: ^14.0.2
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

@@ -24,9 +24,9 @@ void main() {
     final d = await repo.dashboard();
     final today = await repo.orders();
     expect(d.ordersToday, today.items.length);
-    expect(d.ordersToday, 3);
+    expect(d.ordersToday, 5, reason: 'os 3 de retirada da 024 e os 2 esperando entregador da 028');
     expect(d.openOrders, (await repo.orders(filter: AdminOrderFilter.open)).items.length);
-    expect(d.salesToday, closeTo(2 * 14.90 + 9.90 + 12.90, 0.001));
+    expect(d.salesToday, closeTo(2 * 14.90 + 9.90 + 12.90 + (2 * 14.90 + 5) + (9.90 + 5), 0.001));
   });
 
   test('detalhe só de leitura com o cliente e as etapas', () async {

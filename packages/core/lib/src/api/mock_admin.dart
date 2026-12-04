@@ -144,6 +144,7 @@ class MockAdmin {
     return ApiResponse(200, {
       ..._db.ratings.decorate(_db.cart.withPix(o)),
       'customer': {'name': _customerName(o), 'username': user?['username']},
+      'assignedCourier': _db.couriers.assignedJson(id), // 028
       ..._db.delivery.adminExtras(o),
     });
   }

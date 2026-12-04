@@ -4,7 +4,10 @@ import 'package:flutter/foundation.dart';
 
 import 'api_config.dart';
 import 'file_saver.dart';
+import 'location/location_source.dart';
+import 'location/navigation_launcher.dart';
 import 'notifications/notification_poller.dart';
+import 'pending_marks.dart';
 import 'recommendation_lottery.dart';
 import 'secure_search_history.dart';
 import 'secure_storage_vault.dart';
@@ -74,6 +77,12 @@ class AppDependencies {
   late final AdminOperationRepository adminOperationRepository = AdminOperationRepository(api: apiClient); // 025
   late final AdminPeopleRepository adminPeopleRepository = AdminPeopleRepository(api: apiClient); // 026
   late final AdminMonitoringRepository adminMonitoringRepository = AdminMonitoringRepository(api: apiClient); // 027
+  late final CourierRepository courierRepository = CourierRepository(api: apiClient); // 028
+
+  /// 028: fila das marcações do entregador sem internet, GPS e o app de navegação (trocáveis nos testes).
+  final PendingMarks pendingMarks = PendingMarks();
+  LocationSource locationSource = const GeolocatorLocationSource();
+  NavigationLauncher navigationLauncher = const UrlNavigationLauncher();
 
   /// Contador e novas notificações (020): começa na Home, para no "Sair" e na sessão expirada.
   late final NotificationPoller notificationPoller = NotificationPoller(repository: notificationRepository);

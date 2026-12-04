@@ -116,12 +116,13 @@ void main() {
       period: const DashboardPeriod(DashboardPeriodKind.month),
     );
     await vm.load();
-    final first = vm.districtList!.entries.first;
-    expect((first.title, first.value), ('Plano Diretor Norte', '1 pedido'));
+    final names = vm.districtList!.entries.map((e) => e.title).toList();
+    expect(names, containsAll(['Plano Diretor Norte', 'Centro (Taquaralto)', 'Plano Diretor Sul']));
+    expect(vm.districtList!.entries.first.value, '1 pedido');
     expect(vm.pickUpLine, startsWith('Retirada na loja: '));
     expect(vm.canShowMap, isTrue);
     expect(vm.tileUrl, isNull, reason: 'o simulador usa o mapa simplificado');
-    expect(vm.circles.single.intensity, closeTo(0.9, 0.001));
+    expect(vm.circles.every((c) => (c.intensity - 0.9).abs() < 0.001), isTrue, reason: 'um pedido em cada bairro');
     vm.toggleMap();
     expect((vm.showMap, vm.mapButton.label), (true, 'Esconder o mapa'));
     vm.dispose();

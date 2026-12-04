@@ -29,7 +29,7 @@ Future<void> main() async {
   }
   // Contas de demonstração (senha 123456; Bia e Caio entram pelo Google/Apple simulado).
   print('Contas de demonstração: ana (cliente), bia (Google), caio (Apple), davi (sem endereço), '
-      'admin (ADM, só com senha), cliente_analise (em análise), cliente_bloqueado (bloqueado).');
+      'admin (ADM, só com senha), entregador (entregador, só com senha), cliente_analise (em análise), cliente_bloqueado (bloqueado).');
   await ctx.db.cleanup(ctx.now());
 
   // 015: liquida e expira o Pix a cada segundo (research R3).

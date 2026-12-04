@@ -810,6 +810,10 @@ class AdminRepository {
   /// `GET /admin/orders/{id}` — só leitura.
   Future<AdminOrder> order(String id) async => AdminOrder.fromJson((await _api.get('/admin/orders/$id'))!);
 
+  /// `POST /admin/orders/{id}/courier` (028): designar ou redesignar o entregador.
+  Future<AdminOrder> assignCourier(String id, String courierId) async =>
+      AdminOrder.fromJson((await _api.post('/admin/orders/$id/courier', {'courierId': courierId}))!);
+
   /// `GET /admin/audit` — mais novo primeiro, 20 por vez.
   Future<AdminPage<AuditEntry>> audit({DateTime? from, DateTime? to, String? adminId, String? type, String? cursor}) async {
     final json = (await _api.get('/admin/audit', query: {

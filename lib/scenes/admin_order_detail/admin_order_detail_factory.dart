@@ -10,7 +10,8 @@ abstract final class AdminOrderDetailFactory {
   static Widget make(String orderId) => AdminOrderDetailView(
         viewModel: AdminOrderDetailViewModel(
           orderId: orderId,
-          server: DefaultAdminOrderDetailServer(admin: AppDependencies.instance.adminRepository),
+          server: DefaultAdminOrderDetailServer(
+              admin: AppDependencies.instance.adminRepository, people: AppDependencies.instance.adminPeopleRepository),
           coordinator: DefaultAdminOrderDetailCoordinator(),
         ),
       );

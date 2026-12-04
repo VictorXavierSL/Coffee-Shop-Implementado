@@ -1325,6 +1325,36 @@ plano B. Os simulados (banco de pagamento, Pix, NFC-e e e-mail da demonstração
 `simulated: true`. Cada resposta de erro grava só o código e o status em `error_events` (sem conta,
 rota nem corpo), apagados depois de 24 h. Migração `022_admin_monitoring`.
 
+## Painel do entregador (028)
+
+Contrato 1.6.0. As rotas `/courier/*` exigem o papel `entregador`, lido do banco a cada chamada
+(cliente ou ADM → `403 forbidden`, registrado como no ADM). A conta de entregador entra **só com
+senha** (`403 staff_password_only` com `details.role: entregador` no Google/Apple, na boas-vindas e na
+conta lembrada). Conta de demonstração: `entregador` / `entregador@coffee.dev` / `123456` ("Carlos Lima").
+
+| Rota | O que faz | Erros |
+|---|---|---|
+| `GET /courier/available` | Pedidos de entrega em "Aguardando entregador", sem dono: bairro, distância da loja, número de itens e minutos de espera. Nunca nome nem endereço | — |
+| `POST /courier/deliveries/{id}/take` | Pega a entrega (atômico); no máximo 3 em andamento | `409 already_taken` ("Outro entregador já pegou este pedido."), `409 courier_limit` |
+| `POST /courier/deliveries/{id}/return` | Devolve antes de iniciar a viagem (`204`) | `409 trip_started` |
+| `POST /courier/trip/start` | As entregas pegas passam para "Saiu para entrega" e o cliente é avisado (020) | `409 nothing_to_start` |
+| `GET /courier/deliveries` | Minhas entregas em andamento: primeiro nome, endereço completo, destino e itens com a personalização; `assignedByAdmin`, `canReturn`, `retryAvailable` | — |
+| `GET /courier/history?cursor` | Concluídas, 20 por vez: só data, bairro e resultado (`received`, `absent`, `refused`, `cancelled`) | `400` |
+| `POST /courier/position { lat, lng, at }` | Ponto do GPS a cada 10 s com entrega na rua (`204`). Fora de Palmas, mais de 150 km/h desde o ponto anterior ou sem entrega na rua → `202 { ignored: true }` | `400` |
+| `POST /courier/deliveries/{id}/marks { markId, kind, at }` | `arrived` (→ na porta), `received` (confirmação do entregador da 016), `absent`, `refused`, `retry`. `markId` é um UUID do aparelho: repetido devolve a mesma resposta sem marcar de novo | `400`, `409 invalid_transition` |
+| `POST /admin/orders/{id}/courier { courierId }` (ADM) | Designa ou redesigna: só entregador ativo, limite de 3; vai ao registro (`courier.assign`). O detalhe do pedido do ADM traz `assignedCourier` | `409 courier_inactive`, `409 courier_limit`, `409 invalid_order_state` |
+
+**"Cliente ausente"** não cancela: a revisão do ADM recebe o motivo `absent` (grupo 2), ou
+`divergence` (grupo 1) se o cliente já tocou em "Recebi meu café" (o cliente continua vendo "Pedido
+entregue"). Decisões do ADM para o ausente: `wait_retry` (volta a "Saiu para entrega"),
+`confirm_delivery`, `cancel_refund` (cancela pela política, a taxa de entrega fica) e `refund_all`
+(cancela e devolve tudo). O "Tentar de novo" do entregador fecha essa revisão; o prazo da porta só
+recomeça no próximo "Cheguei". **Recusado** segue a regra da 016/017.
+
+**Mapa do cliente**: `GET /orders/{id}/map` traz `courier.source`: `gps` quando há um ponto real com
+menos de 30 s; senão `simulated` (a posição pelo trajeto, plano B da 008). O trajeto do GPS é apagado
+24 h depois de a entrega terminar. Migração `023_courier`.
+
 ## Perfil em análise e bloqueado (030)
 
 Contrato 1.6.0. A situação da conta é conferida **depois das credenciais certas** no login, no

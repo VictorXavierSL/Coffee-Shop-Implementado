@@ -139,9 +139,11 @@ class AdminRoutes {
     final extra = await ctx.db.query('''
       SELECT u.name, u.username, o.courier_mark, o.courier_marked_at, o.created_at, o.out_for_delivery_at,
              o.at_door_at, o.customer_confirmed_at, o.closed_at, o.cancelled_at,
-             r.reason AS review_reason, r.decided_at AS review_decided, r.decision AS review_decision
+             r.reason AS review_reason, r.decided_at AS review_decided, r.decision AS review_decision,
+             o.courier_id, o.assigned_by, cu.name AS courier_user_name
         FROM orders o LEFT JOIN users u ON u.id = o.user_id
         LEFT JOIN delivery_reviews r ON r.order_id = o.id
+        LEFT JOIN users cu ON cu.id = o.courier_id
        WHERE o.id = @id''', {'id': id});
     final e = extra.first.toColumnMap();
     String? at(String k) => e[k] == null ? null : utc(e[k] as DateTime);
@@ -149,6 +151,10 @@ class AdminRoutes {
       ...order,
       'customer': {'name': (e['name'] as String?) ?? 'Cliente', 'username': e['username']},
       'courierMark': e['courier_mark'],
+      // 028: entregador que pegou ou foi designado (nulo = ninguém ainda).
+      'assignedCourier': e['courier_id'] == null
+          ? null
+          : {'id': e['courier_id'], 'name': e['courier_user_name'], 'assignedByAdmin': e['assigned_by'] != null},
       'review': e['review_reason'] == null
           ? null
           : {'reason': e['review_reason'], 'decided': e['review_decided'] != null, 'decision': e['review_decision']},

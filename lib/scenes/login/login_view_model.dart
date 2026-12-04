@@ -44,7 +44,7 @@ class LoginViewModel extends ChangeNotifier with SafeChangeNotifier, InterScreen
       'Painel de ADM: admin · senha 123456.';
 
   /// Aviso fixo do login (024 FR-002a).
-  static const staffNotice = 'Contas ADM entram só com senha.';
+  static const staffNotice = 'Contas ADM e de entregador entram só com senha.';
 
   // --------------------------------------------------------------- eventos
 

@@ -1130,6 +1130,53 @@ class _AccountPageState extends State<AccountPage> {
           ],
         ),
         ShowcaseSection(
+          title: 'Painel do entregador (028)',
+          wrap: false,
+          items: [
+            ShowcaseItem(
+              caption: 'Entrega disponível',
+              child: SizedBox(
+                width: 340,
+                child: DeliveryCardComponent(
+                  viewModel: DeliveryCardFactory.make(
+                    title: 'Plano Diretor Sul',
+                    lines: const ['1,2 km da loja', '1 item · esperando há 6 min'],
+                    actions: const [DeliveryCardAction(label: 'Pegar entrega', onTap: _noop, primary: true)],
+                  ),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Botões grandes',
+              child: SizedBox(
+                width: 340,
+                child: Column(children: [
+                  BigActionButtonComponent(
+                      viewModel: BigActionButtonFactory.make(label: 'Cheguei', icon: Icons.flag_rounded, onPressed: _noop)),
+                  const SizedBox(height: 8),
+                  BigActionButtonComponent(
+                    viewModel: BigActionButtonFactory.make(
+                        label: 'Abrir no app de navegação', icon: Icons.navigation_rounded, tone: BigActionTone.success, onPressed: _noop),
+                  ),
+                ]),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Resultado na porta',
+              child: SizedBox(
+                width: 340,
+                child: OutcomeSheetComponent(
+                  viewModel: OutcomeSheetFactory.make(title: 'Como foi na porta?', options: const [
+                    OutcomeOption(label: 'Cliente recebeu', icon: Icons.check_circle_rounded, tone: BigActionTone.success, onSelected: _noop),
+                    OutcomeOption(label: 'Cliente ausente', icon: Icons.person_off_rounded, tone: BigActionTone.warning, onSelected: _noop),
+                    OutcomeOption(label: 'Recusado', icon: Icons.block_rounded, tone: BigActionTone.danger, onSelected: _noop),
+                  ]),
+                ),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
           title: 'Painel de ADM: monitoramento (027)',
           wrap: false,
           items: [

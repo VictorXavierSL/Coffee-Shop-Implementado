@@ -1424,6 +1424,92 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 - **Próximo:** bloco C (028 painel do entregador, 029 chat da entrega), com `.specify/feature.json` →
   `specs/028-painel-entregador`.
 
+### 2026-12-04 — 86. Bloco C: 028 (painel do entregador) em implementação, sem commit
+- Pedido do dono: "vamos para frente". `.specify/feature.json` → `specs/028-painel-entregador`.
+  Checklist 16/16.
+- **Feito (T001–T009 marcadas):**
+  - **Servidor**:
+    - Migração `023_courier` (`orders.courier_id`, `picked_at`, `trip_started_at`, `assigned_by`;
+      tabelas `delivery_marks` e `courier_positions`; motivo `absent` e as decisões `wait_retry` e
+      `cancel_refund` na revisão).
+    - Seed com a conta `entregador` / `entregador@coffee.dev` / `123456` ("Carlos Lima", papel
+      entregador, termos aceitos) e os pedidos `ord_0961` (Bia) e `ord_0962` (Caio) aguardando
+      entregador. Base sem o entregador é restaurada ao subir.
+    - `server/lib/src/courier/`: `courier_routes.dart` com disponíveis, pegar atômico (limite de 3),
+      devolver, iniciar a viagem (com o aviso ao cliente), entregas, histórico, GPS e marcações
+      idempotentes pelo `markId`, e `position_guard.dart` (retângulo de Palmas e até 150 km/h).
+    - Designar e redesignar pelo ADM em `POST /admin/orders/{id}/courier`, com auditoria
+      `courier.assign`; o detalhe do ADM ganhou `assignedCourier`.
+    - O mapa do cliente usa o ponto do GPS com menos de 30 s (`courier.source: gps | simulated`).
+    - O trajeto do GPS é apagado 24 h depois da conclusão (na varredura das entregas).
+    - Contadores reais do entregador na ficha do ADM (026).
+    - Mensagem de início do servidor com a conta `entregador`.
+  - **"Cliente ausente" (R6 e T016)**: não cancela. A revisão entra com o motivo `absent` (grupo 2), ou
+    `divergence` se o cliente já confirmou. Decisões do ADM: `wait_retry`, `confirm_delivery`,
+    `cancel_refund` e `refund_all`, com rótulos na fila (DS) e no detalhe da revisão.
+  - **Contrato**:
+    - Fatia 028 no `openapi.yaml`: 145 operações, tag "Entregador" e resposta `Conflict028`.
+    - Bateria "entregador 1.6.0 (028)" com as regras 1–11 e a T016 (8 testes), **verde no servidor e
+      no simulador**.
+  - **Core**: `mock_courier.dart` (simulador com as mesmas regras), `courier_models.dart`,
+    `CourierRepository`, `AdminRepository.assignCourier`, `AdminOrder` com o entregador e o teste
+    `courier_repository_test.dart`.
+  - **App**:
+    - Pacotes `geolocator` e `url_launcher` (exceção 1.7.0) atrás de `LocationSource` e
+      `NavigationLauncher` (`lib/app/location/`). No navegador não pede a localização (posição
+      simulada).
+    - Fila das marcações sem internet em `lib/app/pending_marks.dart` (id UUID e hora do toque).
+  - **DS**: `BigActionButton`, `DeliveryCard`, `OutcomeSheet` (teste e Sample App); "Cliente ausente"
+    no `ReviewQueueTile`.
+- **Falta**:
+  1. T010 e T011: cenas `courier_home` (Disponíveis, Minhas entregas, Iniciar viagem, Devolver, selo
+     "Posição simulada", GPS a cada 10 s) e `courier_delivery` (mapa simplificado com destino e
+     posição, "Abrir no app de navegação", "Cheguei", as três opções com "Confirmar: <opção>?",
+     "Tentar de novo").
+  2. `PostLoginRouter` mandar o papel entregador ao painel; `courier`, `pendingMarks`,
+     `LocationSource` e `NavigationLauncher` no `AppDependencies`.
+  3. T012: ligar a fila das marcações às telas e marcar a tarefa.
+  4. T013: "Designar entregador" no `admin_order_detail`, escolhendo entre os entregadores da 026.
+  5. T014: testes das ViewModels (GPS negado, sem rede, limite, ausente). T016: marcar a tarefa.
+  6. T015: docs (API, SIMULACOES com o GPS real e o plano B, README com a conta `entregador` e as
+     permissões de Android e iOS, que não ficam no git) e a **Política de Privacidade 3.0** (E-1),
+     com o aceite das contas de demonstração no seed. Por último, as suítes.
+- **Para continuar**: seguir pela lista "Falta"; depois, o dono testa o painel no navegador (conta
+  `entregador` / `123456`) e no celular, e pede o commit. Em seguida vem a 029 (chat da entrega).
+
+### 2026-12-04 — 87. 028 concluída (16/16), sem commit
+- Itens da lista "Falta" do ponto 86, todos feitos:
+  - Cenas `courier_home` e `courier_delivery`. O mapa da entrega é o **simplificado**, e o caminho de
+    verdade fica com "Abrir no app de navegação".
+  - `PostLoginRouter` manda o entregador ao painel.
+  - Fila das marcações ligada às telas.
+  - "Designar entregador" no detalhe do pedido do ADM.
+  - Testes das ViewModels: `courier_view_models_test.dart`, com 5 testes.
+  - Códigos novos no catálogo de erros do app. Aviso do login: "Contas ADM e de entregador entram só
+    com senha."; a mensagem do erro usa o `details.role`.
+- **Política de Privacidade 3.0** (E-1): localização do entregador, trajeto apagado em 24 h e chat
+  guardado por 6 meses. As contas de demonstração já aceitaram; os testes passaram a usar a 3.0.
+- **Ajuste do seed:** os pedidos esperando entregador eram da Bia e do Caio e bloqueavam a exclusão da
+  conta Google nos testes. Passaram a ser dos clientes de demonstração Pedro (`u_r4`) e Luana
+  (`u_r5`), nos mesmos endereços. O `ord_0962` virou Americano, para não mudar o "mais pedidos", e a
+  taxa de entrega é R$ 5,00 com desconto, como no `ord_1001`.
+- Docs: API, API_CHANGELOG, SIMULACOES (GPS real e plano B), ARQUITETURA, DESIGN_SYSTEM e README
+  (tela, conta `entregador`, permissões de Android e iOS, rotas, histórico). `specs/ONDAS.md`
+  atualizado.
+- Suítes: servidor 452, core 359, app 301, DS 95, api_contract 23; analisadores limpos. Uma falha
+  intermitente no `core` (021-B e 026, uma vez cada) não se repetiu em duas rodadas seguidas.
+- **Respondido pelo dono (2026-12-04): os dois itens ficam assim** (anotado no `tasks.md` da 028):
+  1. O mapa da entrega no painel é o simplificado, sem as imagens e o trajeto pelas ruas.
+  2. A fila das marcações sem internet fica só em memória enquanto o app está aberto.
+- **Para continuar**: o dono testa (servidor e app reiniciados; conta `entregador` / `123456`; o ADM
+  designa pelo detalhe do pedido), responde os 2 itens e pede o commit. Depois vem a 029 (chat), com
+  `.specify/feature.json` → `specs/029-chat-entrega`.
+
+### 2026-12-04 — 88. 028 testada pelo dono e commitada
+- O dono testou o painel do entregador e a designação pelo ADM: tudo certo. Commit da 028 na `dev`,
+  enviado ao GitHub; a `main` não foi tocada.
+- **Próximo:** 029 (chat da entrega), com `.specify/feature.json` → `specs/029-chat-entrega`.
+
 ## Decisões vigentes
 
 | Tema | Decisão |
@@ -1529,8 +1615,8 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 ## Estado atual (em 2026-12-04)
 
 - **Onda 7, bloco A implementado** (ponto 75): 024 completa e 030 sem a T007 (fica para o bloco B); contrato 1.6.0; commitado e enviado (`528800c`, ponto 77), junto com o gateway, as inter telas forçadas e o painel compacto (ponto 76).
-- **Bloco B concluído:** 025 (pontos 79 e 80) e 026 com a T007 da 030 (ponto 82) testadas e commitadas (ponto 83); **027 implementada** (ponto 84), testada e commitada (ponto 85). Próximo: bloco C (028, 029), depois D (009).
-- Feature ativa: `specs/027-adm-monitoramento` (próxima: `specs/028-painel-entregador`).
+- **Bloco B concluído:** 025 (pontos 79 e 80) e 026 com a T007 da 030 (ponto 82) testadas e commitadas (ponto 83); **027 implementada** (ponto 84), testada e commitada (ponto 85). **Bloco C em andamento**: 028 concluída, testada e commitada (pontos 86 a 88); falta a 029; depois o bloco D (009).
+- Feature ativa: `specs/029-chat-entrega` (bloco C, ponto 88).
 
 - Branch de trabalho: `dev`. ~~PR `dev` → `main` pendente~~ → PR #1 mesclado (`5a2b5b3`).
 - Máquinas: `C:\Users\07115605106\project\meu-app` (ponto 58) e `C:\Users\joaov\Downloads\projecto`

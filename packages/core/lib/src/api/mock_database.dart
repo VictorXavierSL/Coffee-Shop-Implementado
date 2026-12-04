@@ -8,6 +8,7 @@ import 'mock_admin.dart';
 import 'mock_admin_operation.dart';
 import 'mock_admin_people.dart';
 import 'mock_admin_monitoring.dart';
+import 'mock_courier.dart';
 import 'mock_cart.dart';
 import 'mock_coupons.dart';
 import 'mock_catalog.dart';
@@ -79,6 +80,7 @@ class MockDatabase {
   late final MockAdminOperation operation = MockAdminOperation(this); // 025
   late final MockAdminPeople people = MockAdminPeople(this); // 026
   late final MockAdminMonitoring monitoring = MockAdminMonitoring(this); // 027
+  late final MockCourier couriers = MockCourier(this); // 028
 
   /// Taxa de entrega em centavos: cheia R$ 7,00, cobrada R$ 5,00.
   static const deliveryFeeOriginalCents = 700;
@@ -157,6 +159,8 @@ class MockDatabase {
         'status': 'suspended',
         'statusReason': 'Uso indevido de cupons',
       },
+      // 028: entregador de demonstração (só entra com senha).
+      {...user('u_entregador', 'Carlos Lima', 'entregador@coffee.dev', 'entregador', 'password', true, '2026-08-01T10:00:00Z', null), 'role': 'entregador'},
     ];
     accounts.reset();
     products = _seedProducts();
@@ -169,6 +173,7 @@ class MockDatabase {
     privacy.reset();
     admin.reset();
     monitoring.reset();
+    couriers.reset();
     _orders = {for (final o in _seedOrders(now().toUtc())) o['id'] as String: o};
     for (final o in _orders.values) {
       MockDelivery.decorate(o, products);
@@ -555,6 +560,18 @@ class MockDatabase {
         ('ord_0953', 'u_r3', 'ready_for_pickup', 'debit', item(flat, 'Flat White', 'M', 1, 1290), 5),
       ])
         order(t.$1, t.$2, now.subtract(Duration(minutes: t.$6)).toIso8601String(), [t.$5], status: t.$3, payment: t.$4),
+      // 028: entregas esperando o entregador, de clientes de demonstração (Pedro e Luana) nos endereços
+      // da Bia (Taquaralto) e do Caio (Plano Diretor Sul), como no servidor.
+      for (final t in [
+        ('ord_0961', 'u_r4', item(mocha, 'Caffe Mocha', 'M', 2, 1490), 12, 'Quadra 12, Rua 1, Lote 5, Centro (Taquaralto), Palmas-TO'),
+        ('ord_0962', 'u_r5', item(americano, 'Americano', 'M', 1, 990), 6, 'ACSU SO 20, Avenida NS 1, Lote 3, Plano Diretor Sul, Palmas-TO'),
+      ])
+        {
+          ...order(t.$1, t.$2, now.subtract(Duration(minutes: t.$4)).toIso8601String(), [t.$3],
+              deliver: true, status: 'awaiting_courier'),
+          'address': {'title': 'Casa', 'line': t.$5},
+          'courier': null,
+        },
     ];
   }
 

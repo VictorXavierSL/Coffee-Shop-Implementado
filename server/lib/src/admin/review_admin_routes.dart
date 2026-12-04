@@ -27,6 +27,8 @@ class ReviewAdminRoutes {
     'not_received': {'confirm_delivery', 'not_delivered'},
     'refused': {'keep_cancellation', 'refund_all'},
     'awaiting_confirmation': {'complete_now'},
+    // 028 T016: "Cliente ausente" marcado pelo entregador.
+    'absent': {'wait_retry', 'confirm_delivery', 'cancel_refund', 'refund_all'},
   };
 
   static QueryFn _txq(TxSession tx) => (sql, [params = const {}]) => tx.execute(Sql.named(sql), parameters: params);
@@ -137,6 +139,18 @@ class ReviewAdminRoutes {
           }
         case 'not_delivered':
           // Estorno integral, com a taxa de entrega (FR-011).
+          if (status != 'cancelled') await DeliveryRoutes.cancel(q, id, status, 'absent', now, full: true);
+        case 'wait_retry':
+          // 028: nova tentativa; o prazo da porta só recomeça no próximo "Cheguei".
+          if (status != 'completed' && status != 'cancelled') {
+            await q('''
+              UPDATE orders SET status = 'on_the_way', courier_mark = NULL, courier_marked_at = NULL,
+                     at_door_at = NULL WHERE id = @id''', {'id': id});
+          }
+        case 'cancel_refund':
+          // 028: cancela com a política (a taxa de entrega fica, a de cancelamento vale).
+          if (status != 'cancelled') await DeliveryRoutes.cancel(q, id, status, 'absent', now);
+        case 'refund_all' when reason == 'absent':
           if (status != 'cancelled') await DeliveryRoutes.cancel(q, id, status, 'absent', now, full: true);
         case 'refund_all':
           await _refundAll(q, id, now);

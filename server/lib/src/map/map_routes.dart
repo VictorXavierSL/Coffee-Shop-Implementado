@@ -2,6 +2,7 @@ import 'package:shelf/shelf.dart';
 
 import '../app_context.dart';
 import '../http/auth.dart';
+import '../courier/courier_routes.dart';
 import '../http/responses.dart';
 import '../validation/validator.dart';
 import 'map_provider.dart';
@@ -44,7 +45,9 @@ class MapRoutes {
     final route = resolved.route;
     final fraction = MapService.progress(status,
         outAt: row[4] as DateTime?, now: now, durationSeconds: route.durationSeconds);
-    final position = RouteMath.pointAt(route.points, fraction);
+    // 028 R4: o ponto real do GPS com menos de 30 s; senão, a posição simulada pelo trajeto (plano B).
+    final gps = const {'on_the_way', 'at_door'}.contains(status) ? await CourierRoutes.recentPosition(ctx.db.query, id, now) : null;
+    final position = gps ?? RouteMath.pointAt(route.points, fraction);
     final showCourier = row[5] != null && status != 'cancelled';
     final eta = fraction >= 1 || status == 'cancelled' ? null : ((1 - fraction) * route.durationSeconds / 60).ceil();
     return jsonOk(_json(id,
@@ -52,7 +55,7 @@ class MapRoutes {
         status: status,
         destination: dest,
         route: route,
-        courier: showCourier ? {'name': row[5], 'position': position.toJson()} : null,
+        courier: showCourier ? {'name': row[5], 'position': position.toJson(), 'source': gps == null ? 'simulated' : 'gps'} : null,
         eta: eta,
         source: resolved.source));
   }

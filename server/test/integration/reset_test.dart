@@ -24,7 +24,7 @@ Future<void> main() async {
     expect(watch.elapsed, lessThan(const Duration(seconds: 60)));
     final orders = await server.ctx.db.query('SELECT id FROM orders ORDER BY id');
     expect([for (final o in orders) o[0]],
-        ['ord_0901', 'ord_0902', 'ord_0903', 'ord_0904', 'ord_0905', 'ord_0906', 'ord_0951', 'ord_0952', 'ord_0953', 'ord_1001', 'ord_1002']);
+        ['ord_0901', 'ord_0902', 'ord_0903', 'ord_0904', 'ord_0905', 'ord_0906', 'ord_0951', 'ord_0952', 'ord_0953', 'ord_0961', 'ord_0962', 'ord_1001', 'ord_1002']);
     expect((await api.get('/me', token: token)).statusCode, 401, reason: 'sessões apagadas');
     final next = await api.post('/orders', token: await api.login(), body: deliverBody(), headers: {'Idempotency-Key': 'reset_key_0000000002'});
     expect(next.body!['id'], 'ord_1003');

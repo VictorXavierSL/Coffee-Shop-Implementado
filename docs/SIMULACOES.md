@@ -439,6 +439,26 @@ entregador e a decisão da análise são **operações de demonstração** (`DEM
   Demonstração só para os testes.
 - O simulador do app (`packages/core/lib/src/api/mock_delivery.dart`) segue as mesmas regras.
 
+## Painel do entregador: GPS real e plano B (028)
+
+- **Real**: no celular (Android/iOS) o painel usa o GPS do aparelho pelo pacote `geolocator`, com a
+  permissão explicada antes ("Usamos sua localização só durante as entregas…"), e manda a posição a
+  cada 10 s só com entrega na rua. "Abrir no app de navegação" usa o `url_launcher` com o link do
+  Google Maps (abre o app instalado ou o site).
+- **Plano B (simulado)**: no **navegador** o painel não pede a localização e mostra o selo
+  "Posição simulada". Com a localização negada no celular, também nada é enviado. Nos dois casos,
+  o mapa do cliente usa a posição pelo trajeto da 008 (`courier.source: simulated`). Ponto real com
+  mais de 30 s também volta para a simulada.
+- O servidor ignora pontos fora do retângulo de Palmas ou "pulando" (mais de 150 km/h desde o anterior)
+  e apaga o trajeto 24 h depois de a entrega terminar.
+- **Sem internet**: as marcações ficam numa fila no aparelho (`lib/app/pending_marks.dart`) com um id
+  único e a hora do toque; vão quando a rede volta, e o servidor aceita cada id uma vez. A fila fica em
+  memória enquanto o app está aberto.
+- A operação de demonstração `POST /demo/orders/{id}/courier` continua na aba Demonstração do ADM para
+  testar sem a conta do entregador.
+- O mapa da entrega no painel é o simplificado do Design System (loja, destino e a posição do GPS).
+- O simulador do app (`packages/core/lib/src/api/mock_courier.dart`) segue as mesmas regras.
+
 ## Cancelamento e reembolso (017)
 
 - O banco simulado confirma o cancelamento depois de `PAYMENT_DELAY_MS` (o mínimo da faixa):

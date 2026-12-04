@@ -51,6 +51,9 @@ class _Coordinator
   void openRatings() => events.add('ratings');
   @override
   void openDashboard() => events.add('dashboard');
+  String? courierChoice;
+  @override
+  Future<String?> chooseCourier(List<(String, String)> options) async => courierChoice;
   @override
   void openStatus() => events.add('status');
   @override
@@ -96,6 +99,7 @@ void main() {
   late InMemorySessionStore session;
   late AuthRepository auth;
   late AdminRepository admin;
+  late AdminPeopleRepository people;
   late _Coordinator coordinator;
   late User adminUser;
 
@@ -106,6 +110,7 @@ void main() {
     auth = AuthRepository(api: api, sessionStore: session, vault: MemoryRememberVault());
     adminUser = (await auth.login(identifier: 'admin', password: '123456')).user;
     admin = AdminRepository(api: api);
+    people = AdminPeopleRepository(api: api);
     coordinator = _Coordinator();
   });
   tearDown(InterScreenEnvironment.reset);
@@ -172,7 +177,7 @@ void main() {
     vm.dispose();
 
     final detail = AdminOrderDetailViewModel(
-        orderId: id, server: DefaultAdminOrderDetailServer(admin: admin), coordinator: coordinator);
+        orderId: id, server: DefaultAdminOrderDetailServer(admin: admin, people: people), coordinator: coordinator);
     await detail.load();
     expect(detail.headerRows.first.label, 'Cliente');
     expect(detail.itemRows, isNotEmpty);

@@ -64,7 +64,7 @@ class MockAccounts {
         ])
           {
             'type': t.$1,
-            'version': t.$1 == 'privacy' ? '2.0' : '1.0', // Política 2.0 (021-B)
+            'version': t.$1 == 'privacy' ? '3.0' : '1.0', // Política 3.0 (028 E-1)
             'title': t.$2,
             'body': t.$3,
             'effectiveAt': '2026-12-02T00:00:00.000Z',
@@ -72,8 +72,8 @@ class MockAccounts {
                 t.$1 == 'privacy' ? 'Agora você pode baixar os seus dados e excluir a sua conta pelo perfil.' : null,
           },
       ]);
-    for (final u in const ['u_1', 'u_bia', 'u_caio', 'u_davi', 'u_admin', 'u_cliente_analise', 'u_cliente_bloqueado']) {
-      acceptances.add({'userId': u, 'termsVersion': '1.0', 'privacyVersion': '2.0'});
+    for (final u in const ['u_1', 'u_bia', 'u_caio', 'u_davi', 'u_admin', 'u_cliente_analise', 'u_cliente_bloqueado', 'u_entregador']) {
+      acceptances.add({'userId': u, 'termsVersion': '1.0', 'privacyVersion': '3.0'});
     }
     for (final a in mockSeedAddresses.entries) {
       addresses[a.key] = Map.of(a.value);

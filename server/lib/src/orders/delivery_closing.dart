@@ -55,7 +55,8 @@ abstract final class DeliveryClosing {
         if (s.customerAt != null) {
           return Closing('delivered', courierMark: 'absent', review: (reason: 'divergence', priority: 1));
         }
-        return Closing('at_door', courierMark: 'absent', review: (reason: 'not_received', priority: 2));
+        // 028 R6: "Cliente ausente" não cancela; vai à revisão do ADM (grupo 2).
+        return Closing('at_door', courierMark: 'absent', review: (reason: 'absent', priority: 2));
       case ClosingEvent.courierRefused:
         if (!const {'on_the_way', 'at_door'}.contains(s.status)) throw const InvalidOrderState();
         return Closing('cancelled',

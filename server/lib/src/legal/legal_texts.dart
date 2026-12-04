@@ -11,8 +11,9 @@ abstract final class LegalTexts {
 
   /// Política de Privacidade versão 2.0 (021-B, B-1 aprovado em 2026-12-03): baixar meus dados e
   /// excluir a conta. O seed já nasce com ela e com o aceite das contas de demonstração.
-  static const privacyVersion = '2.0';
-  static const privacyChanges = 'Agora você pode baixar os seus dados e excluir a sua conta pelo perfil.';
+  static const privacyVersion = '3.0'; // 028 E-1: localização do entregador e guarda do chat (029)
+  static const privacyChanges =
+      'Explicamos como usamos a localização do entregador durante as entregas e por quanto tempo guardamos as mensagens do chat da entrega.';
 
   static const termsTitle = 'Termos de Uso';
   static const privacyTitle = 'Política de Privacidade';
@@ -60,6 +61,12 @@ abstract final class LegalTexts {
 
 ## Serviços de terceiros
 - O CEP digitado é consultado pelo servidor no ViaCEP, um serviço gratuito. Só o CEP é enviado.
+
+## Entregas, localização e chat
+- A localização do entregador é usada só durante as entregas dele, para guiar o caminho e mostrar ao cliente onde o pedido está. O trajeto é apagado 24 horas depois de a entrega terminar.
+- O cliente nunca tem a localização dele enviada: o mapa usa o endereço cadastrado.
+- Enquanto a entrega está em andamento, o entregador vê só o seu primeiro nome, o endereço e os itens. Depois, só a data, o bairro e o resultado.
+- As mensagens do chat da entrega são guardadas por 6 meses e podem ser lidas pela loja em caso de problema na entrega.
 
 ## Com quem compartilhamos
 - Com ninguém. É um projeto de estudo e os dados ficam no servidor de demonstração.

@@ -505,10 +505,11 @@ class MockAdminOperation {
   static const decisions = {
     'divergence': {'confirm_delivery', 'not_delivered'},
     'not_received': {'confirm_delivery', 'not_delivered'},
+    'absent': {'wait_retry', 'confirm_delivery', 'cancel_refund', 'refund_all'}, // 028 T016
     'refused': {'keep_cancellation', 'refund_all'},
     'awaiting_confirmation': {'complete_now'},
   };
-  static const _priority = {'divergence': 1, 'not_received': 2, 'refused': 2, 'awaiting_confirmation': 3};
+  static const _priority = {'divergence': 1, 'not_received': 2, 'absent': 2, 'refused': 2, 'awaiting_confirmation': 3};
 
   ApiResponse reviewQueue() {
     final items = [

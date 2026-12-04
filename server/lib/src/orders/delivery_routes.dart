@@ -236,6 +236,10 @@ class DeliveryRoutes {
 
   /// Prazos de todos os pedidos na porta ou entregues; devolve quantos mudaram.
   static Future<int> sweepAll(AppContext ctx, DateTime now) async {
+    // 028 R3: o trajeto do GPS é apagado 24 h depois da conclusão da entrega.
+    await ctx.db.query('''
+      DELETE FROM courier_positions p USING orders o
+       WHERE o.id = p.order_id AND o.closed_at IS NOT NULL AND o.closed_at < @limit''', {'limit': now.subtract(const Duration(hours: 24))});
     final open = await ctx.db.query("SELECT id FROM orders WHERE status IN ('at_door', 'delivered')");
     var changed = 0;
     for (final row in open) {

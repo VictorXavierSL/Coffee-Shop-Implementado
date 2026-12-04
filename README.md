@@ -76,6 +76,7 @@ O repositório é dividido em três partes independentes:
 | **Painel de ADM: operação** (025) | Itens novos no menu do painel. **Cardápio**: produtos com o selo da situação (Ativo, Indisponível, Arquivado) e filtro; formulário com nome, subtítulo, descrição, categoria, situação, grão, índices de sabor (amargor, doçura, acidez e corpo), "aceita leite", tamanhos P/M/G com ml, **preço e custo** (custo acima do preço é aceito com o aviso "Este tamanho dá prejuízo."), adicionais aceitos e foto (JPG ou PNG até 5 MB). Produto já vendido não se exclui, só se arquiva. Categorias e Adicionais (preço, custo, limite e disponível). **Promoções e cupons**: promoção com título, selo, regra, período e cupom ligado (a primeira é o banner da Home); cupom com código, desconto em % ou R$, mínimo, validade, regra e **compatibilidade por tipo, tamanho e produto** (combinados por "e"; nada marcado = todos), mostrando usos e desconto concedido; cupom já usado fica travado (só encurtar o fim e mudar a regra). **Taxas**: entrega pela distância (base, distância base, valor por km e teto) e cancelamento depois do preparo (0% a 50%), com a **senha a cada salvamento** e "Última mudança: @admin em ..."; valem para os pedidos novos. **Revisões**: a fila de análise humana (divergência, não recebido, aguardando), aberta também pelo índice "Análises humanas"; o detalhe mostra itens, valores, endereço e as marcações do cliente e do entregador, e as decisões levam uma nota; a primeira decisão vale |
 | **Painel de ADM: pessoas** (026) | Itens novos no menu. **Usuários**: busca por nome, usuário ou e-mail e filtros (ativas, suspensas, em análise, bloqueadas por tentativas, ADM); a ficha mostra só os dados de suporte (nunca senha, cartão ou endereço) e o histórico de ações de ADM. Ações: enviar recuperação de senha, desbloquear tentativas, **suspender** com motivo (o cliente vê o motivo no login) e reativar, **colocar em análise** e **encerrar análise** (030), tornar ou remover ADM e entregador (sempre fica um ADM ativo); as sensíveis pedem a senha a cada vez. **Entregadores**: lista separada, com os contadores da 028 (em 0 até lá). **Avaliações**: bloquear com motivo interno (sai do público e da média), desbloquear, destacar (uma por café, aparece no topo com "Em destaque") e excluir |
 | **Painel de ADM: monitoramento** (027) | O índice "Vendas do dia" e o item **Dashboard** abrem o dashboard: períodos Hoje, 7 dias, 30 dias ou um intervalo (até 1 ano), no fuso de Palmas; resumo em R$ calculado pelo servidor (faturamento, descontos, reembolsos, taxas retidas, custo, pedidos, ticket médio e **lucro = faturamento − reembolsos − custo**, com o custo do momento da compra; pedido cancelado antes do preparo fica fora do custo); gráfico de faturamento e lucro por hora ou por dia, com os números também em texto; **mais pedidos** e **mais bem avaliados** (mínimo 3 avaliações visíveis); aviso dos produtos sem custo. **Regiões**: bairros com mais pedidos de entrega, clientes diferentes e faturamento, "Retirada na loja" à parte e "Ver no mapa" com um círculo no centro de cada bairro (nunca o endereço de um pedido). **Status do servidor**: servidor, banco, mapa, CEP e os simulados em verde, amarelo ou vermelho (sempre com o texto), tempo de resposta, pedidos por minuto, ligado desde, versões, fila de análise e os erros das últimas 24 horas por código; atualiza a cada 30 s |
+| **Painel do entregador** (028) | Só para a conta de entregador, que entra **só com senha**. **Minhas entregas** (primeiro nome do cliente, endereço e itens só enquanto a entrega está em andamento; "Designada pelo ADM" quando veio do ADM; "Devolver" antes de sair) e **Iniciar viagem**; **Disponíveis** com bairro, distância, itens e espera, sem dados pessoais, e "Pegar entrega" (até 3). A entrega aberta mostra o mapa simplificado com o destino e a posição, "Abrir no app de navegação", **Cheguei** e as opções **Cliente recebeu**, **Cliente ausente** (não cancela: vai à revisão do ADM, com "Tentar de novo") e **Recusado**, cada uma com "Confirmar: <opção>?". No celular usa o GPS real (posição a cada 10 s); no navegador mostra "Posição simulada". Sem internet, as marcações ficam guardadas e vão depois. O ADM designa ou redesigna pelo detalhe do pedido |
 | **Perfil em análise / bloqueado** (030) | Telas inteiras abertas quando o servidor recusa a conta (no login, na abertura do app ou no meio do uso). Em análise: café de rosto neutro com uma chave girando, "Tentar de novo" (vindo do login) e "Voltar ao login". Bloqueado: café triste atrás das grades, "Motivo: <motivo>." e "Voltar ao login". O app esquece a sessão e a conta lembrada |
 | **Perfil** | Aberto pela foto no topo da Home: a foto do cliente dentro de uma **caneca vista de cima** (iniciais sem foto), nome, @usuário, e-mail (com Google/Apple), endereço padrão e "Cliente desde"; **histórico de compras** (10 por vez, rolagem infinita; tocar abre o detalhamento; sem pedidos: "Você ainda não fez pedidos" e "Ver cardápio"); atalhos Favoritos, **Meus cartões** (lista com bandeira, 4 últimos, nome e validade; "＋ Adicionar cartão" pela tela de cadastro; remover com confirmação; vazio com "Adicionar cartão"), **Meus cupons** (Disponíveis com "Vence hoje" e "Usar", que aplica no carrinho e abre o pedido ou mostra o motivo; Usados e expirados dos últimos 90 dias), Tema escuro e Sair (com confirmação); **Termos, privacidade e dados**: Termos de Uso, Política de Privacidade (versão 2.0), Créditos, **Baixar meus dados** (um JSON formatado, pede a senha, 1 por hora) e **Excluir conta** (mostra o que apaga e o que guarda; senha ou "EXCLUIR" em conta Google/Apple; com pedido em andamento não deixa; reembolso disponível pede para abrir mão; "Sua conta foi excluída." e volta ao login). "Editar perfil": nome e usuário (descartar ao sair sem salvar), foto (galeria, câmera ou remover), endereço (tela da 014), e-mail (com a senha) e "Alterar senha" (pede a atual e encerra as outras sessões) ou "Criar senha" em conta Google/Apple |
 | **Notificações** | Aberta pela aba "Notificações" da barra inferior: avisos do pedido criados pelo servidor (confirmado, pronto, saiu, na porta, entregue, estorno, cancelado, reembolso, Pix a 2 minutos de expirar, nota emitida, "Conte como foi seu pedido"), mais nova primeiro, 20 por vez ("Ver mais"), últimos 30 dias; não lidas destacadas, "há 5 min", "Marcar todas como lidas"; tocar marca como lida e abre o detalhamento, o Pix ou a avaliação. Vazia: "Nenhuma notificação por enquanto." Fora da Home, uma nova aparece como **aviso curto no topo** por 4 s (tocável, "+N"), menos na tela do mesmo assunto e durante o resultado do pagamento |
@@ -91,6 +92,7 @@ O repositório é dividido em três partes independentes:
 | **ADM** | `admin@coffee.dev` ou `admin`, senha `123456` (só com senha) | o Painel de ADM e a aba Demonstração (024) |
 | **Cliente em análise** | `cliente_analise@coffee.dev` ou `cliente_analise`, senha `123456` | a tela "Seu perfil está em análise" (030) |
 | **Cliente bloqueado** | `cliente_bloqueado@coffee.dev` ou `cliente_bloqueado`, senha `123456` | a tela "Seu perfil foi bloqueado", com o motivo (030) |
+| **Entregador** | `entregador@coffee.dev` ou `entregador`, senha `123456` (só com senha) | o Painel do entregador (028); o seed tem 2 pedidos esperando entregador |
 
 A senha `123456` existe **só nesta demonstração**: contas novas precisam de 8 a 72 caracteres,
 com letra e número. Valores em **R$**, dados de demonstração em **Palmas-TO** (loja na Praça dos
@@ -273,7 +275,7 @@ em memória (`MockApiClient`) fica só para os testes, e os dois passam pela mes
 testes de contrato.
 
 - **Fonte única:** [`packages/api_contract/openapi.yaml`](packages/api_contract/openapi.yaml)
-  (OpenAPI 3.0.3) · **versão 1.6.0** (onda 7, fatias prontas: Painel de ADM, 024, 025, 026 e 027, e perfil em análise e bloqueado, 030; antes, 1.5.0 da onda 6: perfil, edição e histórico de compras; antes, 1.4.0 da onda 5: mapa da entrega, detalhamento, cancelamento e reembolso, comprovante e nota, avaliações e notificações) · histórico em
+  (OpenAPI 3.0.3) · **versão 1.6.0** (onda 7, fatias prontas: Painel de ADM, 024, 025, 026 e 027, Painel do entregador, 028, e perfil em análise e bloqueado, 030; antes, 1.5.0 da onda 6: perfil, edição e histórico de compras; antes, 1.4.0 da onda 5: mapa da entrega, detalhamento, cancelamento e reembolso, comprovante e nota, avaliações e notificações) · histórico em
   [docs/API_CHANGELOG.md](docs/API_CHANGELOG.md).
 - **Endereço base:** `http://localhost:8080/v1` (web e iOS) · `http://10.0.2.2:8080/v1` (emulador Android).
 - **Pagamento:** o resultado do cartão e do Pix vem do bloco de confirmação do gateway (simulado):
@@ -387,6 +389,9 @@ testes de contrato.
 | GET | `/admin/couriers`, `/admin/couriers/{id}` | ADM | Entregadores com os contadores (026) | [ver](docs/API.md#painel-de-adm-pessoas-026) |
 | GET, POST, DELETE | `/admin/ratings` e as ações (`block`, `unblock`, `feature`) | ADM | Moderação das avaliações (026) | [ver](docs/API.md#painel-de-adm-pessoas-026) |
 | GET, POST | `/admin/reviews`, `/admin/reviews/{orderId}`, `.../decision` | ADM | Fila de revisão e decisão com nota (a primeira vale) | [ver](docs/API.md#painel-de-adm-opera%C3%A7%C3%A3o-025) |
+| GET | `/courier/available`, `/courier/deliveries`, `/courier/history` | Entregador | Disponíveis (sem dados pessoais), minhas entregas e histórico (028) | [ver](docs/API.md#painel-do-entregador-028) |
+| POST | `/courier/deliveries/{id}/take`, `.../return`, `.../marks`, `/courier/trip/start`, `/courier/position` | Entregador | Pegar (até 3), devolver, marcações idempotentes, iniciar a viagem e o GPS (028) | [ver](docs/API.md#painel-do-entregador-028) |
+| POST | `/admin/orders/{id}/courier` | ADM | Designar ou redesignar o entregador (028) | [ver](docs/API.md#painel-do-entregador-028) |
 | GET | `/admin/dashboard/summary`, `/admin/dashboard/rankings`, `/admin/dashboard/regions` | ADM | Dashboard do período (`today`, `7d`, `30d` ou `custom` com `from`/`to`): resumo e lucro, rankings e regiões por bairro (027) | [ver](docs/API.md#painel-de-adm-monitoramento-027) |
 | GET | `/admin/status` | ADM | Status do servidor: serviços, números e erros das últimas 24 h por código (027) | [ver](docs/API.md#painel-de-adm-monitoramento-027) |
 
@@ -448,6 +453,14 @@ Onde o app procura a API (`lib/app/api_config.dart`):
 | Escolher outro servidor | `flutter run --dart-define=API_BASE_URL=http://HOST:8080/v1` |
 | Sem servidor (simulador em memória) | `flutter run --dart-define=USE_MOCK_API=true` |
 
+**Painel do entregador no celular (028):** as pastas `android/` e `ios/` não ficam no git. Depois do
+`flutter create`, acrescente as permissões de localização: no `android/app/src/main/AndroidManifest.xml`,
+`<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>` e
+`<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>`; no `ios/Runner/Info.plist`,
+a chave `NSLocationWhenInUseUsageDescription` com o texto "Usamos sua localização só durante as entregas,
+para guiar você e mostrar ao cliente onde o pedido está.". No navegador nada disso é preciso: o painel usa a
+posição simulada.
+
 Sample App do Design System:
 
 ```bash
@@ -497,7 +510,7 @@ servidor sai com código 1 e a mensagem "Banco de dados indisponível em HOST:PO
 | Restaurar pela API (só com `DEMO_MODE=true`) | `POST /v1/demo/reset` com o cabeçalho `X-Demo-Key: <DEMO_RESET_KEY>`, ou pela aba Demonstração do Painel de ADM |
 | Ver o loading (004) com atraso artificial | `SERVER_DEBUG_DELAY_MS=1500` no `.env` (só com `DEMO_MODE=true`) |
 
-**Contas de demonstração:** Ana, Bia Google, Caio Apple, Davi Sem Endereço, ADM (`admin`, 024), `cliente_analise` e `cliente_bloqueado` (030) (tabela na seção 2). As operações `/demo/*` exigem a sessão de ADM desde a 024 (menos `/demo/inbox` e `/demo/nfce`, que o cliente abre, e `/demo/reset` e `/demo/legal/*/publish`, que também aceitam a chave).
+**Contas de demonstração:** Ana, Bia Google, Caio Apple, Davi Sem Endereço, ADM (`admin`, 024), entregador (`entregador`, 028), `cliente_analise` e `cliente_bloqueado` (030) (tabela na seção 2). As operações `/demo/*` exigem a sessão de ADM desde a 024 (menos `/demo/inbox` e `/demo/nfce`, que o cliente abre, e `/demo/reset` e `/demo/legal/*/publish`, que também aceitam a chave).
 5 senhas erradas bloqueiam a conta por 15 minutos, somando as tentativas pelo e-mail e pelo
 usuário; o mesmo IP tem limites próprios (login 20 em 15 min, recuperação 10 em 15 min, cadastro
 10 por hora). As variáveis estão em [server/.env.example](server/.env.example); o `.env` fica fora
@@ -746,6 +759,15 @@ A versão anterior deste repositório era só um catálogo de componentes (`lib/
   Desvios da spec, confirmados pelo dono em 2026-12-04: `/demo/nfce` continua aberta (o cliente a abre pelo QR
   da nota); o Pix de demonstração continua com resultado sorteado (o contrato não deixa escolher
   aprovado ou negado); "emitir a nota" não tem botão (a nota sai sozinha na aprovação).
+- 2026-12-04: **onda 7, spec 028**, contrato 1.6.0: Painel do entregador. Conta `entregador` (só com
+  senha); disponíveis sem dados pessoais, pegar (até 3, atômico), devolver, iniciar a viagem, GPS a
+  cada 10 s no celular (no navegador, "Posição simulada"), "Cheguei" e as três opções com confirmação;
+  "Cliente ausente" não cancela (revisão do ADM com as decisões novas e "Tentar de novo"); marcações
+  sem internet numa fila com id único; o mapa do cliente mostra a posição real recente; o ADM designa
+  pelo detalhe do pedido. Pacotes `geolocator` e `url_launcher` (exceção 1.7.0). Política de
+  Privacidade **3.0** (localização do entregador e guarda do chat), já aceita pelas contas de
+  demonstração. Migração `023_courier`. Componentes novos no DS: `BigActionButton`, `DeliveryCard` e
+  `OutcomeSheet`.
 - 2026-12-04: **onda 7, spec 027**, contrato 1.6.0 (fecha o bloco B): Painel de ADM, monitoramento.
   Dashboard com períodos (Hoje, 7 e 30 dias, intervalo até 1 ano), resumo calculado pelo servidor
   (lucro = faturamento − reembolsos − custo do momento da compra; cancelado antes do preparo fora do

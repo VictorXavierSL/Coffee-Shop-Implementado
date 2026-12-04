@@ -158,6 +158,13 @@ abstract final class ErrorCatalog {
     'staff_password_only':
         _field('staff_password_only', InterScreenKind.inlineMessage, InterScreenTexts.staffPasswordOnly(codeSent: false)),
     'forbidden': _field('forbidden', InterScreenKind.inlineMessage, InterScreenTexts.forbidden),
+    // Onda 7 (028): painel do entregador e a designação pelo ADM (mensagem curta na tela).
+    'already_taken': _field('already_taken', InterScreenKind.inlineMessage, InterScreenTexts.alreadyTaken),
+    'courier_limit': _field('courier_limit', InterScreenKind.inlineMessage, InterScreenTexts.courierLimit),
+    'trip_started': _field('trip_started', InterScreenKind.inlineMessage, InterScreenTexts.tripStarted),
+    'nothing_to_start': _field('nothing_to_start', InterScreenKind.inlineMessage, InterScreenTexts.nothingToStart),
+    'invalid_transition': _field('invalid_transition', InterScreenKind.inlineMessage, InterScreenTexts.invalidTransition),
+    'courier_inactive': _field('courier_inactive', InterScreenKind.inlineMessage, InterScreenTexts.courierInactive),
     // Onda 7 (030): perfil em análise ou bloqueado; a tela própria abre pelo `accountRefused`.
     'account_under_review': const InterScreenSpec(
       code: 'account_under_review',
@@ -241,7 +248,8 @@ abstract final class ErrorCatalog {
     }
     if (error.code == 'staff_password_only') {
       return entries[error.code]!
-          .copyWith(title: InterScreenTexts.staffPasswordOnly(codeSent: error.details?['codeSent'] == true));
+          .copyWith(title: InterScreenTexts.staffPasswordOnly(
+              codeSent: error.details?['codeSent'] == true, role: error.details?['role'] as String?));
     }
     final entry = entries[error.code];
     if (entry != null) return entry;

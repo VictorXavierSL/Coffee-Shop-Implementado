@@ -77,7 +77,7 @@ Estado em 2026-12-03 (atualize a cada onda; detalhes em `/linha-do-tempo`).
   (maliciosos, acesso negado, ponta a ponta).
   - [x] Bloco A: 024 Painel de ADM base — 20/20; 030 Perfil em análise e bloqueado — 9/9 (T007 no bloco B)
   - [x] Bloco B: 025 operação — 16/16; 026 pessoas — 14/14; 027 monitoramento — 11/11 (2026-12-04)
-  - [ ] Bloco C: 028 painel do entregador, 029 chat da entrega
+  - [ ] Bloco C: 028 painel do entregador — 16/16 (2026-12-04, testada e commitada); 029 chat da entrega
   - [ ] Bloco D: 009 esteira
 - [ ] **Onda 8 — Acabamento** (012 sons, 013 bônus opcional): não iniciada.
 

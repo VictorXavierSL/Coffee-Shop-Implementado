@@ -10,6 +10,7 @@ import 'src/auth/account_state.dart';
 import 'src/admin/admin_routes.dart';
 import 'src/admin/coupon_admin_routes.dart';
 import 'src/admin/dashboard_routes.dart';
+import 'src/courier/courier_routes.dart';
 import 'src/admin/status_routes.dart';
 import 'src/admin/fee_admin_routes.dart';
 import 'src/admin/user_admin_routes.dart';
@@ -179,6 +180,11 @@ final _known = <RegExp>[
     // 027: monitoramento.
     r'admin/dashboard/(summary|rankings|regions)',
     r'admin/status',
+    // 028: painel do entregador e a designação pelo ADM.
+    r'courier/(available|deliveries|history|position)',
+    r'courier/trip/start',
+    r'courier/deliveries/[^/]+/(take|return|marks)',
+    r'admin/orders/[^/]+/courier',
   ])
     RegExp('^v1/$p\$'),
 ];
@@ -245,6 +251,7 @@ Handler buildHandler(AppContext ctx, {StatusRoutes? status}) {
   final userAdmin = UserAdminRoutes(ctx, guard); // 026
   final courierAdmin = CourierAdminRoutes(ctx, userAdmin);
   final ratingAdmin = RatingAdminRoutes(ctx);
+  final courier = CourierRoutes(ctx, guard); // 028
   final dashboard = DashboardRoutes(ctx); // 027
   final statusRoutes = status ?? StatusRoutes(ctx);
 
@@ -346,6 +353,16 @@ Handler buildHandler(AppContext ctx, {StatusRoutes? status}) {
     ..get('/v1/admin/dashboard/rankings', dashboard.rankings)
     ..get('/v1/admin/dashboard/regions', dashboard.regions)
     ..get('/v1/admin/status', statusRoutes.status)
+    // 028: painel do entregador (o papel é conferido pelo `requireCourier`).
+    ..get('/v1/courier/available', courier.available)
+    ..get('/v1/courier/deliveries', courier.deliveries)
+    ..get('/v1/courier/history', courier.history)
+    ..post('/v1/courier/position', courier.position)
+    ..post('/v1/courier/trip/start', courier.startTrip)
+    ..post('/v1/courier/deliveries/<id>/take', courier.take)
+    ..post('/v1/courier/deliveries/<id>/return', courier.giveBack)
+    ..post('/v1/courier/deliveries/<id>/marks', courier.mark)
+    ..post('/v1/admin/orders/<id>/courier', (Request r, String id) => courier.assign(r, id, admin.order))
     ..get('/v1/admin/orders', admin.orders)
     ..get('/v1/admin/orders/<id>', admin.order)
     ..get('/v1/admin/audit', admin.audit)
@@ -412,6 +429,7 @@ Handler buildHandler(AppContext ctx, {StatusRoutes? status}) {
       .addMiddleware(termsGate(ctx))
       .addMiddleware(guard.requireAdmin(applies: (r) => _isKnown(r.url.path) && r.url.path.startsWith('v1/admin/')))
       .addMiddleware(guard.demoGuard(applies: _isGuardedDemo))
+      .addMiddleware(courier.requireCourier(applies: (r) => _isKnown(r.url.path) && r.url.path.startsWith('v1/courier/')))
       .addHandler(router.call);
 }
 

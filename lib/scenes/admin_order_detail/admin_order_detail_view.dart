@@ -52,6 +52,10 @@ class _AdminOrderDetailViewState extends State<AdminOrderDetailView> {
                   ...section('Valores', vm.valueRows),
                   ...section('Pagamento', vm.paymentRows),
                   ...section('Entrega', vm.deliveryRows),
+                  if (vm.canAssign) ...[
+                    ActionButtonComponent(viewModel: ActionButtonFactory.outline(label: vm.assignLabel, onPressed: vm.assignCourier)),
+                    const SizedBox(height: AppSpacing.lg),
+                  ],
                   ...section('Histórico de etapas', vm.timelineRows),
                 ],
               ),

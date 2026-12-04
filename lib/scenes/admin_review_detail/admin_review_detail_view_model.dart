@@ -66,7 +66,7 @@ class AdminReviewDetailViewModel extends ChangeNotifier with SafeChangeNotifier,
         'refund_all' => 'Estornar tudo',
         'complete_now' => 'Concluir agora',
         'wait_retry' => 'Aguardar nova tentativa',
-        'cancel_with_refund' => 'Cancelar com reembolso',
+        'cancel_refund' => 'Cancelar com reembolso', // 028: cliente ausente
         _ => decision,
       };
 
@@ -77,6 +77,8 @@ class AdminReviewDetailViewModel extends ChangeNotifier with SafeChangeNotifier,
         'keep_cancellation' => 'O cancelamento fica como está, com a taxa configurada.',
         'refund_all' => 'Devolve tudo, inclusive a taxa retida e a de entrega.',
         'complete_now' => 'Conclui agora, sem esperar o prazo de 1 hora.',
+        'wait_retry' => 'O entregador tenta de novo; o pedido volta a "Saiu para entrega".',
+        'cancel_refund' => 'Cancela com a política de cancelamento: a taxa de entrega fica com a loja.',
         _ => '',
       };
 

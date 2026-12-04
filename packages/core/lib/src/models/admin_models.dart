@@ -108,7 +108,15 @@ class AdminOrder {
     this.reviewReason,
     this.reviewDecided = false,
     this.timeline = const [],
+    this.courierId,
+    this.courierName,
+    this.assignedByAdmin = false,
   });
+
+  /// 028: entregador que pegou ou foi designado (`null` = ninguém ainda).
+  final String? courierId;
+  final String? courierName;
+  final bool assignedByAdmin;
 
   /// O pedido como o cliente vê (cartão só com os 4 últimos).
   final Order order;
@@ -126,6 +134,7 @@ class AdminOrder {
   factory AdminOrder.fromJson(Json json) {
     final customer = json['customer'] as Json? ?? const {};
     final review = json['review'] as Json?;
+    final courier = json['assignedCourier'] as Json?;
     return AdminOrder(
       order: Order.fromJson(json),
       customerName: (customer['name'] as String?) ?? 'Cliente',
@@ -133,6 +142,9 @@ class AdminOrder {
       courierMark: json['courierMark'] as String?,
       reviewReason: review?['reason'] as String?,
       reviewDecided: review?['decided'] == true,
+      courierId: courier?['id'] as String?,
+      courierName: courier?['name'] as String?,
+      assignedByAdmin: courier?['assignedByAdmin'] == true,
       timeline: [
         for (final s in (json['timeline'] as List? ?? const []).cast<Json>())
           AdminOrderStep(s['step'] as String, DateTime.parse(s['at'] as String)),

@@ -43,6 +43,44 @@ class AdminOrderDetailViewModel extends ChangeNotifier with SafeChangeNotifier, 
     }
   }
 
+  static const noCouriers = 'Nenhum entregador ativo para designar.';
+  static const assigned = 'Entregador designado.';
+
+  /// 028 US4: só entrega ainda não concluída, antes de chegar à porta.
+  bool get canAssign {
+    final o = _order?.order;
+    if (o == null || o.deliveryType != DeliveryType.deliver) return false;
+    return const {OrderStatus.placed, OrderStatus.preparing, OrderStatus.awaitingCourier, OrderStatus.onTheWay}
+        .contains(o.status);
+  }
+
+  String get assignLabel => _order?.courierId == null ? 'Designar entregador' : 'Redesignar entregador';
+
+  /// Escolhe entre os entregadores ativos e designa (limite de 3 e auditoria no servidor).
+  Future<void> assignCourier() async {
+    final List<AdminUserRow> couriers;
+    try {
+      couriers = await _server.couriers();
+    } on ApiException catch (e) {
+      return _fail(e);
+    }
+    if (couriers.isEmpty) return _coordinator.showMessage(AppMessageFactory.error(noCouriers));
+    final picked = await _coordinator.chooseCourier([for (final c in couriers) (c.id, '${c.name} (@${c.username})')]);
+    if (picked == null) return;
+    final error = await runBlocking(InterScreenTexts.adminSaving, () => _server.assignCourier(orderId, picked), (AdminOrder o) {
+      _order = o;
+      notifyListeners();
+    }, isRead: false);
+    if (error != null) return _fail(error);
+    _coordinator.showMessage(AppMessageFactory.success(assigned));
+  }
+
+  void _fail(ApiException e) {
+    if (e.code == 'forbidden') return _coordinator.accessDenied();
+    if (e.statusCode == 401) return _coordinator.sessionExpired();
+    _coordinator.showMessage(AppMessageFactory.error(e.statusCode == 409 ? e.message : ErrorCatalog.resolve(e).title));
+  }
+
   @override
   void onInterScreenAction(InterScreenAction action) {
     switch (action) {
@@ -120,7 +158,11 @@ class AdminOrderDetailViewModel extends ChangeNotifier with SafeChangeNotifier, 
     return [
       SummaryRowFactory.line(label: 'Tipo', value: o.deliveryType == DeliveryType.deliver ? 'Entrega' : 'Retirada'),
       if (o.address != null) SummaryRowFactory.line(label: 'Endereço', value: o.address!.line),
-      if (o.courier != null) SummaryRowFactory.line(label: 'Entregador', value: o.courier!.name),
+      if (a.courierName != null)
+        SummaryRowFactory.line(
+            label: 'Entregador', value: '${a.courierName}${a.assignedByAdmin ? ' (designada pelo ADM)' : ''}') // 028
+      else if (o.courier != null)
+        SummaryRowFactory.line(label: 'Entregador', value: o.courier!.name),
       if (a.courierMark != null) SummaryRowFactory.line(label: 'Marcação', value: AdminFormat.courierMark(a.courierMark!)),
       if (a.reviewReason != null)
         SummaryRowFactory.line(label: 'Análise', value: '${a.reviewReason}${a.reviewDecided ? ' (decidida)' : ' (pendente)'}'),

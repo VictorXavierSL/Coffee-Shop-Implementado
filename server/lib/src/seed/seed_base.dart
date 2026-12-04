@@ -36,8 +36,15 @@ class SeedBase {
   static const blockedUsername = 'cliente_bloqueado';
   static const blockedReason = 'Uso indevido de cupons';
 
+  /// Conta do entregador de demonstração (028): só entra com senha.
+  static const courierId = 'u_entregador';
+  static const courierEmail = 'entregador@coffee.dev';
+  static const courierUsername = 'entregador';
+
   /// Tabelas de dados (o reset as esvazia; `schema_migrations` fica).
   static const dataTables = [
+    'delivery_marks', // 028
+    'courier_positions',
     'product_images', // 025
     'coupon_categories',
     'coupon_sizes',
@@ -124,6 +131,8 @@ class SeedBase {
     final admin = await _db.query("SELECT count(*) FROM users WHERE id = 'u_admin' AND role = 'adm'");
     // 030: base sem as contas em análise e bloqueada também é restaurada.
     final states = await _db.query("SELECT count(*) FROM users WHERE id = 'u_cliente_bloqueado' AND status = 'suspended'");
+    // 028: base sem a conta do entregador também é restaurada.
+    final courier = await _db.query("SELECT count(*) FROM users WHERE id = 'u_entregador' AND role = 'entregador'");
     if ((docs.first[0] as int) > 0 &&
         (beans.first[0] as int) > 0 &&
         (scenario.first[0] as int) > 0 &&
@@ -133,7 +142,8 @@ class SeedBase {
         (cancelPolicy.first[0] as int) > 0 &&
         (fiscal.first[0] as int) > 0 &&
         (admin.first[0] as int) > 0 &&
-        (states.first[0] as int) > 0) {
+        (states.first[0] as int) > 0 &&
+        (courier.first[0] as int) > 0) {
       return false;
     }
     await reset();
@@ -192,6 +202,8 @@ class SeedBase {
       // 030: a situação é trocada logo abaixo.
       ('u_cliente_analise', 'Cliente Em Análise', reviewEmail, reviewUsername, 'password', true, '2026-09-01T10:00:00Z'),
       ('u_cliente_bloqueado', 'Cliente Bloqueado', blockedEmail, blockedUsername, 'password', true, '2026-09-01T10:00:00Z'),
+      // 028: o papel é trocado logo abaixo.
+      (courierId, 'Carlos Lima', courierEmail, courierUsername, 'password', true, '2026-08-01T10:00:00Z'),
     ];
     for (final u in users) {
       await run('''
@@ -208,6 +220,7 @@ class SeedBase {
       });
     }
     await run("UPDATE users SET role = 'adm' WHERE id = @id", {'id': adminId});
+    await run("UPDATE users SET role = 'entregador' WHERE id = @id", {'id': courierId});
     await run(
         "UPDATE users SET status = 'under_review', status_by = @adm, status_at = @at, review_note = @note WHERE id = @id",
         {'id': 'u_cliente_analise', 'adm': adminId, 'at': DateTime.utc(2026, 12, 1), 'note': 'Conta de demonstração da 030.'});
@@ -246,6 +259,7 @@ class SeedBase {
       (adminId, 'register'),
       ('u_cliente_analise', 'register'),
       ('u_cliente_bloqueado', 'register'),
+      (courierId, 'register'),
     ]) {
       await run('''
         INSERT INTO legal_acceptances (id, user_id, terms_version, privacy_version, accepted_at, origin)
@@ -442,6 +456,43 @@ class SeedBase {
         'name': o.$7,
         'qty': o.$9,
         'price': TypedValue(Type.numeric, centsText(o.$8)),
+      });
+    }
+
+    // 028: dois pedidos de entrega esperando o entregador, de clientes de demonstração que não entram
+    // no app (Pedro no Taquaralto e Luana no Plano
+    // Diretor Sul, nos endereços da Bia e do Caio), para a lista "Disponíveis" do painel do entregador.
+    for (final o in const [
+      ('ord_0961', 'u_r4', 'p_caffe_mocha', 'Caffe Mocha', 1490, 2, 12, 'u_bia'),
+      ('ord_0962', 'u_r5', 'p_americano', 'Americano', 990, 1, 6, 'u_caio'),
+    ]) {
+      final a = seedAddresses.firstWhere((x) => x.userId == o.$8);
+      final point = SimulatedMapProvider.byCep[a.cep]!;
+      final subtotal = o.$5 * o.$6;
+      await run('''
+        INSERT INTO orders (id, user_id, status, delivery_type, address_title, address_line, payment_method, subtotal,
+                            delivery_fee_original, delivery_fee, discount, discount_label, total, estimated_minutes,
+                            courier_name, courier_phone, created_at, dest_lat, dest_lng, address_district)
+        VALUES (@id, @user, 'awaiting_courier', 'deliver', 'Casa', @line, 'pix', @sub, 7.00, 5.00, 2.00, '1 desconto aplicado', @total, 15,
+                NULL, NULL, now() - make_interval(mins => @mins), @lat, @lng, @district)''', {
+        'id': o.$1,
+        'user': o.$2,
+        'line': a.formatted,
+        'sub': TypedValue(Type.numeric, centsText(subtotal)),
+        'total': TypedValue(Type.numeric, centsText(subtotal + 500)),
+        'mins': o.$7,
+        'lat': point.lat,
+        'lng': point.lng,
+        'district': a.district,
+      });
+      await run('''
+        INSERT INTO order_items (order_id, line, product_id, name, size, quantity, unit_price)
+        VALUES (@id, 1, @product, @name, 'M', @qty, @price)''', {
+        'id': o.$1,
+        'product': o.$3,
+        'name': o.$4,
+        'qty': o.$6,
+        'price': TypedValue(Type.numeric, centsText(o.$5)),
       });
     }
 

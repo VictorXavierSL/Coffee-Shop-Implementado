@@ -1,5 +1,6 @@
 import '../models/models.dart';
 import 'api_client.dart';
+import 'mock_courier.dart';
 import 'mock_database.dart';
 
 /// Painel de ADM, monitoramento (027) no simulador, com as mesmas regras do servidor
@@ -94,7 +95,9 @@ class MockAdminMonitoring {
   String? _districtOf(Json o) {
     final id = o['id'] as String;
     if (_district.containsKey(id)) return _district[id];
-    return o['deliveryType'] == 'deliver' ? (_db.accounts.addresses[o['userId']]?['district'] as String?) : null;
+    return o['deliveryType'] == 'deliver'
+        ? (_db.accounts.addresses[MockCourier.placeUser(o)]?['district'] as String?)
+        : null;
   }
 
   bool _beforePrep(Json o) => o['status'] == 'cancelled' && _cancelledStage[o['id']] == 'placed';

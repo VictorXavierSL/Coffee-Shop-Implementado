@@ -223,7 +223,7 @@ class MockAdminPeople {
   ApiResponse courier(String id) {
     final u = _user(id);
     if (u == null || _role(u) != 'entregador') return _notFound();
-    return ApiResponse(200, {...detail(u), 'counters': const {'inProgress': 0, 'deliveredToday': 0, 'absent30d': 0}});
+    return ApiResponse(200, {...detail(u), 'counters': _db.couriers.counters(id)}); // 028
   }
 
   // ----------------------------------------------------------------- avaliações

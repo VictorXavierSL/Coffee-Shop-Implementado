@@ -197,7 +197,7 @@ class MockDelivery {
   String reasonOf(String id) {
     final c = _state[id];
     if (c?.courierMark == 'refused') return 'refused';
-    if (c?.courierMark == 'absent') return c?.customerAt != null ? 'divergence' : 'not_received';
+    if (c?.courierMark == 'absent') return c?.customerAt != null ? 'divergence' : 'absent'; // 028 R6
     if (c?.customerAt != null && c?.courierMark == null) return 'awaiting_confirmation';
     return 'divergence';
   }
@@ -209,10 +209,37 @@ class MockDelivery {
   String? courierMarkOf(String id) => _state[id]?.courierMark;
   DateTime? customerAtOf(String id) => _state[id]?.customerAt;
 
+  /// "Tentar de novo" do entregador (028): volta a sair para entrega; a revisão do ausente fecha.
+  void retry(Json order) {
+    final id = order['id'] as String;
+    final c = _of(id);
+    order['status'] = 'on_the_way';
+    c
+      ..courierMark = null
+      ..courierAt = null
+      ..atDoorAt = null;
+    if (_reviews[id] == false) _reviews[id] = true;
+    _sync(order);
+  }
+
   void adminDecide(Json order, String decision) {
     final id = order['id'] as String;
     final status = order['status'] as String;
+    final absent = reasonOf(id) == 'absent';
     switch (decision) {
+      case 'wait_retry':
+        // 028: nova tentativa; o prazo da porta só recomeça no próximo "Cheguei".
+        if (status != 'completed' && status != 'cancelled') {
+          order['status'] = 'on_the_way';
+          _of(id)
+            ..courierMark = null
+            ..courierAt = null
+            ..atDoorAt = null;
+        }
+      case 'cancel_refund':
+        if (status != 'cancelled') cancel(order, status, 'absent');
+      case 'refund_all' when absent:
+        if (status != 'cancelled') cancel(order, status, 'absent', full: true);
       case 'confirm_delivery' || 'complete_now':
         if (status != 'completed' && status != 'cancelled') {
           order['status'] = 'completed';

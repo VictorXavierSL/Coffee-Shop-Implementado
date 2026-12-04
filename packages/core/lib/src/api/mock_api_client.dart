@@ -126,6 +126,23 @@ class MockApiClient implements ApiClient {
     // 015: o simulador não tem tarefa de fundo; o que o PixSettler faria a cada segundo vem aqui.
     _db.cart.tickPix();
 
+    // 028: Painel do entregador. O papel é conferido a cada chamada, com a mesma recusa do ADM.
+    if (segments.first == 'courier') {
+      if (_db.admin.roleOf(userId) != 'entregador') return _db.admin.deny(userId, m.name.toUpperCase(), '/v1$path');
+      final c = _db.couriers;
+      return switch ((m, segments)) {
+        (HttpMethod.get, ['courier', 'available']) => c.available(),
+        (HttpMethod.get, ['courier', 'deliveries']) => c.deliveries(userId),
+        (HttpMethod.get, ['courier', 'history']) => c.history(userId, r.query),
+        (HttpMethod.post, ['courier', 'position']) => c.position(userId, body),
+        (HttpMethod.post, ['courier', 'trip', 'start']) => c.startTrip(userId),
+        (HttpMethod.post, ['courier', 'deliveries', final id, 'take']) => c.take(userId, id),
+        (HttpMethod.post, ['courier', 'deliveries', final id, 'return']) => c.giveBack(userId, id),
+        (HttpMethod.post, ['courier', 'deliveries', final id, 'marks']) => c.mark(userId, id, body),
+        _ => _error(405, 'method_not_allowed', 'Método não permitido nesta rota.'),
+      };
+    }
+
     // 024: Painel de ADM. O papel é conferido a cada chamada; a recusa é genérica e registrada.
     if (segments.first == 'admin') {
       if (!_db.admin.isAdmin(userId)) return _db.admin.deny(userId, m.name.toUpperCase(), '/v1$path');
@@ -133,6 +150,7 @@ class MockApiClient implements ApiClient {
         (HttpMethod.get, ['admin', 'dashboard']) => _db.admin.dashboard(),
         (HttpMethod.get, ['admin', 'orders']) => _db.admin.orders(r.query),
         (HttpMethod.get, ['admin', 'orders', final id]) => _db.admin.order(id),
+        (HttpMethod.post, ['admin', 'orders', final id, 'courier']) => _db.couriers.assign(userId, id, body), // 028
         (HttpMethod.get, ['admin', 'audit']) => _db.admin.auditPage(r.query),
         (HttpMethod.get, ['admin', 'demo']) => _db.admin.demo(demoMode: demoMode),
         // 025: operação.
@@ -323,6 +341,8 @@ class MockApiClient implements ApiClient {
         ['admin', 'dashboard' || 'orders' || 'audit' || 'demo'] || ['admin', 'orders', _] => true, // 024
         ['admin', 'beans'] => true,
         ['admin', 'status'] || ['admin', 'dashboard', 'summary' || 'rankings' || 'regions'] => true, // 027
+        ['courier', 'available' || 'deliveries' || 'history' || 'position'] || ['courier', 'trip', 'start'] => true, // 028
+        ['courier', 'deliveries', _, 'take' || 'return' || 'marks'] || ['admin', 'orders', _, 'courier'] => true,
         ['admin', 'users' || 'couriers' || 'ratings'] || ['admin', 'users' || 'couriers' || 'ratings', _] => true, // 026
         ['admin', 'users', _, 'password-reset' || 'unlock' || 'suspend' || 'reactivate' || 'review' || 'role'] => true,
         ['admin', 'users', _, 'review', 'end'] || ['admin', 'ratings', _, 'block' || 'unblock' || 'feature'] => true,

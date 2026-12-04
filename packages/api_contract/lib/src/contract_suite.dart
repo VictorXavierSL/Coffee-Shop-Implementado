@@ -605,7 +605,7 @@ void runContractSuite(ContractTarget target) {
 
   // ================================================================ onda 2 (contrato 1.1.0)
 
-  const terms = {'termsVersion': '1.0', 'privacyVersion': '2.0'};
+  const terms = {'termsVersion': '1.0', 'privacyVersion': '3.0'};
   var seq = 0;
   Map<String, dynamic> newAccount({String? password}) {
     final n = '${random.nextInt(1 << 20)}${seq++}';
@@ -653,7 +653,7 @@ void runContractSuite(ContractTarget target) {
       final rules = [for (final f in ((weak.body!['error'] as Map)['details'] as Map)['fields'] as List) (f as Map)['rule']];
       expect(rules, contains('digit'));
       final old = await call('POST', '/auth/register',
-          body: {...newAccount(), 'acceptedTerms': {'termsVersion': '0.1', 'privacyVersion': '2.0'}});
+          body: {...newAccount(), 'acceptedTerms': {'termsVersion': '0.1', 'privacyVersion': '3.0'}});
       expect((old.statusCode, code(old)), (409, 'terms_outdated'));
     });
 
@@ -776,7 +776,7 @@ void runContractSuite(ContractTarget target) {
       final old = await call('POST', '/me/legal-acceptance', token: token, body: terms);
       expect((old.statusCode, code(old)), (409, 'terms_outdated'));
       final ok = await call('POST', '/me/legal-acceptance',
-          token: token, body: {'termsVersion': '1.1', 'privacyVersion': '2.0'});
+          token: token, body: {'termsVersion': '1.1', 'privacyVersion': '3.0'});
       expect(ok.body!['termsAccepted'], isTrue);
       expect((await call('GET', '/products', token: token)).statusCode, 200);
     });
@@ -3432,6 +3432,230 @@ void runContractSuite(ContractTarget target) {
         final r = await call('GET', path, token: client);
         expect((r.statusCode, code(r)), (403, 'forbidden'), reason: path);
       }
+    });
+  });
+
+  group('entregador 1.6.0 (028)', () {
+    const courierEmail = 'entregador@coffee.dev';
+    var markSeq = 0;
+
+    /// UUID v4 válido e único na rodada.
+    String uuid() {
+      final hex = (DateTime.now().microsecondsSinceEpoch * 1000 + markSeq++).toRadixString(16).padLeft(12, '0');
+      final tail = hex.substring(hex.length - 12);
+      return '00000000-0000-4000-8000-$tail';
+    }
+
+    Future<String> courier() => login(courierEmail);
+
+    /// Pedido de entrega da Ana já esperando o entregador.
+    Future<String> awaiting(String client) async {
+      final r = await placeOrder(client, deliverOrder());
+      expect(r.statusCode, 201, reason: '${r.body}');
+      final id = r.body!['id'] as String;
+      for (var i = 0; i < 2; i++) {
+        await call('POST', '/demo/orders/$id/advance', token: await admin());
+      }
+      expect((await call('GET', '/orders/$id', token: client)).body!['status'], 'awaiting_courier');
+      return id;
+    }
+
+    Future<ContractResponse> mark(String token, String id, String kind, [String? markId]) => call(
+        'POST', '/courier/deliveries/$id/marks',
+        token: token, body: {'markId': markId ?? uuid(), 'kind': kind, 'at': DateTime.now().toUtc().toIso8601String()});
+
+    /// Pega e sai para entrega.
+    Future<String> onTheWay(String courierToken, String client) async {
+      final id = await awaiting(client);
+      expect((await call('POST', '/courier/deliveries/$id/take', token: courierToken)).statusCode, 200);
+      expect((await call('POST', '/courier/trip/start', token: courierToken)).statusCode, 200);
+      return id;
+    }
+
+    /// Devolve as entregas ainda não iniciadas e fecha as outras como recebidas (limite de 3 livre).
+    Future<void> clear(String courierToken) async {
+      final items = ((await call('GET', '/courier/deliveries', token: courierToken)).body!['items'] as List).cast<Map>();
+      for (final d in items) {
+        final id = d['orderId'] as String;
+        if (d['status'] == 'awaiting_courier') {
+          await call('POST', '/courier/deliveries/$id/return', token: courierToken);
+        } else {
+          if (d['status'] == 'on_the_way') await mark(courierToken, id, 'arrived');
+          if (d['mark'] == null) await mark(courierToken, id, 'received');
+        }
+      }
+    }
+
+    test('regras 1 e 2: só o entregador entra; disponíveis sem nome nem endereço', () async {
+      for (final t in [await login(), await admin()]) {
+        final r = await call('GET', '/courier/available', token: t);
+        expect((r.statusCode, code(r)), (403, 'forbidden'));
+      }
+      final c = await courier();
+      final r = await call('GET', '/courier/available', token: c);
+      expect(r.statusCode, 200);
+      final items = (r.body!['items'] as List).cast<Map>();
+      expect(items, isNotEmpty, reason: 'seed com pedidos esperando entregador');
+      for (final i in items) {
+        expect(i.keys.toSet(), {'orderId', 'district', 'distanceM', 'itemCount', 'waitingMinutes'});
+      }
+      final text = jsonEncode(r.body);
+      for (final leak in const ['Bia', 'Caio', 'Ana', 'Rua 1', 'Quadra', 'Lote', 'customer']) {
+        expect(text.contains(leak), isFalse, reason: leak);
+      }
+    });
+
+    test('regra 3: pegar é de um só; o quarto passa do limite; devolver antes de sair', () async {
+      final client = await login();
+      final c = await courier();
+      await clear(c);
+      final ids = [for (var i = 0; i < 4; i++) await awaiting(client)];
+      for (final id in ids.take(3)) {
+        expect((await call('POST', '/courier/deliveries/$id/take', token: c)).statusCode, 200);
+      }
+      final fourth = await call('POST', '/courier/deliveries/${ids[3]}/take', token: c);
+      expect((fourth.statusCode, code(fourth)), (409, 'courier_limit'));
+      expect((await call('POST', '/courier/deliveries/${ids[0]}/return', token: c)).statusCode, 204);
+      expect((await call('POST', '/courier/deliveries/${ids[3]}/take', token: c)).statusCode, 200);
+
+      // Outro entregador tentando a mesma entrega.
+      final other = newAccount();
+      final reg = await call('POST', '/auth/register', body: other);
+      final otherId = (reg.body!['user'] as Map)['id'] as String;
+      await call('PUT', '/admin/users/$otherId/role',
+          token: await admin(), body: {'role': 'entregador'}, headers: {'X-Admin-Password': demoPassword});
+      final otherToken = (await call('POST', '/auth/login', body: {'email': other['email'], 'password': other['password']}))
+          .body!['token'] as String;
+      final taken = await call('POST', '/courier/deliveries/${ids[3]}/take', token: otherToken);
+      expect((taken.statusCode, code(taken)), (409, 'already_taken'));
+      await clear(c);
+    });
+
+    test('regras 4 e 5: iniciar avisa o cliente; GPS dentro vira "gps" no mapa; fora ou pulando é ignorado', () async {
+      final client = await login();
+      final c = await courier();
+      await clear(c);
+      final id = await onTheWay(c, client);
+      expect((await call('GET', '/orders/$id', token: client)).body!['status'], 'on_the_way');
+      final notes = ((await call('GET', '/me/notifications', token: client)).body!['items'] as List).cast<Map>();
+      expect(notes.any((n) => (n['link'] as Map)['orderId'] == id && n['type'] == 'out_for_delivery'), isTrue);
+
+      final now = DateTime.now().toUtc();
+      Future<ContractResponse> pos(double lat, double lng, DateTime at) =>
+          call('POST', '/courier/position', token: c, body: {'lat': lat, 'lng': lng, 'at': at.toIso8601String()});
+      final outside = await pos(-23.55, -46.63, now);
+      expect((outside.statusCode, outside.body!['ignored']), (202, true));
+      expect((await pos(-10.1850, -48.3330, now)).statusCode, 204);
+      final jump = await pos(-10.3345, -48.2926, now.add(const Duration(seconds: 1)));
+      expect((jump.statusCode, jump.body!['ignored']), (202, true), reason: '17 km em 1 s');
+      final map = (await call('GET', '/orders/$id/map', token: client)).body!;
+      expect((map['courier'] as Map)['source'], 'gps');
+      final bad = await call('POST', '/courier/position', token: c, body: {'lat': 'x', 'lng': -48.3, 'at': 'ontem'});
+      expect(bad.statusCode, 400);
+      await clear(c);
+    });
+
+    test('regras 6 e 9: Cheguei → na porta; recebeu + "Recebi" conclui; mesmo markId não marca de novo', () async {
+      final client = await login();
+      final c = await courier();
+      await clear(c);
+      final id = await onTheWay(c, client);
+      final markId = uuid();
+      final first = await mark(c, id, 'arrived', markId);
+      expect((first.statusCode, first.body!['status']), (200, 'at_door'));
+      final again = await mark(c, id, 'arrived', markId);
+      expect((again.statusCode, again.body!['status']), (200, 'at_door'), reason: 'mesma resposta');
+      final twice = await mark(c, id, 'arrived');
+      expect((twice.statusCode, code(twice)), (409, 'invalid_transition'));
+      expect((await mark(c, id, 'received')).statusCode, 200);
+      await call('POST', '/orders/$id/received', token: client);
+      expect((await call('GET', '/orders/$id', token: client)).body!['status'], 'completed');
+    });
+
+    test('regra 7: ausente não cancela; revisão grupo 2; Tentar de novo; depois do "Recebi", divergência', () async {
+      final client = await login();
+      final c = await courier();
+      await clear(c);
+      final id = await onTheWay(c, client);
+      await mark(c, id, 'arrived');
+      final absent = await mark(c, id, 'absent');
+      expect((absent.body!['status'], absent.body!['retryAvailable']), ('at_door', true));
+      final queue = ((await call('GET', '/admin/reviews', token: await admin())).body!['items'] as List).cast<Map>();
+      final review = queue.firstWhere((r) => r['orderId'] == id);
+      expect((review['reason'], review['priority']), ('absent', 2));
+      final retry = await mark(c, id, 'retry');
+      expect(retry.body!['status'], 'on_the_way');
+
+      await mark(c, id, 'arrived');
+      await call('POST', '/orders/$id/received', token: client);
+      await mark(c, id, 'absent');
+      final divergence = ((await call('GET', '/admin/reviews', token: await admin())).body!['items'] as List)
+          .cast<Map>()
+          .firstWhere((r) => r['orderId'] == id);
+      expect((divergence['reason'], divergence['priority']), ('divergence', 1));
+      expect((await call('GET', '/orders/$id', token: client)).body!['status'], 'delivered');
+    });
+
+    test('regras 8 e 10: recusado cancela; concluída some das entregas e o histórico só traz data, bairro e resultado',
+        () async {
+      final client = await login();
+      final c = await courier();
+      await clear(c);
+      final id = await onTheWay(c, client);
+      await mark(c, id, 'arrived');
+      final refused = await mark(c, id, 'refused');
+      expect(refused.body!['status'], 'cancelled');
+      expect((refused.body!['customerFirstName'], refused.body!['address']), (null, null));
+      final mine = ((await call('GET', '/courier/deliveries', token: c)).body!['items'] as List).cast<Map>();
+      expect(mine.any((d) => d['orderId'] == id), isFalse);
+      final history = ((await call('GET', '/courier/history', token: c)).body!['items'] as List).cast<Map>();
+      expect(history, isNotEmpty);
+      for (final h in history) {
+        expect(h.keys.toSet(), {'date', 'district', 'result'});
+      }
+      expect(history.first['result'], 'refused');
+    });
+
+    test('regra 11: ADM designa → "Designada pelo ADM"; o limite de 3 vale; cliente não designa', () async {
+      final client = await login();
+      final c = await courier();
+      await clear(c);
+      final me = (await call('GET', '/me', token: c)).body!['id'] as String;
+      final ids = [for (var i = 0; i < 4; i++) await awaiting(client)];
+      final adm = await admin();
+      for (final id in ids.take(3)) {
+        final r = await call('POST', '/admin/orders/$id/courier', token: adm, body: {'courierId': me});
+        expect(r.statusCode, 200, reason: '${r.body}');
+        expect(((r.body!['assignedCourier'] as Map)['assignedByAdmin']), isTrue);
+      }
+      final over = await call('POST', '/admin/orders/${ids[3]}/courier', token: adm, body: {'courierId': me});
+      expect((over.statusCode, code(over)), (409, 'courier_limit'));
+      final mine = ((await call('GET', '/courier/deliveries', token: c)).body!['items'] as List).cast<Map>();
+      expect(mine.where((d) => ids.contains(d['orderId'])).every((d) => d['assignedByAdmin'] == true), isTrue);
+      final denied = await call('POST', '/admin/orders/${ids[3]}/courier', token: client, body: {'courierId': me});
+      expect(denied.statusCode, 403);
+      final notCourier = await call('POST', '/admin/orders/${ids[3]}/courier',
+          token: adm, body: {'courierId': (await call('GET', '/me', token: client)).body!['id']});
+      expect((notCourier.statusCode, code(notCourier)), (409, 'courier_inactive'));
+      await clear(c);
+    });
+
+    test('T016: decisões do "Cliente ausente" na revisão; "Aguardar nova tentativa" volta a sair para entrega', () async {
+      final client = await login();
+      final c = await courier();
+      await clear(c);
+      final id = await onTheWay(c, client);
+      await mark(c, id, 'arrived');
+      await mark(c, id, 'absent');
+      final adm = await admin();
+      final item = ((await call('GET', '/admin/reviews', token: adm)).body!['items'] as List)
+          .cast<Map>()
+          .firstWhere((r) => r['orderId'] == id);
+      expect((item['decisions'] as List).toSet(), {'wait_retry', 'confirm_delivery', 'cancel_refund', 'refund_all'});
+      final r = await call('POST', '/admin/reviews/$id/decision', token: adm, body: {'decision': 'wait_retry', 'note': 'Ligar antes'});
+      expect(r.statusCode, 200, reason: '${r.body}');
+      expect((await call('GET', '/orders/$id', token: client)).body!['status'], 'on_the_way');
+      await clear(c);
     });
   });
 

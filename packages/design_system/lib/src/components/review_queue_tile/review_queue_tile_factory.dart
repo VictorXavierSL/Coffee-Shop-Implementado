@@ -21,7 +21,7 @@ abstract final class ReviewQueueTileFactory {
         waitingLabel: 'Na fila há ${_duration(waiting)}',
         priority: switch (reason) {
           'divergence' => ReviewQueuePriority.divergence,
-          'not_received' || 'refused' => ReviewQueuePriority.notReceived,
+          'not_received' || 'refused' || 'absent' => ReviewQueuePriority.notReceived,
           _ => ReviewQueuePriority.awaiting,
         },
         onTap: onTap,
@@ -31,6 +31,7 @@ abstract final class ReviewQueueTileFactory {
         'divergence' => 'Divergência',
         'not_received' => 'Não recebido',
         'refused' => 'Recusado',
+        'absent' => 'Cliente ausente', // 028
         'awaiting_confirmation' => 'Aguardando confirmação',
         _ => reason,
       };

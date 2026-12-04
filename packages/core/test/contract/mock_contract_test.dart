@@ -41,7 +41,7 @@ void main() {
         'memberSince': '2026-05-01T10:00:00Z',
         'address': null,
       });
-      db.accounts.acceptances.add({'userId': 'u_2', 'termsVersion': '1.0', 'privacyVersion': '2.0'});
+      db.accounts.acceptances.add({'userId': 'u_2', 'termsVersion': '1.0', 'privacyVersion': '3.0'});
       return db.issueSession('u_2').token;
     },
     // 024: troca de papel direto no simulador (a tela da 026 ainda não existe) e tentativas negadas.

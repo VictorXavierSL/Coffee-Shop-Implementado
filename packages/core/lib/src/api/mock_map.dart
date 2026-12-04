@@ -178,7 +178,9 @@ class MockMap {
     } else {
       fraction = 1;
     }
-    final position = pointAt(route.points, fraction);
+    // 028 R4: o ponto real do GPS com menos de 30 s; senão, a posição pelo trajeto (plano B).
+    final gps = const {'on_the_way', 'at_door'}.contains(status) ? _db.couriers.recentPosition(order['id'] as String) : null;
+    final position = gps ?? pointAt(route.points, fraction);
     final courier = order['courier'] as Map?;
     return ApiResponse(
         200,
@@ -189,7 +191,9 @@ class MockMap {
             'distanceMeters': route.meters,
             'durationSeconds': route.seconds,
           },
-          courier: courier == null || status == 'cancelled' ? null : {'name': courier['name'], 'position': point(position)},
+          courier: courier == null || status == 'cancelled'
+              ? null
+              : {'name': courier['name'], 'position': point(position), 'source': gps == null ? 'simulated' : 'gps'},
           eta: fraction >= 1 || status == 'cancelled' ? null : ((1 - fraction) * route.seconds / 60).ceil(),
         ));
   }

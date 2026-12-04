@@ -448,6 +448,22 @@ LoginStep` e em `stepsFor`.
   resposta, conta os pedidos criados e grava o código de cada erro em `error_events`. O `MapService` e
   a consulta de CEP avisam o `Metrics` do resultado de cada chamada real (ok, lento ou plano B).
 
+## Onda 7: Painel do entregador (028)
+
+- **Entrada**: o `PostLoginRouter` manda a conta com `role == entregador` para `courier_home`, sem o
+  passo do endereço.
+- **Cenas** (cinco papéis cada): `courier_home` (Minhas entregas, Iniciar viagem, Disponíveis; `Timer`
+  de 10 s que envia a fila das marcações, a posição do GPS e atualiza as listas) e `courier_delivery`
+  (mapa simplificado, navegação, "Cheguei", folha das opções na porta com confirmação, "Tentar de
+  novo"). O ADM designa pelo `admin_order_detail` (escolha entre os entregadores ativos da 026).
+- **Ports trocáveis** em `lib/app/location/`: `LocationSource` (`geolocator`; no navegador, simulado) e
+  `NavigationLauncher` (`url_launcher`). A fila das marcações sem internet é `lib/app/pending_marks.dart`
+  (UUID e hora do toque; para no primeiro erro de rede). Os três ficam no `AppDependencies`.
+- Todas usam o `CourierRepository` (`packages/core`). Simulador: `packages/core/lib/src/api/mock_courier.dart`.
+- **Servidor**: `server/lib/src/courier/` (`CourierRoutes` com o portão `requireCourier` e o
+  `PositionGuard`); o "Cliente ausente" usa a mesma regra de encerramento da 016
+  (`DeliveryClosing`), agora com o motivo `absent` na revisão.
+
 ## Onda 7: perfil em análise e bloqueado (030)
 
 - **Servidor**: `AccountState` (`server/lib/src/auth/account_state.dart`) confere `users.status` no

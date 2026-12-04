@@ -11,7 +11,7 @@ info:
     cadastro de cartão de demonstração da 011-A;
     promoções e cupons da 022-A) e fatia da onda 5 (1.4.0: mapa de entrega com trajeto da 008;
     ponto do endereço da 014-B; detalhamento e encerramento do pedido da 016; cancelamento e
-    reembolso da 017; comprovante e NFC-e simulada da 018; avaliações da 019; notificações da 020) e fatia da onda 6 (1.5.0: perfil, edição e histórico de compras da 010; Meus cartões da 011-B; baixar meus dados e excluir conta da 021-B; Meus cupons da 022-B) e fatia da onda 7 (1.6.0: Painel de ADM, base, da 024; as rotas /demo/* passam a exigir papel ADM, exceto /demo/inbox, /demo/nfce e o reset e a nova versão dos termos, que aceitam a chave das suítes; perfil em análise e bloqueado da 030: 403 account_under_review e account_suspended no login e em qualquer rota com sessão; Painel de ADM, operação, da 025: cardápio com preço, custo e foto, categorias, adicionais, promoções e cupons com compatibilidade, taxas com senha a cada salvamento e fila de revisão; Painel de ADM, pessoas, da 026: usuários, entregadores, suspensão, análise da 030, papéis e moderação das avaliações; Painel de ADM, monitoramento, da 027: dashboard de lucros com rankings e regiões por bairro, e status do servidor).
+    reembolso da 017; comprovante e NFC-e simulada da 018; avaliações da 019; notificações da 020) e fatia da onda 6 (1.5.0: perfil, edição e histórico de compras da 010; Meus cartões da 011-B; baixar meus dados e excluir conta da 021-B; Meus cupons da 022-B) e fatia da onda 7 (1.6.0: Painel de ADM, base, da 024; as rotas /demo/* passam a exigir papel ADM, exceto /demo/inbox, /demo/nfce e o reset e a nova versão dos termos, que aceitam a chave das suítes; perfil em análise e bloqueado da 030: 403 account_under_review e account_suspended no login e em qualquer rota com sessão; Painel de ADM, operação, da 025: cardápio com preço, custo e foto, categorias, adicionais, promoções e cupons com compatibilidade, taxas com senha a cada salvamento e fila de revisão; Painel de ADM, pessoas, da 026: usuários, entregadores, suspensão, análise da 030, papéis e moderação das avaliações; Painel de ADM, monitoramento, da 027: dashboard de lucros com rankings e regiões por bairro, e status do servidor; Painel do entregador da 028: disponíveis, pegar e devolver, viagem, GPS, marcações idempotentes e designação pelo ADM).
     Fonte única do contrato; resumo no README e detalhe em docs/API.md.
     - Todos os valores monetários são em real (R$), número com até 2 casas (ex.: 14.90).
     - Datas em ISO 8601, UTC, com "Z".
@@ -44,6 +44,7 @@ tags:
   - name: Perfil
   - name: Privacidade
   - name: ADM
+  - name: Entregador
 paths:
   /health:
     get:
@@ -1721,6 +1722,177 @@ paths:
               schema: { $ref: '#/components/schemas/AdminDashboard' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/orders/{id}/courier:
+    post:
+      tags: [ADM]
+      summary: "Designar ou redesignar o entregador (1.6.0, 028): só entregador ativo, limite de 3; vai ao registro"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [courierId]
+              properties:
+                courierId: { $ref: '#/components/schemas/Id' }
+      responses:
+        '200':
+          description: Pedido com o entregador
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminOrder' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/Conflict028' }
+  /courier/available:
+    get:
+      tags: [Entregador]
+      summary: "Entregas esperando entregador (1.6.0, 028): bairro, distância, itens e espera; sem dados pessoais"
+      description: Rotas /courier/* exigem o papel entregador, lido do banco a cada chamada; sem ele, 403 forbidden.
+      responses:
+        '200':
+          description: Disponíveis
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CourierAvailableList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /courier/deliveries:
+    get:
+      tags: [Entregador]
+      summary: "Minhas entregas em andamento (1.6.0, 028): primeiro nome, endereço completo e itens só enquanto em andamento"
+      responses:
+        '200':
+          description: Entregas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CourierDeliveryList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /courier/history:
+    get:
+      tags: [Entregador]
+      summary: "Entregas concluídas (1.6.0, 028): só data, bairro e resultado; 20 por vez"
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string, maxLength: 120 }
+      responses:
+        '200':
+          description: Histórico
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CourierHistory' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /courier/deliveries/{id}/take:
+    post:
+      tags: [Entregador]
+      summary: "Pegar a entrega (1.6.0, 028): atômico; no máximo 3 em andamento"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Entrega
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CourierDelivery' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/Conflict028' }
+  /courier/deliveries/{id}/return:
+    post:
+      tags: [Entregador]
+      summary: "Devolver a entrega antes de iniciar a viagem (1.6.0, 028)"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '204': { description: Devolvida }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/Conflict028' }
+  /courier/trip/start:
+    post:
+      tags: [Entregador]
+      summary: "Iniciar a viagem (1.6.0, 028): as entregas pegas saem para entrega e o cliente é avisado"
+      responses:
+        '200':
+          description: Entregas na rua
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CourierDeliveryList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict028' }
+  /courier/position:
+    post:
+      tags: [Entregador]
+      summary: "Posição do GPS (1.6.0, 028): a cada 10 s com entrega na rua"
+      description: |
+        Ponto fora de Palmas, com velocidade impossível (> 150 km/h desde o anterior) ou sem entrega na
+        rua → 202 { ignored: true }. Guardado até 24 h depois da conclusão da entrega.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lat, lng, at]
+              properties:
+                lat: { type: number, minimum: -90, maximum: 90 }
+                lng: { type: number, minimum: -180, maximum: 180 }
+                at: { type: string, format: date-time, description: Hora do ponto no aparelho (não no futuro; até 24 h atrás) }
+      responses:
+        '204': { description: Guardado }
+        '202':
+          description: Ignorado
+          content:
+            application/json:
+              schema: { type: object, required: [ignored], properties: { ignored: { type: boolean } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /courier/deliveries/{id}/marks:
+    post:
+      tags: [Entregador]
+      summary: "Marcação do entregador (1.6.0, 028): Cheguei, Cliente recebeu, Cliente ausente, Recusado ou Tentar de novo"
+      description: |
+        markId (UUID) gerado no aparelho; o mesmo markId devolve a mesma resposta sem marcar de novo
+        (fila sem internet). at = hora real da marcação. arrived → at_door; received = confirmação do
+        entregador (016); absent não cancela (revisão do ADM, ou divergência se o cliente já confirmou);
+        refused cancela pela regra da 016/017; retry volta a on_the_way.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [markId, kind, at]
+              properties:
+                markId: { type: string, format: uuid }
+                kind: { type: string, enum: [arrived, received, absent, refused, retry] }
+                at: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Entrega
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CourierDelivery' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/Conflict028' }
   /admin/dashboard/summary:
     get:
       tags: [ADM]
@@ -2740,7 +2912,7 @@ components:
       required: [orderId, reason, priority, enteredAt, customerName, total, status, decisions]
       properties:
         orderId: { type: string }
-        reason: { type: string, enum: [divergence, not_received, awaiting_confirmation, refused] }
+        reason: { type: string, enum: [divergence, not_received, awaiting_confirmation, refused, absent] }
         priority: { type: integer }
         enteredAt: { type: string, format: date-time }
         customerName: { type: string }
@@ -2774,7 +2946,7 @@ components:
       type: object
       required: [decision, note]
       properties:
-        decision: { type: string, enum: [confirm_delivery, not_delivered, keep_cancellation, refund_all, complete_now] }
+        decision: { type: string, enum: [confirm_delivery, not_delivered, keep_cancellation, refund_all, complete_now, wait_retry, cancel_refund] }
         note: { type: string, minLength: 1, maxLength: 250 }
     # 1.6.0 (024): Painel de ADM.
     AdminDashboard:
@@ -2919,6 +3091,69 @@ components:
               code: { type: string }
               count: { type: integer, minimum: 1 }
         computedAt: { type: string, format: date-time }
+    # 1.6.0 (028): Painel do entregador.
+    CourierAvailableList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [orderId, district, distanceM, itemCount, waitingMinutes]
+            properties:
+              orderId: { $ref: '#/components/schemas/Id' }
+              district: { type: string, description: 'Bairro do pedido, ou "Outros"' }
+              distanceM: { type: integer, minimum: 0, nullable: true, description: Distância da loja em metros }
+              itemCount: { type: integer, minimum: 0 }
+              waitingMinutes: { type: integer, minimum: 0 }
+    CourierDelivery:
+      type: object
+      required: [orderId, number, status, assignedByAdmin, pickedAt, tripStartedAt, mark, district, customerFirstName, address, destination, items, canReturn, retryAvailable]
+      properties:
+        orderId: { $ref: '#/components/schemas/Id' }
+        number: { type: string }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        assignedByAdmin: { type: boolean, description: '"Designada pelo ADM"' }
+        pickedAt: { type: string, format: date-time, nullable: true }
+        tripStartedAt: { type: string, format: date-time, nullable: true }
+        mark: { type: string, nullable: true, enum: [delivered, absent, refused] }
+        district: { type: string }
+        customerFirstName: { type: string, nullable: true, description: Só enquanto a entrega está em andamento }
+        address: { type: string, nullable: true, description: Endereço completo, só enquanto em andamento }
+        destination: { allOf: [{ $ref: '#/components/schemas/MapPoint' }], nullable: true }
+        items:
+          type: array
+          items:
+            type: object
+            required: [name, size, quantity, customization]
+            properties:
+              name: { type: string }
+              size: { type: string }
+              quantity: { type: integer }
+              customization: { type: string, nullable: true }
+        canReturn: { type: boolean }
+        retryAvailable: { type: boolean, description: '"Tentar de novo" depois do "Cliente ausente"' }
+    CourierDeliveryList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/CourierDelivery' } }
+    CourierHistory:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [date, district, result]
+            properties:
+              date: { type: string, format: date-time }
+              district: { type: string }
+              result: { type: string, enum: [received, absent, refused, cancelled] }
+        nextCursor: { type: string, nullable: true }
     AdminOrderSummary:
       type: object
       required: [id, number, createdAt, status, deliveryType, paymentMethod, total, customerName, itemsSummary]
@@ -2955,14 +3190,23 @@ components:
                 name: { type: string }
                 username: { type: string, nullable: true }
             courierMark: { type: string, nullable: true, enum: [delivered, absent, refused] }
+            assignedCourier:
+              type: object
+              nullable: true
+              description: Entregador que pegou ou foi designado (028); nulo = ninguém ainda
+              required: [id, name, assignedByAdmin]
+              properties:
+                id: { type: string }
+                name: { type: string, nullable: true }
+                assignedByAdmin: { type: boolean }
             review:
               type: object
               nullable: true
               required: [reason, decided, decision]
               properties:
-                reason: { type: string, enum: [divergence, not_received, awaiting_confirmation, refused] }
+                reason: { type: string, enum: [divergence, not_received, awaiting_confirmation, refused, absent] }
                 decided: { type: boolean }
-                decision: { type: string, nullable: true, enum: [retry, cancel, cancel_full_refund, close] }
+                decision: { type: string, nullable: true, enum: [retry, cancel, cancel_full_refund, close, confirm_delivery, not_delivered, keep_cancellation, refund_all, complete_now, wait_retry, cancel_refund] }
             timeline:
               type: array
               items:
@@ -3834,6 +4078,7 @@ components:
       properties:
         name: { type: string }
         position: { $ref: '#/components/schemas/MapPoint' }
+        source: { type: string, enum: [gps, simulated], description: "gps = ponto real do entregador com menos de 30 s (028); simulated = posição pelo trajeto (plano B)" }
     AddressLocation:
       description: Ponto provável do endereço (014-B)
       type: object
@@ -4074,6 +4319,11 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
     ProductNotFound:
       description: "404 product_not_found"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict028:
+      description: "409 already_taken, courier_limit, trip_started, nothing_to_start, invalid_transition, courier_inactive ou invalid_order_state (1.6.0, 028)"
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }

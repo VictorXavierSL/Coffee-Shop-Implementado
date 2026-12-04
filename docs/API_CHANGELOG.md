@@ -62,6 +62,13 @@ As fatias 025 a 030 entram nesta mesma versão.
   cancelado antes do preparo fora do custo. Regiões só por bairro, com o centro do bairro (nunca o
   endereço). Migração `022_admin_monitoring` (`orders.address_district`, `orders.cancelled_stage`,
   `district_centers`, `error_events`, `health_samples`).
+- **028 — Painel do entregador**: `/courier/available`, `/courier/deliveries` (e `take`, `return`,
+  `marks`), `/courier/trip/start`, `/courier/history`, `/courier/position` e
+  `POST /admin/orders/{id}/courier`. `GET /orders/{id}/map` ganha `courier.source` (`gps` ou
+  `simulated`); `AdminOrder` ganha `assignedCourier`. Revisão: motivo `absent` e as decisões
+  `wait_retry` e `cancel_refund`. Erros novos: `409 already_taken`, `courier_limit`, `trip_started`,
+  `nothing_to_start`, `invalid_transition`, `courier_inactive`. Migração `023_courier`. Política de
+  Privacidade **3.0** (localização do entregador e guarda do chat).
 
 ## 1.5.0 — 2026-12-03 (onda 6: 010, 011-B, 014-C, 021-B, 022-B)
 
