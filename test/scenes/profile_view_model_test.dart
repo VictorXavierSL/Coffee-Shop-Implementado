@@ -1,3 +1,4 @@
+import 'package:coffee_shop/app/sound/sound_preference.dart';
 import 'package:coffee_shop/scenes/profile/profile_coordinator.dart';
 import 'package:coffee_shop/scenes/profile/profile_server.dart';
 import 'package:coffee_shop/scenes/profile/profile_view_model.dart';
@@ -162,6 +163,16 @@ void main() {
       vm.shortcuts.first.onTap!();
       expect(coordinator.events, containsAllInOrder(['exit:logout', 'exit:favorites']));
     });
+  });
+
+  test('012: "Sons do app" mostra Ligado/Desligado e inverte a preferência', () {
+    final pref = SoundPreference(persist: false);
+    final vm = ProfileViewModel(server: _FailingHistory(), coordinator: _Coordinator(), theme: ThemeController(), sounds: pref);
+    String trailing() => vm.shortcuts.firstWhere((s) => s.label == 'Sons do app').trailing!;
+    expect(trailing(), 'Ligado');
+    vm.toggleSounds();
+    expect(pref.value, isFalse);
+    expect(trailing(), 'Desligado');
   });
 
   test('falha só no histórico: os dados continuam e o erro é compacto; vazio tem "Ver cardápio"', () async {

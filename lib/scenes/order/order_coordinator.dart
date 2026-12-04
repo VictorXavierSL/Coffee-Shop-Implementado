@@ -68,7 +68,8 @@ class DefaultOrderCoordinator implements OrderCoordinator {
   void sessionExpired() => goToLoginAfterSessionExpired();
 
   @override
-  Future<String?> showPaymentResult(Order order) => AppNavigator.push<String>(PaymentResultSceneFactory.make(order));
+  Future<String?> showPaymentResult(Order order) =>
+      AppNavigator.push<String>(PaymentResultSceneFactory.make(order), silent: true);
 
   @override
   void backToMenu() => AppNavigator.backToMenu();

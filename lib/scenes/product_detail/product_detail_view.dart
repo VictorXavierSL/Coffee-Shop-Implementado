@@ -71,6 +71,7 @@ class _DetailBody extends StatelessWidget {
           aspectRatio: 327 / 202,
           child: ProductImage(
             source: product.imageUrl,
+            heroTag: 'product-${product.id}', // 013 US2
             radius: AppRadius.lg,
             semanticLabel: product.name,
           ),

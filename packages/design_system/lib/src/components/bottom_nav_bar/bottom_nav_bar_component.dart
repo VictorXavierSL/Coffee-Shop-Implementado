@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../sound/app_sounds.dart';
+import '../../sound/sound_zone.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_theme.dart';
 import '../../foundations/app_typography.dart';
@@ -32,7 +34,7 @@ class BottomNavBarComponent extends StatelessWidget {
                 _NavButton(
                   item: viewModel.items[i],
                   selected: i == viewModel.selectedIndex,
-                  onTap: viewModel.onSelected == null ? null : () => viewModel.onSelected!(i),
+                  onTap: viewModel.onSelected == null ? null : context.withTapSound(TapKind.aba, () => viewModel.onSelected!(i)),
                 ),
             ],
           ),

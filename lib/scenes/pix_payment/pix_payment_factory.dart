@@ -1,3 +1,4 @@
+import 'package:design_system/design_system.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app/app_dependencies.dart';
@@ -9,7 +10,9 @@ import 'pix_payment_view_model.dart';
 
 abstract final class PixPaymentFactory {
   /// Tela do Pix do pedido [orderId]; devolve (pelo `pop`) o destino escolhido no resultado.
-  static Widget make(String orderId) => ScreenSubjectScope(
+  static Widget make(String orderId) => SoundZone(
+      local: SoundLocal.carrinho,
+      child: ScreenSubjectScope(
         subject: ScreenSubject(ScreenKind.pix, orderId), // 020
         child: PixPaymentView(
           viewModel: PixPaymentViewModel(
@@ -18,5 +21,5 @@ abstract final class PixPaymentFactory {
             coordinator: DefaultPixPaymentCoordinator(),
           ),
         ),
-      );
+      ));
 }

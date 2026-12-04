@@ -1,3 +1,4 @@
+import 'package:design_system/design_system.dart';
 import 'package:flutter/widgets.dart';
 
 import 'onboarding_coordinator.dart';
@@ -9,6 +10,6 @@ abstract final class OnboardingFactory {
   static Widget make() {
     final coordinator = DefaultOnboardingCoordinator();
     final viewModel = OnboardingViewModel(coordinator: coordinator);
-    return OnboardingView(viewModel: viewModel);
+    return SoundZone(local: SoundLocal.conta, child: OnboardingView(viewModel: viewModel));
   }
 }

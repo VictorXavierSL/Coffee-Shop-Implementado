@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../sound/app_sounds.dart';
+import '../../sound/sound_zone.dart';
 import '../../foundations/app_spacing.dart';
 
 /// Respostas rápidas do entregador (029): um toque envia o texto.
@@ -27,7 +29,7 @@ class QuickRepliesComponent extends StatelessWidget {
           for (final r in viewModel.replies)
             Padding(
               padding: const EdgeInsets.only(right: AppSpacing.xs),
-              child: ActionChip(label: Text(r), onPressed: () => viewModel.onSelected(r)),
+              child: ActionChip(label: Text(r), onPressed: context.withTapSound(TapKind.selecao, () => viewModel.onSelected(r))),
             ),
         ]),
       );

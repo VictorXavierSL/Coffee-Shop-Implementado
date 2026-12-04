@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../sound/app_sounds.dart';
 import 'state_animation_id.dart';
 import 'state_animation_registry.dart';
 
@@ -63,6 +64,12 @@ class _StateAnimationViewState extends State<StateAnimationView> with SingleTick
     _lastMs = -1;
     final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     if (timeline.isStatic || reduce) {
+      // 012: ilustração parada toca o som inteiro; "reduzir movimento" toca só o fim, curto.
+      if (timeline.isStatic) {
+        AppSounds.instance.cue(widget.id.key);
+      } else {
+        AppSounds.instance.cueFinal(widget.id.key);
+      }
       _controller.value = 1;
       _emitAllMarks();
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -70,6 +77,8 @@ class _StateAnimationViewState extends State<StateAnimationView> with SingleTick
       });
       return;
     }
+    // 012 FR-014: o som começa no mesmo frame da animação (no laço do loading, só no início).
+    AppSounds.instance.cue(widget.id.key);
     if (timeline.loops) {
       _controller.repeat();
     } else {

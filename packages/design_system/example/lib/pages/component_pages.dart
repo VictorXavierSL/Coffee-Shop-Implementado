@@ -945,7 +945,7 @@ class FeedbackPage extends StatelessWidget {
           wrap: false,
           items: [
             ShowcaseItem(caption: 'Status do pedido', child: StatusCardComponent(viewModel: StatusCardFactory.orderStatus(title: 'Saiu para entrega', message: 'Vamos entregar no menor tempo possível.'))),
-            ShowcaseItem(caption: 'Entregador', child: StatusCardComponent(viewModel: StatusCardFactory.courier(name: 'Brooklyn Simmons', role: 'Entregador parceiro', onCall: _noop))),
+            ShowcaseItem(caption: 'Entregador', child: StatusCardComponent(viewModel: StatusCardFactory.courier(name: 'Brooklyn Simmons', role: 'Entregador parceiro'))),
           ],
         ),
         ShowcaseSection(

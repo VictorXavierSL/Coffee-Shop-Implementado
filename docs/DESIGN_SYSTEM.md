@@ -224,6 +224,8 @@ Pix" + "Voltar ao carrinho"; destino `PaymentDestination.renewPix`), 015.
 | **ChatBubble** | `make(body, time, mine, authorName, status, onRetry)`: mensagem como texto puro; "Enviando…" e "Não enviada" com "Tentar de novo" | Chat da entrega (029) |
 | **ChatComposer** | `make(onSend, maxLength, disabledText)` e `counter(texto, máx)`: campo com contador N/250 e enviar; com `disabledText`, só o aviso | Chat da entrega (029) |
 | **QuickReplies** | `make(replies, onSelected)`: respostas rápidas do entregador | Chat da entrega (029) |
+| **Sons** (`AppSounds`, `SoundZone`, `SoundCatalog`) | Porta dos sons (012): `SoundZone(local)` na cena; os componentes tocam o seu tipo (`TapKind`); `context.withTapSound(tipo, ação)` para componentes novos; `SoundCatalog` liga cada animação ao seu som e aos marcos com som | Todas as telas (012) |
+| **Transições** (`AppTransitions`, `AppPageTransitionsBuilder`, `ProductImage(heroTag:)`) | Trocas de tela da 013: o tema já aplica avançar/voltar; `fadeScale` e `sheetUp` para rotas próprias; `heroTag` faz a foto crescer até os Detalhes; tudo respeita "reduzir movimento" | Todas as telas (013) |
 
 Ilustrações **BeanGlyph**, **BeanBagArt** (com o `BeanBagRegistry`) e **ProfileMugPainter** (`profile_mug`, 010): ver [ASSETS.md](ASSETS.md).
 

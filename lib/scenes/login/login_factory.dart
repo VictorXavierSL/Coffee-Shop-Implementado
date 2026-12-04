@@ -1,3 +1,4 @@
+import 'package:design_system/design_system.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app/app_dependencies.dart';
@@ -12,6 +13,6 @@ abstract final class LoginFactory {
     final server = DefaultLoginServer(authRepository: deps.authRepository);
     final coordinator = DefaultLoginCoordinator();
     final viewModel = LoginViewModel(server: server, coordinator: coordinator, initialIdentifier: initialIdentifier);
-    return LoginView(viewModel: viewModel);
+    return SoundZone(local: SoundLocal.conta, child: LoginView(viewModel: viewModel));
   }
 }

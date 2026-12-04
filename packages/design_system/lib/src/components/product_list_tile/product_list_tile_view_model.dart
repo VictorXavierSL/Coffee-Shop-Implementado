@@ -13,6 +13,7 @@ class ProductListTileViewModel {
     this.isAvailable = true,
     this.isFavorite,
     this.onTap,
+    this.heroTag,
     this.onFavorite,
     this.onAdd,
   });
@@ -32,6 +33,9 @@ class ProductListTileViewModel {
   final bool? isFavorite;
 
   final VoidCallback? onTap;
+
+  /// 013: tag do Hero da foto (o id do produto).
+  final Object? heroTag;
   final VoidCallback? onFavorite;
 
   /// `null` ou indisponível = sem "+".

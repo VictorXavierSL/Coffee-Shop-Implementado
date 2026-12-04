@@ -1,3 +1,4 @@
+import '../transitions/app_transitions.dart';
 import 'package:flutter/material.dart';
 
 import 'coffee_art.dart';
@@ -16,7 +17,11 @@ class ProductImage extends StatelessWidget {
     this.radius = 12,
     this.semanticLabel,
     this.showFallback = true,
+    this.heroTag,
   });
+
+  /// 013 US2: a foto "cresce" do card até os detalhes (mesma tag nas duas telas).
+  final Object? heroTag;
 
   final String? source;
   final double? width;
@@ -29,10 +34,13 @@ class ProductImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
+    final tag = heroTag;
+    final clip = ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: SizedBox(width: width, height: height, child: _image(context)),
     );
+    if (tag == null || !AppTransitions.enabled || AppTransitions.reduceMotion(context)) return clip;
+    return Hero(tag: tag, child: clip);
   }
 
   Widget _image(BuildContext context) {

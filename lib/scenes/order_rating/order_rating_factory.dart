@@ -1,3 +1,4 @@
+import 'package:design_system/design_system.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app/app_dependencies.dart';
@@ -10,19 +11,21 @@ import 'order_rating_view_model.dart';
 abstract final class OrderRatingFactory {
   static Widget make(String orderId) {
     final deps = AppDependencies.instance;
-    return ScreenSubjectScope(
-      subject: ScreenSubject(ScreenKind.orderRating, orderId), // 020
-      child: OrderRatingView(
-        viewModel: OrderRatingViewModel(
-          orderId: orderId,
-          server: DefaultOrderRatingServer(
-            orderRepository: deps.orderRepository,
-            catalogRepository: deps.catalogRepository,
-            reviewRepository: deps.reviewRepository,
+    return SoundZone(
+        local: SoundLocal.entrega,
+        child: ScreenSubjectScope(
+          subject: ScreenSubject(ScreenKind.orderRating, orderId), // 020
+          child: OrderRatingView(
+            viewModel: OrderRatingViewModel(
+              orderId: orderId,
+              server: DefaultOrderRatingServer(
+                orderRepository: deps.orderRepository,
+                catalogRepository: deps.catalogRepository,
+                reviewRepository: deps.reviewRepository,
+              ),
+              coordinator: DefaultOrderRatingCoordinator(),
+            ),
           ),
-          coordinator: DefaultOrderRatingCoordinator(),
-        ),
-      ),
-    );
+        ));
   }
 }

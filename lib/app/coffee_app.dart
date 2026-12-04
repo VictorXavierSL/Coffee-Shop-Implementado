@@ -9,6 +9,7 @@ import 'inter_screens/forced_inter_screen_host.dart';
 import 'notifications/notification_banner_host.dart';
 import 'notifications/notification_destinations.dart';
 import 'notifications/screen_tracker.dart';
+import 'sound/transition_sound_observer.dart';
 
 class CoffeeApp extends StatefulWidget {
   const CoffeeApp({super.key});
@@ -52,7 +53,7 @@ class _CoffeeAppState extends State<CoffeeApp> {
         title: 'Coffee Shop',
         debugShowCheckedModeBanner: false,
         navigatorKey: AppNavigator.navigatorKey,
-        navigatorObservers: [ScreenTracker.instance],
+        navigatorObservers: [ScreenTracker.instance, TransitionSoundObserver()], // 013
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
         themeMode: mode,

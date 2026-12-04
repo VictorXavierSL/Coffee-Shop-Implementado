@@ -1,3 +1,4 @@
+import 'package:design_system/design_system.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
@@ -10,13 +11,15 @@ import 'promotion_products_view_model.dart';
 abstract final class PromotionProductsFactory {
   static Widget make(Promotion promotion) {
     final deps = AppDependencies.instance;
-    return PromotionProductsView(
-      viewModel: PromotionProductsViewModel(
-        server: DefaultPromotionProductsServer(catalog: deps.catalogRepository),
-        coordinator: DefaultPromotionProductsCoordinator(),
-        promotion: promotion,
-        cartStore: deps.cartStore,
-      ),
-    );
+    return SoundZone(
+        local: SoundLocal.catalogo,
+        child: PromotionProductsView(
+          viewModel: PromotionProductsViewModel(
+            server: DefaultPromotionProductsServer(catalog: deps.catalogRepository),
+            coordinator: DefaultPromotionProductsCoordinator(),
+            promotion: promotion,
+            cartStore: deps.cartStore,
+          ),
+        ));
   }
 }

@@ -1,3 +1,4 @@
+import 'package:design_system/design_system.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
@@ -24,6 +25,6 @@ abstract final class ProductDetailFactory {
       editing: editing,
       reviewServer: DefaultProductReviewServer(reviewRepository: deps.reviewRepository),
     );
-    return ProductDetailView(viewModel: viewModel);
+    return SoundZone(local: SoundLocal.catalogo, child: ProductDetailView(viewModel: viewModel));
   }
 }

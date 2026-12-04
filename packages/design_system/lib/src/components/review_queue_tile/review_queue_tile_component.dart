@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../sound/app_sounds.dart';
+import '../../sound/sound_zone.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_theme.dart';
 import '../../foundations/app_typography.dart';
@@ -24,7 +26,7 @@ class ReviewQueueTileComponent extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.md),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: vm.onTap,
+        onTap: context.withTapSound(TapKind.secundario, vm.onTap),
         child: IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,

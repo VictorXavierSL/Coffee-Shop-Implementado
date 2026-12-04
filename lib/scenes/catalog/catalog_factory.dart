@@ -1,3 +1,4 @@
+import 'package:design_system/design_system.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app/app_dependencies.dart';
@@ -18,6 +19,6 @@ abstract final class CatalogFactory {
       cartStore: deps.cartStore,
       initialCategoryId: categoryId,
     );
-    return CatalogView(key: key, viewModel: viewModel);
+    return SoundZone(local: SoundLocal.catalogo, child: CatalogView(key: key, viewModel: viewModel));
   }
 }

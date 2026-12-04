@@ -1,3 +1,4 @@
+import 'package:design_system/design_system.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app/app_dependencies.dart';
@@ -14,6 +15,6 @@ abstract final class SearchFactory {
       coordinator: DefaultSearchCoordinator(),
       cartStore: deps.cartStore,
     );
-    return SearchView(viewModel: viewModel);
+    return SoundZone(local: SoundLocal.catalogo, child: SearchView(viewModel: viewModel));
   }
 }

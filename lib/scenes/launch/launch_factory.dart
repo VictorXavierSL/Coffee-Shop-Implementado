@@ -1,3 +1,4 @@
+import 'package:design_system/design_system.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app/app_dependencies.dart';
@@ -14,6 +15,6 @@ abstract final class LaunchFactory {
     final server = DefaultLaunchServer(authRepository: deps.authRepository);
     final coordinator = DefaultLaunchCoordinator();
     final viewModel = LaunchViewModel(server: server, coordinator: coordinator);
-    return LaunchView(viewModel: viewModel);
+    return SoundZone(local: SoundLocal.conta, child: LaunchView(viewModel: viewModel));
   }
 }

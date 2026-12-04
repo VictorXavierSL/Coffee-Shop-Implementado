@@ -1,3 +1,4 @@
+import 'package:design_system/design_system.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app/app_dependencies.dart';
@@ -11,14 +12,16 @@ abstract final class CourierHomeFactory {
   static Widget make() {
     final deps = AppDependencies.instance;
     NotificationDestinations.asCourier = true; // 029: o aviso do chat abre a conversa pelas rotas do entregador
-    return CourierHomeView(
-      viewModel: CourierHomeViewModel(
-        server: DefaultCourierHomeServer(courier: deps.courierRepository, auth: deps.authRepository),
-        coordinator: DefaultCourierHomeCoordinator(),
-        location: deps.locationSource,
-        pending: deps.pendingMarks,
-        notifications: deps.notificationPoller,
-      ),
-    );
+    return SoundZone(
+        local: SoundLocal.entregador,
+        child: CourierHomeView(
+          viewModel: CourierHomeViewModel(
+            server: DefaultCourierHomeServer(courier: deps.courierRepository, auth: deps.authRepository),
+            coordinator: DefaultCourierHomeCoordinator(),
+            location: deps.locationSource,
+            pending: deps.pendingMarks,
+            notifications: deps.notificationPoller,
+          ),
+        ));
   }
 }

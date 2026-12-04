@@ -10,6 +10,7 @@ abstract final class ProductCardFactory {
     required double rating,
     String? imageSource,
     VoidCallback? onTap,
+    Object? heroTag,
     VoidCallback? onAdd,
   }) {
     return ProductCardViewModel(
@@ -19,6 +20,7 @@ abstract final class ProductCardFactory {
       rating: rating,
       imageSource: imageSource,
       onTap: onTap,
+      heroTag: heroTag,
       onAdd: onAdd,
     );
   }
@@ -31,6 +33,7 @@ abstract final class ProductCardFactory {
     required double rating,
     String? imageSource,
     VoidCallback? onTap,
+    Object? heroTag,
   }) {
     return ProductCardViewModel(
       title: title,
@@ -40,6 +43,7 @@ abstract final class ProductCardFactory {
       imageSource: imageSource,
       isAddEnabled: false,
       onTap: onTap,
+      heroTag: heroTag,
     );
   }
 }

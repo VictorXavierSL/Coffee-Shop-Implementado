@@ -18,8 +18,7 @@ enum HomeStatus { loading, ready, error }
 /// Área do loading compacto da grade (trocar categoria, spec 004 FR-002).
 const homeGridArea = 'grid';
 
-class HomeViewModel extends ChangeNotifier
-    with SafeChangeNotifier, InterScreenController {
+class HomeViewModel extends ChangeNotifier with SafeChangeNotifier, InterScreenController {
   HomeViewModel({
     required HomeServer server,
     required HomeCoordinator coordinator,
@@ -98,8 +97,7 @@ class HomeViewModel extends ChangeNotifier
 
   String get locationLabel => _user?.address?.title ?? 'Definir endereço';
 
-  String? get _selectedCategoryId =>
-      _selectedCategory == 0 ? null : _categories[_selectedCategory - 1].id;
+  String? get _selectedCategoryId => _selectedCategory == 0 ? null : _categories[_selectedCategory - 1].id;
 
   // ------------------------------------------------------------- ações
 
@@ -107,8 +105,7 @@ class HomeViewModel extends ChangeNotifier
   Future<void> load() async {
     _status = HomeStatus.loading;
     notifyListeners();
-    final error =
-        await runBlocking(InterScreenTexts.homeFirstLoad, _server.load, _apply);
+    final error = await runBlocking(InterScreenTexts.homeFirstLoad, _server.load, _apply);
     if (error != null) {
       _errorMessage = ErrorCatalog.resolve(error).title;
       _status = HomeStatus.error;
@@ -188,14 +185,12 @@ class HomeViewModel extends ChangeNotifier
     notifyListeners();
   }
 
-  void openProduct(Product product) =>
-      _coordinator.goToProductDetail(product.id);
+  void openProduct(Product product) => _coordinator.goToProductDetail(product.id);
 
   /// "+" do card: grava no carrinho da conta (007); erro → mensagem curta (research R11).
   Future<void> addToCart(Product product) async {
     if (!product.isAvailable) {
-      _coordinator.showMessage(
-          AppMessageFactory.error('${product.name} está indisponível.'));
+      _coordinator.showMessage(AppMessageFactory.error('${product.name} está indisponível.'));
       return;
     }
     final error = await _cart.add(product);
@@ -275,8 +270,7 @@ class HomeViewModel extends ChangeNotifier
       },
     );
     if (error != null) {
-      _coordinator.showMessage(
-          AppMessageFactory.error(ErrorCatalog.resolve(error).title));
+      _coordinator.showMessage(AppMessageFactory.error(ErrorCatalog.resolve(error).title));
     }
   }
 
@@ -285,17 +279,14 @@ class HomeViewModel extends ChangeNotifier
   SearchBarViewModel searchBar({Rect? Function()? barRect}) =>
       SearchBarFactory.homeTrigger(onTap: () => openSearch(barRect: barRect?.call()));
 
-  ActionButtonViewModel get filterButton =>
-      ActionButtonFactory.filter(onPressed: openCatalog);
+  ActionButtonViewModel get filterButton => ActionButtonFactory.filter(onPressed: openCatalog);
 
   /// Sacola com o número de unidades (007 D-C): abre o painel lateral.
   ActionButtonViewModel get bagButton =>
       ActionButtonFactory.bag(count: _cart.count, onPressed: openCartPanel, onHero: true);
 
   ActionButtonViewModel get themeButton => ActionButtonFactory.heroIcon(
-        icon: _theme.isDark
-            ? Icons.light_mode_outlined
-            : Icons.dark_mode_outlined,
+        icon: _theme.isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
         semanticLabel: _theme.isDark ? 'Usar tema claro' : 'Usar tema escuro',
         onPressed: toggleTheme,
       );
@@ -336,6 +327,7 @@ class HomeViewModel extends ChangeNotifier
                   priceLabel: Formatters.money(p.displayPrice),
                   rating: p.rating,
                   imageSource: p.imageUrl,
+                  heroTag: 'product-${p.id}', // 013
                   onTap: () => openProduct(p),
                   onAdd: () => addToCart(p),
                 )
@@ -345,6 +337,7 @@ class HomeViewModel extends ChangeNotifier
                   priceLabel: Formatters.money(p.displayPrice),
                   rating: p.rating,
                   imageSource: p.imageUrl,
+                  heroTag: 'product-${p.id}', // 013
                   onTap: () => openProduct(p),
                 ),
       ];
@@ -361,8 +354,7 @@ class HomeViewModel extends ChangeNotifier
   StateViewViewModel? get contentState {
     if (_status == HomeStatus.loading) return null;
     if (_status == HomeStatus.error) {
-      return StateViewFactory.error(
-          message: _errorMessage, onAnimatedRetry: _retryLoad);
+      return StateViewFactory.error(message: _errorMessage, onAnimatedRetry: _retryLoad);
     }
     if (_products.isNotEmpty) return null;
     return StateViewFactory.empty(

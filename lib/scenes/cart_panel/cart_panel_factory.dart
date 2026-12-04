@@ -1,3 +1,4 @@
+import 'package:design_system/design_system.dart' show SoundLocal, SoundZone;
 import 'package:flutter/widgets.dart';
 
 import '../../app/app_dependencies.dart';
@@ -10,13 +11,15 @@ import 'cart_panel_view_model.dart';
 abstract final class CartPanelSceneFactory {
   static Widget make() {
     final deps = AppDependencies.instance;
-    return CartPanelView(
-      viewModel: CartPanelViewModel(
-        server: DefaultCartPanelServer(authRepository: deps.authRepository),
-        coordinator: DefaultCartPanelCoordinator(),
-        cartStore: deps.cartStore,
-      ),
-    );
+    return SoundZone(
+        local: SoundLocal.carrinho,
+        child: CartPanelView(
+          viewModel: CartPanelViewModel(
+            server: DefaultCartPanelServer(authRepository: deps.authRepository),
+            coordinator: DefaultCartPanelCoordinator(),
+            cartStore: deps.cartStore,
+          ),
+        ));
   }
 
   /// Abre o painel lateral (ícone de sacola no topo, 007 D-C).

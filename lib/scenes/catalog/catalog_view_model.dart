@@ -163,6 +163,7 @@ class CatalogViewModel extends ChangeNotifier with SafeChangeNotifier, InterScre
                   priceLabel: 'a partir de ${Formatters.money(p.fromPrice)}',
                   rating: p.reviewCount > 0 ? p.rating : null,
                   imageSource: p.imageUrl,
+                  heroTag: 'product-${p.id}', // 013
                   onTap: () => openProduct(p),
                   onAdd: () => addToCart(p),
                 )
@@ -171,6 +172,7 @@ class CatalogViewModel extends ChangeNotifier with SafeChangeNotifier, InterScre
                   subtitle: p.subtitle,
                   rating: p.reviewCount > 0 ? p.rating : null,
                   imageSource: p.imageUrl,
+                  heroTag: 'product-${p.id}', // 013
                   onTap: () => openProduct(p),
                 ),
       ];

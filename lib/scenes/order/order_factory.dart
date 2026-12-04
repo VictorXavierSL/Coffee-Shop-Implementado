@@ -1,3 +1,4 @@
+import 'package:design_system/design_system.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app/app_dependencies.dart';
@@ -21,6 +22,6 @@ abstract final class OrderFactory {
       coordinator: coordinator,
       cartStore: deps.cartStore,
     );
-    return OrderView(viewModel: viewModel);
+    return SoundZone(local: SoundLocal.carrinho, child: OrderView(viewModel: viewModel));
   }
 }

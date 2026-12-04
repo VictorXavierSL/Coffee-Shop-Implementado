@@ -22,7 +22,9 @@ class ProfileViewModel extends ChangeNotifier with SafeChangeNotifier, InterScre
     ImageProvider? Function(String? avatarUrl)? imageFor,
     this.accountShortcuts = const [],
     this.privacyShortcuts = const [],
-  })  : _server = server,
+    ValueNotifier<bool>? sounds,
+  })  : _sounds = sounds,
+        _server = server,
         _coordinator = coordinator,
         _theme = theme,
         _imageFor = imageFor ?? ((_) => null);
@@ -31,6 +33,9 @@ class ProfileViewModel extends ChangeNotifier with SafeChangeNotifier, InterScre
   final ProfileCoordinator _coordinator;
   final ThemeController _theme;
   final ImageProvider? Function(String? avatarUrl) _imageFor;
+
+  /// 012: "Sons do app" (`null` = sem o atalho).
+  final ValueNotifier<bool>? _sounds;
 
   /// Meus cartões (011-B) e Meus cupons (022-B): só os das partes já implementadas (US4-3).
   final List<ProfileShortcut> accountShortcuts;
@@ -109,6 +114,14 @@ class ProfileViewModel extends ChangeNotifier with SafeChangeNotifier, InterScre
 
   void toggleTheme() {
     _theme.toggle();
+    notifyListeners();
+  }
+
+  /// 012 FR-007: liga e desliga todos os sons do app; a escolha fica no aparelho.
+  void toggleSounds() {
+    final s = _sounds;
+    if (s == null) return;
+    s.value = !s.value;
     notifyListeners();
   }
 
@@ -212,11 +225,18 @@ class ProfileViewModel extends ChangeNotifier with SafeChangeNotifier, InterScre
     return null;
   }
 
-  /// Atalhos da conta (US4): Favoritos, os das partes da onda 6, Tema e Sair. "Sons do app" só na onda 8.
+  /// Atalhos da conta (US4): Favoritos, os das partes da onda 6, Sons do app (012), Tema e Sair.
   List<ShortcutRowViewModel> get shortcuts => [
         ShortcutRowFactory.make(
             icon: Icons.favorite_border_rounded, label: 'Favoritos', onTap: () => _coordinator.exit(ProfileExit.favorites)),
         for (final s in accountShortcuts) ShortcutRowFactory.make(icon: s.icon, label: s.label, onTap: s.onTap),
+        if (_sounds != null)
+          ShortcutRowFactory.make(
+            icon: _sounds.value ? Icons.volume_up_outlined : Icons.volume_off_outlined,
+            label: 'Sons do app',
+            trailing: _sounds.value ? 'Ligado' : 'Desligado',
+            onTap: toggleSounds,
+          ),
         ShortcutRowFactory.make(
           icon: _theme.isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
           label: 'Tema escuro',

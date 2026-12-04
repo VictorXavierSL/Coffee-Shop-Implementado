@@ -80,6 +80,7 @@ class _NotificationBannerHostState extends State<NotificationBannerHost> {
     // Já havia um aviso na tela: ele entra no "+N" do novo.
     final carried = _showing == null ? 0 : _showing!.extra + 1;
     setState(() => _showing = (n: news.first, extra: news.length - 1 + carried));
+    AppSounds.instance.cue('notification_in'); // 012: duas notas de colher, baixinhas
     _timer = Timer(NotificationBannerViewModel.duration, _hide);
   }
 

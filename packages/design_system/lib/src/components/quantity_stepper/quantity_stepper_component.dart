@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../sound/app_sounds.dart';
+import '../../sound/sound_zone.dart';
 import '../../foundations/app_theme.dart';
 import '../../foundations/app_typography.dart';
 import 'quantity_stepper_view_model.dart';
@@ -18,7 +20,7 @@ class QuantityStepperComponent extends StatelessWidget {
         _RoundButton(
           icon: Icons.remove_rounded,
           label: 'Diminuir quantidade',
-          onTap: viewModel.canDecrement ? viewModel.onDecrement : null,
+          onTap: viewModel.canDecrement ? context.withTapSound(TapKind.stepperMenos, viewModel.onDecrement) : null,
         ),
         SizedBox(
           width: 36,

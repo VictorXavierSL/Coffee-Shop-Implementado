@@ -64,6 +64,43 @@ usa `ProfileMugPainter.surfaceRect` para saber onde fica a foto.
 Para trocar ou acrescentar um saco: `BeanBagRegistry.register('bag_novo', BeanBagStyle(...))`,
 sem mexer nas telas.
 
+## Sons (onda 8, 012)
+
+Gerados pelo projeto a partir da prévia 04 (créditos em [CREDITOS.md](CREDITOS.md)). Ficam em
+`packages/design_system/assets/sounds/`, com o `manifest.json` (duração, pico e os **eventos** de cada
+som, usados no teste de sincronia).
+
+| Grupo | Ids | Observação |
+|---|---|---|
+| Toques | `tap_<local>_<tipo>` — locais `conta`, `catalogo`, `carrinho`, `entrega`, `perfil`, `adm`, `entregador`; tipos `primario`, `secundario`, `icone`, `adicionar`, `selecao`, `stepper_mais`, `stepper_menos`, `aba`, `voltar`, `destrutivo` | ~30% do volume das telas; botão desativado não toca; falta o arquivo → mesmo tipo em `catalogo` → silêncio |
+| Telas | os mesmos ids das animações (`server_down`, `coffee_spilled`, `payment_success`…), mais `payment_exit_success`, `payment_exit_failure`, `notification_in` e `transition` (013) | começam no mesmo frame da animação; cada evento a ±50 ms do marco (FR-014) |
+
+**Como trocar um som**: substitua `packages/design_system/assets/sounds/<id>.wav` (mesmo id, WAV) e
+anote o crédito. Se o som novo tiver eventos em outros instantes, ajuste os `mark()` da receita ou o
+`manifest.json`; o teste `packages/design_system/test/sound/sync_test.dart` acusa a diferença.
+
+**Como regerar todos**: `cd packages/design_system && dart run tool/sounds/generate.dart`. Mudar um
+marco de uma animação: mude a `AnimationTimeline` e o `mark()` da receita juntos, regere e rode o teste.
+
+## Transições entre telas (onda 8, 013, bônus)
+
+Todas definidas em `packages/design_system/lib/src/transitions/app_transitions.dart`. O som é o
+`transition` (whoosh da prévia 04, abaixo do volume dos toques), tocado pelo
+`TransitionSoundObserver` do app.
+
+| Id | Movimento | Duração | Reduzir movimento | Som |
+|---|---|---|---|---|
+| `push` / `pop` | entra pela direita; a anterior recua e escurece de leve (iOS: Cupertino, com o gesto) | 300 ms | esmaecer | `transition` |
+| `tab_fade` | esmaecer cruzado do conteúdo das abas; barra fixa | 220 ms | direto | nenhum |
+| `sheet_up` | confirmações sobem de baixo; o fundo escurece | 300 ms | esmaecer | `transition` |
+| `fade_scale` | esmaecer com leve aproximação (Login → Home, Sair) | 300 ms | esmaecer | nenhum |
+| `product_hero` | a foto do card (Home e catálogo) cresce até a foto dos Detalhes | 300 ms | sem `Hero` | `transition` |
+
+Rotas com som próprio (resultado do pagamento, barra da busca) ficam marcadas com `silent:` e não
+tocam `transition`. **Como trocar**: mude o builder ou a duração no `app_transitions.dart` (o teste
+`test/transitions/app_transitions_test.dart` limita a 350 ms). **Como desligar** (bônus):
+`AppTransitions.enabled = false` volta à navegação padrão do Flutter.
+
 ## Como trocar uma animação
 
 Nenhuma tela muda: as telas pedem a animação **pelo id** ao `StateAnimationRegistry`.

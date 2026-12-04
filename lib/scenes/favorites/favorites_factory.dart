@@ -1,3 +1,4 @@
+import 'package:design_system/design_system.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app/app_dependencies.dart';
@@ -17,6 +18,6 @@ abstract final class FavoritesFactory {
       favoritesStore: deps.favoritesStore,
       cartStore: deps.cartStore,
     );
-    return FavoritesView(key: key, viewModel: viewModel);
+    return SoundZone(local: SoundLocal.catalogo, child: FavoritesView(key: key, viewModel: viewModel));
   }
 }

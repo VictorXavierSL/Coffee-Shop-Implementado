@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../sound/app_sounds.dart';
+import '../../sound/sound_zone.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_theme.dart';
 import '../../foundations/app_typography.dart';
@@ -16,7 +18,7 @@ class ShortcutRowComponent extends StatelessWidget {
     final vm = viewModel;
     final color = vm.destructive ? c.danger : c.textPrimary;
     return InkWell(
-      onTap: vm.onTap,
+      onTap: context.withTapSound(vm.destructive ? TapKind.destrutivo : TapKind.secundario, vm.onTap),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm, horizontal: AppSpacing.xxs),
         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),

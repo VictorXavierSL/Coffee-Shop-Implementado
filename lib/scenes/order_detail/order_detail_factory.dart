@@ -1,3 +1,4 @@
+import 'package:design_system/design_system.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app/app_dependencies.dart';
@@ -18,9 +19,11 @@ abstract final class OrderDetailFactory {
       coordinator: DefaultOrderDetailCoordinator(),
     );
     // 020: o aviso curto de um assunto deste pedido não aparece aqui (a tela já mostra).
-    return ScreenSubjectScope(
-      subject: ScreenSubject(ScreenKind.orderDetail, orderId),
-      child: OrderDetailView(viewModel: viewModel),
-    );
+    return SoundZone(
+        local: SoundLocal.entrega,
+        child: ScreenSubjectScope(
+          subject: ScreenSubject(ScreenKind.orderDetail, orderId),
+          child: OrderDetailView(viewModel: viewModel),
+        ));
   }
 }

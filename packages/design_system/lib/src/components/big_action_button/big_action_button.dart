@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../sound/app_sounds.dart';
+import '../../sound/sound_zone.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_theme.dart';
 import '../../foundations/app_typography.dart';
@@ -58,7 +60,7 @@ class BigActionButtonComponent extends StatelessWidget {
           color: enabled ? background : c.border,
           borderRadius: BorderRadius.circular(AppRadius.lg),
           child: InkWell(
-            onTap: vm.onPressed,
+            onTap: context.withTapSound(vm.tone == BigActionTone.danger ? TapKind.destrutivo : TapKind.primario, vm.onPressed),
             borderRadius: BorderRadius.circular(AppRadius.lg),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),

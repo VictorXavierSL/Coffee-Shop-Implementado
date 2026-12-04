@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../sound/app_sounds.dart';
+import '../../sound/sound_zone.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_theme.dart';
 import '../../foundations/app_typography.dart';
@@ -23,7 +25,7 @@ class OrderHistoryTileComponent extends StatelessWidget {
       color: c.surface,
       borderRadius: BorderRadius.circular(AppRadius.md),
       child: InkWell(
-        onTap: vm.onTap,
+        onTap: context.withTapSound(TapKind.secundario, vm.onTap),
         borderRadius: BorderRadius.circular(AppRadius.md),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.sm),

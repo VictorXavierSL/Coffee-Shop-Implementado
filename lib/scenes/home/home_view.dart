@@ -316,7 +316,8 @@ class _FadeTabsState extends State<_FadeTabs> {
               opacity: active ? 1 : 0,
               duration: reduce ? Duration.zero : _FadeTabs.duration,
               curve: Curves.easeInOut,
-              child: TickerMode(enabled: active, child: child),
+              // 013: só a aba visível tem Hero (a mesma foto pode estar na Home e no catálogo).
+              child: HeroMode(enabled: active, child: TickerMode(enabled: active, child: child)),
             ),
           ),
         ),

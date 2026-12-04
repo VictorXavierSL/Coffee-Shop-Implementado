@@ -23,7 +23,8 @@ abstract interface class PixPaymentCoordinator {
 
 class DefaultPixPaymentCoordinator implements PixPaymentCoordinator {
   @override
-  Future<String?> showResult(Order order) => AppNavigator.push<String>(PaymentResultSceneFactory.make(order));
+  Future<String?> showResult(Order order) =>
+      AppNavigator.push<String>(PaymentResultSceneFactory.make(order), silent: true);
 
   @override
   Future<bool> confirmGiveUp() => AppNavigator.confirm(

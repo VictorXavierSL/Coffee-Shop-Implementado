@@ -79,7 +79,7 @@ Estado em 2026-12-04 (atualize a cada onda; detalhes em `/linha-do-tempo`).
   - [x] Bloco B: 025 operação — 16/16; 026 pessoas — 14/14; 027 monitoramento — 11/11 (2026-12-04)
   - [x] Bloco C: 028 painel do entregador — 16/16 (testada e commitada); 029 chat da entrega — 11/11 (2026-12-04, testada e commitada)
   - ~~Bloco D: 009 esteira~~ → onda 9 (decisão do dono, 2026-12-04)
-- [ ] **Onda 8 — Acabamento** (012 sons, 013 bônus opcional): não iniciada.
+- [ ] **Onda 8 — Acabamento** (012 sons, 013 bônus opcional): **implementada** (2026-12-04; 012 com 15 de 15 tarefas, 013 com 8 de 8; constitution 2.3.0); aguardando o teste do dono e o commit.
 - [ ] **Onda 9 — Esteira** (009 e os testes robustos adiados das ondas 3 a 7): não iniciada.
 
 ## Partes

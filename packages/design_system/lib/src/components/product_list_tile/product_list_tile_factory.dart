@@ -12,6 +12,7 @@ abstract final class ProductListTileFactory {
     String? imageSource,
     bool? isFavorite,
     VoidCallback? onTap,
+    Object? heroTag,
     VoidCallback? onFavorite,
     VoidCallback? onAdd,
   }) =>
@@ -23,6 +24,7 @@ abstract final class ProductListTileFactory {
         imageSource: imageSource,
         isFavorite: isFavorite,
         onTap: onTap,
+      heroTag: heroTag,
         onFavorite: onFavorite,
         onAdd: onAdd,
       );
@@ -36,6 +38,7 @@ abstract final class ProductListTileFactory {
     String? imageSource,
     bool? isFavorite,
     VoidCallback? onTap,
+    Object? heroTag,
     VoidCallback? onFavorite,
   }) =>
       ProductListTileViewModel(
@@ -47,6 +50,7 @@ abstract final class ProductListTileFactory {
         isAvailable: false,
         isFavorite: isFavorite,
         onTap: onTap,
+      heroTag: heroTag,
         onFavorite: onFavorite,
       );
 }

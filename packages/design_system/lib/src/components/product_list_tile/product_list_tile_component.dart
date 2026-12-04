@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../sound/app_sounds.dart';
+import '../../sound/sound_zone.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_theme.dart';
 import '../../foundations/app_typography.dart';
@@ -23,14 +25,14 @@ class ProductListTileComponent extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.lg),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: vm.onTap,
+        onTap: context.withTapSound(TapKind.secundario, vm.onTap),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xs),
           child: Row(
             children: [
               Opacity(
                 opacity: vm.isAvailable ? 1 : .5,
-                child: ProductImage(
+                child: ProductImage(heroTag: viewModel.heroTag, 
                   source: vm.imageSource,
                   width: 64,
                   height: 64,

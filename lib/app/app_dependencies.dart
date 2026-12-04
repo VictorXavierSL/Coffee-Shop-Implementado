@@ -8,6 +8,7 @@ import 'location/location_source.dart';
 import 'location/navigation_launcher.dart';
 import 'notifications/notification_poller.dart';
 import 'pending_marks.dart';
+import 'sound/sound_preference.dart';
 import 'recommendation_lottery.dart';
 import 'secure_search_history.dart';
 import 'secure_storage_vault.dart';
@@ -79,6 +80,9 @@ class AppDependencies {
   late final AdminMonitoringRepository adminMonitoringRepository = AdminMonitoringRepository(api: apiClient); // 027
   late final CourierRepository courierRepository = CourierRepository(api: apiClient); // 028
   late final ChatRepository chatRepository = ChatRepository(api: apiClient); // 029
+
+  /// 012: "Sons do app" (ligada por padrão; guardada no aparelho).
+  late final SoundPreference soundPreference = SoundPreference(persist: !simulate);
 
   /// 028: fila das marcações do entregador sem internet, GPS e o app de navegação (trocáveis nos testes).
   final PendingMarks pendingMarks = PendingMarks();

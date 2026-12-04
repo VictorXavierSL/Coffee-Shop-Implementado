@@ -11,7 +11,9 @@ abstract final class AppNavigator {
   static NavigatorState get _nav => navigatorKey.currentState!;
 
   /// Abre uma tela e espera um resultado ao voltar (`push<bool>` etc.).
-  static Future<T?> push<T>(Widget screen) => _nav.push<T>(_route<T>(screen));
+  /// [silent]: a tela tem som próprio (ex.: resultado do pagamento, 012) e a troca não toca o de
+  /// transição (013).
+  static Future<T?> push<T>(Widget screen, {bool silent = false}) => _nav.push<T>(_route<T>(screen, silent: silent));
 
   /// Abre uma rota com transição própria (ex.: a barra de busca que sobe, 031).
   static Future<T?> pushRoute<T>(Route<T> route) => _nav.push<T>(route);
@@ -20,8 +22,8 @@ abstract final class AppNavigator {
   static Future<void> replace(Widget screen) => _nav.pushReplacement(_route<void>(screen));
 
   /// Limpa a pilha e começa um novo fluxo (login → home, logout → login).
-  static Future<void> resetTo(Widget screen) =>
-      _nav.pushAndRemoveUntil(_route<void>(screen), (_) => false);
+  /// 013: esmaecer com leve aproximação (`fade_scale`), sem som.
+  static Future<void> resetTo(Widget screen) => _nav.pushAndRemoveUntil(_fadeRoute(screen), (_) => false);
 
   static void pop<T>([T? result]) => _nav.pop<T>(result);
 
@@ -97,5 +99,21 @@ abstract final class AppNavigator {
     AppMessageComponent.show(context, message);
   }
 
-  static Route<T> _route<T>(Widget screen) => MaterialPageRoute<T>(builder: (_) => screen);
+  /// Prefixo das rotas sem som de transição (013).
+  static const silentPrefix = 'silent:';
+
+  static Route<T> _route<T>(Widget screen, {bool silent = false}) => MaterialPageRoute<T>(
+        builder: (_) => screen,
+        settings: silent ? const RouteSettings(name: '${silentPrefix}screen') : null,
+      );
+
+  static Route<void> _fadeRoute(Widget screen) {
+    if (!AppTransitions.enabled) return _route<void>(screen, silent: true);
+    return PageRouteBuilder<void>(
+      settings: const RouteSettings(name: '${silentPrefix}reset'),
+      transitionDuration: AppTransition.fadeScale.duration,
+      pageBuilder: (_, __, ___) => screen,
+      transitionsBuilder: (context, animation, _, child) => AppTransitions.fadeScale(context, animation, child),
+    );
+  }
 }

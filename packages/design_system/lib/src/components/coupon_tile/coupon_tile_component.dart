@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../sound/app_sounds.dart';
+import '../../sound/sound_zone.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_theme.dart';
 import '../../foundations/app_typography.dart';
@@ -66,7 +68,7 @@ class CouponTileComponent extends StatelessWidget {
                   ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
                   : TextButton(
                       key: ValueKey('coupon_use_${vm.code}'),
-                      onPressed: vm.onUse,
+                      onPressed: context.withTapSound(TapKind.primario, vm.onUse),
                       child: const Text('Usar'),
                     ),
           ],

@@ -45,8 +45,7 @@ abstract interface class HomeCoordinator {
 
 class DefaultHomeCoordinator implements HomeCoordinator {
   @override
-  void goToProductDetail(String productId) =>
-      AppNavigator.push<void>(ProductDetailFactory.make(productId));
+  void goToProductDetail(String productId) => AppNavigator.push<void>(ProductDetailFactory.make(productId));
 
   @override
   void goToOrder() => AppNavigator.push<void>(OrderFactory.make());
@@ -58,8 +57,7 @@ class DefaultHomeCoordinator implements HomeCoordinator {
   Future<ProfileExit?> goToProfile() => AppNavigator.push<ProfileExit>(ProfileFactory.make());
 
   @override
-  void goToPromotions(String highlightId) =>
-      AppNavigator.push<void>(PromotionsFactory.make(highlightId: highlightId));
+  void goToPromotions(String highlightId) => AppNavigator.push<void>(PromotionsFactory.make(highlightId: highlightId));
 
   @override
   void goToLogin() => AppNavigator.resetTo(LoginFactory.make());
@@ -68,9 +66,11 @@ class DefaultHomeCoordinator implements HomeCoordinator {
   void openCartPanel() => CartPanelSceneFactory.show();
 
   @override
-  Future<bool> goToSearch({Rect? barRect}) async =>
-      await AppNavigator.pushRoute<bool>(SearchBarRiseRoute<bool>(barRect: barRect, page: SearchFactory.make())) ??
-      false;
+  Future<bool> goToSearch({Rect? barRect}) async {
+    AppSounds.instance.cue('search_bar_rise'); // 012: no mesmo frame em que a barra começa a subir
+    return await AppNavigator.pushRoute<bool>(SearchBarRiseRoute<bool>(barRect: barRect, page: SearchFactory.make())) ??
+        false;
+  }
 
   @override
   void showRecommendation(RecommendationDialogViewModel Function(VoidCallback close) build) {

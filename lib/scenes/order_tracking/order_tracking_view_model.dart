@@ -174,13 +174,6 @@ class OrderTrackingViewModel extends ChangeNotifier
 
   void goToHome() => _coordinator.goToHome();
 
-  void callCourier() {
-    final courier = _order?.courier;
-    if (courier == null) return;
-    _coordinator.showMessage(AppMessageFactory.info(
-        'Ligando para ${courier.name} (${courier.phone})...'));
-  }
-
   // ---------------------------------------------------- textos derivados
 
   bool get isDelivered => _order?.status.isClosed ?? false;
@@ -267,7 +260,6 @@ class OrderTrackingViewModel extends ChangeNotifier
     return StatusCardFactory.courier(
       name: courier.name,
       role: 'Entregador parceiro',
-      onCall: callCourier,
     );
   }
 

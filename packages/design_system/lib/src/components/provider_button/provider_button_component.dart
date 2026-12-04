@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../sound/app_sounds.dart';
+import '../../sound/sound_zone.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_theme.dart';
 import '../../foundations/app_typography.dart';
@@ -22,7 +24,7 @@ class ProviderButtonComponent extends StatelessWidget {
       width: double.infinity,
       height: 52,
       child: OutlinedButton(
-        onPressed: vm.isLoading ? null : vm.onPressed,
+        onPressed: vm.isLoading ? null : context.withTapSound(TapKind.primario, vm.onPressed),
         style: OutlinedButton.styleFrom(
           foregroundColor: c.textPrimary,
           backgroundColor: c.surface,

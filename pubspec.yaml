@@ -30,6 +30,8 @@ dependencies:
   # navegação (BSD). Só no painel do entregador, atrás de LocationSource e NavigationLauncher.
   geolocator: ^14.0.2
   url_launcher: ^6.3.3
+  # Exceção ao princípio X (constitution 2.3.0, 012 D-2): sons do app, só em lib/app/sound/.
+  audioplayers: ^6.8.1
 
 dev_dependencies:
   flutter_test:

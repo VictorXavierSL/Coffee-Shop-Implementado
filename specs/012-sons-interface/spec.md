@@ -47,6 +47,13 @@ caindo e derramando o café."
   sincronizados: recuperação (letreiro ligando, café voltando para a xícara, copo enchendo) e,
   quando ela termina, o café passa pela tela; ou a falha, sem trocar de cena (003 e 004 FR-014).
 
+### Session 2026-12-04 (`/speckit-plan`, onda 8)
+
+- Q: De onde vêm os arquivos de som? → A: **Gerados pelo projeto** a partir das receitas da prévia
+  04 (padrão do som desde a constitution 2.0.0), não baixados de bases gratuitas. FR-004 ajustada.
+- Q: Qual pacote de áudio (FR-011)? → A: **`audioplayers`** (MIT), só no app, atrás da porta
+  `AppSounds` do Design System (constitution 2.3.0).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Cada tela de animação tem o seu som (Priority: P1)
@@ -176,8 +183,11 @@ um som seguindo `docs/ASSETS.md`.
 - **FR-003**: Todo botão ativo do Design System MUST tocar o som do seu tipo, na família do local
   em que está (FR-012), uma vez por toque, em volume menor que o das telas de animação; botões
   desativados MUST NOT tocar som.
-- **FR-004**: Os sons MUST vir de bases gratuitas com licença que permita o uso no projeto, de
-  preferência sem exigência de atribuição, ou com atribuição atendida.
+- **FR-004**: ~~Os sons MUST vir de bases gratuitas com licença que permita o uso no projeto, de
+  preferência sem exigência de atribuição, ou com atribuição atendida.~~ → Os sons MUST ser
+  **gerados pelo projeto** a partir das receitas da prévia 04 (criação própria, CC0), por um script
+  que pode ser rodado de novo; um som de base gratuita pode substituir qualquer um, com o mesmo id e
+  o crédito em `docs/CREDITOS.md` (decisão do dono, 2026-12-04).
 - **FR-005**: Os créditos de cada som (arquivo, autor, base de origem, licença e link) MUST ficar
   em `docs/CREDITOS.md`, citado no README.
 - **FR-006**: Cada som MUST ser um recurso separado e identificado, guardado junto das animações e

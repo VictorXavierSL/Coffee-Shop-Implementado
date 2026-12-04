@@ -1,3 +1,4 @@
+import 'package:design_system/design_system.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
@@ -11,13 +12,15 @@ abstract final class WelcomeFactory {
   static Widget make(RememberedAccount account) {
     final deps = AppDependencies.instance;
     final url = deps.absoluteUrl(account.avatarUrl);
-    return WelcomeView(
-      viewModel: WelcomeViewModel(
-        account: account,
-        server: DefaultWelcomeServer(authRepository: deps.authRepository),
-        coordinator: DefaultWelcomeCoordinator(),
-        avatarImage: url == null ? null : NetworkImage(url),
-      ),
-    );
+    return SoundZone(
+        local: SoundLocal.conta,
+        child: WelcomeView(
+          viewModel: WelcomeViewModel(
+            account: account,
+            server: DefaultWelcomeServer(authRepository: deps.authRepository),
+            coordinator: DefaultWelcomeCoordinator(),
+            avatarImage: url == null ? null : NetworkImage(url),
+          ),
+        ));
   }
 }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../sound/app_sounds.dart';
+import '../../sound/sound_zone.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_theme.dart';
 import '../../foundations/app_typography.dart';
@@ -26,7 +28,7 @@ class SegmentedControlComponent extends StatelessWidget {
               child: _Segment(
                 label: viewModel.options[i],
                 selected: i == viewModel.selectedIndex,
-                onTap: viewModel.onChanged == null ? null : () => viewModel.onChanged!(i),
+                onTap: viewModel.onChanged == null ? null : context.withTapSound(TapKind.selecao, () => viewModel.onChanged!(i)),
               ),
             ),
         ],

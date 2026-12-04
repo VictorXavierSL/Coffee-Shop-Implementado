@@ -1557,6 +1557,110 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 - **Próximo:** onda 8 (012 sons; 013 bônus, opcional), ciclo plan → tasks → analyze, parando para
   aprovação antes do implement.
 
+### 2026-12-04 — 91. Onda 8 planejada (012 e 013), sem implement e sem commit
+- Pedido do dono: planejar a onda 8. Plano, pesquisa, modelo, contrato interno, quickstart e tarefas da
+  **012** (15 tarefas) e da **013** (8 tarefas, bônus).
+- **Decisões do dono no plano da 012:**
+  - **D-1**: os sons são **gerados pelo projeto** a partir das receitas da prévia 04 (script Dart em
+    `packages/design_system/tool/sounds/`, criação própria, CC0), em vez de baixados de bases
+    gratuitas. FR-004 da 012 ajustada.
+  - **D-2**: pacote **`audioplayers`** (MIT), só no app, atrás da porta `AppSounds` do Design System.
+    **Constitution 2.3.0** (MINOR): exceção no princípio X, e o `flutter_secure_storage` guarda também
+    a preferência "Sons do app" (na web, `localStorage`).
+- **012**:
+  - 70 toques (`tap_<local>_<tipo>`, 7 locais × 10 tipos) e cerca de 22 sons de tela, em WAV.
+  - `assets/sounds/manifest.json` com os eventos de cada som, para o teste de sincronia (FR-015 / 009
+    FR-006): manifest × `AnimationTimeline`, ±50 ms.
+  - `SoundZone(local)` em cada Factory; os botões do DS tocam o seu tipo; "Sons do app" no perfil.
+  - Receitas novas para as famílias `adm` e `entregador` e para as telas que a prévia não tem
+    (`order_cancelled`, `account_review`, `account_blocked`, `delivery_at_door`, `search_bar_rise`,
+    `notification_in`).
+- **013**:
+  - `AppTransitions` no DS (`push`, `pop`, `tab_fade`, `sheet_up`, `fade_scale`, `product_hero`),
+    300 ms, igual ao som (012 FR-014).
+  - O builder vai no `pageTransitionsTheme`, e nenhuma tela muda; no iOS fica o Cupertino, para manter
+    o gesto de voltar.
+  - `Hero` da foto do produto; som `transition` (o "whoosh" da prévia) por um `NavigatorObserver`, com
+    um som por ação (corta o toque recente).
+  - `AppTransitions.enabled` desliga tudo (FR-009).
+- Conferência cruzada: a duração das transições foi alinhada ao som (300 ms); o "um som por ação" da
+  012 é feito pela 013.
+- **Para continuar**: o dono aprova a implementação (012 → 013); `.specify/feature.json` já aponta
+  para `specs/012-sons-interface`. Os planos ainda não foram commitados.
+
+
+### 2026-12-04 — 92. Onda 8 implementada (012 15/15, 013 8/8), sem commit
+- Pedido do dono: "pode iniciar a implementação da onda 8", usando o que já foi escolhido na prévia 04.
+- **012 sons**:
+  - Gerador em Dart (`packages/design_system/tool/sounds/`) com as receitas da mesa de sons da prévia
+    04 (osciladores, ruído filtrado, eco de cafeteria, passa-baixa, compressor). Ele gera 70 toques
+    (7 locais × 10 tipos; famílias novas `adm` = colher no pires e `entregador` = grãos mais fortes) e
+    24 sons de tela em `packages/design_system/assets/sounds/`, com o `manifest.json` (CC0, créditos em
+    `docs/CREDITOS.md`).
+  - Porta `AppSounds` no DS (`NoSounds` padrão, `RuledSounds` com 45 ms entre toques e o arquivo
+    ausente indo para `catalogo` e depois para o silêncio), `SoundZone` por cena (55 Factories) e
+    componentes tocando o seu tipo. O `StateAnimationView` pede o som no mesmo frame da animação, e o
+    resultado do pagamento toca a saída.
+  - App: `AudioplayersSounds` (exceção 2.3.0) e "Sons do app" no Perfil (cofre no celular,
+    `localStorage` na web, ligado por padrão). O aviso da 020 toca `notification_in` e a busca toca
+    `search_bar_rise`.
+  - Teste de sincronia (009 FR-006): o manifest contra a `AnimationTimeline`, com ±50 ms; um atraso
+    proposital faz o teste falhar.
+- **013 transições (bônus)**:
+  - `AppTransitions` no DS, com avançar e voltar no tema (Cupertino no iOS), `sheet_up` nas
+    confirmações, `fade_scale` no `resetTo` e `Hero` da foto do produto (Home e catálogo → Detalhes).
+  - `TransitionSoundObserver` com o som `transition` e um som por ação (corta o toque recente). As
+    rotas com som próprio ficam `silent:`.
+  - Tudo respeita "reduzir movimento" e pode ser desligado (`AppTransitions.enabled`).
+- Suítes verdes: servidor 457, core 365, app 309, DS 108, contrato 23.
+- Docs: README (seções Sons e Transições, histórico, créditos), `ASSETS.md`, `ARQUITETURA.md`,
+  `DESIGN_SYSTEM.md` e `CREDITOS.md`; notas da implementação no `tasks.md` da 012.
+- **Para continuar**: o dono testa (sons ligados no celular, "Sons do app" no Perfil, transições) e
+  pede o commit (planos e implementação da onda 8 juntos). Depois vem a onda 9 (esteira, 009).
+
+### 2026-12-04 — 93. Botão de ligar removido do acompanhamento do pedido
+- Pedido do dono: o botão de ligar no card do entregador (tela de acompanhar pedido) não faz parte do
+  escopo. Nenhuma spec nem o README o previam; ele só mostrava "Ligando para…".
+- Removidos o botão (`StatusCardFactory.courier` sem `onCall`), o `callCourier` da ViewModel e o uso no
+  Sample App. O contato com o entregador continua pelo chat da entrega (029). Suítes do app e do DS
+  verdes; sem commit (vai junto com a onda 8).
+
+### 2026-12-04 — 94. README reorganizado e guia de arquitetura e processo
+- Pedido do dono: deixar o README o mais profissional possível, com toda a documentação e a linha do
+  tempo, e criar na raiz um `.md` que explique a arquitetura, o MVVM, os fluxos e o processo com o
+  spec-kit.
+- **README** reorganizado sem perder nenhuma decisão:
+  - Seções novas: selos, sumário, "Sobre o projeto" (entregas, números e situação das ondas),
+    "Processo de desenvolvimento", "Documentação" (índice de todos os documentos) e "Linha do tempo"
+    (resumo por fase, com os pontos).
+  - O histórico virou **"Histórico de decisões"**, agrupado por onda e do mais novo ao mais antigo,
+    com o texto de cada entrada mantido.
+  - Corrigidos trechos desatualizados: visão geral (59 cenas, 73 componentes), estrutura de pastas,
+    lista de componentes, mapa de navegação (o "Acompanhar pedido" vai ao detalhamento; ADM,
+    entregador e chat), versão impressa pelo servidor (1.6.0) e a nota dos testes (onda 9; contagem
+    por suíte).
+- **`ARQUITETURA_E_PROCESSO.md`** (raiz; o nome evita confundir com o `docs/ARQUITETURA.md`, que
+  segue como referência por onda):
+  - Camadas e regras de dependência.
+  - MVVM nas cenas, com o exemplo completo da cena de Login, e nos componentes do DS.
+  - Fluxos: sequência de uma ação, navegação por perfil, compra, sons e transições, e o pipeline do
+    servidor.
+  - Contrato primeiro e o processo com o spec-kit: peças, ciclo, artefatos, ondas, regras, skills e
+    a onda 8 como exemplo.
+- Sem commit (vai junto com a onda 8, quando o dono aprovar).
+
+### 2026-12-04 — 95. Som no navegador do iPhone e cuidado com o desempenho
+- Teste do dono num iPhone (Chrome, que usa o WebKit): algumas travadas e nenhum som. Causa do som: o
+  `audioplayers` da web começa o áudio em etapas assíncronas, fora do toque, e o iOS bloqueia.
+- O dono escolheu corrigir **só o som** (sem o medidor de quadros proposto) e pediu cuidado com o
+  **desempenho em aparelhos intermediários**.
+- Feito: `WebAudioSounds` na web (Web Audio sem pacote, liberado no primeiro toque). Nada é carregado
+  na abertura; depois do primeiro toque e só com "Sons do app" ligado, os arquivos são decodificados
+  um por vez, com uma pausa de 40 ms entre eles, toques primeiro, e o som pedido antes de ficar pronto
+  sobe na fila. O app instalado segue com o `audioplayers`. Analyze limpo, app 309 testes verdes;
+  versão web recompilada. Sem commit.
+- Observação: no iPhone, a chave do silencioso cala o som da web (FR-008).
+
 ## Decisões vigentes
 
 | Tema | Decisão |
@@ -1662,8 +1766,8 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 ## Estado atual (em 2026-12-04)
 
 - **Onda 7, bloco A implementado** (ponto 75): 024 completa e 030 sem a T007 (fica para o bloco B); contrato 1.6.0; commitado e enviado (`528800c`, ponto 77), junto com o gateway, as inter telas forçadas e o painel compacto (ponto 76).
-- **Bloco B concluído:** 025 (pontos 79 e 80) e 026 com a T007 da 030 (ponto 82) testadas e commitadas (ponto 83); **027 implementada** (ponto 84), testada e commitada (ponto 85). **Bloco C em andamento**: 028 concluída, testada e commitada (pontos 86 a 88); **029** testada e commitada (pontos 89 e 90). **Onda 7 concluída**; a esteira (009) foi para a onda 9 (ponto 90). Próximo: onda 8.
-- Feature ativa: `specs/029-chat-entrega` (concluída; a próxima é a onda 8, `specs/012-sons-interface`).
+- **Bloco B concluído:** 025 (pontos 79 e 80) e 026 com a T007 da 030 (ponto 82) testadas e commitadas (ponto 83); **027 implementada** (ponto 84), testada e commitada (ponto 85). **Bloco C em andamento**: 028 concluída, testada e commitada (pontos 86 a 88); **029** testada e commitada (pontos 89 e 90). **Onda 7 concluída**; a esteira (009) foi para a onda 9 (ponto 90). Onda 8 planejada (ponto 91) e **implementada** (ponto 92), aguardando o teste do dono e o commit.
+- Feature ativa: `specs/013-transicoes-telas` (onda 8 implementada; a próxima é a onda 9, esteira 009).
 
 - Branch de trabalho: `dev`. ~~PR `dev` → `main` pendente~~ → PR #1 mesclado (`5a2b5b3`).
 - Máquinas: `C:\Users\07115605106\project\meu-app` (ponto 58) e `C:\Users\joaov\Downloads\projecto`

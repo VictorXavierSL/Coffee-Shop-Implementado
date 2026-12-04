@@ -1,11 +1,54 @@
-# ☕ Coffee Shop — Design System + Sample App (Flutter · MVVM)
+# ☕ Coffee Shop — Design System + App de cafeteria (Flutter · MVVM)
 
-Projeto da disciplina **Mobile II**. Tem um Design System próprio em Flutter, que **mora no git**
-(`packages/design_system`) e segue a **prévia 04** (`/visual-nao-implementado-04`), o padrão do
-visual, das animações e dos sons do projeto (constitution 2.0.0). O ponto de partida foi o arquivo
-Figma [*Coffee Shop Mobile App Design (Community)*](https://www.figma.com/design/JpAfa1wvkvsNYCqNHDupoe/Coffee-Shop-Mobile-App-Design--Community-), hoje só referência
-histórica. O app usa esse Design System para construir um app de cafeteria completo, aplicando os padrões
-de projeto estudados no semestre (MVVM, Factory, Coordinator, Delegate, Repository...).
+![Flutter](https://img.shields.io/badge/Flutter-3.27%2B-02569B?logo=flutter&logoColor=white)
+![Dart](https://img.shields.io/badge/Dart-3.6%2B-0175C2?logo=dart&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16%2B-4169E1?logo=postgresql&logoColor=white)
+![OpenAPI](https://img.shields.io/badge/API-OpenAPI%201.6.0-6BA539?logo=openapiinitiative&logoColor=white)
+![Spec-kit](https://img.shields.io/badge/processo-spec--kit%201.4.5-555555)
+![Projeto acadêmico](https://img.shields.io/badge/uso-acad%C3%AAmico%20%C2%B7%20sem%20fins%20comerciais-C67C4E)
+
+Projeto da disciplina **Mobile II**: um **app de cafeteria completo** em Flutter, construído sobre um
+**Design System próprio** e servido por um **servidor de demonstração** em Dart + PostgreSQL, com o
+contrato da API escrito primeiro (OpenAPI). Três perfis usam o mesmo app: **cliente** (catálogo,
+carrinho, Pix e cartão, entrega com mapa, avaliações), **ADM** (cardápio, promoções, revisões,
+usuários, dashboard) e **entregador** (entregas com GPS e chat).
+
+O Design System **mora no git** (`packages/design_system`) e segue a **prévia 04**
+(`/visual-nao-implementado-04`), o padrão do visual, das animações e dos sons do projeto
+(constitution 2.0.0). O ponto de partida foi o arquivo Figma
+[*Coffee Shop Mobile App Design (Community)*](https://www.figma.com/design/JpAfa1wvkvsNYCqNHDupoe/Coffee-Shop-Mobile-App-Design--Community-),
+hoje só referência histórica. O app aplica os padrões de projeto estudados no semestre (MVVM,
+Factory, Coordinator, Delegate, Repository…).
+
+> 📘 **Como o projeto funciona por dentro** (camadas, MVVM, fluxos e o processo com o spec-kit):
+> [ARQUITETURA_E_PROCESSO.md](ARQUITETURA_E_PROCESSO.md).
+>
+> Este README é a **fonte de verdade** do projeto: quando um pedido novo diverge dele, vale o README
+> até o dono decidir.
+
+## Sumário
+
+1. [Sobre o projeto](#1-sobre-o-projeto)
+2. [Visão geral do sistema](#2-visão-geral-do-sistema)
+3. [Funcionalidades do app](#3-funcionalidades-do-app)
+4. [Design System](#4-design-system)
+5. [Arquitetura — MVVM com cenas](#5-arquitetura--mvvm-com-cenas)
+6. [Contrato da API](#6-contrato-da-api)
+7. [Estrutura de pastas](#7-estrutura-de-pastas)
+8. [Como rodar](#8-como-rodar)
+9. [Servidor de demonstração](#9-servidor-de-demonstração)
+10. [Testes](#10-testes)
+11. [Processo de desenvolvimento](#11-processo-de-desenvolvimento)
+12. [Documentação](#12-documentação)
+13. [Linha do tempo](#13-linha-do-tempo)
+14. [Histórico de decisões](#14-histórico-de-decisões)
+15. [Créditos](#créditos)
+
+---
+
+## 1. Sobre o projeto
+
+### Entregas da disciplina
 
 | Entrega | Onde está |
 |---|---|
@@ -14,39 +57,71 @@ de projeto estudados no semestre (MVVM, Factory, Coordinator, Delegate, Reposito
 | 3. Biblioteca de componentes | `packages/design_system/lib/src/components/` |
 | 3. Sample App do Design System | `packages/design_system/example/` |
 | 3. App | `lib/` (cenas MVVM) |
-| 4. Documentação da API | [Contrato da API](#5-contrato-da-api) · [docs/API.md](docs/API.md) · [openapi.yaml](packages/api_contract/openapi.yaml) |
-| Arquitetura e padrões | [docs/ARQUITETURA.md](docs/ARQUITETURA.md) |
+| 4. Documentação da API | [Contrato da API](#6-contrato-da-api) · [docs/API.md](docs/API.md) · [openapi.yaml](packages/api_contract/openapi.yaml) |
+| Arquitetura e padrões | [ARQUITETURA_E_PROCESSO.md](ARQUITETURA_E_PROCESSO.md) · [docs/ARQUITETURA.md](docs/ARQUITETURA.md) |
+
+### Em números
+
+| | |
+|---|---|
+| Cenas MVVM no app | **59** (cliente, ADM e entregador) |
+| Componentes do Design System | **73**, mais **19** animações de estado com linha do tempo |
+| Sons | **70** toques (7 locais × 10 tipos) e **24** sons de tela, gerados pelo projeto (CC0) |
+| Contrato da API | OpenAPI 3.0.3, versão **1.6.0**, **151** operações |
+| Banco | PostgreSQL, **26** migrações e seed de demonstração (Palmas-TO, valores em R$) |
+| Especificações | **31** specs em [`specs/`](specs), implementadas em **9 ondas** ([specs/ONDAS.md](specs/ONDAS.md)) |
+| Testes automatizados | **1.262** (servidor 457 · core 365 · app 309 · Design System 108 · contrato 23) |
+
+### Situação
+
+| Onda | Nome | Specs | Situação |
+|---|---|---|---|
+| 1 | Base | 001 contrato, 002 servidor, 003 animações, 004 inter telas | ✅ concluída |
+| 2 | Conta | 005, 021-A, 014-A | ✅ concluída |
+| 3 | Catálogo | 006, 031 | ✅ concluída |
+| 4 | Compra | 007, 015, 023, 011-A, 022-A | ✅ concluída |
+| 5 | Pedido e entrega | 008, 014-B, 016, 017, 018, 019, 020 | ✅ concluída |
+| 6 | Perfil | 010, 011-B, 014-C, 021-B, 022-B | ✅ concluída |
+| 7 | ADM e entregador | 024, 025, 026, 027, 028, 029, 030 | ✅ concluída |
+| 8 | Acabamento | 012 sons, 013 transições (bônus) | 🧪 implementada, aguardando o teste do dono |
+| 9 | Esteira | 009 (esteira de testes) e os testes robustos adiados | ⏳ a fazer |
 
 ---
 
-## 1. Visão geral do sistema
-
-O repositório é dividido em três partes independentes:
+## 2. Visão geral do sistema
 
 ```
-┌───────────────────────── App (lib/) ─────────────────────────┐
-│ Cenas MVVM: Launch · Onboarding · Login · Boas-vindas ·      │
-│ Senha · Cadastro · Recuperar senha · Aceite dos termos ·     │
-│ Documento legal · Endereço · Home · Detalhes · Pedido ·      │
-│ Acompanhamento                                               │
-└───────────────┬──────────────────────────────┬───────────────┘
-                │ usa                          │ usa
-┌───────────────▼──────────────┐ ┌─────────────▼────────────────┐
-│ packages/design_system       │ │ packages/core                │
-│ Tokens, tema claro/escuro e  │ │ Modelos, ApiClient (contrato)│
-│ 18 componentes               │ │ cliente HTTP, sessão,        │
-│ + Sample App (example/)      │ │ carrinho e repositórios      │
-└──────────────────────────────┘ └──────────────────────────────┘
+┌────────────────────────────── App Flutter (lib/) ───────────────────────────────┐
+│ 59 cenas MVVM: conta · catálogo · carrinho e pagamento · pedido e entrega ·     │
+│ perfil · Painel de ADM · Painel do entregador · chat                            │
+│ lib/app: composition root, navegação, inter telas, sons, transições             │
+└──────────────┬───────────────────────────────────────────┬──────────────────────┘
+               │ usa                                       │ usa
+┌──────────────▼─────────────────────┐ ┌───────────────────▼──────────────────────┐
+│ packages/design_system             │ │ packages/core                            │
+│ tokens, tema claro/escuro,         │ │ modelos, repositórios, ApiClient,        │
+│ 73 componentes, 19 animações,      │ │ HttpApiClient, sessão, carrinho,         │
+│ sons, transições + Sample App      │ │ MockApiClient (só testes)                │
+└────────────────────────────────────┘ └───────────────────┬──────────────────────┘
+                                                           │ HTTP/JSON (contrato)
+┌────────────────────────────────────┐ ┌───────────────────▼──────────────────────┐
+│ packages/api_contract              │ │ server/ — Dart + shelf                   │
+│ openapi.yaml 1.6.0, validador e a  │─│ regras, segurança, integrações simuladas │
+│ bateria única de testes de contrato│ │ → PostgreSQL 16                          │
+└────────────────────────────────────┘ └──────────────────────────────────────────┘
 ```
 
-- **Design System** — não conhece regras de negócio. Só tokens visuais e componentes.
-- **Core** — não conhece telas. Só dados: modelos, contrato da API, o cliente HTTP do servidor
-  e o simulador em memória usado nos testes.
+- **Design System** — não conhece regras de negócio. Só tokens visuais, componentes, animações,
+  sons e transições.
+- **Core** — não conhece telas. Só dados: modelos, contrato da API, o cliente HTTP do servidor e o
+  simulador em memória usado nos testes.
 - **Contrato** (`packages/api_contract`) e **servidor** (`server/`) — o contrato único da API e o
   servidor de demonstração com Postgres, separado do app.
 - **App** — junta os dois em cenas, uma pasta por tela.
 
-## 2. Funcionalidades do app
+Explicação completa, com diagramas de sequência e de fluxo: [ARQUITETURA_E_PROCESSO.md](ARQUITETURA_E_PROCESSO.md).
+
+## 3. Funcionalidades do app
 
 | Tela | O que faz |
 |---|---|
@@ -118,7 +193,7 @@ cliente vê; a marcação escondida do entregador nunca vira aviso) e o app só 
 na barra de cima). Com o app aberto, o contador é buscado a cada 5 s; fora da Home, uma nova aparece
 como aviso curto no topo. Na onda 5 os eventos vêm das operações de demonstração (ver
 [docs/SIMULACOES.md](docs/SIMULACOES.md)); o Painel do entregador, a tela do ADM e o chat (onda 7)
-usarão as mesmas notificações. O som do aviso fica para a onda 8 (012).
+usarão as mesmas notificações. O aviso toca o `notification_in` (duas notas de colher, 012).
 
 **Avaliações (spec 019):** só quem **recebeu** o café avalia (o servidor confere; nos detalhes
 aparece "Avaliar este café" ou "Só quem comprou pode avaliar."), com o selo "Comprou este café".
@@ -132,7 +207,27 @@ frase do fluxo ("Entrando…", "Preparando seu cardápio…"); cada erro previst
 animada (sem internet, fora do ar, algo deu errado, copo vazio) com "Tentar novamente" ou um
 destino seguro, sem perder o carrinho. Catálogo: [docs/INTER_TELAS.md](docs/INTER_TELAS.md).
 
-## 3. Design System
+## 4. Design System
+
+### Sons (onda 8)
+
+Cada tela de animação tem o seu som, começando junto com a animação, e cada botão tem um toque
+macio: o **timbre** diz onde você está (madeira do balcão na conta, porcelana no catálogo, gota no
+carrinho, grãos na entrega, caneca no perfil, colher no pires no ADM, grãos mais fortes no painel do
+entregador) e a **variação** diz o que você fez (primário, voltar, "+", "−", remover…). Os sons são
+**gerados pelo projeto** a partir das receitas da prévia 04 (`packages/design_system/tool/sounds/`,
+CC0) e tocados com o `audioplayers` no celular e com o **Web Audio** do navegador na web (liberado no primeiro toque, porque o iPhone bloqueia o resto; a carga é gradual, para não pesar em aparelhos intermediários). "Sons do app" fica no **Perfil** (ligado por padrão, guardado no
+aparelho); o app respeita o silencioso do iPhone e não interrompe outra música. Trocar ou regerar um
+som: [docs/ASSETS.md](docs/ASSETS.md#sons-onda-8-012). Um teste confere que cada som cai no seu marco
+da animação (±50 ms).
+
+### Transições (onda 8, bônus)
+
+Avançar e voltar deslizam (a tela anterior recua e escurece de leve; no iOS, o movimento nativo com
+o gesto), as confirmações sobem de baixo, entrar e sair da conta esmaece, e a foto do produto
+**cresce** do card até os Detalhes. Cada troca toca um "whoosh" baixinho (um som por ação: o toque
+do botão dá lugar a ele). Tudo respeita "reduzir movimento" e pode ser desligado
+(`AppTransitions.enabled`). Tabela em [docs/ASSETS.md](docs/ASSETS.md#transições-entre-telas-onda-8-013-bônus).
 
 ### Tema
 
@@ -170,13 +265,20 @@ Cada componente fica em `packages/design_system/lib/src/components/<nome>/` com 
 | `<nome>_factory.dart` | Cria as variantes válidas da prévia (`primary`, `addItem`, `size`...) |
 | `<nome>_component.dart` | Widget que só desenha a ViewModel |
 
-Componentes disponíveis: **ActionButton**, **AppTextField**, **SelectableChip**, **CategoryTabs**,
-**SegmentedControl**, **BottomNavBar**, **TopBar**, **ProductCard**, **PromoBanner**,
-**FeatureBadge**, **QuantityStepper**, **CartItemTile**, **ActionTile**, **SummaryRow**,
-**StepProgress**, **StatusCard**, **StateView**, **PaymentResult**, **CoffeePass**, **AppMessage**
-e, na onda 2, **Avatar**, **PasswordRules**, **ProviderButton**, **CodeInput** e **StudyFooter**.
-O ActionButton tem também as variantes **milk** (leite) e **glass** (vidro) da prévia, e a
-primitiva **CoffeeArt** desenha o café visto de cima no lugar das fotos.
+São **73 componentes**, criados onda a onda. A base (onda 1): **ActionButton**, **AppTextField**,
+**SelectableChip**, **CategoryTabs**, **SegmentedControl**, **BottomNavBar**, **TopBar**,
+**ProductCard**, **PromoBanner**, **FeatureBadge**, **QuantityStepper**, **CartItemTile**,
+**ActionTile**, **SummaryRow**, **StepProgress**, **StatusCard**, **StateView**, **PaymentResult**,
+**CoffeePass** e **AppMessage**; depois vieram os da conta (**Avatar**, **PasswordRules**,
+**ProviderButton**, **CodeInput**, **StudyFooter**), do catálogo e da compra (**SearchBar**,
+**ProductListTile**, **BeanCard**, **CartPanel**, **PixQrCode**, **CouponTile**…), do pedido
+(**ProgressSteps**, **SimpleMap**, **RatingForm**, **NotificationTile**…), do perfil (**ProfileMug**,
+**SavedCardTile**, **ShortcutRow**…), do ADM (**StatTile**, **BarChart**, **MoneySummaryCard**,
+**HealthRow**, **UserRowTile**…), do entregador (**BigActionButton**, **DeliveryCard**,
+**OutcomeSheet**) e do chat (**ChatBubble**, **ChatComposer**, **QuickReplies**). A tabela completa,
+com onde cada um é usado, está em [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md). O ActionButton tem
+também as variantes **milk** (leite) e **glass** (vidro) da prévia, e a primitiva **CoffeeArt**
+desenha o café visto de cima no lugar das fotos.
 
 ```dart
 // Na ViewModel da cena
@@ -196,7 +298,7 @@ ActionButtonComponent(viewModel: vm.buyButton)
 tokens e todas as variantes e estados de cada componente, nos dois temas, chamando as mesmas
 factories que o app usa.
 
-## 4. Arquitetura — MVVM com cenas
+## 5. Arquitetura — MVVM com cenas
 
 Cada tela é uma **cena** em `lib/scenes/<cena>/` com cinco papéis:
 
@@ -231,7 +333,9 @@ flowchart LR
   Login & Cadastro & BoasVindas & Senha --> Etapas{{Depois de entrar}}
   Etapas -->|termos novos| Termos[Aceite dos termos]
   Etapas -->|sem endereço| Endereco[Endereço]
-  Etapas --> Home
+  Etapas -->|cliente| Home
+  Etapas -->|ADM| PainelADM[Painel de ADM]
+  Etapas -->|entregador| PainelEnt[Painel do entregador]
   Home -->|card| Detalhes
   Home -->|aba Sacola| Pedido
   Home -->|banner| Promocoes[Promoções]
@@ -241,14 +345,22 @@ flowchart LR
   Painel -->|Ver carrinho completo| Pedido
   Detalhes -->|Comprar agora| Pedido
   Pedido -->|Fazer pedido| Resultado[Resultado do pagamento]
-  Resultado -->|Acompanhar pedido| Acompanhamento
+  Resultado -->|Acompanhar pedido| Detalhamento[Detalhamento do pedido]
+  Detalhamento -->|Acompanhar pedido| Acompanhamento
+  Detalhamento -->|Chat com o entregador| Chat
+  Detalhamento -->|Avaliar pedido| Avaliar[Avaliar pedido]
   Resultado -->|Tentar outra forma| Pedido
   Pedido -->|Fazer pedido com Pix| Pix[Tela do Pix]
   Pix -->|pago, negado ou expirado| Resultado
   Acompanhamento --> Home
   Home -->|Foto| Perfil
   Perfil -->|Sair| Login
+  PainelEnt -->|entrega aberta| Entrega[Entrega]
+  Entrega --> Chat
 ```
+
+O mapa completo, com o fluxo de dados de uma ação (diagrama de sequência) e o fluxo de compra, está em
+[ARQUITETURA_E_PROCESSO.md](ARQUITETURA_E_PROCESSO.md#4-fluxos).
 
 ### Padrões de projeto aplicados
 
@@ -266,9 +378,9 @@ flowchart LR
 | **Singleton** | `AppDependencies.instance` (composition root) |
 | **Composite** | `CategoryTabs` (feito de chips), `CartItemTile` (contém um stepper) |
 
-Detalhes, diagrama de sequência e regras em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
+Como o MVVM funciona aqui, com o exemplo completo da cena de Login: [ARQUITETURA_E_PROCESSO.md](ARQUITETURA_E_PROCESSO.md#2-mvvm-neste-projeto-as-cenas). Referência por onda: [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 
-## 5. Contrato da API
+## 6. Contrato da API
 
 O app consome uma API REST em JSON, atendida por um **servidor de demonstração separado do app**
 (`server/`, Dart + Postgres, spec 002). O app só fala com ele pelo contrato abaixo. O simulador
@@ -399,43 +511,56 @@ testes de contrato.
 | GET | `/admin/dashboard/summary`, `/admin/dashboard/rankings`, `/admin/dashboard/regions` | ADM | Dashboard do período (`today`, `7d`, `30d` ou `custom` com `from`/`to`): resumo e lucro, rankings e regiões por bairro (027) | [ver](docs/API.md#painel-de-adm-monitoramento-027) |
 | GET | `/admin/status` | ADM | Status do servidor: serviços, números e erros das últimas 24 h por código (027) | [ver](docs/API.md#painel-de-adm-monitoramento-027) |
 
-## 6. Estrutura de pastas
+## 7. Estrutura de pastas
 
 ```
 .
+├── ARQUITETURA_E_PROCESSO.md   # Como o projeto funciona (camadas, MVVM, fluxos, spec-kit)
+├── CLAUDE.md                   # Regras de trabalho para o agente (branch dev, README prevalece…)
 ├── lib/
-│   ├── main.dart
-│   ├── app/                    # Composition root, navegação global, CoffeeApp
-│   │   └── inter_screens/      # Loading e erros previstos: textos, catálogo, prioridade (spec 004)
-│   │                           # post_login_router (etapas depois de entrar), session_expired, secure_storage_vault
-│   └── scenes/                 # launch, onboarding, login, welcome, password, register, password_recovery,
-│                               # terms_acceptance, legal_document, address_form, home, product_detail, order, order_tracking
+│   ├── main.dart               # Inicializa sessão, sons e o CoffeeApp
+│   ├── app/                    # Composition root (AppDependencies), AppNavigator, CoffeeApp,
+│   │   ├── inter_screens/      #   loading e erros previstos (004), PostLoginRouter, sessão vencida
+│   │   ├── notifications/      #   contador, aviso curto no topo e destinos (020)
+│   │   ├── location/           #   GPS do entregador (028)
+│   │   ├── sound/              #   audioplayers, "Sons do app", som de transição (012/013)
+│   │   └── transitions/        #   barra da busca que sobe (031)
+│   └── scenes/                 # 59 cenas: <cena>_factory/_view/_view_model/_coordinator/_server
 ├── packages/
 │   ├── design_system/
-│   │   ├── lib/src/foundations/  # Cores, tipografia, espaçamento, tema
-│   │   ├── lib/src/primitives/   # ProductImage, RatingLabel, SectionTitle
-│   │   ├── lib/src/components/   # 25 componentes (Component/ViewModel/Factory), com StateView, PaymentResult e CoffeePass
-│   │   ├── lib/src/animations/   # Animações de estado por id, com linha do tempo e registro (spec 003)
+│   │   ├── lib/src/foundations/  # Cores, tipografia, espaçamento, tema (com as transições)
+│   │   ├── lib/src/primitives/   # ProductImage (com Hero), RatingLabel, CoffeeArt…
+│   │   ├── lib/src/components/   # 73 componentes (ViewModel + Factory + Component)
+│   │   ├── lib/src/animations/   # 19 animações de estado com linha do tempo de marcos (003)
+│   │   ├── lib/src/sound/        # Porta AppSounds, SoundZone, catálogo dos sons (012)
+│   │   ├── lib/src/transitions/  # AppTransitions (013)
+│   │   ├── assets/sounds/        # 94 sons gerados + manifest.json
+│   │   ├── tool/sounds/          # Gerador dos sons (receitas da prévia 04)
 │   │   └── example/              # Sample App do Design System
-│   ├── api_contract/           # Contrato único (openapi.yaml), validador e bateria única de testes (Dart puro)
+│   ├── api_contract/           # openapi.yaml, validador e a bateria única de testes (Dart puro)
 │   └── core/
-│       ├── lib/src/api/          # ApiClient, HttpApiClient (app), MockApiClient (só testes), MockDatabase
-│       ├── lib/src/models/       # User, Product, Order...
-│       ├── lib/src/repositories/
-│       ├── lib/src/session/      # SessionStore ("chave salva") e RememberVault (conta lembrada)
+│       ├── lib/src/api/          # ApiClient, HttpApiClient, AuthorizedApiClient, MockApiClient (só testes)
+│       ├── lib/src/models/       # User, Product, Order…
+│       ├── lib/src/repositories/ # Um repositório por área (auth, catálogo, pedidos, ADM, entregador, chat…)
+│       ├── lib/src/session/      # SessionStore e RememberVault (conta lembrada)
 │       └── test/contract/        # A bateria do contrato contra o simulador e, por HTTP, contra o servidor
 ├── server/                     # Servidor de demonstração (Dart + shelf + Postgres), separado do app
 │   ├── bin/                    # server.dart (sobe), migrate.dart, reset.dart
-│   ├── lib/src/                # config, db, http (middlewares), auth, avatars, legal, address, catalog, orders, health, demo, seed
-│   ├── migrations/             # 001_base.sql e as da onda 2 (contas, termos, endereço)
+│   ├── lib/src/                # Um pasta por domínio: auth, catalog, cart, orders, payments, map,
+│   │                           #   fiscal, notifications, admin, courier, chat, privacy, demo, http…
+│   ├── migrations/             # 26 migrações SQL (001_base … 026_demo_inter_screens)
 │   ├── tool/                   # pg_local.ps1 / pg_local.sh (Postgres portátil, sem administrador)
-│   └── test/                   # unit, integration e a bateria do contrato contra o handler
-├── test/                       # Testes das ViewModels com fakes
+│   └── test/                   # Unidade, integração e a bateria do contrato contra o handler
+├── specs/                      # 31 specs do spec-kit + ONDAS.md (ordem de implementação)
+├── .specify/                   # Constitution (2.3.0), templates e scripts do spec-kit
+├── .claude/skills/             # Skills do projeto: spec-kit, /linha-do-tempo, /ondas-specs,
+│                               #   /ambiente-dev e as prévias visuais 01–04
+├── test/                       # Testes das ViewModels e do app, com fakes
 ├── assets/images/              # Fotos opcionais (sem elas, CoffeeArt)
-└── docs/                       # API, Design System, Arquitetura, Inter telas, Assets das animações
+└── docs/                       # API, Arquitetura, Design System, Inter telas, Assets, Simulações, Créditos
 ```
 
-## 7. Como rodar
+## 8. Como rodar
 
 Pré-requisito: **Flutter 3.27** ou mais novo. O app busca todos os dados no **servidor de
 demonstração** (seção 8): suba o servidor antes.
@@ -477,7 +602,7 @@ flutter run
 [assets/images/README.md](assets/images/README.md). Sem elas, o app desenha o café visto de cima
 (`CoffeeArt`), como na prévia 04.
 
-## 8. Servidor de demonstração
+## 9. Servidor de demonstração
 
 O servidor (`server/`, spec 002) é um programa **separado do app**: Dart + `shelf` + **Postgres**,
 atendendo o contrato 1.6.0 (seção 5). Os dados de demonstração ficam em Palmas-TO, com preços em
@@ -504,7 +629,7 @@ powershell -ExecutionPolicy Bypass -File tool/pg_local.ps1 start    # start | st
 dart run bin/server.dart        # migra, aplica o seed se o banco estiver vazio e sobe em :8080
 ```
 
-Ao subir, o terminal mostra `Coffee Shop API 1.3.0 em http://0.0.0.0:8080/v1`. Sem banco, o
+Ao subir, o terminal mostra `Coffee Shop API 1.6.0 em http://0.0.0.0:8080/v1` (a versão do contrato). Sem banco, o
 servidor sai com código 1 e a mensagem "Banco de dados indisponível em HOST:PORTA".
 
 | Ação | Comando |
@@ -619,7 +744,17 @@ flutter run -d web-server --web-hostname 0.0.0.0 --web-port 5000
 O firewall do Windows precisa permitir conexões de entrada nas portas 5000 e 8080 (rede
 privada). App instalado no aparelho: `--dart-define=API_BASE_URL=http://<IP do computador>:8080/v1`.
 
-## 9. Testes
+## 10. Testes
+
+Situação em 2026-12-04: **1.262 testes, todos passando**.
+
+| Suíte | Onde | Testes | O que cobre |
+|---|---|---|---|
+| Servidor | `server/` | 457 | Unidade, integração com Postgres e a bateria do contrato contra o handler |
+| Core | `packages/core` | 365 | Simulador, repositórios, `HttpApiClient` e a bateria do contrato |
+| App | raiz | 309 | ViewModels das cenas com *fakes*, inter telas, sons e transições |
+| Design System | `packages/design_system` | 108 | Componentes, animações, sincronia som × animação, transições |
+| Contrato | `packages/api_contract` | 23 | Validador do `openapi.yaml` |
 
 ```bash
 flutter analyze
@@ -639,130 +774,111 @@ cd server && dart test                # servidor: unidade, integração e a bate
   que pedem banco ficam pulados ("Postgres não disponível").
 
 **Nas ondas 3 a 6** ficam só os testes que mostram que o app não quebrou (ViewModels, contrato e
-componentes montando); os testes de ponta a ponta e os mais robustos foram deixados para a onda 7
-(decisão do dono, 2026-12-03).
+componentes montando); os testes de ponta a ponta e os mais robustos foram deixados para a
+**onda 9**, com a esteira (009) (decisão do dono, 2026-12-04; antes, onda 7). O teste de sincronia
+som × animação (009 FR-006) entrou na onda 8, com a 012.
 
 Os testes trocam o Server e o Coordinator reais por *fakes*, o que só é possível porque as
 ViewModels dependem de interfaces.
 
-## 10. Histórico
+## 11. Processo de desenvolvimento
 
-A versão anterior deste repositório era só um catálogo de componentes (`lib/common`,
-`lib/components`, `lib/screens`). Nesta versão:
+O projeto é desenvolvido com o **spec-kit 1.4.5** (desenvolvimento guiado por especificação), com o
+Claude Code como agente e o dono do repositório como quem decide. Explicação completa em
+[ARQUITETURA_E_PROCESSO.md](ARQUITETURA_E_PROCESSO.md#6-processo-de-desenvolvimento-com-o-spec-kit).
 
-- os tokens e componentes foram movidos para o pacote `packages/design_system`, seguindo o
-  Figma (paleta *Color Foundation*, fundo `#F9F9F9` etc.);
-- o catálogo virou o Sample App em `packages/design_system/example`;
-- o app passou a ser construído em cenas MVVM com Server, Coordinator e API mockada.
-- 2026-12-02: a **prévia 04** passou a ser o padrão visual (constitution 2.0.0): tokens de
-  feedback e de cena, as 14 animações redesenhadas, palco escuro nas inter telas e `CoffeeArt`.
-- 2026-12-03: **onda 2** (specs 005, 021-A e 014-A), contrato 1.1.0: login por e-mail ou
-  usuário, cadastro com foto, Google/Apple simulados, conta lembrada com boas-vindas, recuperação
-  de senha com código, Termos/Política/Créditos com aceite e o endereço obrigatório em Palmas
-  (ViaCEP com plano B).
-- 2026-12-03: **onda 3** (specs 006 e 031), contrato 1.2.0, constitution 2.1.1: grão e índices
-  nos detalhes, ml nos tamanhos, notas calculadas pelas avaliações (só leitura), favoritos no
-  servidor com tela própria, popup da indicação do dia, busca com histórico no aparelho
-  (`flutter_secure_storage`, decisão D-A; memória na web), catálogo e a barra inferior com 5 abas.
-  Testes de ponta a ponta e os mais robustos ficam para depois (ver a nota em "Testes").
-- 2026-12-03: **onda 4, spec 007**, contrato 1.3.0: carrinho guardado na conta, painel lateral
-  pelo ícone de sacola no topo (a aba Sacola segue no pedido), Pix/crédito/débito com cartão
-  salvo + código de segurança, banco simulado com cenários por produto, estorno e o resultado do
-  pagamento em tela inteira. A esteira de testes (009) passou para o fim da onda 7.
-- 2026-12-03: **onda 4, spec 015**, contrato 1.3.0 (segunda fatia): tela do Pix com QR Code
-  (pacote `qr` só no servidor, constitution 2.2.0) e código copia e cola impagável, prazo de
-  10 minutos, "Gerar novo Pix", desistir e voltar ao Pix depois de sair do app.
-- 2026-12-03: **onda 4, spec 023**, contrato 1.3.0 (terceira fatia): personalização da bebida
-  (açúcar, leite, adicionais e observação) nos detalhes, preço e resumo calculados pelo servidor,
-  linhas separadas por personalização e "Editar" no carrinho; migração `009_customization`.
-- 2026-12-03: **onda 4, spec 011-A**, contrato 1.3.0 (quarta fatia): cadastro de cartão de
-  demonstração pelo pagamento (`POST /me/cards`, só o mascarado é gravado), imagem do cartão e
-  validação de Luhn, bandeira e validade no servidor e como ajuda no app.
-- 2026-12-03: **onda 4, spec 022-A**, contrato 1.3.0 (quinta e última fatia): banner abre
-  Promoções (salvar cupom, ver cafés), cupom no pedido ("Adicionar cupom" com "Seus cupons", um
-  por pedido, revalidado em toda resposta, reservado no pedido e consumido só na aprovação),
-  `BEMVINDO10` na conta nova e bloqueio de 15 min após 10 códigos inválidos; migração
-  `010_coupons`. **Onda 4 concluída.**
-- 2026-12-03: **onda 5, spec 008**, contrato 1.4.0 (primeira fatia): mapa da entrega com
-  `flutter_map` e imagens do OpenStreetMap (trajeto pelo OSRM, cache de 30 dias, plano B com o
-  mapa simplificado do Design System), entregador sobre o trajeto e taxa de entrega pela
-  distância (R$ 5,00 até 3 km, + R$ 1,00/km, teto R$ 15,00); migração `011_map`.
-- 2026-12-03: **onda 5, spec 014-B**, contrato 1.4.0 (segunda fatia): passo do mapa no cadastro
-  de endereço (pino com trajeto e taxa, "Confirmar endereço"; mapa fora salva pendente) e
-  "Confirme o ponto no mapa" no pedido.
-- 2026-12-03: **onda 5, spec 016**, contrato 1.4.0 (terceira fatia): tela de detalhamento do
-  pedido (destino do "Acompanhar pedido"), status novos (`awaiting_courier`, `at_door`,
-  `completed`, retirada `ready_for_pickup`/`picked_up`, `cancelled`), encerramento com duas
-  confirmações e prazos, animação `delivery_at_door`, componentes `ProgressSteps` e
-  `OrderItemTile`; migração `012_order_detail`.
-- 2026-12-03: **onda 5, spec 017**, contrato 1.4.0 (quarta fatia): cancelar pedido pelo
-  detalhamento (prévia do servidor, taxa de 10% depois do preparo, entrega não volta, cupom
-  volta), reembolso em dois passos com chave de idempotência, tela `OrderCancelled`, aviso e
-  políticas de cancelamento (novo documento legal); migração `013_cancellation`.
-- 2026-12-03: **onda 5, spec 018**, contrato 1.4.0 (quinta fatia): comprovante em PDF e NFC-e
-  simulada (DANFE e XML), emitida na aprovação e cancelada com o pedido, com nova tentativa;
-  gerador de PDF próprio no servidor (o `pdf` conflita com o `qr` do Pix); `share_plus` no app;
-  migração `014_invoices`.
-- 2026-12-03: **onda 5, spec 019**, contrato 1.4.0 (sexta fatia): avaliação do pedido e dos
-  cafés por quem recebeu (cena "Avaliar pedido", convite no detalhamento, "Avaliar este café" e selo
-  "Comprou este café" nos detalhes), componente `RatingForm`, pacote `characters` no servidor e no
-  `core`; migração `015_ratings`.
-- 2026-12-03: **onda 5, spec 020**, contrato 1.4.0 (última fatia, fecha a onda 5): notificações
-  criadas pelo servidor nos eventos do pedido (aviso do Pix a 2 minutos incluído), lista aberta pela
-  aba "Notificações" (020 A-1: a aba, sem sino em cima), contador a cada 5 s e aviso curto no topo;
-  componentes `NotificationTile` e `NotificationBanner`; migração `016_notifications`.
-- 2026-12-03: **onda 6, spec 010**, contrato 1.5.0 (primeira fatia): tela de **Perfil** aberta pela
-  foto no topo da Home (caneca com a foto, dados, histórico de compras 10 por vez e atalhos), "Editar
-  perfil" (nome, usuário, foto, endereço, e-mail e senha; trocar a senha encerra as outras sessões),
-  componentes `ProfileMug`, `OrderHistoryTile` e `ShortcutRow`; migração `017_profile` (só índice).
-- 2026-12-03: **onda 6, spec 011-B**, contrato 1.5.0: "Meus cartões" no perfil (listar, adicionar
-  pela tela da 011-A e remover com confirmação), `DELETE /me/cards/{id}`, componente `SavedCardTile`.
-- 2026-12-03: **onda 6, spec 014-C**: o endereço abre pelo "Editar perfil", já preenchido; salvar
-  troca o endereço padrão e os pedidos já feitos continuam com o endereço deles.
-- 2026-12-03: **onda 6, spec 021-B**, contrato 1.5.0: "Baixar meus dados" (JSON formatado, decisão do
-  dono) e "Excluir conta" no perfil; rotas `/me/data-export`, `/me/deletion`, `/me/delete`; migração
-  `018_account_deletion` (pedidos, notas e avaliações ficam sem dono); **Política de Privacidade 2.0**
-  (B-1 aprovado: as contas de demonstração já vêm com o aceite; as outras aceitam no próximo login).
-- 2026-12-03: **onda 6, spec 022-B**, contrato 1.5.0: "Meus cupons" no perfil (Disponíveis com "Vence
-  hoje" e "Usar"; Usados e expirados de 90 dias), `history` e `expiresToday` em `GET /me/coupons`,
-  componente `CouponTile`. **Onda 6 concluída.**
-- 2026-12-03: **onda 7 em planejamento** (024–030 e a esteira 009, contrato 1.6.0). Decisões do
-  dono: a taxa de entrega continua **pela distância** e o ADM configura os 3 valores (base até 3 km,
-  valor por km e teto; ajusta a 025); ações sensíveis do ADM pedem a senha **a cada ação**; conta de
-  demonstração **`admin` / `admin@coffee.dev` / `123456`**; as **funções de demonstração** saem das
-  telas do cliente ("Atualizar status" do acompanhamento e a resposta do banco simulado no Pix) e vão
-  para a aba **Demonstração** do Painel de ADM, com botões que forçam cada inter tela de erro (024 US4; desde 2026-12-04, para todos os clientes e entregadores, nunca para o ADM).
-- 2026-12-04: **onda 7 planejada** e respostas do dono: **Política de Privacidade 3.0** (localização do
-  entregador e guarda do chat por 6 meses; contas demo já aceitas, as outras aceitam no próximo
-  login); o **painel do entregador abre também no navegador**, com a posição simulada (GPS real só no
-  celular; ajusta a 028); a esteira (009) testa a ponta a ponta pelas ViewModels contra o servidor
-  real e roda no **GitHub Actions** a cada push na `dev` e em pull request para a `main`.
-- 2026-12-04: **onda 7, spec 030**, contrato 1.6.0: perfil em análise e bloqueado. O servidor confere a
-  situação da conta no login (depois das credenciais certas) e em toda chamada (`403
-  account_under_review` / `account_suspended` com o motivo) e encerra as sessões da conta; o app abre
-  as telas inteiras (`account_review`, `account_blocked`) e esquece a conta lembrada. Contas
-  `cliente_analise` e `cliente_bloqueado` no seed (migração `025_account_review`). **Decisão do dono:**
-  a 030 entrou no bloco A sem a parte do ADM; os botões "Colocar em análise" e "Encerrar análise"
-  (030 T007) vão para o bloco B, com a ficha do usuário da 026. Confirmado pelo dono (2026-12-04): "Tentar de novo"
-  só aparece quando a tela vem do login (fora dele, o app não tem as credenciais para entrar de novo).
-- 2026-12-04: decisões do dono no teste do bloco A: (1) **forçar inter tela** é só para os clientes e
-  entregadores, nunca para o ADM. O botão da aba Demonstração chama `POST /demo/inter-screens`, e
-  cada conta que não é ADM recebe a inter tela uma vez, em até 2 minutos, pelo campo
-  `demoInterScreen` do contador de notificações (consultado a cada 5 s); ela aparece por cima da
-  tela atual. A sessão expirada saiu da lista, porque tiraria todo mundo da conta. Migração
-  `026_demo_inter_screens`. (2) **início do Painel de ADM compacto**: largura máxima de 480, índices
-  2 x 2 com altura fixa baixa e o menu logo abaixo.
-- 2026-12-04: **onda 7, spec 024**, contrato **1.6.0** (primeira fatia): Painel de ADM (início com os
-  quatro índices, pedidos com detalhe só de leitura, registro de ações e a aba Demonstração com as
-  operações `/demo/*` e os botões "Forçar: <inter tela>"). Conta ADM entra só com senha (servidor
-  recusa Google/Apple, boas-vindas e conta lembrada com `403 staff_password_only`; conta sem senha
-  recebe o código para criar a sua) e nunca é lembrada. Rotas `/admin/*` exigem o papel ADM, lido do
-  banco em toda chamada; sem ele, `403 forbidden` ("Acesso negado."), a tentativa vai para
-  `access_denials` e o app volta ao login. Registro de ações só de acréscimo (gatilho no Postgres,
-  migração `019_admin_base`). O cliente perdeu "Atualizar status" e "Simular pagamento agora".
-  Desvios da spec, confirmados pelo dono em 2026-12-04: `/demo/nfce` continua aberta (o cliente a abre pelo QR
-  da nota); o Pix de demonstração continua com resultado sorteado (o contrato não deixa escolher
-  aprovado ou negado); "emitir a nota" não tem botão (a nota sai sozinha na aprovação).
+- **Constitution** (`.specify/memory/constitution.md`, versão **2.3.0**): 10 princípios checados em
+  todo plano (camadas, cenas MVVM, tokens e prévia 04, componentes, servidor mock como única fonte de
+  dados, contrato primeiro, integrações simuladas, segurança, testabilidade, dependências mínimas).
+- **Specs** em `specs/`: a numeração é só a ordem em que foram escritas; a **ordem de implementação**
+  está em [specs/ONDAS.md](specs/ONDAS.md).
+- **Ciclo de cada spec**: `/speckit-specify` → `/speckit-clarify` → `/speckit-plan` →
+  `/speckit-tasks` → `/speckit-analyze` → **aprovação do dono** → `/speckit-implement` → teste do
+  dono → commit na `dev`, com o README e a linha do tempo atualizados.
+- **Branches**: todo trabalho na **`dev`**; a `main` só recebe **pull request `dev` → `main`**, e o
+  merge é sempre do dono.
+- **Regras**: o README prevalece; divergências e decisões importantes são perguntadas ao dono;
+  implementar só com aprovação explícita; segredos do `server/.env` ficam fora do git.
+
+| Skill | Para quê |
+|---|---|
+| `/speckit-*` | O ciclo do spec-kit (specify, clarify, plan, tasks, analyze, implement, checklist, converge, constitution) |
+| `/ondas-specs` | Reanalisar as ondas, encaixar uma spec nova e achar incompatibilidades entre specs |
+| `/linha-do-tempo` | Mostrar o histórico ou registrar um passo (`/linha-do-tempo adicionar: …`) |
+| `/visual-nao-implementado-04` | Abrir a prévia visual vigente (telas, animações e a mesa de sons) |
+| `/ambiente-dev` | Listar, conferir, instalar ou remover o que a máquina precisa, sem administrador |
+
+Feature ativa do spec-kit: `.specify/feature.json` (fora do git, vale só para a máquina). Numa
+máquina nova, crie-o com `{ "feature_directory": "specs/<pasta-da-feature>" }`. Os scripts são
+PowerShell (`.specify/scripts/powershell`); em Mac ou Linux, instale o PowerShell ou rode
+`specify init --here --integration claude --script sh`.
+
+## 12. Documentação
+
+| Documento | Conteúdo |
+|---|---|
+| [ARQUITETURA_E_PROCESSO.md](ARQUITETURA_E_PROCESSO.md) | Camadas, MVVM nas cenas e nos componentes, fluxos (dados, navegação, compra, servidor) e o processo com o spec-kit |
+| [docs/ARQUITETURA.md](docs/ARQUITETURA.md) | Referência técnica por onda: sessão, pós-login, carrinho, pagamento, mapa, ADM, entregador, sons, transições |
+| [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Tokens (cores, tipografia, espaçamento, raios) e a tabela de todos os componentes |
+| [docs/ASSETS.md](docs/ASSETS.md) | Animações, ilustrações, sons e transições: catálogo, como trocar e como regerar |
+| [docs/INTER_TELAS.md](docs/INTER_TELAS.md) | Loading e erros previstos: código do contrato → tela, texto e ação |
+| [docs/API.md](docs/API.md) | Todas as rotas com exemplos, erros e regras |
+| [docs/API_CHANGELOG.md](docs/API_CHANGELOG.md) | Versões do contrato (1.0.0 → 1.6.0) |
+| [packages/api_contract/openapi.yaml](packages/api_contract/openapi.yaml) | O contrato legível por máquina (fonte única) |
+| [docs/SIMULACOES.md](docs/SIMULACOES.md) | Tudo o que é simulado (banco, Pix, NFC-e, e-mail, Google/Apple, mapa), contas de demonstração e como trocar por real |
+| [docs/CREDITOS.md](docs/CREDITOS.md) | Créditos de sons, mapa e fontes |
+| [docs/CONSTITUTION_ESBOCO.md](docs/CONSTITUTION_ESBOCO.md) | O primeiro esboço dos princípios (histórico) |
+| [.specify/memory/constitution.md](.specify/memory/constitution.md) | A constitution vigente (2.3.0) |
+| [specs/ONDAS.md](specs/ONDAS.md) | Ondas de implementação e suas regras |
+| [`specs/`](specs) | As 31 specs, cada uma com spec, plano, pesquisa, modelo de dados, contratos, quickstart e tarefas |
+| [CLAUDE.md](CLAUDE.md) | Regras de trabalho do repositório para o agente |
+| `/linha-do-tempo` ([arquivo](.claude/skills/linha-do-tempo/SKILL.md)) | O histórico completo, passo a passo, com as decisões vigentes |
+
+## 13. Linha do tempo
+
+Resumo das fases. O registro completo (95 pontos, com cada decisão e o seu motivo) está na skill
+`/linha-do-tempo` ([.claude/skills/linha-do-tempo/SKILL.md](.claude/skills/linha-do-tempo/SKILL.md)).
+
+| Data | Fase | Pontos | O que aconteceu |
+|---|---|---|---|
+| 2026-11-27 | **Fundação** | 1–19 | Repositório organizado (o Design System ganhou uma cópia em repositório próprio, o app continua com `packages/design_system`); análise da API antiga; spec-kit instalado; protótipo e 15 respostas do dono; **constitution 1.0.0** (servidor mock separado, Postgres, R$, Palmas-TO); specs 001–009; branch `dev` e regra de PR (PR #1 mesclado) |
+| 2026-11-27 | **Experiência** | 20–26 | Resultado do pagamento em tela inteira ("o celular é a xícara"), tela de sem internet, specs 010 (perfil), 011 (cartões), 012 (sons) e 013 (transições, bônus); prévias visuais 01 a 03 |
+| 2026-12-02 | **Refinamento** | 27–49 | Sons macios por local e por tipo e a **prévia 04**; sincronia som × animação com teste (±50 ms); mapa real (OpenStreetMap); specs 014–030 (endereço, Pix, detalhamento, cancelamento, nota fiscal, avaliações, notificações, termos, cupons, personalização, ADM, entregador, chat, conta em análise); **ondas aprovadas** e skill `/ondas-specs`; "implementar só com aprovação" |
+| 2026-12-02 | **Onda 1** | 50–56 | Contrato e servidor base, animações e inter telas; **prévia 04 vira o padrão visual** (constitution 2.0.0); spec 031 (busca e catálogo) |
+| 2026-12-02 → 03 | **Ondas 2 e 3** | 57–61 | Conta (login por e-mail ou usuário, Google/Apple simulados, conta lembrada, recuperação, termos, endereço) e catálogo (grão, índices, favoritos, busca, barra inferior fixa) |
+| 2026-12-03 | **Ondas 4 a 6** | 62–72 | Compra (carrinho na conta, Pix, cartão, personalização, cupons), pedido e entrega (mapa, detalhamento, cancelamento, NFC-e, avaliações, notificações) e perfil (cartões, cupons, dados, excluir conta); cada onda testada pelo dono no celular e commitada |
+| 2026-12-04 | **Onda 7** | 73–90 | Painel de ADM em três blocos (base, operação, pessoas, monitoramento), Painel do entregador com GPS, chat da entrega e as telas de conta em análise e bloqueada; gateway de pagamento nas simulações; a esteira (009) passa para uma **onda 9** própria |
+| 2026-12-04 | **Onda 8** | 91–95 | Sons de todas as telas e botões gerados a partir da prévia 04, "Sons do app" no perfil e teste de sincronia; transições entre telas (bônus); botão de ligar removido do acompanhamento; README reorganizado e o guia `ARQUITETURA_E_PROCESSO.md` |
+| — | **Próximo** | — | Teste do dono da onda 8 e commit; **onda 9**: esteira de testes (009) no GitHub Actions e os testes robustos adiados |
+
+## 14. Histórico de decisões
+
+Decisões e entregas registradas, da mais nova para a mais antiga. Cada linha tem a data e a spec;
+o motivo e a conversa que levou a ela estão na [linha do tempo](#13-linha-do-tempo).
+
+### Onda 8 — Acabamento
+
+- 2026-12-04: **sons na web pelo Web Audio**: no iPhone (Safari ou Chrome) nenhum som tocava, porque o
+  `audioplayers` da web começa o som fora do toque e o navegador bloqueia. Na web, o app libera o
+  áudio no primeiro toque e passa a tocar por lá; os arquivos só são carregados depois desse toque,
+  com "Sons do app" ligado, um por vez (desempenho em aparelhos intermediários, pedido do dono). No
+  iPhone, a chave do silencioso cala o som da web. O app instalado continua com o `audioplayers`.
+- 2026-12-04: **documentação reorganizada**: README com sumário, situação das ondas, índice da
+  documentação, linha do tempo resumida e o histórico agrupado por onda; guia novo na raiz,
+  [ARQUITETURA_E_PROCESSO.md](ARQUITETURA_E_PROCESSO.md) (camadas, MVVM, fluxos e processo com o spec-kit).
+- 2026-12-04: **botão de ligar removido** do card do entregador no acompanhamento do pedido (decisão do
+  dono: ligar para o entregador não faz parte do escopo; o contato é pelo chat da entrega, 029).
+- 2026-12-04: **onda 8, spec 013 (bônus)**: transições entre telas no Design System (`AppTransitions`,
+  avançar/voltar no tema, `sheet_up` nas confirmações, `fade_scale` no `resetTo`, `Hero` da foto do
+  produto) e som `transition` nas trocas, com um som por ação; respeita "reduzir movimento".
+- 2026-12-04: **onda 8, spec 012**: sons das telas de animação e dos botões, gerados pelo projeto a
+  partir das receitas da prévia 04 (70 toques por local × tipo e 24 sons de tela, CC0), tocados com o
+  `audioplayers` (constitution 2.3.0) atrás da porta `AppSounds` do Design System. Cada cena declara o
+  seu local (`SoundZone`); "Sons do app" no Perfil; teste de sincronia som × animação (±50 ms, 009
+  FR-006). Créditos em `docs/CREDITOS.md`.
+
+### Onda 7 — ADM e entregador
+
 - 2026-12-04: **onda 7 concluída** (024–030). Decisão do dono, por causa do tempo curto: a esteira
   de testes (**009**) e os testes robustos adiados (textos maliciosos, acesso negado, ponta a ponta)
   saíram do fim da onda 7 e formam uma **onda 9** própria, depois da onda 8 (sons e bônus). O teste de
@@ -805,14 +921,145 @@ A versão anterior deste repositório era só um catálogo de componentes (`lib/
   Migração `020_admin_operation` (custo do momento da compra para o lucro da 027). Os textos do
   cliente que citam a taxa de cancelamento usam o valor configurado. Componentes novos no DS:
   `AdminProductTile`, `PriceCostRow`, `ReviewQueueTile`, `CompatibilityPicker` e o campo `money`.
-- 2026-12-03: correções da onda 5 achadas no teste do dono: o aviso curto não usa mais tooltip
-  (ficava acima do Navigator, sem `Overlay`, e quebrava a tela do mapa) e o download pelo navegador
-  voltou a funcionar (o `Blob` do JavaScript precisava do nome certo).
+- 2026-12-04: decisões do dono no teste do bloco A: (1) **forçar inter tela** é só para os clientes e
+  entregadores, nunca para o ADM. O botão da aba Demonstração chama `POST /demo/inter-screens`, e
+  cada conta que não é ADM recebe a inter tela uma vez, em até 2 minutos, pelo campo
+  `demoInterScreen` do contador de notificações (consultado a cada 5 s); ela aparece por cima da
+  tela atual. A sessão expirada saiu da lista, porque tiraria todo mundo da conta. Migração
+  `026_demo_inter_screens`. (2) **início do Painel de ADM compacto**: largura máxima de 480, índices
+  2 x 2 com altura fixa baixa e o menu logo abaixo.
+- 2026-12-04: **onda 7, spec 024**, contrato **1.6.0** (primeira fatia): Painel de ADM (início com os
+  quatro índices, pedidos com detalhe só de leitura, registro de ações e a aba Demonstração com as
+  operações `/demo/*` e os botões "Forçar: <inter tela>"). Conta ADM entra só com senha (servidor
+  recusa Google/Apple, boas-vindas e conta lembrada com `403 staff_password_only`; conta sem senha
+  recebe o código para criar a sua) e nunca é lembrada. Rotas `/admin/*` exigem o papel ADM, lido do
+  banco em toda chamada; sem ele, `403 forbidden` ("Acesso negado."), a tentativa vai para
+  `access_denials` e o app volta ao login. Registro de ações só de acréscimo (gatilho no Postgres,
+  migração `019_admin_base`). O cliente perdeu "Atualizar status" e "Simular pagamento agora".
+  Desvios da spec, confirmados pelo dono em 2026-12-04: `/demo/nfce` continua aberta (o cliente a abre pelo QR
+  da nota); o Pix de demonstração continua com resultado sorteado (o contrato não deixa escolher
+  aprovado ou negado); "emitir a nota" não tem botão (a nota sai sozinha na aprovação).
+- 2026-12-04: **onda 7, spec 030**, contrato 1.6.0: perfil em análise e bloqueado. O servidor confere a
+  situação da conta no login (depois das credenciais certas) e em toda chamada (`403
+  account_under_review` / `account_suspended` com o motivo) e encerra as sessões da conta; o app abre
+  as telas inteiras (`account_review`, `account_blocked`) e esquece a conta lembrada. Contas
+  `cliente_analise` e `cliente_bloqueado` no seed (migração `025_account_review`). **Decisão do dono:**
+  a 030 entrou no bloco A sem a parte do ADM; os botões "Colocar em análise" e "Encerrar análise"
+  (030 T007) vão para o bloco B, com a ficha do usuário da 026. Confirmado pelo dono (2026-12-04): "Tentar de novo"
+  só aparece quando a tela vem do login (fora dele, o app não tem as credenciais para entrar de novo).
+- 2026-12-04: **onda 7 planejada** e respostas do dono: **Política de Privacidade 3.0** (localização do
+  entregador e guarda do chat por 6 meses; contas demo já aceitas, as outras aceitam no próximo
+  login); o **painel do entregador abre também no navegador**, com a posição simulada (GPS real só no
+  celular; ajusta a 028); a esteira (009) testa a ponta a ponta pelas ViewModels contra o servidor
+  real e roda no **GitHub Actions** a cada push na `dev` e em pull request para a `main`.
+- 2026-12-03: **onda 7 em planejamento** (024–030 e a esteira 009, contrato 1.6.0). Decisões do
+  dono: a taxa de entrega continua **pela distância** e o ADM configura os 3 valores (base até 3 km,
+  valor por km e teto; ajusta a 025); ações sensíveis do ADM pedem a senha **a cada ação**; conta de
+  demonstração **`admin` / `admin@coffee.dev` / `123456`**; as **funções de demonstração** saem das
+  telas do cliente ("Atualizar status" do acompanhamento e a resposta do banco simulado no Pix) e vão
+  para a aba **Demonstração** do Painel de ADM, com botões que forçam cada inter tela de erro (024 US4; desde 2026-12-04, para todos os clientes e entregadores, nunca para o ADM).
+
+### Onda 6 — Perfil
+
+- 2026-12-03: **onda 6, spec 022-B**, contrato 1.5.0: "Meus cupons" no perfil (Disponíveis com "Vence
+  hoje" e "Usar"; Usados e expirados de 90 dias), `history` e `expiresToday` em `GET /me/coupons`,
+  componente `CouponTile`. **Onda 6 concluída.**
+- 2026-12-03: **onda 6, spec 021-B**, contrato 1.5.0: "Baixar meus dados" (JSON formatado, decisão do
+  dono) e "Excluir conta" no perfil; rotas `/me/data-export`, `/me/deletion`, `/me/delete`; migração
+  `018_account_deletion` (pedidos, notas e avaliações ficam sem dono); **Política de Privacidade 2.0**
+  (B-1 aprovado: as contas de demonstração já vêm com o aceite; as outras aceitam no próximo login).
+- 2026-12-03: **onda 6, spec 014-C**: o endereço abre pelo "Editar perfil", já preenchido; salvar
+  troca o endereço padrão e os pedidos já feitos continuam com o endereço deles.
+- 2026-12-03: **onda 6, spec 011-B**, contrato 1.5.0: "Meus cartões" no perfil (listar, adicionar
+  pela tela da 011-A e remover com confirmação), `DELETE /me/cards/{id}`, componente `SavedCardTile`.
+- 2026-12-03: **onda 6, spec 010**, contrato 1.5.0 (primeira fatia): tela de **Perfil** aberta pela
+  foto no topo da Home (caneca com a foto, dados, histórico de compras 10 por vez e atalhos), "Editar
+  perfil" (nome, usuário, foto, endereço, e-mail e senha; trocar a senha encerra as outras sessões),
+  componentes `ProfileMug`, `OrderHistoryTile` e `ShortcutRow`; migração `017_profile` (só índice).
 - 2026-12-03: **onda 6 planejada** (010, 011-B, 014-C, 021-B, 022-B), contrato **1.5.0**. Decisões
   do dono: o perfil abre pela **foto no topo da Home** (no lugar do botão Sair; tema e Sair passam
   para os atalhos do perfil; a barra inferior continua com 5 abas) e "Baixar meus dados" gera **um
   único JSON formatado**. Excluir a conta anonimiza pedidos, notas e avaliações ("Cliente
   removido" / "Cliente") e apaga o resto (migração `018_account_deletion`, planejada).
+
+### Onda 5 — Pedido e entrega
+
+- 2026-12-03: correções da onda 5 achadas no teste do dono: o aviso curto não usa mais tooltip
+  (ficava acima do Navigator, sem `Overlay`, e quebrava a tela do mapa) e o download pelo navegador
+  voltou a funcionar (o `Blob` do JavaScript precisava do nome certo).
+- 2026-12-03: **onda 5, spec 020**, contrato 1.4.0 (última fatia, fecha a onda 5): notificações
+  criadas pelo servidor nos eventos do pedido (aviso do Pix a 2 minutos incluído), lista aberta pela
+  aba "Notificações" (020 A-1: a aba, sem sino em cima), contador a cada 5 s e aviso curto no topo;
+  componentes `NotificationTile` e `NotificationBanner`; migração `016_notifications`.
+- 2026-12-03: **onda 5, spec 019**, contrato 1.4.0 (sexta fatia): avaliação do pedido e dos
+  cafés por quem recebeu (cena "Avaliar pedido", convite no detalhamento, "Avaliar este café" e selo
+  "Comprou este café" nos detalhes), componente `RatingForm`, pacote `characters` no servidor e no
+  `core`; migração `015_ratings`.
+- 2026-12-03: **onda 5, spec 018**, contrato 1.4.0 (quinta fatia): comprovante em PDF e NFC-e
+  simulada (DANFE e XML), emitida na aprovação e cancelada com o pedido, com nova tentativa;
+  gerador de PDF próprio no servidor (o `pdf` conflita com o `qr` do Pix); `share_plus` no app;
+  migração `014_invoices`.
+- 2026-12-03: **onda 5, spec 017**, contrato 1.4.0 (quarta fatia): cancelar pedido pelo
+  detalhamento (prévia do servidor, taxa de 10% depois do preparo, entrega não volta, cupom
+  volta), reembolso em dois passos com chave de idempotência, tela `OrderCancelled`, aviso e
+  políticas de cancelamento (novo documento legal); migração `013_cancellation`.
+- 2026-12-03: **onda 5, spec 016**, contrato 1.4.0 (terceira fatia): tela de detalhamento do
+  pedido (destino do "Acompanhar pedido"), status novos (`awaiting_courier`, `at_door`,
+  `completed`, retirada `ready_for_pickup`/`picked_up`, `cancelled`), encerramento com duas
+  confirmações e prazos, animação `delivery_at_door`, componentes `ProgressSteps` e
+  `OrderItemTile`; migração `012_order_detail`.
+- 2026-12-03: **onda 5, spec 014-B**, contrato 1.4.0 (segunda fatia): passo do mapa no cadastro
+  de endereço (pino com trajeto e taxa, "Confirmar endereço"; mapa fora salva pendente) e
+  "Confirme o ponto no mapa" no pedido.
+- 2026-12-03: **onda 5, spec 008**, contrato 1.4.0 (primeira fatia): mapa da entrega com
+  `flutter_map` e imagens do OpenStreetMap (trajeto pelo OSRM, cache de 30 dias, plano B com o
+  mapa simplificado do Design System), entregador sobre o trajeto e taxa de entrega pela
+  distância (R$ 5,00 até 3 km, + R$ 1,00/km, teto R$ 15,00); migração `011_map`.
+
+### Onda 4 — Compra
+
+- 2026-12-03: **onda 4, spec 022-A**, contrato 1.3.0 (quinta e última fatia): banner abre
+  Promoções (salvar cupom, ver cafés), cupom no pedido ("Adicionar cupom" com "Seus cupons", um
+  por pedido, revalidado em toda resposta, reservado no pedido e consumido só na aprovação),
+  `BEMVINDO10` na conta nova e bloqueio de 15 min após 10 códigos inválidos; migração
+  `010_coupons`. **Onda 4 concluída.**
+- 2026-12-03: **onda 4, spec 011-A**, contrato 1.3.0 (quarta fatia): cadastro de cartão de
+  demonstração pelo pagamento (`POST /me/cards`, só o mascarado é gravado), imagem do cartão e
+  validação de Luhn, bandeira e validade no servidor e como ajuda no app.
+- 2026-12-03: **onda 4, spec 023**, contrato 1.3.0 (terceira fatia): personalização da bebida
+  (açúcar, leite, adicionais e observação) nos detalhes, preço e resumo calculados pelo servidor,
+  linhas separadas por personalização e "Editar" no carrinho; migração `009_customization`.
+- 2026-12-03: **onda 4, spec 015**, contrato 1.3.0 (segunda fatia): tela do Pix com QR Code
+  (pacote `qr` só no servidor, constitution 2.2.0) e código copia e cola impagável, prazo de
+  10 minutos, "Gerar novo Pix", desistir e voltar ao Pix depois de sair do app.
+- 2026-12-03: **onda 4, spec 007**, contrato 1.3.0: carrinho guardado na conta, painel lateral
+  pelo ícone de sacola no topo (a aba Sacola segue no pedido), Pix/crédito/débito com cartão
+  salvo + código de segurança, banco simulado com cenários por produto, estorno e o resultado do
+  pagamento em tela inteira. A esteira de testes (009) passou para o fim da onda 7.
+
+### Ondas 1 a 3 — Base, conta e catálogo
+
+- 2026-12-03: **onda 3** (specs 006 e 031), contrato 1.2.0, constitution 2.1.1: grão e índices
+  nos detalhes, ml nos tamanhos, notas calculadas pelas avaliações (só leitura), favoritos no
+  servidor com tela própria, popup da indicação do dia, busca com histórico no aparelho
+  (`flutter_secure_storage`, decisão D-A; memória na web), catálogo e a barra inferior com 5 abas.
+  Testes de ponta a ponta e os mais robustos ficam para depois (ver a nota em "Testes").
+- 2026-12-03: **onda 2** (specs 005, 021-A e 014-A), contrato 1.1.0: login por e-mail ou
+  usuário, cadastro com foto, Google/Apple simulados, conta lembrada com boas-vindas, recuperação
+  de senha com código, Termos/Política/Créditos com aceite e o endereço obrigatório em Palmas
+  (ViaCEP com plano B).
+- 2026-12-02: a **prévia 04** passou a ser o padrão visual (constitution 2.0.0): tokens de
+  feedback e de cena, as 14 animações redesenhadas, palco escuro nas inter telas e `CoffeeArt`.
+
+### Antes das ondas
+
+A versão anterior deste repositório era só um catálogo de componentes (`lib/common`,
+`lib/components`, `lib/screens`). Nesta versão:
+
+- os tokens e componentes foram movidos para o pacote `packages/design_system`, seguindo o
+  Figma (paleta *Color Foundation*, fundo `#F9F9F9` etc.);
+- o catálogo virou o Sample App em `packages/design_system/example`;
+- o app passou a ser construído em cenas MVVM com Server, Coordinator e API mockada.
 
 ## Créditos
 
@@ -821,3 +1068,5 @@ Shop Mobile App Design* (Figma Community), reimplementado em Flutter para fins d
 
 Mapa: dados e imagens © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright)
 (ODbL); trajetos pelo [OSRM](https://project-osrm.org).
+
+Sons: gerados pelo projeto a partir da prévia 04 (CC0); detalhes em [docs/CREDITOS.md](docs/CREDITOS.md).

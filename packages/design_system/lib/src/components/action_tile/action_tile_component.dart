@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../sound/app_sounds.dart';
+import '../../sound/sound_zone.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_theme.dart';
 import '../../foundations/app_typography.dart';
@@ -21,7 +23,7 @@ class ActionTileComponent extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: viewModel.onTap,
+        onTap: context.withTapSound(TapKind.secundario, viewModel.onTap),
         child: Padding(
           padding: viewModel.isBordered
               ? const EdgeInsets.all(AppSpacing.md)

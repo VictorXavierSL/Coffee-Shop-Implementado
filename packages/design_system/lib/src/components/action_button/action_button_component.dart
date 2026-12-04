@@ -5,6 +5,7 @@ import '../../foundations/app_scene_colors.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_theme.dart';
 import '../../foundations/app_typography.dart';
+import '../../sound/sound_zone.dart';
 import 'action_button_view_model.dart';
 
 /// Component: só DESENHA o [ActionButtonViewModel]. Nenhuma regra aqui.
@@ -29,7 +30,12 @@ class ActionButtonComponent extends StatelessWidget {
           shape: spec.shape,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: viewModel.isInteractive ? viewModel.onPressed : null,
+            onTap: viewModel.isInteractive
+                ? () {
+                    context.tapSound(viewModel.tapKind); // 012: som do tipo, na família do local
+                    viewModel.onPressed!();
+                  }
+                : null,
             child: Padding(
               padding: spec.padding,
               child: Center(child: _ButtonContent(viewModel: viewModel, spec: spec)),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../sound/app_sounds.dart';
+import '../../sound/sound_zone.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_theme.dart';
 import '../../foundations/app_typography.dart';
@@ -23,7 +25,7 @@ class SearchHistoryListComponent extends StatelessWidget {
             Expanded(child: Text(viewModel.title, style: AppTypography.title.copyWith(color: c.textPrimary))),
             if (viewModel.onClear != null)
               TextButton(
-                onPressed: viewModel.onClear,
+                onPressed: context.withTapSound(TapKind.destrutivo, viewModel.onClear),
                 child: Text('Limpar', style: AppTypography.titleSmall.copyWith(color: c.primary)),
               ),
           ],

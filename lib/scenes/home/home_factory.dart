@@ -36,10 +36,12 @@ abstract final class HomeFactory {
       },
     );
     void backHome() => viewModel.selectTab(CoffeeTab.home);
-    return HomeView(
-      viewModel: viewModel,
-      catalogTab: (categoryId, key) => CatalogFactory.make(categoryId: categoryId, exitTab: backHome, key: key),
-      favoritesTab: (key) => FavoritesFactory.make(exitTab: backHome, key: key),
-    );
+    return SoundZone(
+        local: SoundLocal.catalogo,
+        child: HomeView(
+          viewModel: viewModel,
+          catalogTab: (categoryId, key) => CatalogFactory.make(categoryId: categoryId, exitTab: backHome, key: key),
+          favoritesTab: (key) => FavoritesFactory.make(exitTab: backHome, key: key),
+        ));
   }
 }

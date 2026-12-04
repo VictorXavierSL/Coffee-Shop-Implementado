@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 class SearchBarRiseRoute<T> extends PageRouteBuilder<T> {
   SearchBarRiseRoute({required Widget page, this.barRect})
       : super(
+          settings: const RouteSettings(name: 'silent:search'), // 013: tem som próprio (012)
           transitionDuration: _timeline.duration,
           reverseTransitionDuration: _timeline.duration,
           pageBuilder: (_, __, ___) => page,

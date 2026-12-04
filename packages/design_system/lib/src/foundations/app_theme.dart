@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../transitions/app_transitions.dart';
 import 'app_color_tokens.dart';
 import 'app_scene_colors.dart';
 import 'app_spacing.dart';
@@ -35,6 +36,8 @@ abstract final class AppTheme {
         error: tokens.danger,
       ),
       dividerColor: tokens.border,
+      // 013 (bônus): avançar e voltar com a transição do projeto; desligável em AppTransitions.enabled.
+      pageTransitionsTheme: AppTransitions.enabled ? AppTransitions.pageTheme : base.pageTransitionsTheme,
       progressIndicatorTheme: ProgressIndicatorThemeData(color: tokens.primary),
       textSelectionTheme: TextSelectionThemeData(
         cursorColor: tokens.primary,

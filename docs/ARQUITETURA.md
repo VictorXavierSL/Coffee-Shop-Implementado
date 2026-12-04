@@ -477,6 +477,34 @@ LoginStep` e em `stepsFor`.
 - **Servidor**: `server/lib/src/chat/chat_routes.dart` (janela pelo status do pedido, quem vê, limite
   por minuto, aviso da 020, leitura do ADM auditada e a varredura dos 6 meses na `DeliverySweeper`).
 
+## Onda 8: sons (012)
+
+- **Porta no Design System** (`packages/design_system/lib/src/sound/`): `AppSounds` (`tap`, `cue`,
+  `cueFinal`, `stop`; padrão `NoSounds`), `RuledSounds` (regras comuns: preferência, um toque a cada
+  45 ms, arquivo ausente → `catalogo` → silêncio), `SoundZone` (InheritedWidget com o local da cena) e
+  `context.withTapSound(tipo, ação)`. Os componentes tocam o seu tipo; o `StateAnimationView` pede o
+  som da tela no mesmo frame em que a animação começa. O DS não depende de pacote de áudio.
+- **App** (`lib/app/sound/`): na web, `WebAudioSounds` (Web Audio liberado no primeiro toque, carga gradual); fora dela, `AudioplayersSounds` (Adapter da porta com o `audioplayers`: `AudioPool`
+  nos toques, um player de tela por vez, `AudioContext` que respeita o silencioso e não interrompe
+  outra música, para no segundo plano) e `SoundPreference` ("Sons do app": cofre no celular,
+  `localStorage` na web). O `main` liga a implementação; os testes ficam com o `NoSounds`.
+- **Zonas**: cada Factory envolve a View num `SoundZone` do seu local (tabela da 012 FR-012). Cenas
+  abertas por mais de um caminho (cadastro de cartão, endereço, documento legal, chat) ficam sem zona
+  e herdam o último local tocado.
+- **Arquivos**: gerados pelo `tool/sounds/generate.dart` (receitas da prévia 04) em
+  `packages/design_system/assets/sounds/`, com o `manifest.json` lido pelo teste de sincronia.
+
+## Onda 8: transições (013, bônus)
+
+- **Design System**: `AppTransitions` (ids, durações ≤ 350 ms, `fadeScale`, `sheetUp`, `enabled`) e o
+  `AppPageTransitionsBuilder`, aplicado pelo `pageTransitionsTheme` do `AppTheme` (iOS fica com o
+  Cupertino). `ProductImage(heroTag:)` faz o `Hero` da foto e se desliga com "reduzir movimento".
+- **App**: `AppNavigator.resetTo` esmaece (`fade_scale`), `confirm` sobe de baixo (`sheet_up`), e
+  `push(..., silent: true)` marca as rotas com som próprio. O `TransitionSoundObserver` (em
+  `navigatorObservers`) toca `transition` em avançar, voltar e janelas, e o `AppSounds.transition`
+  corta o toque que acabou de tocar (um som por ação). Na Home, só a aba visível tem `Hero`
+  (`HeroMode`), porque as abas ficam montadas juntas.
+
 ## Onda 7: perfil em análise e bloqueado (030)
 
 - **Servidor**: `AccountState` (`server/lib/src/auth/account_state.dart`) confere `users.status` no
