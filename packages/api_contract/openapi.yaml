@@ -1815,6 +1815,265 @@ paths:
               schema: { $ref: '#/components/schemas/AdminDemo' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/products:
+    get:
+      tags: [ADM]
+      summary: "Cardápio do ADM (1.6.0, 025): todos os produtos, com o arquivado; filtro opcional por status"
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [active, unavailable, archived] } }
+      responses:
+        '200': { description: Produtos, content: { application/json: { schema: { $ref: '#/components/schemas/AdminProductList' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [ADM]
+      summary: "Cria produto (1.6.0, 025): tamanhos com preço e custo, categoria, situação e adicionais"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminProductInput' } } } }
+      responses:
+        '201': { description: Produto, content: { application/json: { schema: { $ref: '#/components/schemas/AdminProduct' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/products/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    get:
+      tags: [ADM]
+      summary: "Produto do cardápio (1.6.0, 025)"
+      responses:
+        '200': { description: Produto, content: { application/json: { schema: { $ref: '#/components/schemas/AdminProduct' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ProductNotFound' }
+    put:
+      tags: [ADM]
+      summary: "Edita produto (1.6.0, 025); status archived arquiva; o preço novo vale só para pedidos novos"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminProductInput' } } } }
+      responses:
+        '200': { description: Produto, content: { application/json: { schema: { $ref: '#/components/schemas/AdminProduct' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ProductNotFound' }
+    delete:
+      tags: [ADM]
+      summary: "Exclui produto nunca vendido (1.6.0, 025); vendido → 409 product_sold (arquive)"
+      responses:
+        '204': { description: Excluído }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ProductNotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /admin/products/{id}/image:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    put:
+      tags: [ADM]
+      summary: "Foto do produto (1.6.0, 025): bytes JPG ou PNG até 5 MB, conferidos pelos bytes"
+      requestBody: { required: true, content: { image/jpeg: { schema: { type: string, format: binary } }, image/png: { schema: { type: string, format: binary } } } }
+      responses:
+        '200': { description: Foto, content: { application/json: { schema: { type: object, required: [imageUrl], properties: { imageUrl: { type: string } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ProductNotFound' }
+        '413': { $ref: '#/components/responses/AvatarTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedImage' }
+  /product-images/{id}:
+    get:
+      tags: [Catálogo]
+      summary: "Foto de produto enviada pelo ADM (1.6.0, 025); pública"
+      security: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Imagem, content: { image/jpeg: { schema: { type: string, format: binary } }, image/png: { schema: { type: string, format: binary } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/categories:
+    get:
+      tags: [ADM]
+      summary: "Categorias com a quantidade de produtos (1.6.0, 025)"
+      responses:
+        '200': { description: Categorias, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCategoryList' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [ADM]
+      summary: "Cria categoria (1.6.0, 025); nome repetido → 409 category_name_taken"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCategoryInput' } } } }
+      responses:
+        '201': { description: Categoria, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCategory' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /admin/categories/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    put:
+      tags: [ADM]
+      summary: "Renomeia ou reordena categoria (1.6.0, 025)"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCategoryInput' } } } }
+      responses:
+        '200': { description: Categoria, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCategory' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /admin/extras:
+    get:
+      tags: [ADM]
+      summary: "Adicionais com preço, custo, limite e disponibilidade (1.6.0, 025)"
+      responses:
+        '200': { description: Adicionais, content: { application/json: { schema: { $ref: '#/components/schemas/AdminExtraList' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [ADM]
+      summary: "Cria adicional (1.6.0, 025)"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminExtraInput' } } } }
+      responses:
+        '201': { description: Adicional, content: { application/json: { schema: { $ref: '#/components/schemas/AdminExtra' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/extras/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    put:
+      tags: [ADM]
+      summary: "Edita adicional (1.6.0, 025)"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminExtraInput' } } } }
+      responses:
+        '200': { description: Adicional, content: { application/json: { schema: { $ref: '#/components/schemas/AdminExtra' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/promotions:
+    get:
+      tags: [ADM]
+      summary: "Promoções (1.6.0, 025)"
+      responses:
+        '200': { description: Promoções, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPromotionList' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [ADM]
+      summary: "Cria promoção (1.6.0, 025)"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPromotionInput' } } } }
+      responses:
+        '201': { description: Promoção, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPromotion' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/promotions/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    put:
+      tags: [ADM]
+      summary: "Edita promoção (1.6.0, 025)"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPromotionInput' } } } }
+      responses:
+        '200': { description: Promoção, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPromotion' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/coupons:
+    get:
+      tags: [ADM]
+      summary: "Cupons com usos, desconto total e compatibilidade (1.6.0, 025)"
+      responses:
+        '200': { description: Cupons, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCouponList' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [ADM]
+      summary: "Cria cupom (1.6.0, 025): compatibilidade por tipo, tamanho e produto, combinadas por e"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCouponInput' } } } }
+      responses:
+        '201': { description: Cupom, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCoupon' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /admin/coupons/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    get:
+      tags: [ADM]
+      summary: "Cupom (1.6.0, 025)"
+      responses:
+        '200': { description: Cupom, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCoupon' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/CouponNotFound' }
+    put:
+      tags: [ADM]
+      summary: "Edita cupom (1.6.0, 025); cupom já usado só encurta a validade e muda o texto → senão 409 coupon_locked"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCouponInput' } } } }
+      responses:
+        '200': { description: Cupom, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCoupon' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/CouponNotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /admin/fees:
+    get:
+      tags: [ADM]
+      summary: "Taxas de entrega (pela distância) e de cancelamento, com quem mudou por último (1.6.0, 025)"
+      responses:
+        '200': { description: Taxas, content: { application/json: { schema: { $ref: '#/components/schemas/Fees' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [ADM]
+      summary: "Muda as taxas (1.6.0, 025); pede X-Admin-Password a cada salvamento; base maior que o teto → 400"
+      parameters:
+        - { name: X-Admin-Password, in: header, required: true, schema: { type: string, maxLength: 72 } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/FeesInput' } } } }
+      responses:
+        '200': { description: Taxas, content: { application/json: { schema: { $ref: '#/components/schemas/Fees' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ReauthRequired' }
+        '429': { $ref: '#/components/responses/AccountLocked' }
+  /admin/reviews:
+    get:
+      tags: [ADM]
+      summary: "Fila de revisões abertas na ordem de prioridade (1.6.0, 025)"
+      responses:
+        '200': { description: Fila, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewQueue' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/reviews/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    get:
+      tags: [ADM]
+      summary: "Detalhe da revisão: pedido, marcações e a decisão, se houver (1.6.0, 025)"
+      responses:
+        '200': { description: Revisão, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+  /admin/reviews/{id}/decision:
+    parameters:
+      - $ref: '#/components/parameters/PathId'
+    post:
+      tags: [ADM]
+      summary: "Decide a revisão com nota (1.6.0, 025); a primeira vale, a segunda → 409 review_already_decided"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewDecisionInput' } } } }
+      responses:
+        '200': { description: Revisão, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewDetail' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 components:
   securitySchemes:
     bearerAuth:
@@ -1867,6 +2126,229 @@ components:
     X-Contract-Version:
       schema: { type: string, example: 1.3.0 }
   schemas:
+    AdminProductSize:
+      type: object
+      required: [code, price, cost, ml, loss]
+      properties:
+        code: { type: string, enum: [S, M, L] }
+        price: { type: number }
+        cost: { type: number }
+        ml: { type: integer }
+        loss: { type: boolean, description: "custo maior que o preço (aviso de prejuízo)" }
+    AdminProduct:
+      type: object
+      required: [id, categoryId, name, subtitle, description, status, sizes, extras, sold]
+      properties:
+        id: { type: string }
+        categoryId: { type: string }
+        name: { type: string }
+        subtitle: { type: string }
+        description: { type: string }
+        imageUrl: { type: string, nullable: true }
+        status: { type: string, enum: [active, unavailable, archived] }
+        sizes: { type: array, items: { $ref: '#/components/schemas/AdminProductSize' } }
+        extras: { type: array, items: { type: string } }
+        sold: { type: boolean }
+    AdminProductList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminProduct' } }
+    AdminProductInput:
+      type: object
+      properties:
+        categoryId: { type: string }
+        name: { type: string, minLength: 1, maxLength: 60 }
+        subtitle: { type: string, maxLength: 80 }
+        description: { type: string, maxLength: 600 }
+        status: { type: string, enum: [active, unavailable, archived] }
+        sizes:
+          type: array
+          items:
+            type: object
+            required: [code, price, cost]
+            properties:
+              code: { type: string, enum: [S, M, L] }
+              price: { type: number }
+              cost: { type: number }
+              ml: { type: integer }
+        extras: { type: array, items: { type: string } }
+    AdminCategory:
+      type: object
+      required: [id, name, position]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        position: { type: integer }
+        products: { type: integer }
+    AdminCategoryList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminCategory' } }
+    AdminCategoryInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 30 }
+        position: { type: integer }
+    AdminExtra:
+      type: object
+      required: [id, name, price, cost, maxQuantity, isAvailable, loss]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        price: { type: number }
+        cost: { type: number }
+        maxQuantity: { type: integer }
+        isAvailable: { type: boolean }
+        loss: { type: boolean }
+    AdminExtraList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminExtra' } }
+    AdminExtraInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 40 }
+        price: { type: number }
+        cost: { type: number }
+        maxQuantity: { type: integer, minimum: 1, maximum: 5 }
+        isAvailable: { type: boolean }
+    AdminPromotion:
+      type: object
+      required: [id, tag, title, position]
+      properties:
+        id: { type: string }
+        tag: { type: string }
+        title: { type: string }
+        imageUrl: { type: string, nullable: true }
+        position: { type: integer }
+        rule: { type: string, nullable: true }
+        startsAt: { type: string, format: date-time, nullable: true }
+        endsAt: { type: string, format: date-time, nullable: true }
+        couponId: { type: string, nullable: true }
+    AdminPromotionList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminPromotion' } }
+    AdminPromotionInput:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 60 }
+        tag: { type: string, maxLength: 20 }
+        rule: { type: string, maxLength: 200 }
+        startsAt: { type: string, format: date-time, nullable: true }
+        endsAt: { type: string, format: date-time, nullable: true }
+        couponId: { type: string, nullable: true }
+    CouponCompatibility:
+      type: object
+      required: [categories, sizes, products]
+      properties:
+        categories: { type: array, items: { type: string } }
+        sizes: { type: array, items: { type: string, enum: [S, M, L] } }
+        products: { type: array, items: { type: string } }
+    AdminCoupon:
+      type: object
+      required: [id, code, kind, value, startsAt, endsAt, usesPerAccount, isPublic, firstOrderOnly, rule, compatibility, uses, discountTotal, locked]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        kind: { type: string, enum: [percent, fixed] }
+        value: { type: number }
+        minProductsTotal: { type: number, nullable: true }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        usesPerAccount: { type: integer }
+        isPublic: { type: boolean }
+        firstOrderOnly: { type: boolean }
+        rule: { type: string }
+        compatibility: { $ref: '#/components/schemas/CouponCompatibility' }
+        uses: { type: integer }
+        discountTotal: { type: number }
+        locked: { type: boolean, description: "já usado: só encurtar a validade e mudar o texto" }
+    AdminCouponList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminCoupon' } }
+    AdminCouponInput:
+      type: object
+      properties:
+        code: { type: string }
+        kind: { type: string, enum: [percent, fixed] }
+        value: { type: number }
+        minProductsTotal: { type: number, nullable: true }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        usesPerAccount: { type: integer }
+        isPublic: { type: boolean }
+        firstOrderOnly: { type: boolean }
+        rule: { type: string, maxLength: 200 }
+        compatibility: { $ref: '#/components/schemas/CouponCompatibility' }
+    Fees:
+      type: object
+      required: [deliveryBase, deliveryBaseKm, deliveryPerKm, deliveryMax, cancellationPercent]
+      properties:
+        deliveryBase: { type: number }
+        deliveryBaseKm: { type: number }
+        deliveryPerKm: { type: number }
+        deliveryMax: { type: number }
+        cancellationPercent: { type: number }
+        updatedBy: { type: string, nullable: true }
+        updatedAt: { type: string, format: date-time, nullable: true }
+    FeesInput:
+      type: object
+      required: [deliveryBase, deliveryBaseKm, deliveryPerKm, deliveryMax, cancellationPercent]
+      properties:
+        deliveryBase: { type: number }
+        deliveryBaseKm: { type: number, minimum: 0, maximum: 20 }
+        deliveryPerKm: { type: number }
+        deliveryMax: { type: number }
+        cancellationPercent: { type: number, minimum: 0, maximum: 50 }
+    ReviewQueueItem:
+      type: object
+      required: [orderId, reason, priority, enteredAt, customerName, total, status, decisions]
+      properties:
+        orderId: { type: string }
+        reason: { type: string, enum: [divergence, not_received, awaiting_confirmation, refused] }
+        priority: { type: integer }
+        enteredAt: { type: string, format: date-time }
+        customerName: { type: string }
+        total: { type: number }
+        status: { type: string }
+        decisions: { type: array, items: { type: string } }
+    ReviewQueue:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ReviewQueueItem' } }
+    ReviewDetail:
+      type: object
+      required: [orderId, reason, priority, enteredAt, decisions, customer]
+      properties:
+        orderId: { type: string }
+        reason: { type: string }
+        priority: { type: integer }
+        enteredAt: { type: string, format: date-time }
+        decidedAt: { type: string, format: date-time, nullable: true }
+        decision: { type: string, nullable: true }
+        note: { type: string, nullable: true }
+        decidedBy: { type: string, nullable: true }
+        decisions: { type: array, items: { type: string } }
+        courierMark: { type: string, nullable: true }
+        courierMarkedAt: { type: string, format: date-time, nullable: true }
+        customerConfirmedAt: { type: string, format: date-time, nullable: true }
+        customer: { type: object, required: [name], properties: { name: { type: string }, username: { type: string, nullable: true } } }
+        order: { type: object, nullable: true }
+    ReviewDecisionInput:
+      type: object
+      required: [decision, note]
+      properties:
+        decision: { type: string, enum: [confirm_delivery, not_delivered, keep_cancellation, refund_all, complete_now] }
+        note: { type: string, minLength: 1, maxLength: 250 }
     # 1.6.0 (024): Painel de ADM.
     AdminDashboard:
       type: object

@@ -39,9 +39,9 @@ void main() {
         'total': 19.90,
       };
 
-  test('contrato carrega na versão 1.6.0 com as operações da onda 7 (84 até a 1.5.0 + 5 da 024)', () {
+  test('contrato carrega na versão 1.6.0 com as operações da onda 7 (84 até a 1.5.0 + 6 da 024 + 25 da 025)', () {
     expect(contract.version, '1.6.0');
-    expect(contract.operations, hasLength(89));
+    expect(contract.operations, hasLength(115));
   });
 
   group('onda 4 (1.3.0, 007)', () {
@@ -138,7 +138,7 @@ void main() {
 
   test('rotas simuladas têm x-simulated e "Simulado" no resumo', () {
     final demo = contract.operations.where((o) => o.pathTemplate.startsWith('/demo/'));
-    expect(demo, hasLength(11));
+    expect(demo, hasLength(12));
     for (final op in demo) {
       expect(op.isSimulated, isTrue, reason: op.label);
       expect(op.raw['summary'].toString(), startsWith('Simulado'), reason: op.label);

@@ -5,6 +5,7 @@ import '../models/models.dart';
 import 'api_client.dart';
 import 'mock_accounts.dart';
 import 'mock_admin.dart';
+import 'mock_admin_operation.dart';
 import 'mock_cart.dart';
 import 'mock_coupons.dart';
 import 'mock_catalog.dart';
@@ -73,6 +74,7 @@ class MockDatabase {
 
   /// Painel de ADM, base (024).
   late final MockAdmin admin = MockAdmin(this);
+  late final MockAdminOperation operation = MockAdminOperation(this); // 025
 
   /// Taxa de entrega em centavos: cheia R$ 7,00, cobrada R$ 5,00.
   static const deliveryFeeOriginalCents = 700;
@@ -103,7 +105,8 @@ class MockDatabase {
   late Map<String, _IdempotencyRecord> _idempotency;
   late int _orderSeq;
 
-  final List<Json> categories = const [
+  // 025: o ADM cria e renomeia categorias.
+  List<Json> categories = [
     {'id': 'machiato', 'name': 'Machiato'},
     {'id': 'latte', 'name': 'Latte'},
     {'id': 'americano', 'name': 'Americano'},

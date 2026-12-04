@@ -38,6 +38,9 @@ class SeedBase {
 
   /// Tabelas de dados (o reset as esvazia; `schema_migrations` fica).
   static const dataTables = [
+    'product_images', // 025
+    'coupon_categories',
+    'coupon_sizes',
     'demo_inter_screen_seen', // 024 (inter telas forçadas)
     'demo_inter_screens',
     'access_denials', // 024
@@ -376,6 +379,10 @@ class SeedBase {
         await run('INSERT INTO product_extras (product_id, extra_id) VALUES (@p, @e)', {'p': p.id, 'e': e.id});
       }
     }
+    // 025: situação do produto e custos de demonstração (35 % do tamanho, 30 % do adicional).
+    await run("UPDATE products SET status = CASE WHEN is_available THEN 'active' ELSE 'unavailable' END", const {});
+    await run('UPDATE product_sizes SET cost = round(price * 0.35, 2)', const {});
+    await run('UPDATE extras SET cost = round(price * 0.30, 2)', const {});
 
     // Cartão salvo da Ana (007 D-B): só bandeira, 4 últimos, nome e validade.
     await run('''
@@ -508,6 +515,11 @@ class SeedBase {
         INSERT INTO account_coupons (user_id, coupon_id, origin, status, expires_at, created_at)
         VALUES (@u, 'cp_bemvindo10', 'welcome', 'available', now() + interval '30 days', now())''', {'u': u});
     }
+    // 025 R4: o CAFE10 já foi usado por um cliente de demonstração (pedido de hoje), então aparece
+    // travado no Painel de ADM (só encurtar a validade e mudar o texto).
+    await run('''
+      INSERT INTO account_coupons (user_id, coupon_id, origin, status, uses, used_order_id, used_at, created_at)
+      VALUES ('u_r1', 'cp_cafe10', 'applied', 'used', 1, 'ord_0951', now(), now())''', {});
   }
 
   /// 1490 → "14.90".

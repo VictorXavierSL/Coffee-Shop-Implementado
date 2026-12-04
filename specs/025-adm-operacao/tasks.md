@@ -5,17 +5,17 @@
 
 ## Fase 1 — Contrato e servidor
 
-- [ ] T001 Fatia 025 no `openapi.yaml` (schemas e rotas da tabela); bateria "adm operação 1.6.0" (regras 1–10)
-- [ ] T002 Migração `020_admin_operation.sql` e seed (custos de demonstração, status, compatibilidades vazias)
-- [ ] T003 [P] `menu_admin_routes.dart` (produtos, tamanhos, categorias, adicionais, foto, arquivar) com auditoria
-- [ ] T004 [P] `coupon_admin_routes.dart` e `CouponService.eligible` com tipo, tamanho e produto; trava do cupom usado
-- [ ] T005 [P] `fee_admin_routes.dart` (senha a cada ação, faixas, base ≤ teto) com auditoria
-- [ ] T006 [P] `review_admin_routes.dart` (fila, detalhe, decisões da US4 sem as do ausente; primeira vale; estorno idempotente; notificação)
-- [ ] T007 Custo do momento da compra (`unit_cost`, `extras_cost`) ao criar o pedido
+- [X] T001 Fatia 025 no `openapi.yaml` (schemas e rotas da tabela); bateria "adm operação 1.6.0" (regras 1–10)
+- [X] T002 Migração `020_admin_operation.sql` e seed (custos de demonstração, status, compatibilidades vazias)
+- [X] T003 [P] `menu_admin_routes.dart` (produtos, tamanhos, categorias, adicionais, foto, arquivar) com auditoria
+- [X] T004 [P] `coupon_admin_routes.dart` e `CouponService.eligible` com tipo, tamanho e produto; trava do cupom usado
+- [X] T005 [P] `fee_admin_routes.dart` (senha a cada ação, faixas, base ≤ teto) com auditoria
+- [X] T006 [P] `review_admin_routes.dart` (fila, detalhe, decisões da US4 sem as do ausente; primeira vale; estorno idempotente; notificação)
+- [X] T007 Custo do momento da compra (`unit_cost`, `extras_cost`) ao criar o pedido
 
 ## Fase 2 — Core e simulador
 
-- [ ] T008 Modelos e `AdminOperationRepository`; simulador com as mesmas regras; bateria verde no simulador
+- [X] T008 Modelos e `AdminOperationRepository`; simulador com as mesmas regras; bateria verde no simulador
 
 ## Fase 3 — Design System
 

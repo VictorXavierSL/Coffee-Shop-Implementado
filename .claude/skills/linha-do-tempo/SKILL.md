@@ -1256,6 +1256,48 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
   (2) atualizar o `docs/SIMULACOES.md` com o bloco do gateway; (3) a mensagem de início do servidor
   ainda cita só "Ana, Bia, Caio e Davi".
 
+### 2026-12-04 — 77. Bloco A enviado; bloco B (025) em implementação, sem commit
+- O dono pediu o commit do bloco A: `528800c` na `dev`, enviado ao GitHub pelo login do navegador
+  (Git Credential Manager só no comando, sem mudar a configuração do git). As perguntas do ponto 76
+  continuam abertas.
+- Pedido do dono: "continue a implementar o que falta". Bloco B começou pela **025**
+  (`.specify/feature.json` → `specs/025-adm-operacao`).
+
+#### Andamento da 025
+- **Feito (servidor, T001–T007):**
+  - Migração `020_admin_operation` (`products.status`, custos em `product_sizes` e `extras`,
+    `coupon_categories`, `coupon_sizes`, `order_items.unit_cost/extras_cost`, decisão com nota em
+    `delivery_reviews`, `product_images`, `closed_by = 'admin'`). Seed: status e custos de
+    demonstração (35 % do tamanho, 30 % do adicional) e o **CAFE10 já usado** por `u_r1` (fica travado).
+  - Rotas em `server/lib/src/admin/`: `menu_admin_routes.dart` (produtos, foto em
+    `/v1/product-images/{id}`, categorias, adicionais), `coupon_admin_routes.dart` (promoções e
+    cupons, compatibilidade por tipo, tamanho e produto, trava do cupom usado),
+    `fee_admin_routes.dart` (senha a cada salvamento), `review_admin_routes.dart` (fila, detalhe,
+    decisão com nota, primeira vale), `admin_text.dart` (portão de texto). `CouponService` com tipo e
+    tamanho; catálogo esconde o arquivado; o pedido grava o custo do momento da compra.
+  - Contrato: fatia 025 no `openapi.yaml` e bateria "adm operação 1.6.0 (025)" (6 testes, verde no
+    servidor). Desvio: produto indisponível no carrinho continua `422 product_unavailable` (da 1.3.0),
+    não o `409` do texto da 025.
+  - Lições: comentário `--` dentro do SQL e parâmetro usado com dois tipos quebram o driver; rota com
+    parâmetro opcional precisa de lambda no `shelf_router`.
+- **Feito (T008):** simulador `mock_admin_operation.dart` (mesmas regras; `MockCoupons` com tipo e
+  tamanho; `MockDelivery` com motivo, entrada e decisão do ADM; CAFE10 usado no seed), modelos
+  `admin_operation_models.dart` e `AdminOperationRepository` (exportados no `core`), `put` com
+  cabeçalhos; bateria verde no simulador (247) e `core` 329. Tarefas T001–T008 marcadas.
+- Suítes depois do T008: servidor (bateria 025 verde), `core` 329, app 275, `api_contract` 23 (contagens
+  do `response_validator_test` atualizadas: 115 operações, 12 rotas `/demo/*`); analisadores limpos.
+- **Como continuar:** `.specify/feature.json` já aponta para `specs/025-adm-operacao`; seguir pelo
+  T009 no `tasks.md` (as T001–T008 estão marcadas). Nada commitado desde o `528800c`.
+- **Falta:** T009 (DS), T010–T015 (cenas e textos), T016 (docs, `info` do openapi, README).
+  Depois 026 (+ T007 da 030) e 027.
+
+### 2026-12-04 — 78. 025 (servidor e simulador) commitada e enviada
+- A pedido do dono, o que foi feito da 025 (T001–T008, ponto 77) foi commitado na `dev` e enviado ao
+  GitHub (login pelo navegador, como no ponto 77). A `main` não foi tocada.
+- **Para continuar:** `/speckit-implement` na 025 a partir do T009 (Design System), depois T010–T016;
+  em seguida 026 (+ T007 da 030) e 027. Perguntas do ponto 76 e desvios do ponto 75 continuam
+  abertos.
+
 ## Decisões vigentes
 
 | Tema | Decisão |
@@ -1360,8 +1402,9 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 
 ## Estado atual (em 2026-12-04)
 
-- **Onda 7, bloco A implementado** (ponto 75): 024 completa e 030 sem a T007 (fica para o bloco B); contrato 1.6.0; sem commit, aguardando o teste do dono.
-- Depois do bloco A (ponto 76): bloco de confirmação do gateway, inter telas forçadas para todos e painel do ADM compacto, também sem commit. Faltam os blocos B (025, 026, 027 e a T007 da 030), C (028, 029) e D (009).
+- **Onda 7, bloco A implementado** (ponto 75): 024 completa e 030 sem a T007 (fica para o bloco B); contrato 1.6.0; commitado e enviado (`528800c`, ponto 77), junto com o gateway, as inter telas forçadas e o painel compacto (ponto 76).
+- **Bloco B em andamento:** 025 com servidor e simulador prontos (T001–T008), commitados e enviados (ponto 78); faltam o DS, as telas e os docs da 025, depois 026 (+ T007 da 030) e 027. Depois, blocos C (028, 029) e D (009).
+- Feature ativa: `specs/025-adm-operacao` (`.specify/feature.json`).
 
 - Branch de trabalho: `dev`. ~~PR `dev` → `main` pendente~~ → PR #1 mesclado (`5a2b5b3`).
 - Máquinas: `C:\Users\07115605106\project\meu-app` (ponto 58) e `C:\Users\joaov\Downloads\projecto`

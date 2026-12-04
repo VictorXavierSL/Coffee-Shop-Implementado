@@ -8,6 +8,10 @@ import 'src/address/address_routes.dart';
 import 'src/admin/admin_guard.dart';
 import 'src/auth/account_state.dart';
 import 'src/admin/admin_routes.dart';
+import 'src/admin/coupon_admin_routes.dart';
+import 'src/admin/fee_admin_routes.dart';
+import 'src/admin/menu_admin_routes.dart';
+import 'src/admin/review_admin_routes.dart';
 import 'src/app_context.dart';
 import 'src/auth/auth_routes.dart';
 import 'src/auth/password_hasher.dart';
@@ -151,6 +155,12 @@ final _known = <RegExp>[
     r'demo/legal/[^/]+/publish',
     // 024 (1.6.0): Painel de ADM.
     r'admin/(dashboard|orders|audit|demo)',
+    // 025 (1.6.0): operação.
+    r'admin/(products|categories|extras|promotions|coupons|fees|reviews)',
+    r'admin/(products|categories|extras|promotions|coupons|reviews)/[^/]+',
+    r'admin/products/[^/]+/image',
+    r'admin/reviews/[^/]+/decision',
+    r'product-images/[^/]+',
     r'admin/orders/[^/]+',
   ])
     RegExp('^v1/$p\$'),
@@ -177,12 +187,13 @@ bool _isKnown(String path) => _known.any((r) => r.hasMatch(path));
 bool _isPublic(Request r) {
   final path = r.url.path;
   if (_public.contains('${r.method} $path')) return true;
-  if (r.method == 'GET' && (path.startsWith('v1/legal/') || path.startsWith('v1/avatars/'))) return true;
+  if (r.method == 'GET' && (path.startsWith('v1/legal/') || path.startsWith('v1/avatars/') || path.startsWith('v1/product-images/'))) return true;
   if (r.method == 'POST' && path.startsWith('v1/demo/legal/')) return true;
   return false;
 }
 
-bool _isAvatarUpload(Request r) => r.method == 'PUT' && r.url.path == 'v1/me/avatar';
+bool _isAvatarUpload(Request r) =>
+    r.method == 'PUT' && (r.url.path == 'v1/me/avatar' || RegExp(r'^v1/admin/products/[^/]+/image$').hasMatch(r.url.path));
 
 /// Monta o handler completo na ordem da 002 research S2:
 /// log → erro → CORS → versão → atraso → limite de corpo → JSON → sessão → aceite dos termos → rotas.
@@ -210,6 +221,10 @@ Handler buildHandler(AppContext ctx) {
   final privacy = PrivacyRoutes(ctx, profile);
   final admin = AdminRoutes(ctx);
   final guard = AdminGuard(ctx);
+  final menuAdmin = MenuAdminRoutes(ctx);
+  final couponAdmin = CouponAdminRoutes(ctx);
+  final feeAdmin = FeeAdminRoutes(ctx, guard);
+  final reviewAdmin = ReviewAdminRoutes(ctx);
 
   final router = Router(notFoundHandler: (Request request) {
     return _isKnown(request.url.path)
@@ -307,7 +322,33 @@ Handler buildHandler(AppContext ctx) {
     ..get('/v1/admin/orders', admin.orders)
     ..get('/v1/admin/orders/<id>', admin.order)
     ..get('/v1/admin/audit', admin.audit)
-    ..get('/v1/admin/demo', admin.demo);
+    ..get('/v1/admin/demo', admin.demo)
+    // 025: operação.
+    ..get('/v1/admin/products', menuAdmin.products)
+    ..post('/v1/admin/products', menuAdmin.createProduct)
+    ..get('/v1/admin/products/<id>', menuAdmin.product)
+    ..put('/v1/admin/products/<id>', menuAdmin.updateProduct)
+    ..delete('/v1/admin/products/<id>', menuAdmin.deleteProduct)
+    ..put('/v1/admin/products/<id>/image', menuAdmin.uploadImage)
+    ..get('/v1/product-images/<id>', menuAdmin.image)
+    ..get('/v1/admin/categories', menuAdmin.categories)
+    ..post('/v1/admin/categories', (Request r) => menuAdmin.saveCategory(r))
+    ..put('/v1/admin/categories/<id>', (Request r, String id) => menuAdmin.saveCategory(r, id))
+    ..get('/v1/admin/extras', menuAdmin.extras)
+    ..post('/v1/admin/extras', (Request r) => menuAdmin.saveExtra(r))
+    ..put('/v1/admin/extras/<id>', (Request r, String id) => menuAdmin.saveExtra(r, id))
+    ..get('/v1/admin/promotions', couponAdmin.promotions)
+    ..post('/v1/admin/promotions', (Request r) => couponAdmin.savePromotion(r))
+    ..put('/v1/admin/promotions/<id>', (Request r, String id) => couponAdmin.savePromotion(r, id))
+    ..get('/v1/admin/coupons', couponAdmin.coupons)
+    ..post('/v1/admin/coupons', (Request r) => couponAdmin.saveCoupon(r))
+    ..get('/v1/admin/coupons/<id>', couponAdmin.coupon)
+    ..put('/v1/admin/coupons/<id>', (Request r, String id) => couponAdmin.saveCoupon(r, id))
+    ..get('/v1/admin/fees', feeAdmin.fees)
+    ..put('/v1/admin/fees', feeAdmin.update)
+    ..get('/v1/admin/reviews', reviewAdmin.queue)
+    ..get('/v1/admin/reviews/<id>', reviewAdmin.detail)
+    ..post('/v1/admin/reviews/<id>/decision', reviewAdmin.decide);
 
   return const Pipeline()
       .addMiddleware(requestLog(out: ctx.log))

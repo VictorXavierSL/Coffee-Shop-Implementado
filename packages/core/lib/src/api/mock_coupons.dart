@@ -85,6 +85,10 @@ class MockCoupons {
     for (final u in welcomeUsers) {
       welcome(u);
     }
+    // 025 R4: o CAFE10 já foi usado por um cliente de demonstração (fica travado no ADM).
+    _wallet['u_r1'] = {
+      'cp_cafe10': {'couponId': 'cp_cafe10', 'origin': 'applied', 'status': 'used', 'uses': 1, 'expiresAt': null},
+    };
   }
 
   // ---------------------------------------------------------------- consultas
@@ -100,6 +104,10 @@ class MockCoupons {
 
   /// 021-B.
   List<Json> walletOf(String userId) => [...?_wallet[userId]?.values];
+
+  /// 025: usos aprovados do cupom em todas as contas (cupom usado fica travado no ADM).
+  int usesOf(String couponId) =>
+      _wallet.values.fold<int>(0, (sum, w) => sum + ((w[couponId]?['uses'] as int?) ?? 0));
   void forgetUser(String userId) {
     _wallet.remove(userId);
     _cartCoupon.remove(userId);
@@ -120,16 +128,29 @@ class MockCoupons {
         _db.ordersOf(userId).any((o) => OrderStatus.fromApi(o['status'] as String).isConfirmed)) {
       return 'coupon_already_used';
     }
-    final products = (c['products'] as List).cast<String>();
-    if (products.isNotEmpty && _base(lines, products) == 0) return 'coupon_no_products';
+    if (_restricted(c) && _base(lines, c) == 0) return 'coupon_no_products';
     final subtotal = lines.fold<int>(0, (s, l) => s + _cents(l['lineTotal']));
     final min = c['minCents'] as int?;
     if (min != null && subtotal < min) return 'coupon_min_not_met';
     return null;
   }
 
-  static int _base(List<Json> lines, List<String> products) => lines
-      .where((l) => products.isEmpty || products.contains(l['productId']))
+  /// 025: um item participa se atende a cada grupo marcado (produto, tipo e tamanho); grupo
+  /// vazio = sem restrição.
+  bool _restricted(Json c) => [c['products'], c['categories'], c['sizes']].any((g) => (g as List?)?.isNotEmpty ?? false);
+
+  bool _participates(Json c, Json line) {
+    final products = (c['products'] as List?) ?? const [];
+    final categories = (c['categories'] as List?) ?? const [];
+    final sizes = (c['sizes'] as List?) ?? const [];
+    final category = _db.products.where((p) => p['id'] == line['productId']).firstOrNull?['categoryId'];
+    return (products.isEmpty || products.contains(line['productId'])) &&
+        (categories.isEmpty || categories.contains(category)) &&
+        (sizes.isEmpty || sizes.contains(line['size']));
+  }
+
+  int _base(List<Json> lines, Json c) => lines
+      .where((l) => _participates(c, l))
       .fold<int>(0, (s, l) => s + _cents(l['lineTotal']));
 
   static String _brl(int cents) => '${cents ~/ 100},${(cents % 100).toString().padLeft(2, '0')}';
@@ -170,10 +191,10 @@ class MockCoupons {
   // ---------------------------------------------------------------- resumo
 
   /// Desconto sobre o resumo: só nos produtos, nunca na taxa, total nunca abaixo de R$ 1,00.
-  static Json _priced(Json c, List<Json> lines, Json summary) {
+  Json _priced(Json c, List<Json> lines, Json summary) {
     final subtotal = _cents(summary['subtotal']);
     final fee = _cents(summary['deliveryFee']);
-    final base = _base(lines, (c['products'] as List).cast<String>());
+    final base = _base(lines, c);
     final value = c['valueCents'] as int;
     var d = c['kind'] == 'percent' ? (base * value / 10000).round() : value;
     if (d > base) d = base;

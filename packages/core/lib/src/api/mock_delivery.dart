@@ -37,13 +37,7 @@ class MockDelivery {
     final id = order['id'] as String;
     final c = _state[id];
     final decided = _reviews[id];
-    final reason = c?.courierMark == 'refused'
-        ? 'refused'
-        : c?.courierMark == 'absent'
-            ? 'not_received'
-            : c?.customerAt != null && c?.courierMark == null
-                ? 'awaiting_confirmation'
-                : 'divergence';
+    final reason = reasonOf(id);
     String? at(DateTime? d) => d?.toUtc().toIso8601String();
     final cancellation = order['cancellation'] as Json?;
     return {
@@ -197,6 +191,46 @@ class MockDelivery {
     }
     _sync(order);
     return ApiResponse(200, order);
+  }
+
+  /// Motivo da análise pela marcação e pelo "Recebi" (como o servidor, 016 R-closing).
+  String reasonOf(String id) {
+    final c = _state[id];
+    if (c?.courierMark == 'refused') return 'refused';
+    if (c?.courierMark == 'absent') return c?.customerAt != null ? 'divergence' : 'not_received';
+    if (c?.customerAt != null && c?.courierMark == null) return 'awaiting_confirmation';
+    return 'divergence';
+  }
+
+  /// 025: fila aberta, quando entrou e a decisão do ADM.
+  Iterable<String> get openReviews => _reviews.entries.where((e) => !e.value).map((e) => e.key);
+  bool? reviewState(String id) => _reviews[id];
+  DateTime enteredAt(String id) => _state[id]?.courierAt ?? _state[id]?.customerAt ?? _db.now().toUtc();
+  String? courierMarkOf(String id) => _state[id]?.courierMark;
+  DateTime? customerAtOf(String id) => _state[id]?.customerAt;
+
+  void adminDecide(Json order, String decision) {
+    final id = order['id'] as String;
+    final status = order['status'] as String;
+    switch (decision) {
+      case 'confirm_delivery' || 'complete_now':
+        if (status != 'completed' && status != 'cancelled') {
+          order['status'] = 'completed';
+          _db.notifications.onStatus(order, status);
+        }
+      case 'not_delivered':
+        if (status != 'cancelled') cancel(order, status, 'absent', full: true);
+      case 'refund_all':
+        final refund = (order['cancellation'] as Json?)?['refund'] as Json?;
+        if (refund != null) {
+          refund
+            ..['amount'] = (order['summary'] as Json)['total']
+            ..['retainedDeliveryFee'] = 0.0
+            ..['retainedCancellationFee'] = 0.0;
+        }
+    }
+    _reviews[id] = true;
+    _sync(order);
   }
 
   /// Decisão da análise (demonstração).

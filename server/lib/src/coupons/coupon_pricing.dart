@@ -19,8 +19,11 @@ abstract final class CouponPricing {
   static const minTotalCents = 100;
 
   /// Soma das linhas participantes (`participants` vazio = todas).
-  static int base(List<PricedLine> lines, Set<String> participants) => lines
+  /// 025: [sizes] restringe por tamanho (`S`, `M`, `L`; vazio = todos); os tipos (categorias) já
+  /// vêm resolvidos em [participants]. Um item participa se atende a cada grupo marcado.
+  static int base(List<PricedLine> lines, Set<String> participants, [Set<String> sizes = const {}]) => lines
       .where((l) => participants.isEmpty || participants.contains(l.productId))
+      .where((l) => sizes.isEmpty || sizes.contains(l.size))
       .fold(0, (sum, l) => sum + l.totalCents);
 
   static int discount({

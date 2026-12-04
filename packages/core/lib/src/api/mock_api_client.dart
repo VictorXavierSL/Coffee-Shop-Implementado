@@ -132,6 +132,30 @@ class MockApiClient implements ApiClient {
         (HttpMethod.get, ['admin', 'orders', final id]) => _db.admin.order(id),
         (HttpMethod.get, ['admin', 'audit']) => _db.admin.auditPage(r.query),
         (HttpMethod.get, ['admin', 'demo']) => _db.admin.demo(demoMode: demoMode),
+        // 025: operação.
+        (HttpMethod.get, ['admin', 'products']) => _db.operation.products(r.query),
+        (HttpMethod.post, ['admin', 'products']) => _db.operation.createProduct(userId, body),
+        (HttpMethod.get, ['admin', 'products', final id]) => _db.operation.product(id),
+        (HttpMethod.put, ['admin', 'products', final id]) => _db.operation.updateProduct(userId, id, body),
+        (HttpMethod.delete, ['admin', 'products', final id]) => _db.operation.deleteProduct(userId, id),
+        (HttpMethod.get, ['admin', 'categories']) => _db.operation.categories(),
+        (HttpMethod.post, ['admin', 'categories']) => _db.operation.saveCategory(userId, body),
+        (HttpMethod.put, ['admin', 'categories', final id]) => _db.operation.saveCategory(userId, body, id),
+        (HttpMethod.get, ['admin', 'extras']) => _db.operation.extrasList(),
+        (HttpMethod.post, ['admin', 'extras']) => _db.operation.saveExtra(userId, body),
+        (HttpMethod.put, ['admin', 'extras', final id]) => _db.operation.saveExtra(userId, body, id),
+        (HttpMethod.get, ['admin', 'promotions']) => _db.operation.promotions(),
+        (HttpMethod.post, ['admin', 'promotions']) => _db.operation.savePromotion(userId, body),
+        (HttpMethod.put, ['admin', 'promotions', final id]) => _db.operation.savePromotion(userId, body, id),
+        (HttpMethod.get, ['admin', 'coupons']) => _db.operation.coupons(),
+        (HttpMethod.post, ['admin', 'coupons']) => _db.operation.saveCoupon(userId, body),
+        (HttpMethod.get, ['admin', 'coupons', final id]) => _db.operation.coupon(id),
+        (HttpMethod.put, ['admin', 'coupons', final id]) => _db.operation.saveCoupon(userId, body, id),
+        (HttpMethod.get, ['admin', 'fees']) => _db.operation.getFees(),
+        (HttpMethod.put, ['admin', 'fees']) => _db.operation.updateFees(userId, body, headers['x-admin-password']),
+        (HttpMethod.get, ['admin', 'reviews']) => _db.operation.reviewQueue(),
+        (HttpMethod.get, ['admin', 'reviews', final id]) => _db.operation.reviewDetail(id),
+        (HttpMethod.post, ['admin', 'reviews', final id, 'decision']) => _db.operation.decide(userId, id, body),
         _ => _error(405, 'method_not_allowed', 'Método não permitido nesta rota.'),
       };
     }
@@ -270,6 +294,10 @@ class MockApiClient implements ApiClient {
         ['me', 'data-export' || 'deletion' || 'delete'] => true,
         ['me', 'notifications', _, 'read'] || ['demo', 'pix', _, 'expiring'] => true,
         ['admin', 'dashboard' || 'orders' || 'audit' || 'demo'] || ['admin', 'orders', _] => true, // 024
+        ['admin', 'products' || 'categories' || 'extras' || 'promotions' || 'coupons' || 'fees' || 'reviews'] =>
+          true, // 025
+        ['admin', 'products' || 'categories' || 'extras' || 'promotions' || 'coupons' || 'reviews', _] => true,
+        ['admin', 'reviews', _, 'decision'] => true,
         ['promotions', _, 'products'] || ['me', 'coupons'] || ['me', 'coupons', _] || ['me', 'cart', 'coupon'] => true,
         _ => false,
       };
@@ -306,6 +334,7 @@ class MockApiClient implements ApiClient {
     // Busca literal: % e _ são texto comum (no servidor, escapados no ILIKE).
     final q = rawQ == null ? null : MockValidation.stripControl(rawQ).trim().toLowerCase();
     final items = _db.products.where((p) {
+      if (p['status'] == 'archived') return false; // 025: arquivado some do catálogo.
       final matchesCategory = categoryId == null || p['categoryId'] == categoryId;
       final matchesQuery = q == null ||
           q.isEmpty ||

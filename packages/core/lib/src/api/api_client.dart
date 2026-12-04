@@ -158,8 +158,9 @@ extension ApiClientX on ApiClient {
   Future<Json?> post(String path, [Json? body, Map<String, String> headers = const {}, Duration? timeout]) =>
       _expect(ApiRequest(method: HttpMethod.post, path: path, body: body, headers: headers, timeout: timeout));
 
-  Future<Json?> put(String path, [Json? body, Map<String, String> query = const {}]) =>
-      _expect(ApiRequest(method: HttpMethod.put, path: path, body: body, query: query));
+  Future<Json?> put(String path,
+          [Json? body, Map<String, String> query = const {}, Map<String, String> headers = const {}]) =>
+      _expect(ApiRequest(method: HttpMethod.put, path: path, body: body, query: query, headers: headers));
 
   Future<Json?> patch(String path, [Json? body]) =>
       _expect(ApiRequest(method: HttpMethod.patch, path: path, body: body));

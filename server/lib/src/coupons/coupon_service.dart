@@ -22,7 +22,12 @@ class CouponRow {
         inWallet = r['origin'] != null,
         walletUses = (r['uses'] as int?) ?? 0,
         walletExpiresAt = (r['wallet_expires_at'] as DateTime?)?.toUtc(),
-        participants = {for (final p in (r['participants'] as List? ?? const [])) p as String};
+        participants = {
+          for (final p in (r['participants'] as List? ?? const [])) p as String,
+          // Restrição por tipo ou produto sem nenhum café que atenda: ninguém participa.
+          if (r['restricted'] == true && (r['participants'] as List? ?? const []).isEmpty) '__none__',
+        },
+        sizes = {for (final s in (r['sizes'] as List? ?? const [])) s as String};
 
   final String id, code, kind, rule;
   final int valueCents, usesPerAccount, walletUses;
@@ -31,6 +36,11 @@ class CouponRow {
   final DateTime? walletExpiresAt;
   final bool isPublic, firstOrderOnly, inWallet;
   final Set<String> participants;
+
+  /// 025: tamanhos que participam (vazio = todos).
+  final Set<String> sizes;
+
+  bool get restricted => participants.isNotEmpty || sizes.isNotEmpty;
 
   /// Boas-vindas vencem pela carteira (30 dias); os outros pela data do cupom.
   DateTime get expiresAt => walletExpiresAt ?? endsAt;
@@ -46,7 +56,17 @@ abstract final class CouponService {
     SELECT c.id, c.code, c.kind, (c.value * 100)::int AS value_cents, (c.min_products_total * 100)::int AS min_cents,
            c.starts_at, c.ends_at, c.uses_per_account, c.is_public, c.first_order_only, c.rule_text,
            ac.origin, ac.uses, ac.expires_at AS wallet_expires_at,
-           ARRAY(SELECT product_id FROM coupon_products cp WHERE cp.coupon_id = c.id ORDER BY product_id) AS participants
+           (EXISTS (SELECT 1 FROM coupon_products cp WHERE cp.coupon_id = c.id)
+              OR EXISTS (SELECT 1 FROM coupon_categories cc WHERE cc.coupon_id = c.id)) AS restricted,
+           ARRAY(SELECT p.id FROM products p
+                  WHERE (EXISTS (SELECT 1 FROM coupon_products cp WHERE cp.coupon_id = c.id)
+                         OR EXISTS (SELECT 1 FROM coupon_categories cc WHERE cc.coupon_id = c.id))
+                    AND (NOT EXISTS (SELECT 1 FROM coupon_products cp WHERE cp.coupon_id = c.id)
+                         OR p.id IN (SELECT product_id FROM coupon_products WHERE coupon_id = c.id))
+                    AND (NOT EXISTS (SELECT 1 FROM coupon_categories cc WHERE cc.coupon_id = c.id)
+                         OR p.category_id IN (SELECT category_id FROM coupon_categories WHERE coupon_id = c.id))
+                  ORDER BY p.id) AS participants,
+           ARRAY(SELECT size_code FROM coupon_sizes cs WHERE cs.coupon_id = c.id ORDER BY size_code) AS sizes
       FROM coupons c LEFT JOIN account_coupons ac ON ac.coupon_id = c.id AND ac.user_id = @user''';
 
   /// Cupom pelo código (busca exata). De outra conta (privado e fora da carteira) = não existe.
@@ -74,7 +94,7 @@ abstract final class CouponService {
           {'user': userId, 'unpaid': const ['awaiting_payment', 'not_paid']});
       if (r.isNotEmpty) return 'coupon_already_used';
     }
-    if (c.participants.isNotEmpty && CouponPricing.base(lines, c.participants) == 0) return 'coupon_no_products';
+    if (c.restricted && CouponPricing.base(lines, c.participants, c.sizes) == 0) return 'coupon_no_products';
     final subtotal = lines.fold<int>(0, (sum, l) => sum + l.totalCents);
     if (c.minCents != null && subtotal < c.minCents!) return 'coupon_min_not_met';
     return null;
@@ -107,7 +127,7 @@ abstract final class CouponService {
       CouponPricing.discount(
         kind: c.kind,
         valueCents: c.valueCents,
-        baseCents: CouponPricing.base(lines, c.participants),
+        baseCents: CouponPricing.base(lines, c.participants, c.sizes),
         subtotalCents: s.subtotalCents,
         feeCents: s.feeCents,
       ));

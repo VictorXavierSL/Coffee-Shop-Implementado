@@ -283,6 +283,7 @@ class MockCatalog {
 
     final found = <({Json product, int rank, int position})>[];
     for (final (i, p) in _db.products.indexed) {
+      if (p['status'] == 'archived') continue; // 025
       if (categoryId != null && p['categoryId'] != categoryId) continue;
       if (term.isEmpty) {
         found.add((product: p, rank: 0, position: i));

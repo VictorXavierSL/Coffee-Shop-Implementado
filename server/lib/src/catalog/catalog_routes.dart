@@ -92,7 +92,7 @@ class CatalogRoutes {
     final q = rawQ == null ? '' : Validator.stripControl(rawQ).trim();
     final r = await ctx.db.query('''
       $_productSelect
-       WHERE (CAST(@cat AS TEXT) IS NULL OR p.category_id = @cat)
+       WHERE p.status <> 'archived' AND (CAST(@cat AS TEXT) IS NULL OR p.category_id = @cat)
          AND (@q = '' OR p.name ILIKE @like ESCAPE '\\' OR p.subtitle ILIKE @like ESCAPE '\\')
        ORDER BY p.position, p.id''', {
       'cat': categoryId,
@@ -286,7 +286,7 @@ class CatalogRoutes {
       'offset': offset,
     };
     const where = '''
-       WHERE (CAST(@cat AS TEXT) IS NULL OR p.category_id = @cat)
+       WHERE p.status <> 'archived' AND (CAST(@cat AS TEXT) IS NULL OR p.category_id = @cat)
          AND (@q = '' OR p.search_text LIKE @like ESCAPE '\\')''';
     // A ordem é escolhida pelo código (nunca pelo texto do cliente): cardápio sem termo;
     // com termo, nome que começa, nome que contém, o resto; nota; nome; id (research R3).

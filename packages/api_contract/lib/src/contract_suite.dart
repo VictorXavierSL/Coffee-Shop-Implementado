@@ -2887,6 +2887,180 @@ void runContractSuite(ContractTarget target) {
     });
   });
 
+  group('adm operação 1.6.0 (025)', () {
+    Map<String, dynamic> productBody({String name = 'Café de teste', String status = 'active'}) => {
+          'categoryId': 'latte',
+          'name': name,
+          'subtitle': 'Feito pela bateria',
+          'description': 'Produto criado pelo teste do contrato.',
+          'status': status,
+          'sizes': [
+            {'code': 'S', 'price': 8.0, 'cost': 3.0},
+            {'code': 'M', 'price': 10.0, 'cost': 12.0},
+          ],
+        };
+
+    Future<String> newProduct(String adm) async {
+      final r = await call('POST', '/admin/products', token: adm, body: productBody());
+      expect(r.statusCode, 201, reason: '${r.body}');
+      return r.body!['id'] as String;
+    }
+
+    String suffix() => DateTime.now().microsecondsSinceEpoch.toRadixString(36).toUpperCase();
+
+    test('regras 1 e 2: produto novo no catálogo; indisponível não entra no carrinho; arquivado some; vendido não sai',
+        () async {
+      final adm = await admin();
+      final client = await login();
+      final id = await newProduct(adm);
+      final created = (await call('GET', '/admin/products/$id', token: adm)).body!;
+      expect(((created['sizes'] as List)[1] as Map)['loss'], isTrue, reason: 'custo acima do preço avisa prejuízo');
+      final list = (await call('GET', '/products', token: client)).body!['items'] as List;
+      expect(list.any((p) => (p as Map)['id'] == id), isTrue);
+
+      await call('PUT', '/admin/products/$id', token: adm, body: {'status': 'unavailable'});
+      await clearCart(client);
+      final add = await addToCart(client, id, size: 'S');
+      expect((add.statusCode, code(add)), (422, 'product_unavailable'), reason: '${add.body}');
+
+      await call('PUT', '/admin/products/$id', token: adm, body: {'status': 'archived'});
+      final after = (await call('GET', '/products', token: client)).body!['items'] as List;
+      expect(after.any((p) => (p as Map)['id'] == id), isFalse);
+
+      final sold = await call('DELETE', '/admin/products/p_americano', token: adm);
+      expect((sold.statusCode, code(sold)), (409, 'product_sold'));
+      final fresh = await newProduct(adm);
+      expect((await call('DELETE', '/admin/products/$fresh', token: adm)).statusCode, 204);
+    });
+
+    test('regra 3: mudar o preço não muda o pedido já pago', () async {
+      final adm = await admin();
+      final client = await login();
+      final before = (await call('GET', '/orders/ord_1002', token: client)).body!;
+      final product = (await call('GET', '/admin/products/p_americano', token: adm)).body!;
+      final sizes = [
+        for (final s in (product['sizes'] as List).cast<Map>())
+          {'code': s['code'], 'price': (s['price'] as num) + 1, 'cost': s['cost']},
+      ];
+      expect((await call('PUT', '/admin/products/p_americano', token: adm, body: {'sizes': sizes})).statusCode, 200);
+      final after = (await call('GET', '/orders/ord_1002', token: client)).body!;
+      expect(after['total'], before['total']);
+      // Volta o preço (a bateria por HTTP roda sem reset entre os testes).
+      await call('PUT', '/admin/products/p_americano', token: adm, body: {
+        'sizes': [
+          for (final s in (product['sizes'] as List).cast<Map>()) {'code': s['code'], 'price': s['price'], 'cost': s['cost']},
+        ],
+      });
+    });
+
+    test('regras 4 e 5: cupom por tipo e tamanho; cupom usado travado', () async {
+      final adm = await admin();
+      final client = await login();
+      final codeText = 'GR${suffix()}';
+      final created = await call('POST', '/admin/coupons', token: adm, body: {
+        'code': codeText,
+        'kind': 'percent',
+        'value': 15,
+        'startsAt': DateTime.now().toUtc().subtract(const Duration(hours: 1)).toIso8601String(),
+        'endsAt': DateTime.now().toUtc().add(const Duration(days: 30)).toIso8601String(),
+        'rule': '15% nos lattes grandes',
+        'compatibility': {
+          'categories': ['latte'],
+          'sizes': ['L'],
+          'products': <String>[],
+        },
+      });
+      expect(created.statusCode, 201, reason: '${created.body}');
+      final taken = await call('POST', '/admin/coupons', token: adm, body: {
+        'code': codeText,
+        'kind': 'fixed',
+        'value': 1,
+        'startsAt': DateTime.now().toUtc().toIso8601String(),
+        'endsAt': DateTime.now().toUtc().add(const Duration(days: 1)).toIso8601String(),
+        'rule': 'Repetido',
+      });
+      expect((taken.statusCode, code(taken)), (409, 'coupon_code_taken'));
+
+      await clearCart(client);
+      await call('DELETE', '/me/cart/coupon', token: client);
+      await addToCart(client, 'p_caffe_mocha', size: 'L');
+      final ok = await call('PUT', '/me/cart/coupon', token: client, body: {'code': codeText});
+      expect(ok.statusCode, 200, reason: 'latte L participa: ${ok.body}');
+      await call('DELETE', '/me/cart/coupon', token: client);
+      await clearCart(client);
+      await addToCart(client, 'p_caffe_mocha', size: 'M');
+      final no = await call('PUT', '/me/cart/coupon', token: client, body: {'code': codeText});
+      expect((no.statusCode, code(no)), (422, 'coupon_no_products'));
+      await clearCart(client);
+
+      final cafe10 = (await call('GET', '/admin/coupons/cp_cafe10', token: adm)).body!;
+      expect(cafe10['locked'], isTrue, reason: 'o CAFE10 do seed já foi usado');
+      final locked = await call('PUT', '/admin/coupons/cp_cafe10', token: adm, body: {'value': 50});
+      expect((locked.statusCode, code(locked)), (409, 'coupon_locked'));
+      final shorter = DateTime.parse(cafe10['endsAt'] as String).subtract(const Duration(days: 1));
+      final shorten = await call('PUT', '/admin/coupons/cp_cafe10', token: adm, body: {'endsAt': shorter.toIso8601String()});
+      expect(shorten.statusCode, 200, reason: '${shorten.body}');
+      await call('PUT', '/admin/coupons/cp_cafe10', token: adm, body: {'endsAt': cafe10['endsAt']});
+    });
+
+    test('regra 6: taxas pedem a senha a cada salvamento; base maior que o teto → 400', () async {
+      final adm = await admin();
+      final fees = (await call('GET', '/admin/fees', token: adm)).body!;
+      final body = {for (final k in const ['deliveryBase', 'deliveryBaseKm', 'deliveryPerKm', 'deliveryMax', 'cancellationPercent']) k: fees[k]};
+      final none = await call('PUT', '/admin/fees', token: adm, body: body);
+      expect((none.statusCode, code(none)), (403, 'reauth_required'));
+      final wrong = await call('PUT', '/admin/fees', token: adm, body: body, headers: {'X-Admin-Password': 'errada000'});
+      expect((wrong.statusCode, code(wrong)), (403, 'reauth_required'));
+      final bad = await call('PUT', '/admin/fees',
+          token: adm, body: {...body, 'deliveryBase': 20, 'deliveryMax': 10}, headers: {'X-Admin-Password': demoPassword});
+      expect(bad.statusCode, 400);
+      final saved = await call('PUT', '/admin/fees',
+          token: adm, body: {...body, 'cancellationPercent': 12}, headers: {'X-Admin-Password': demoPassword});
+      expect((saved.statusCode, saved.body!['cancellationPercent'], saved.body!['updatedBy']), (200, 12, 'admin'));
+      await call('PUT', '/admin/fees', token: adm, body: body, headers: {'X-Admin-Password': demoPassword});
+    });
+
+    test('regras 7 e 8: fila por prioridade; não entregue estorna tudo; a segunda decisão → 409', () async {
+      final adm = await admin();
+      final client = await login();
+      await clearCart(client);
+      final id = (await placeOrder(client, deliverOrder())).body!['id'] as String;
+      for (var i = 0; i < 4; i++) {
+        await call('POST', '/demo/orders/$id/advance', token: adm);
+      }
+      await call('POST', '/orders/$id/received', token: client);
+      await call('POST', '/demo/orders/$id/courier', token: adm, body: {'mark': 'absent'});
+      final queue = ((await call('GET', '/admin/reviews', token: adm)).body!['items'] as List).cast<Map>();
+      final mine = queue.firstWhere((q) => q['orderId'] == id);
+      expect(mine['reason'], 'divergence');
+      final priorities = [for (final q in queue) q['priority'] as int];
+      expect(priorities, [...priorities]..sort());
+
+      final detail = (await call('GET', '/admin/reviews/$id', token: adm)).body!;
+      expect(detail['courierMark'], 'absent');
+      final first = await call('POST', '/admin/reviews/$id/decision',
+          token: adm, body: {'decision': 'not_delivered', 'note': 'Cliente disse que não recebeu.'});
+      expect(first.statusCode, 200, reason: '${first.body}');
+      expect((first.body!['order'] as Map)['status'], 'cancelled');
+      final second = await call('POST', '/admin/reviews/$id/decision',
+          token: adm, body: {'decision': 'confirm_delivery', 'note': 'De novo.'});
+      expect((second.statusCode, code(second)), (409, 'review_already_decided'));
+    });
+
+    test('regras 9 e 10: escrita vai ao registro; cliente recebe 403', () async {
+      final adm = await admin();
+      final client = await login();
+      final id = await newProduct(adm);
+      final audit = ((await call('GET', '/admin/audit', token: adm)).body!['items'] as List).cast<Map>();
+      expect(audit.any((a) => a['action'] == 'product.create' && a['targetId'] == id), isTrue);
+      for (final path in const ['/admin/products', '/admin/coupons', '/admin/fees', '/admin/reviews', '/admin/extras']) {
+        final r = await call('GET', path, token: client);
+        expect((r.statusCode, code(r)), (403, 'forbidden'), reason: path);
+      }
+      await call('DELETE', '/admin/products/$id', token: adm);
+    });
+  });
+
   group('conta em análise e bloqueada 1.6.0 (030)', () {
     Future<ContractResponse> signIn(String email, String password) =>
         call('POST', '/auth/login', body: {'email': email, 'password': password});

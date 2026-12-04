@@ -421,10 +421,15 @@ class OrderRoutes {
       final l = lines[i];
       await q('''
         INSERT INTO order_items (order_id, line, product_id, name, size, quantity, unit_price,
-                                 customization, customization_summary, extras_total, size_ml, image_url)
+                                 customization, customization_summary, extras_total, size_ml, image_url,
+                                 unit_cost, extras_cost)
         VALUES (@id, @line, @product, @name, @size, @qty, @price, @custom, @customSummary, @extras,
                 (SELECT ml FROM product_sizes WHERE product_id = @product AND code = @size),
-                (SELECT image_url FROM products WHERE id = @product))''', {
+                (SELECT image_url FROM products WHERE id = @product),
+                COALESCE((SELECT cost FROM product_sizes WHERE product_id = @product AND code = @size), 0),
+                COALESCE((SELECT sum(e.cost * (x ->> 'quantity')::int)
+                            FROM jsonb_array_elements(COALESCE(@custom -> 'extras', '[]'::jsonb)) x
+                            JOIN extras e ON e.id = x ->> 'id'), 0) * CAST(@qty AS INTEGER))''', {
         'id': id,
         'line': i + 1,
         'product': l.productId,
