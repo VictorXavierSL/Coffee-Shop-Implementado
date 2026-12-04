@@ -155,6 +155,34 @@ Recuperação de senha: a resposta do pedido é sempre "Se existir uma conta, en
 exista a conta ou não. O aviso "Caixa de demonstração" só aparece quando a rota `/demo/inbox`
 está ligada (`DEMO_MODE=true`).
 
+
+### Onda 5 (contrato 1.4.0, 008)
+
+| Situação | O que aparece |
+|---|---|
+| Serviço de mapa fora, lento ou sem imagens em 5 s | **Não é inter tela**: o acompanhamento mostra o mapa simplificado com "Mapa simplificado: o mapa real está indisponível agora." e "Tentar de novo" |
+| `GET /orders/{id}/map` com erro | O acompanhamento continua; fica o último mapa ou o simplificado |
+| Pedido de outra conta (`404 order_not_found`) | O mesmo copo vazio do acompanhamento ("Não encontramos este pedido.") |
+| Pino sem caminho (`422 no_route`, 014-B) | Aviso no passo do mapa: "Não achamos um caminho até este ponto. Arraste o pino para a rua." e "Confirmar" desligado |
+| Mapa fora no cadastro (014-B) | Sem inter tela: o endereço é salvo com o ponto pendente |
+| Detalhamento: carregando (016) | Café fumegante com "Carregando seu pedido…" |
+| Detalhamento: falha na consulta com a tela aberta | Sem inter tela: fica o último status com "Não foi possível atualizar agora." |
+| Ação que não vale mais (`409 invalid_order_state`, 016) | Aviso "Esta ação não vale para o pedido agora. Atualize a tela." e o pedido é relido |
+| Pedido na porta (016) | Animação `delivery_at_door` ("Seu café está na porta!") por cima da tela, uma vez |
+| Já saiu (`409 cancel_not_allowed`, 017) | Aviso "Seu pedido já saiu para entrega e não pode mais ser cancelado." e o pedido é relido |
+| Reembolso antes da hora (`409 refund_not_available`, 017) | Aviso "O reembolso ainda não está disponível. Aguarde um instante." |
+| Comprovante sem pagamento aprovado (`409 receipt_not_available`, 018) | Aviso curto no botão e "Tentar de novo" (sem tela inteira) |
+| Nota em processamento (`409 invoice_not_ready`, 018) | Aviso "A nota ainda está em processamento. Tente de novo em instantes." e a situação é relida |
+| Falha ao baixar o comprovante ou a nota (018) | "Não foi possível baixar o arquivo." com "Tentar de novo"; loading compacto no botão (FR-015) |
+| Café não recebido (`403 review_not_allowed`, 019) | "Só quem comprou pode avaliar." no formulário (e como aviso nos detalhes do café) |
+| Pedido ainda não recebido (`409 order_not_received`, 019) | "Você poderá avaliar quando receber o pedido." |
+| Avaliação sem nota ou comentário longo (019) | "Escolha de 1 a 5 estrelas." no formulário; o campo para em 250 caracteres; loading compacto no "Enviar avaliação"; uma falha mantém a nota e o texto |
+| Lista de notificações (020) | "Buscando suas notificações…" (café fumegante, como toda carga de tela); vazia: "Nenhuma notificação por enquanto."; erros da 004 com "Tentar de novo"; "Ver mais" com loading compacto no fim da lista |
+| Contador da aba "Notificações" (020) | Falha ao buscar mantém o último número, **sem** tela de erro (FR-013); `401` para a busca |
+| Notificação que não existe mais (`404 notification_not_found`, 020) | "Esta notificação não existe mais. Atualize a lista." |
+| Aviso curto no topo (020) | 4 s, tocável, só a mais recente com "+N"; não aparece na Home, na lista nem na tela do mesmo assunto; espera a pessoa sair do resultado do pagamento (tela inteira) |
+| Pedido cancelado (017) | Tela inteira `order_cancelled` com "Pedido cancelado com sucesso.", "Ver pedido" e "Voltar ao cardápio" |
+
 Regras dos textos: nenhum código HTTP nem texto técnico (FR-007); sobre o servidor, "não
 responde" ou "indisponível", **nunca** "desligado" (FR-015).
 

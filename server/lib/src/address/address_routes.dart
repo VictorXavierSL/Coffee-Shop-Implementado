@@ -9,6 +9,11 @@ import '../http/body_limit.dart';
 import '../http/responses.dart';
 import '../validation/validator.dart';
 import 'cep_provider.dart';
+import '../map/map_provider.dart';
+import '../map/map_routes.dart';
+import '../map/palmas_area.dart';
+import '../map/route_math.dart';
+import '../orders/pricing.dart';
 
 /// Endereço de entrega (014-A): `GET /cep/{cep}` e `PUT /me/address`. Só Palmas-TO.
 class AddressRoutes {
@@ -117,6 +122,16 @@ class AddressRoutes {
     if (result.error != null) return result.error!;
     final source = result.json!['source'] == 'fallback' ? 'fallback' : 'viacep';
 
+    // 014-B: ponto confirmado no mapa (opcional). Fora de Palmas ou sem trajeto → 422.
+    GeoPoint? point;
+    if (body['point'] != null) {
+      final p = parsePoint(body['point']);
+      if (p.error != null) return p.error!;
+      point = p.point!;
+      if (!PalmasArea.contains(point)) return _outside();
+      if (await ctx.mapService.routeTo(ctx.db.query, point) == null) return _noRoute();
+    }
+
     String text(String key) => (body[key] as String).trim();
     String? optional(String key) {
       final v = body[key];
@@ -133,11 +148,11 @@ class AddressRoutes {
         INSERT INTO addresses (user_id, cep, street, district, block, lot, complement, reference, city, state,
                                latitude, longitude, point_status, cep_source, updated_at)
         VALUES (@u, @cep, @street, @district, @block, @lot, @complement, @reference, 'Palmas', 'TO',
-                NULL, NULL, 'pending', @source, @now)
+                @lat, @lng, @status, @source, @now)
         ON CONFLICT (user_id) DO UPDATE SET cep = EXCLUDED.cep, street = EXCLUDED.street,
           district = EXCLUDED.district, block = EXCLUDED.block, lot = EXCLUDED.lot,
-          complement = EXCLUDED.complement, reference = EXCLUDED.reference, latitude = NULL, longitude = NULL,
-          point_status = 'pending', cep_source = EXCLUDED.cep_source, updated_at = EXCLUDED.updated_at'''), parameters: {
+          complement = EXCLUDED.complement, reference = EXCLUDED.reference, latitude = EXCLUDED.latitude, longitude = EXCLUDED.longitude,
+          point_status = EXCLUDED.point_status, cep_source = EXCLUDED.cep_source, updated_at = EXCLUDED.updated_at'''), parameters: {
         'u': request.userId,
         'cep': cep,
         'street': street,
@@ -148,6 +163,9 @@ class AddressRoutes {
         'reference': optional('reference'),
         'source': source,
         'now': now,
+        'lat': point?.lat,
+        'lng': point?.lng,
+        'status': point == null ? 'pending' : 'confirmed',
       });
       // Onda 1: o pedido ainda lê address_title/address_line (até a 007, onda 4). Pedidos já
       // feitos guardam uma cópia e não mudam (FR-013).
@@ -157,6 +175,89 @@ class AddressRoutes {
     final user = await userJson(ctx, request.userId);
     return jsonOk(user['deliveryAddress']!);
   }
+
+  // ------------------------------------------------------------ 014-B (1.4.0)
+
+  /// Ponto vindo do cliente: `{lat, lng}` numéricos e finitos. Devolve o ponto ou o erro 400.
+  static ({GeoPoint? point, Response? error}) parsePoint(Object? raw) {
+    if (raw is! Map || raw['lat'] is! num || raw['lng'] is! num) {
+      return (point: null, error: validationError([Validator.field('point', 'format')]));
+    }
+    final lat = (raw['lat'] as num).toDouble(), lng = (raw['lng'] as num).toDouble();
+    if (!lat.isFinite || !lng.isFinite || lat.abs() > 90 || lng.abs() > 180) {
+      return (point: null, error: validationError([Validator.field('point', 'range')]));
+    }
+    return (point: GeoPoint(lat, lng), error: null);
+  }
+
+  String? get _tiles {
+    final t = ctx.config.mapTileUrl;
+    return ctx.mapService.provider.simulated || t.isEmpty ? null : t;
+  }
+
+  /// `POST /me/address/locate`: ponto provável do endereço, sem gravar nada.
+  Future<Response> locate(Request request) async {
+    final parsed = jsonBody(request);
+    if (parsed.error != null) return parsed.error!;
+    final body = parsed.json!;
+    final cep = Validator.normalizeCep(body['cep']);
+    if (cep == null) return _invalidCep();
+    final problems = Validator.address(body);
+    if (problems.isNotEmpty) return validationError(problems);
+    final limited = await _limit(request);
+    if (limited != null) return limited;
+    final result = await resolve(cep);
+    if (result.error != null) return result.error!;
+    final address = GeoAddress(
+      cep: cep,
+      street: (body['street'] as String).trim(),
+      district: (body['district'] as String).trim(),
+      block: (body['block'] as String).trim(),
+      lot: (body['lot'] as String).trim(),
+    );
+    final located = await ctx.mapService.locate(ctx.db.query, address);
+    final found = located.point != null && located.source != 'fallback' && PalmasArea.contains(located.point!);
+    final point = found ? located.point! : (SimulatedMapProvider.approximatePoint(address) ?? PalmasArea.store);
+    final tiles = _tiles;
+    return jsonOk({
+      'point': point.toJson(),
+      'found': found,
+      'source': located.source,
+      'tileUrl': tiles,
+      'attribution': tiles == null ? null : MapRoutes.attribution,
+    });
+  }
+
+  /// `POST /me/address/preview`: trajeto, distância e taxa até o ponto, sem gravar nada.
+  Future<Response> preview(Request request) async {
+    final parsed = jsonBody(request);
+    if (parsed.error != null) return parsed.error!;
+    final p = parsePoint(parsed.json!['point']);
+    if (p.error != null) return p.error!;
+    final limited = await _limit(request);
+    if (limited != null) return limited;
+    final point = p.point!;
+    if (!PalmasArea.contains(point)) return _outside();
+    final resolved = await ctx.mapService.routeTo(ctx.db.query, point);
+    if (resolved == null) return _noRoute();
+    final r = await ctx.db.query("SELECT key, value FROM settings WHERE key LIKE 'delivery_fee%'");
+    final rule = DeliveryFeeRule.fromSettings({for (final row in r) row[0] as String: row[1] as String});
+    final route = resolved.route;
+    return jsonOk({
+      'destination': point.toJson(),
+      'route': {
+        'points': [for (final x in route.points) x.toJson()],
+        'distanceMeters': route.distanceMeters,
+        'durationSeconds': route.durationSeconds,
+      },
+      'distanceMeters': route.distanceMeters,
+      'deliveryFee': rule.chargedCents(route.distanceMeters) / 100,
+      'source': resolved.source,
+    });
+  }
+
+  Response _noRoute() =>
+      apiError(422, 'no_route', 'Não achamos um caminho até este ponto. Arraste o pino para a rua.');
 
   Response _invalidCep() => apiError(422, 'invalid_cep', 'Informe um CEP com 8 dígitos.');
   Response _outside() => apiError(422, 'outside_service_area', 'Entregamos apenas em Palmas - TO.');

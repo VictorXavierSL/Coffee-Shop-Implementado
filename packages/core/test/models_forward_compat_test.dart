@@ -300,4 +300,96 @@ void main() {
       expect(Cart.fromJson({...{'summary': {'subtotal': 0, 'deliveryFeeOriginal': 0, 'deliveryFee': 0, 'discount': 0, 'total': 0}}}).pendingPayment, isNull);
     });
   });
+
+  group('onda 5 (1.4.0)', () {
+    test('DeliveryMap: retirada sem destino; source desconhecido vira plano B; campo novo ignorado', () {
+      final pick = DeliveryMap.fromJson({
+        'orderId': 'ord_1',
+        'deliveryType': 'pick_up',
+        'store': {'lat': -10.1845, 'lng': -48.3336},
+        'destination': null,
+        'route': null,
+        'courier': null,
+        'stage': 'preparing',
+        'stageLabel': 'Preparação',
+        'etaMinutes': null,
+        'source': 'satellite',
+        'tileUrl': null,
+        'attribution': null,
+        'novidade': 1,
+      });
+      expect((pick.destination, pick.route, pick.courierPosition), (null, null, null));
+      expect((pick.source, pick.isFallback), (MapSource.fallback, true));
+      final deliver = DeliveryMap.fromJson({
+        'orderId': 'ord_2',
+        'deliveryType': 'deliver',
+        'store': {'lat': -10.1845, 'lng': -48.3336},
+        'destination': {'lat': -10.1789, 'lng': -48.3276},
+        'route': {
+          'points': [
+            {'lat': -10.1845, 'lng': -48.3336},
+            {'lat': -10.1789, 'lng': -48.3276},
+          ],
+          'distanceMeters': 1200,
+          'durationSeconds': 170,
+        },
+        'courier': {'name': 'Carlos Lima', 'position': {'lat': -10.1845, 'lng': -48.3336}},
+        'stage': 'on_the_way',
+        'stageLabel': 'Saiu para entrega',
+        'etaMinutes': 3,
+        'source': 'osm',
+        'tileUrl': 'https://t/{z}/{x}/{y}.png',
+        'attribution': 'OSM',
+      });
+      expect((deliver.route!.points.length, deliver.courierName, deliver.isFallback), (2, 'Carlos Lima', false));
+    });
+  });
+
+  test('017: prévia do cancelamento; carrinho sem a taxa usa 10%; tipo legal novo', () {
+    final q = CancellationQuote.fromJson(
+        {'allowed': false, 'reason': 'already_out', 'refundAmount': 0, 'retainedDeliveryFee': 5, 'retainedCancellationFee': 0, 'feePercent': 10});
+    expect((q.allowed, q.reason), (false, 'already_out'));
+    final cart = Cart.fromJson({
+      'lines': const [],
+      'count': 0,
+      'deliveryType': 'deliver',
+      'summary': {'subtotal': 0, 'deliveryFeeOriginal': 0, 'deliveryFee': 0, 'discount': 0, 'total': 0},
+      'notices': const [],
+    });
+    expect(cart.cancellationFeePercent, 10);
+    expect(LegalType.fromApi('cancellation'), LegalType.cancellation);
+  });
+
+  test('018: Invoice lê o contrato; campo desconhecido é ignorado; sem campos vira processando', () {
+    final nf = Invoice.fromJson({
+      'status': 'issued',
+      'number': 7,
+      'series': 1,
+      'accessKey': '1' * 44,
+      'issuedAt': '2026-12-03T10:00:00Z',
+      'cancelledAt': null,
+      'campoNovo': true,
+    });
+    expect((nf.status, nf.number, nf.accessKey!.length, nf.issuedAt!.isUtc), ('issued', 7, 44, true));
+    final empty = Invoice.fromJson(const {});
+    expect((empty.status, empty.number, empty.series), ('processing', null, 1));
+  });
+
+  test('020: AppNotification lê o contrato; tela e tipo desconhecidos não quebram', () {
+    final n = AppNotification.fromJson({
+      'id': 'ntf_1',
+      'type': 'pix_expiring',
+      'title': 'Seu Pix expira em 2 minutos',
+      'body': 'Pedido 1001: pague antes que o código vença.',
+      'link': {'screen': 'pix', 'orderId': 'ord_1001'},
+      'read': false,
+      'createdAt': '2026-12-03T10:00:00Z',
+      'novo': 1,
+    });
+    expect((n.screen, n.orderId, n.read), (NotificationScreen.pix, 'ord_1001', false));
+    final odd = AppNotification.fromJson({'id': 'ntf_2', 'type': 'futuro', 'link': {'screen': 'mars', 'orderId': null}});
+    expect((odd.screen, odd.title, odd.orderId), (NotificationScreen.unknown, '', null));
+    final page = NotificationPage.fromJson({'items': [], 'nextCursor': null});
+    expect((page.items.length, page.nextCursor), (0, null));
+  });
 }

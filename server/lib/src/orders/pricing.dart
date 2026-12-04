@@ -87,3 +87,53 @@ int parseCents(Object? value) {
   final frac = parts.length > 1 ? int.parse(parts[1].padRight(2, '0').substring(0, 2)) : 0;
   return whole * 100 + (whole < 0 ? -frac : frac);
 }
+
+/// Taxa de entrega pela distância do trajeto (008 FR-010, A-3 aprovada em 2026-12-03):
+/// R$ 5,00 até 3 km; + R$ 1,00 por km (ou fração) acima disso; no máximo R$ 15,00. O valor "de"
+/// (riscado) continua R$ 2,00 acima (promoção da onda 1). Valores em `settings` (025 ajusta).
+class DeliveryFeeRule {
+  const DeliveryFeeRule({
+    this.baseCents = 500,
+    this.baseMeters = 3000,
+    this.perKmCents = 100,
+    this.maxCents = 1500,
+    this.promoCents = 200,
+  });
+
+  final int baseCents;
+  final int baseMeters;
+  final int perKmCents;
+  final int maxCents;
+  final int promoCents;
+
+  /// Taxa cobrada. Sem distância (sem endereço salvo) vale a base.
+  int chargedCents(int? meters) {
+    if (meters == null || meters <= baseMeters) return baseCents;
+    final extraKm = ((meters - baseMeters) / 1000).ceil();
+    final fee = baseCents + extraKm * perKmCents;
+    return fee > maxCents ? maxCents : fee;
+  }
+
+  int originalCents(int? meters) => chargedCents(meters) + promoCents;
+
+  static int _cents(String? v, int fallback) {
+    if (v == null) return fallback;
+    final parts = v.trim().split('.');
+    final whole = int.tryParse(parts[0]);
+    if (whole == null) return fallback;
+    final frac = parts.length > 1 ? int.tryParse(parts[1].padRight(2, '0').substring(0, 2)) ?? 0 : 0;
+    return whole * 100 + frac;
+  }
+
+  factory DeliveryFeeRule.fromSettings(Map<String, String> s) {
+    final charged = _cents(s['delivery_fee'], 500);
+    final original = _cents(s['delivery_fee_original'], 700);
+    return DeliveryFeeRule(
+      baseCents: _cents(s['delivery_fee_base'], charged),
+      baseMeters: ((double.tryParse(s['delivery_fee_base_km'] ?? '') ?? 3) * 1000).round(),
+      perKmCents: _cents(s['delivery_fee_per_km'], 100),
+      maxCents: _cents(s['delivery_fee_max'], 1500),
+      promoCents: original - charged,
+    );
+  }
+}

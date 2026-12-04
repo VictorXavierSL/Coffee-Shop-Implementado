@@ -83,7 +83,7 @@ Future<void> main() async {
       api.post('/demo/orders/$id/advance', token: token),
       api.post('/demo/orders/$id/advance', token: token),
     ]);
-    expect(results.map((r) => r.body!['status']).toSet(), {'preparing', 'on_the_way'});
+    expect(results.map((r) => r.body!['status']).toSet(), {'preparing', 'awaiting_courier'});
   });
 
   test('método errado numa rota conhecida → 405; rota desconhecida → 404', () async {

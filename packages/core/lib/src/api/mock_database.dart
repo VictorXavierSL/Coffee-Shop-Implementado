@@ -2,10 +2,16 @@
 import 'dart:math';
 
 import '../models/models.dart';
+import 'api_client.dart';
 import 'mock_accounts.dart';
 import 'mock_cart.dart';
 import 'mock_coupons.dart';
 import 'mock_catalog.dart';
+import 'mock_map.dart';
+import 'mock_delivery.dart';
+import 'mock_documents.dart';
+import 'mock_notifications.dart';
+import 'mock_ratings.dart';
 
 /// "Banco de dados" em memória do simulador ([MockApiClient]), usado **só nos testes**.
 ///
@@ -42,6 +48,21 @@ class MockDatabase {
 
   /// Promoções e cupons (022-A).
   late final MockCoupons coupons = MockCoupons(this);
+
+  /// Mapa de entrega (008).
+  late final MockMap map = MockMap(this);
+
+  /// Encerramento da entrega (016).
+  late final MockDelivery delivery = MockDelivery(this);
+
+  /// Comprovante e nota (018).
+  late final MockDocuments documents = MockDocuments(this);
+
+  /// Avaliações dos cafés e do pedido (019).
+  late final MockRatings ratings = MockRatings(this);
+
+  /// Notificações (020).
+  late final MockNotifications notifications = MockNotifications(this);
 
   /// Taxa de entrega em centavos: cheia R$ 7,00, cobrada R$ 5,00.
   static const deliveryFeeOriginalCents = 700;
@@ -110,7 +131,15 @@ class MockDatabase {
     products = _seedProducts();
     catalog.reset();
     cart.reset();
+    delivery.reset();
+    documents.reset();
+    ratings.reset();
+    notifications.reset();
     _orders = {for (final o in _seedOrders()) o['id'] as String: o};
+    for (final o in _orders.values) {
+      MockDelivery.decorate(o, products);
+      documents.ensure(o);
+    }
     coupons.reset();
     _sessions = {};
     _attempts = {};
@@ -222,6 +251,13 @@ class MockDatabase {
 
   Json? findOrder(String id) => _orders[id];
 
+  /// Todos os pedidos (a varredura dos prazos, 016).
+  Iterable<Json> get allOrdersRaw => _orders.values;
+
+  static ApiResponse validation(List<Json> fields) => ApiResponse(400, {
+        'error': {'code': 'validation_error', 'message': 'Dados inválidos.', 'details': {'fields': fields}},
+      });
+
   /// Pedidos pagos (contagem dos mais pedidos e indicação do dia): os não pagos da 1.3.0 ficam fora.
   Iterable<Json> get allOrders =>
       _orders.values.where((o) => OrderStatus.fromApi(o['status'] as String).isConfirmed);
@@ -277,6 +313,13 @@ class MockDatabase {
             'cardLast4': null,
           },
     };
+    MockDelivery.decorate(order, products);
+    // 020: "Pedido confirmado" ou "O valor de R$ X foi estornado" (antes da nota, como no servidor).
+    if (order['status'] == OrderStatus.placed.apiValue) notifications.emit(order, 'order_confirmed');
+    if ((order['payment'] as Json)['status'] == 'refunded') {
+      notifications.emit(order, 'payment_refunded', amount: (summary['total'] as num));
+    }
+    documents.ensure(order);
     // Pedido e chave gravados juntos (no servidor, na mesma transação — research R11 L1).
     _orders[id] = order;
     _idempotency['$userId|$idempotencyKey'] =
@@ -287,18 +330,7 @@ class MockDatabase {
   /// Avança uma etapa (só pelo `POST /demo/orders/{id}/advance`; leitura nunca avança).
   /// deliver: placed → preparing → on_the_way → delivered; pick_up pula on_the_way.
   /// Em delivered, devolve o pedido igual (idempotente).
-  Json advanceOrder(Json order) {
-    final current = OrderStatus.fromApi(order['status'] as String);
-    // Não pagos (1.3.0) ficam fora da máquina de status.
-    if (current == OrderStatus.delivered || !current.isConfirmed) return order;
-    final isPickUp = order['deliveryType'] == DeliveryType.pickUp.apiValue;
-    var next = OrderStatus.values[current.index + 1];
-    if (isPickUp && next == OrderStatus.onTheWay) next = OrderStatus.delivered;
-    order['status'] = next.apiValue;
-    final minutes = (order['estimatedMinutes'] as int) - 3;
-    order['estimatedMinutes'] = next == OrderStatus.delivered ? 0 : (minutes < 1 ? 1 : minutes);
-    return order;
-  }
+  Json advanceOrder(Json order) => delivery.advance(order);
 
   // ------------------------------------------------------------------ seed
 
@@ -320,7 +352,7 @@ class MockDatabase {
       return {
         'id': id,
         'userId': user,
-        'status': OrderStatus.delivered.apiValue,
+        'status': OrderStatus.completed.apiValue,
         'deliveryType': deliver ? DeliveryType.deliver.apiValue : DeliveryType.pickUp.apiValue,
         'address': deliver
             ? {'title': 'Casa', 'line': 'Quadra 104 Norte, Alameda 5, Lote 10, Plano Diretor Norte, Palmas-TO'}

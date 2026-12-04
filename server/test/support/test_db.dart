@@ -34,7 +34,9 @@ class TestServer {
         paymentDelayMax: Duration.zero,
         // 015: o banco do Pix só responde pelo atalho (o prazo de 10 min vence antes).
         pixSettleMin: const Duration(hours: 1),
-        pixSettleMax: const Duration(hours: 1));
+        pixSettleMax: const Duration(hours: 1),
+        // 008: os testes nunca chamam o serviço de mapa (plano B determinístico).
+        mapProvider: 'simulated');
     final clock = TestClock();
     final lines = <String>[];
     final db = Database(config);
@@ -60,7 +62,7 @@ class TestServer {
   }
 
   /// Mesmo banco e relógio, outra configuração (ex.: `DEMO_MODE=false`, `MAILER=smtp`).
-  AppContext variant({bool? demoMode, String? mailer}) => AppContext(
+  AppContext variant({bool? demoMode, String? mailer, MapProvider? mapProvider}) => AppContext(
         config: ctx.config.copyWith(demoMode: demoMode, mailer: mailer),
         db: ctx.db,
         hasher: ctx.hasher,
@@ -69,6 +71,7 @@ class TestServer {
         log: logLines.add,
         cepProvider: ctx.cepProvider,
         externalProvider: ctx.externalProvider,
+        mapProvider: mapProvider,
       );
 
   Future<void> reset() async {

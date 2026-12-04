@@ -5,6 +5,7 @@ import '../models/models.dart';
 import 'api_client.dart';
 import 'mock_account_validation.dart';
 import 'mock_database.dart';
+import 'mock_map.dart';
 
 /// Rotas da onda 2 no simulador (só testes): contas (005), termos (021-A) e endereço (014-A).
 ///
@@ -56,6 +57,8 @@ class MockAccounts {
           ('terms', 'Termos de Uso', 'Termos de Uso do Coffee Shop (projeto de estudo).'),
           ('privacy', 'Política de Privacidade', 'Política de Privacidade do Coffee Shop (projeto de estudo).'),
           ('credits', 'Créditos', 'Projeto da disciplina Mobile II, prof. Malfate. Design original no Figma.'),
+          ('cancellation', 'Políticas de cancelamento e reembolso',
+              'Demonstração. Antes do preparo volta 100% dos produtos; depois, ficam retidos 10% (taxa de cancelamento). A taxa de entrega não volta.'),
         ])
           {
             'type': t.$1,
@@ -107,7 +110,8 @@ class MockAccounts {
         ...a,
         'city': 'Palmas',
         'state': 'TO',
-        'pointStatus': 'pending',
+        'pointStatus': a['point'] == null ? 'pending' : 'confirmed',
+        'point': a['point'],
         'formatted': formatAddress(a['block'] as String, a['street'] as String, a['lot'] as String, a['district'] as String),
       };
 
@@ -545,7 +549,8 @@ class MockAccounts {
       });
 
   ApiResponse legalDocument(String type) {
-    final d = MockAccountValidation.legalTypes.contains(type) ? _doc(type) : null;
+    // 017: as políticas de cancelamento são lidas, mas não entram no aceite nem no `GET /legal`.
+    final d = MockAccountValidation.legalTypes.contains(type) || type == 'cancellation' ? _doc(type) : null;
     return d == null ? _error(404, 'not_found', 'Documento não encontrado.') : ApiResponse(200, d);
   }
 
@@ -655,6 +660,13 @@ class MockAccounts {
     if (limited != null) return limited;
     final r = _resolve(cep);
     if (r.error != null) return r.error!;
+    Json? point;
+    if (body['point'] != null) {
+      final p = MockMap.parsePoint(body['point']);
+      if (p == null) return _validation([{'field': 'point', 'rule': 'format'}]);
+      if (!MockMap.inPalmas(p)) return _outside();
+      point = MockMap.point(p);
+    }
     String? optional(String k) {
       final v = body[k];
       return v is String && v.trim().isNotEmpty ? v.trim() : null;
@@ -668,6 +680,7 @@ class MockAccounts {
       'lot': (body['lot'] as String).trim(),
       'complement': optional('complement'),
       'reference': optional('reference'),
+      if (point != null) 'point': point,
     };
     addresses[userId] = a;
     _db.users.firstWhere((u) => u['id'] == userId)['address'] = {
@@ -675,6 +688,29 @@ class MockAccounts {
       'line': formatAddress(a['block'] as String, a['street'] as String, a['lot'] as String, a['district'] as String),
     };
     return ApiResponse(200, _deliveryJson(a));
+  }
+
+  /// 014-B: ponto provável (sempre o plano B no simulador), sem gravar nada.
+  ApiResponse locate(String userId, Json body) {
+    final cep = normalizeCep(body['cep']);
+    if (cep == null) return _invalidCep();
+    final problems = MockAccountValidation.address(body);
+    if (problems.isNotEmpty) return _validation(problems);
+    final limited = _cepLimit(userId);
+    if (limited != null) return limited;
+    final r = _resolve(cep);
+    if (r.error != null) return r.error!;
+    return ApiResponse(200, _db.map.locateJson(cep, body['district'] as String));
+  }
+
+  /// 014-B: trajeto, distância e taxa até o ponto, sem gravar nada.
+  ApiResponse preview(String userId, Json body) {
+    final p = MockMap.parsePoint(body['point']);
+    if (p == null) return _validation([{'field': 'point', 'rule': 'format'}]);
+    final limited = _cepLimit(userId);
+    if (limited != null) return limited;
+    if (!MockMap.inPalmas(p)) return _outside();
+    return ApiResponse(200, _db.map.previewJson(p));
   }
 
   ApiResponse _invalidCep() => _error(422, 'invalid_cep', 'Informe um CEP com 8 dígitos.');

@@ -11,6 +11,12 @@ abstract final class InterScreenTexts {
   static const processingPayment = 'Processando pagamento…';
   static const tracking = 'Localizando seu pedido…';
 
+  /// Detalhamento do pedido (016).
+  static const orderDetail = 'Carregando seu pedido…';
+  static const orderRating = 'Preparando a avaliação…';
+  static const notifications = 'Buscando suas notificações…'; // 020
+  static const notificationNotFound = 'Esta notificação não existe mais. Atualize a lista.'; // 020
+
   // ------------------------------------------------------------- telas inteiras (FR-005)
   static const noInternetTitle = 'Sem conexão com a internet';
   static const noInternetMessage = 'Verifique o Wi-Fi ou os dados móveis.';
@@ -71,6 +77,20 @@ abstract final class InterScreenTexts {
   static const cepNotFound = 'CEP não encontrado. Confira os números.';
   static const invalidCep = 'Informe um CEP com 8 dígitos.';
   static const outsideServiceArea = 'Entregamos apenas em Palmas - TO.';
+
+  /// 014-B: o serviço de mapa não acha caminho até o pino.
+  static const noRoute = 'Não achamos um caminho até este ponto. Arraste o pino para a rua.';
+
+  /// 016: a ação não vale para o pedido agora.
+  static const invalidOrderState = 'Esta ação não vale para o pedido agora. Atualize a tela.';
+
+  /// 017.
+  static const cancelNotAllowed = 'Seu pedido já saiu para entrega e não pode mais ser cancelado.';
+  static const refundNotAvailable = 'O reembolso ainda não está disponível. Aguarde um instante.';
+  static const receiptNotAvailable = 'O comprovante fica disponível depois que o pagamento é aprovado.';
+  static const invoiceNotReady = 'A nota ainda está em processamento. Tente de novo em instantes.';
+  static const reviewNotAllowed = 'Só quem comprou pode avaliar.';
+  static const orderNotReceived = 'Você poderá avaliar quando receber o pedido.';
   static const cepFallback = 'Não conseguimos buscar a rua agora. Digite a rua e o setor.';
 
   // ----------------------------------------------------------------- onda 4 (007)

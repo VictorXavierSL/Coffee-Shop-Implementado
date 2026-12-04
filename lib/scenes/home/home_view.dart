@@ -2,6 +2,7 @@ import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/inter_screens/inter_screen_host.dart';
+import '../../app/notifications/screen_tracker.dart';
 import 'home_view_model.dart';
 
 /// Monta a tela de uma aba a partir do pedido da Home (categoria do catálogo, chave da nova abertura).
@@ -46,13 +47,15 @@ class _HomeViewState extends State<HomeView> {
   @override
   Widget build(BuildContext context) {
     // Loading da primeira carga e erros de tela inteira: host das inter telas (spec 004).
-    return InterScreenHost(
-      controller: vm,
-      child: ListenableBuilder(
-        listenable: vm,
-        builder: (context, _) {
-          final state = vm.contentState;
-          final home = CustomScrollView(
+    return ScreenSubjectScope(
+      subject: const ScreenSubject(ScreenKind.home), // 020: na Home, só o contador muda
+      child: InterScreenHost(
+        controller: vm,
+        child: ListenableBuilder(
+          listenable: vm,
+          builder: (context, _) {
+            final state = vm.contentState;
+            final home = CustomScrollView(
               slivers: [
                 SliverToBoxAdapter(child: _HomeHeader(viewModel: vm, barKey: _barKey)),
                 if (vm.status == HomeStatus.ready)
@@ -80,8 +83,7 @@ class _HomeViewState extends State<HomeView> {
                   const SliverToBoxAdapter(
                     child: SizedBox(
                       height: StateViewComponent.compactSize + AppSpacing.md,
-                      child: StateViewComponent(
-                          viewModel: StateViewFactory.loadingCompact),
+                      child: StateViewComponent(viewModel: StateViewFactory.loadingCompact),
                     ),
                   ),
                 if (state != null)
@@ -92,25 +94,26 @@ class _HomeViewState extends State<HomeView> {
                 else
                   _ProductGrid(cards: vm.productCards),
               ],
-          );
-          return Scaffold(
-            bottomNavigationBar: BottomNavBarComponent(viewModel: vm.bottomNav),
-            body: _FadeTabs(
-              selected: vm.tab,
-              tabs: {
-                CoffeeTab.home: (key: null, build: () => home),
-                CoffeeTab.catalog: (
-                  key: ValueKey('catalog-${vm.catalogRequest}'),
-                  build: () => widget.catalogTab(vm.catalogCategoryId, ValueKey('catalog-${vm.catalogRequest}')),
-                ),
-                CoffeeTab.favorites: (
-                  key: ValueKey('favorites-${vm.favoritesRequest}'),
-                  build: () => widget.favoritesTab(ValueKey('favorites-${vm.favoritesRequest}')),
-                ),
-              },
-            ),
-          );
-        },
+            );
+            return Scaffold(
+              bottomNavigationBar: BottomNavBarComponent(viewModel: vm.bottomNav),
+              body: _FadeTabs(
+                selected: vm.tab,
+                tabs: {
+                  CoffeeTab.home: (key: null, build: () => home),
+                  CoffeeTab.catalog: (
+                    key: ValueKey('catalog-${vm.catalogRequest}'),
+                    build: () => widget.catalogTab(vm.catalogCategoryId, ValueKey('catalog-${vm.catalogRequest}')),
+                  ),
+                  CoffeeTab.favorites: (
+                    key: ValueKey('favorites-${vm.favoritesRequest}'),
+                    build: () => widget.favoritesTab(ValueKey('favorites-${vm.favoritesRequest}')),
+                  ),
+                },
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -151,8 +154,8 @@ class _HomeHeader extends StatelessWidget {
         SafeArea(
           bottom: false,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg,
-                AppSpacing.lg, banner == null ? AppSpacing.lg : 0),
+            padding:
+                EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, banner == null ? AppSpacing.lg : 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -201,8 +204,7 @@ class _Location extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Localização',
-            style: AppTypography.caption.copyWith(color: c.textSecondary)),
+        Text('Localização', style: AppTypography.caption.copyWith(color: c.textSecondary)),
         const SizedBox(height: AppSpacing.xs),
         Row(
           children: [
@@ -214,8 +216,7 @@ class _Location extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpacing.xxs),
-            Icon(Icons.keyboard_arrow_down_rounded,
-                size: 16, color: c.onHeroMuted),
+            Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: c.onHeroMuted),
           ],
         ),
       ],
@@ -231,8 +232,7 @@ class _ProductGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.lg),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.lg),
       sliver: SliverGrid(
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2,

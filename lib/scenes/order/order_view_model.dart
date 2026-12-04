@@ -94,6 +94,17 @@ class OrderViewModel extends ChangeNotifier
       !isQuoting &&
       !hasPendingPix;
 
+  /// 017 FR-010: aviso acima de "Fazer pedido" (entrega × retirada).
+  String? get cancellationNotice {
+    if (_cart.isEmpty) return null;
+    final p = _cart.cart.cancellationFeePercent;
+    return isDelivery
+        ? 'Se cancelar, a taxa de entrega não é devolvida e, depois que o preparo começar, ficam retidos $p% dos produtos.'
+        : 'Se cancelar depois que o preparo começar, ficam retidos $p% dos produtos.';
+  }
+
+  void openCancellationPolicies() => _coordinator.openCancellationPolicies();
+
   /// Pix da conta ainda valendo (015 US3): "Ver Pix" e "Fazer pedido" desativado.
   PendingPayment? get pendingPix => _cart.cart.pendingPayment;
   bool get hasPendingPix => pendingPix != null;
@@ -498,9 +509,20 @@ class OrderViewModel extends ChangeNotifier
         onChanged: selectDeliveryType,
       );
 
+  /// 014-B: com o ponto pendente, o botão leva ao passo do mapa (e volta ao pedido).
+  bool get addressPointPending => isDelivery && _address != null && _server.addressPointPending;
+
   ActionButtonViewModel get editAddressButton => ActionButtonFactory.outline(
-        label: _address == null ? 'Cadastrar endereço' : 'Editar endereço',
-        icon: _address == null ? Icons.place_outlined : Icons.edit_outlined,
+        label: _address == null
+            ? 'Cadastrar endereço'
+            : addressPointPending
+                ? 'Confirme o ponto no mapa'
+                : 'Editar endereço',
+        icon: _address == null
+            ? Icons.place_outlined
+            : addressPointPending
+                ? Icons.map_outlined
+                : Icons.edit_outlined,
         onPressed: editAddress,
       );
 

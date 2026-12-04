@@ -6,6 +6,7 @@ import '../http/auth.dart';
 import '../http/responses.dart';
 import '../validation/validator.dart';
 import 'recommender.dart';
+import 'review_routes.dart';
 import 'search_text.dart';
 
 /// Catálogo: `GET /categories`, `/products`, `/products/{id}`, `/promotions` (1.0.0) e a onda 3
@@ -28,7 +29,7 @@ class CatalogRoutes {
       FROM products p
       LEFT JOIN beans b ON b.id = p.bean_id
       LEFT JOIN (SELECT product_id, round(avg(rating)::numeric, 1) AS average, count(*) AS total
-                   FROM product_reviews GROUP BY product_id) r ON r.product_id = p.id''';
+                   FROM product_reviews WHERE status = 'visible' GROUP BY product_id) r ON r.product_id = p.id''';
 
   Future<Response> categories(Request request) async {
     final r = await ctx.db.query('SELECT id, name FROM categories ORDER BY position, id');
@@ -108,7 +109,9 @@ class CatalogRoutes {
     if (p == null) return _productNotFound();
     // 023: opções de personalização só no detalhe.
     final options = await CustomizationStore.forProduct((sql, [params = const {}]) => ctx.db.query(sql, params), id);
-    return jsonOk({...p, 'customization': options?.toJson()});
+    // 019: o cliente pode avaliar? e a avaliação dele (mesmo oculta pela moderação).
+    final mine = await ReviewRoutes.productState((sql, [params = const {}]) => ctx.db.query(sql, params), id, request.userId);
+    return jsonOk({...p, 'customization': options?.toJson(), ...mine});
   }
 
   Future<Map<String, Object?>?> _findProduct(String id) async {
@@ -134,12 +137,15 @@ class CatalogRoutes {
     final offset = int.parse(query['offset'] ?? '0');
     final summary = await ctx.db.query('''
       SELECT COALESCE(round(avg(rating)::numeric, 1), 0)::text, count(*)::int
-        FROM product_reviews WHERE product_id = @id''', {'id': id});
+        FROM product_reviews WHERE product_id = @id AND status = 'visible' ''', {'id': id});
     final total = summary.first[1] as int;
     final rows = await ctx.db.query('''
-      SELECT r.id, u.name, r.rating, r.comment, r.created_at
+      SELECT r.id, u.name, r.rating, r.comment, r.created_at,
+             EXISTS (SELECT 1 FROM orders o JOIN order_items i ON i.order_id = o.id
+                      WHERE o.user_id = r.user_id AND i.product_id = r.product_id
+                        AND o.status IN ('delivered', 'completed', 'picked_up')) AS verified
         FROM product_reviews r JOIN users u ON u.id = r.user_id
-       WHERE r.product_id = @id
+       WHERE r.product_id = @id AND r.status = 'visible'
        ORDER BY r.created_at DESC, r.id
        LIMIT @limit OFFSET @offset''', {'id': id, 'limit': limit, 'offset': offset});
     final next = offset + rows.length;
@@ -154,6 +160,8 @@ class CatalogRoutes {
             'rating': row[2],
             'comment': row[3],
             'createdAt': (row[4] as DateTime).toUtc().toIso8601String(),
+            // 1.4.0 (019): selo "Comprou este café".
+            'verifiedPurchase': row[5] as bool,
           },
       ],
       'nextOffset': rows.isNotEmpty && next < total ? next : null,

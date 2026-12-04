@@ -6,15 +6,20 @@ import 'package:postgres/postgres.dart';
 import 'package:shelf/shelf.dart';
 
 import '../app_context.dart';
+import '../catalog/review_routes.dart';
+import '../fiscal/invoice_service.dart';
 import '../cart/cart_service.dart';
 import '../coupons/coupon_service.dart';
 import '../http/auth.dart';
 import '../http/body_limit.dart';
 import '../http/responses.dart';
+import '../map/map_service.dart';
 import '../payments/payment_gateway.dart';
 import '../payments/payment_scenario.dart';
+import '../notifications/notification_service.dart';
 import '../payments/pix_service.dart';
 import '../validation/validator.dart';
+import 'delivery_routes.dart';
 import 'order_status.dart';
 import 'pricing.dart';
 
@@ -32,7 +37,7 @@ class OrderRoutes {
     final body = parsed.json!;
     final invalid = _checkBody(body, order: false);
     if (invalid != null) return invalid;
-    final priced = await _price(ctx.db.query, body);
+    final priced = await _price(ctx.db.query, body, userId: request.userId);
     return priced.error ?? jsonOk(priced.summary!.toJson());
   }
 
@@ -106,7 +111,7 @@ class OrderRoutes {
           return _CreateOutcome.failed(apiError(422, 'product_unavailable', '${l.name} está indisponível no momento.'));
         }
       }
-      final base = await CartService.summaryOf(q, lines, delivery: delivery);
+      final base = await CartService.summaryOf(q, lines, delivery: delivery, userId: userId);
       // 022-A (R6): o cupom é revalidado na transação; se saiu, o total mudou.
       final coupon = await CouponService.revalidate(q, userId, [for (final l in lines) l.priced], base, now);
       if (coupon.notice != null) {
@@ -169,6 +174,7 @@ class OrderRoutes {
     if (early != null) return early;
     final charge = outcome.charge;
     if (charge != null) await _settle(outcome.orderId!, charge, userId, outcome.lineIds);
+    await InvoiceService.ensure(ctx, outcome.orderId!); // 018: nota fora da transação do pagamento
     final order = await orderJson(ctx.db.query, outcome.orderId!, now: ctx.now().toUtc());
     return jsonCreated(order!, headers: outcome.replayed ? const {'idempotent-replayed': 'true'} : const {});
   }
@@ -221,6 +227,9 @@ class OrderRoutes {
           {'status': status == 'approved' ? 'placed' : 'not_paid', 'id': orderId});
       // 022-A (R6): o cupom só vira usado na aprovação; senão volta a ficar disponível.
       status == 'approved' ? await CouponService.consume(q, orderId, now) : await CouponService.release(q, orderId);
+      // 020: "Pedido confirmado" ou "O valor de R$ X foi estornado".
+      if (status == 'approved') await NotificationService.emit(q, orderId, 'order_confirmed', now);
+      if (status == 'refunded') await NotificationService.emitForAttempt(q, charge.attemptId, 'payment_refunded', now);
       if (status == 'approved') {
         // Aprovado: o carrinho sai na mesma transação (só as linhas que viraram o pedido).
         await q('DELETE FROM cart_lines WHERE user_id = @user AND id = ANY(@ids)',
@@ -258,18 +267,20 @@ class OrderRoutes {
       final previous = await _previousKey(q, userId, key, requestHash, now);
       if (previous != null) return previous;
 
-      final priced = await _price(q, body);
+      final priced = await _price(q, body, userId: userId);
       if (priced.error != null) return _CreateOutcome.failed(priced.error!);
       final id = await _insertOrder(q,
           userId: userId, body: body, status: 'placed', summary: priced.summary!, lines: priced.lines, now: now);
       await insertAttempt(q,
           orderId: id, method: payment, amountCents: priced.summary!.totalCents, status: 'approved', now: now);
+      await NotificationService.emit(q, id, 'order_confirmed', now); // 020
       await _saveKey(q, userId, key, requestHash, id, now);
       return _CreateOutcome.created(id);
     });
 
     final early = outcome.response;
     if (early != null) return early;
+    await InvoiceService.ensure(ctx, outcome.orderId!); // 018: nota fora da transação do pagamento
     final order = await orderJson(ctx.db.query, outcome.orderId!, now: ctx.now().toUtc());
     return jsonCreated(order!, headers: outcome.replayed ? const {'idempotent-replayed': 'true'} : const {});
   }
@@ -280,6 +291,8 @@ class OrderRoutes {
   Future<Response> get(Request request, String id) async {
     final problems = Validator.pathId(id);
     if (problems.isNotEmpty) return validationError(problems);
+    // 016 R3: os prazos da entrega também valem na leitura.
+    await DeliveryRoutes.tick(ctx, id, ctx.now().toUtc());
     final order = await orderJson(ctx.db.query, id, ownerId: request.userId, now: ctx.now().toUtc());
     if (order == null) return apiError(404, 'order_not_found', 'Pedido não encontrado.');
     return jsonOk(order);
@@ -308,13 +321,19 @@ class OrderRoutes {
       final next = OrderStatusMachine.next(status, delivery: delivery);
       if (next != status) {
         await tx.execute(
-          Sql.named('UPDATE orders SET status = @next, estimated_minutes = @minutes WHERE id = @id'),
+          Sql.named('UPDATE orders SET status = @next, estimated_minutes = @minutes, '
+              "out_for_delivery_at = CASE WHEN @next = 'on_the_way' THEN @now ELSE out_for_delivery_at END, "
+              "at_door_at = CASE WHEN @next = 'at_door' THEN @now ELSE at_door_at END "
+              'WHERE id = @id'),
           parameters: {
+            'now': ctx.now().toUtc(),
             'id': id,
             'next': next,
             'minutes': OrderStatusMachine.nextMinutes(r.first[2] as int, next),
           },
         );
+        await NotificationService.onStatus(
+            (sql, [params = const {}]) => tx.execute(Sql.named(sql), parameters: params), id, status, next, ctx.now().toUtc());
       }
       return orderJson((sql, [params = const {}]) => tx.execute(Sql.named(sql), parameters: params), id,
           now: ctx.now().toUtc());
@@ -359,15 +378,25 @@ class OrderRoutes {
     final delivery = body['deliveryType'] == 'deliver';
     final address = body['address'] as Map?;
     final settings = await _settings(q);
+    // 008: destino e distância gravados no pedido (posição do entregador e taxa, research R5).
+    final point = delivery ? await MapService.addressPoint(q, userId) : null;
+    final distance = point == null ? null : await MapService.distanceTo(q, point.point);
     final seq = await q("SELECT nextval('order_seq')");
     final id = 'ord_${seq.first[0]}';
     await q('''
       INSERT INTO orders (id, user_id, status, delivery_type, address_title, address_line, payment_method,
                           subtotal, delivery_fee_original, delivery_fee, discount, discount_label, total,
-                          estimated_minutes, courier_name, courier_phone, created_at, coupon_code, coupon_discount)
+                          estimated_minutes, courier_name, courier_phone, created_at, coupon_code, coupon_discount,
+                          dest_lat, dest_lng, distance_m, cancellation_fee_percent)
       VALUES (@id, @user, @status, @type, @atitle, @aline, @payment,
               @subtotal, @feeOriginal, @fee, @discount, @label, @total,
-              @minutes, @courierName, @courierPhone, @now, @couponCode, @couponDiscount)''', {
+              @minutes, @courierName, @courierPhone, @now, @couponCode, @couponDiscount,
+              @destLat, @destLng, @distance, @cancelPercent)''', {
+      'destLat': point?.point.lat,
+      'destLng': point?.point.lng,
+      'distance': distance,
+      // 016 R6: taxa de cancelamento do momento da compra.
+      'cancelPercent': TypedValue(Type.numeric, double.tryParse(settings['cancellation_fee_percent'] ?? '')?.toString() ?? '10'),
       'couponCode': summary.couponCode,
       'couponDiscount': numeric(summary.couponCents),
       'id': id,
@@ -392,8 +421,10 @@ class OrderRoutes {
       final l = lines[i];
       await q('''
         INSERT INTO order_items (order_id, line, product_id, name, size, quantity, unit_price,
-                                 customization, customization_summary, extras_total)
-        VALUES (@id, @line, @product, @name, @size, @qty, @price, @custom, @customSummary, @extras)''', {
+                                 customization, customization_summary, extras_total, size_ml, image_url)
+        VALUES (@id, @line, @product, @name, @size, @qty, @price, @custom, @customSummary, @extras,
+                (SELECT ml FROM product_sizes WHERE product_id = @product AND code = @size),
+                (SELECT image_url FROM products WHERE id = @product))''', {
         'id': id,
         'line': i + 1,
         'product': l.productId,
@@ -456,7 +487,7 @@ class OrderRoutes {
 
   /// Calcula os valores em centavos com os preços do banco (corpo com `items`).
   Future<({Response? error, PriceSummary? summary, List<PricedLine> lines})> _price(
-      QueryFn q, Map<String, dynamic> body) async {
+      QueryFn q, Map<String, dynamic> body, {String? userId}) async {
     final items = (body['items'] as List).cast<Map>();
     final ids = items.map((i) => i['productId'] as String).toSet().toList();
     final r = await q('''
@@ -491,7 +522,7 @@ class OrderRoutes {
         unitCents: cents,
       ));
     }
-    final fees = await CartService.fees(q);
+    final fees = await CartService.fees(q, userId: userId);
     final summary = PriceSummary.of(
       lines,
       delivery: body['deliveryType'] == 'deliver',
@@ -513,14 +544,21 @@ class OrderRoutes {
              (o.total * 100)::int AS total, o.estimated_minutes, o.courier_name, o.courier_phone, o.created_at,
              o.coupon_code, (o.coupon_discount * 100)::int AS coupon_discount,
              pa.id AS attempt_id, pa.method AS attempt_method, pa.status AS attempt_status, pa.reason AS attempt_reason,
-             pa.card_brand, pa.card_last4
+             pa.card_brand, pa.card_last4,
+             o.at_door_at, o.door_seen_at, o.customer_confirmed_at, o.courier_mark, o.cancel_reason, o.cancelled_at,
+             rf.status AS refund_status, (rf.amount * 100)::int AS refund_amount,
+             (rf.retained_delivery_fee * 100)::int AS refund_delivery, (rf.retained_cancellation_fee * 100)::int AS refund_cancel,
+             nf.status AS nf_status, nf.number AS nf_number, nf.series AS nf_series, nf.access_key AS nf_key,
+             nf.issued_at AS nf_issued, nf.cancelled_at AS nf_cancelled
         FROM orders o LEFT JOIN payment_attempts pa ON pa.id = o.payment_attempt_id
+        LEFT JOIN refunds rf ON rf.attempt_id = o.payment_attempt_id AND rf.kind = 'cancellation'
+        LEFT JOIN invoices nf ON nf.order_id = o.id
        WHERE o.id = @id''', {'id': id});
     if (r.isEmpty) return null;
     final o = r.first.toColumnMap();
     if (ownerId != null && o['user_id'] != ownerId) return null;
     final items = await q('''
-      SELECT product_id, name, size, quantity, (unit_price * 100)::int
+      SELECT product_id, name, size, quantity, (unit_price * 100)::int, size_ml, image_url, customization_summary
         FROM order_items WHERE order_id = @id ORDER BY line''', {'id': id});
     return {
       'id': o['id'],
@@ -531,7 +569,17 @@ class OrderRoutes {
       'paymentMethod': o['payment_method'],
       'items': [
         for (final i in items)
-          {'productId': i[0], 'name': i[1], 'size': i[2], 'quantity': i[3], 'unitPrice': (i[4] as int) / 100},
+          {
+            'productId': i[0],
+            'name': i[1],
+            'size': i[2],
+            'quantity': i[3],
+            'unitPrice': (i[4] as int) / 100,
+            // 1.4.0 (016 R8): do momento da compra; antigos pelo tamanho.
+            'sizeMl': i[5] ?? const {'S': 150, 'M': 250, 'L': 350}[i[2]],
+            'imageUrl': i[6],
+            'customizationSummary': i[7],
+          },
       ],
       'summary': {
         'subtotal': (o['subtotal'] as int) / 100,
@@ -558,6 +606,43 @@ class OrderRoutes {
         'cardBrand': o['card_brand'],
         'cardLast4': o['card_last4'],
       },
+      // 1.4.0 (016): progresso da entrega (a marcação escondida do entregador nunca sai, FR-025).
+      'delivery': {
+        'atDoorAt': o['at_door_at'] == null ? null : utc(o['at_door_at'] as DateTime),
+        'doorSeen': o['door_seen_at'] != null,
+        'customerConfirmed': o['customer_confirmed_at'] != null,
+        'courierDelivered': o['courier_mark'] == 'delivered',
+        'notice': o['status'] == 'at_door' && o['courier_mark'] == 'absent' ? 'absent_retry' : null,
+      },
+      'cancellation': o['cancel_reason'] == null
+          ? null
+          : {
+              'reason': o['cancel_reason'],
+              'cancelledAt': utc(o['cancelled_at'] as DateTime),
+              'refund': o['refund_status'] == null
+                  ? null
+                  : {
+                      'status': o['refund_status'],
+                      'amount': (o['refund_amount'] as int) / 100,
+                      'retainedDeliveryFee': (o['refund_delivery'] as int) / 100,
+                      'retainedCancellationFee': (o['refund_cancel'] as int) / 100,
+                      'method': o['attempt_method'] ?? o['payment_method'],
+                      'cardLast4': o['card_last4'],
+                    },
+            },
+      // 018: resumo da nota (null sem pagamento aprovado).
+      'invoice': o['nf_status'] == null
+          ? null
+          : {
+              'status': o['nf_status'],
+              'number': o['nf_number'],
+              'series': o['nf_series'],
+              'accessKey': o['nf_key'],
+              'issuedAt': o['nf_issued'] == null ? null : utc(o['nf_issued'] as DateTime),
+              'cancelledAt': o['nf_cancelled'] == null ? null : utc(o['nf_cancelled'] as DateTime),
+            },
+      // 1.4.0 (019): avaliação do pedido e cafés ainda sem avaliação (null se não foi recebido).
+      'rating': await ReviewRoutes.orderState(q, id, o['user_id'] as String, o['status'] as String),
       // 015: a cobrança Pix mais recente (null fora do Pix e no corpo antigo).
       'pix': o['payment_method'] == 'pix' ? await PixService.latestJson(q, id, now ?? DateTime.now().toUtc()) : null,
     };

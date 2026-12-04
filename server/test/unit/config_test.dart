@@ -99,4 +99,26 @@ void main() {
           throwsA(isA<ConfigException>().having((e) => e.message, 'msg', contains(env.keys.first))));
     }
   });
+
+  test('variáveis da onda 5 (008, 016, 018): padrões e valores inválidos', () {
+    final c = read({'DATABASE_PASSWORD': 'x'});
+    expect(c.mapProvider, 'osm');
+    expect(c.mapTileUrl, contains('{z}'));
+    expect(c.mapTimeout, const Duration(seconds: 5));
+    expect(c.deliveryConfirmTimeout, const Duration(minutes: 60));
+    expect(c.fiscalIssuer, 'simulated');
+    final demo = read({'DATABASE_PASSWORD': 'x', 'MAP_PROVIDER': 'simulated', 'MAP_TILE_URL': '',
+        'DELIVERY_CONFIRM_TIMEOUT_MIN': '2'});
+    expect((demo.mapProvider, demo.mapTileUrl), ('simulated', ''));
+    expect(demo.deliveryConfirmTimeout, const Duration(minutes: 2));
+    for (final env in [
+      {'MAP_PROVIDER': 'google'},
+      {'MAP_TIMEOUT_MS': '10'},
+      {'DELIVERY_CONFIRM_TIMEOUT_MIN': '0'},
+      {'FISCAL_ISSUER': 'sefaz'},
+    ]) {
+      expect(() => read({'DATABASE_PASSWORD': 'x', ...env}),
+          throwsA(isA<ConfigException>().having((e) => e.message, 'msg', contains(env.keys.first))));
+    }
+  });
 }

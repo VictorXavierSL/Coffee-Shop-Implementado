@@ -9,7 +9,7 @@ import 'order_tracking_view_model.dart';
 abstract final class OrderTrackingFactory {
   static Widget make(String orderId) {
     final deps = AppDependencies.instance;
-    final server = DefaultOrderTrackingServer(orderRepository: deps.orderRepository);
+    final server = DefaultOrderTrackingServer(orderRepository: deps.orderRepository, mapRepository: deps.mapRepository);
     final coordinator = DefaultOrderTrackingCoordinator();
     final viewModel = OrderTrackingViewModel(
       orderId: orderId,

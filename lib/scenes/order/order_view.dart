@@ -272,6 +272,14 @@ class _PaymentBar extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (viewModel.cancellationNotice != null) ...[
+                Text(viewModel.cancellationNotice!,
+                    textAlign: TextAlign.center, style: AppTypography.caption.copyWith(color: c.textSecondary)),
+                TextButton(
+                  onPressed: viewModel.openCancellationPolicies,
+                  child: const Text('Políticas de cancelamento e reembolso'),
+                ),
+              ],
               ActionButtonComponent(viewModel: viewModel.orderButton.copyWith(expand: true)),
             ],
           ),

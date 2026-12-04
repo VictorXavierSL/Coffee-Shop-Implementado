@@ -68,7 +68,7 @@ class _NavButton extends StatelessWidget {
                 isLabelVisible: item.badgeCount > 0,
                 backgroundColor: c.primary,
                 label: Text(
-                  '${item.badgeCount}',
+                  item.badgeLabel,
                   style: AppTypography.tiny.copyWith(color: c.onPrimary, fontSize: 9),
                 ),
                 child: Icon(

@@ -29,6 +29,7 @@ abstract final class ActionButtonFactory {
     required String label,
     VoidCallback? onPressed,
     bool isEnabled = true,
+    bool isLoading = false,
     bool expand = true,
   }) {
     return ActionButtonViewModel(
@@ -36,6 +37,7 @@ abstract final class ActionButtonFactory {
       style: ActionButtonStyle.secondary,
       onPressed: onPressed,
       isEnabled: isEnabled,
+      isLoading: isLoading,
       expand: expand,
     );
   }

@@ -6,11 +6,15 @@ abstract final class ReviewTileFactory {
     required int rating,
     required String dateLabel,
     String? comment,
+    bool verifiedPurchase = false,
+    bool hidden = false,
   }) =>
       ReviewTileViewModel(
         authorName: authorName,
         rating: rating.clamp(1, 5),
         dateLabel: dateLabel,
         comment: (comment == null || comment.trim().isEmpty) ? null : comment,
+        verifiedPurchase: verifiedPurchase,
+        hidden: hidden,
       );
 }

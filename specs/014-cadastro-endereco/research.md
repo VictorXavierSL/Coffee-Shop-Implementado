@@ -99,3 +99,38 @@ depois: a exigência no carrinho (007, onda 4, regra 3), o **pino no mapa** (014
 
 - Mesma fatia **1.1.0** da onda 2 (005 + 021-A + 014-A). Detalhe em
   [contracts/address-1.1.0.md](contracts/address-1.1.0.md).
+
+---
+
+# Parte B (014-B, onda 5)
+
+## R-B1. Duas rotas novas em vez de calcular no app
+
+- **Decision**: `POST /me/address/locate` (campos do endereço → ponto sugerido + se foi achado) e
+  `POST /me/address/preview` (ponto → área, trajeto, distância, taxa). O `PUT /me/address` aceita
+  `point` opcional e revalida tudo (o preview é só ajuda; quem decide é o `PUT`).
+- **Rationale**: FR-005 e princípio V (área e taxa do servidor); o preview não grava nada, então o
+  cliente pode arrastar o pino quantas vezes quiser sem mudar o endereço salvo.
+- **Alternatives considered**: devolver o ponto só no `PUT` (o cliente veria o mapa depois de
+  salvar, contra FR-007); calcular a área no app (fere V).
+
+## R-B2. Quando o ponto não é achado
+
+- Nominatim sem resultado → ponto inicial no **centro do setor** (tabela pequena de setores de
+  Palmas no servidor, com os do seed) ou, sem setor conhecido, na **loja** (US2 cenário 4 da 008);
+  `found: false` e o app mostra "Não achamos o ponto exato. Arraste o pino até a sua casa."
+
+## R-B3. Serviço de mapa fora no cadastro
+
+- `locate`/`preview` com `source: fallback`: o app mostra o mapa simplificado (008) **sem** pino
+  arrastável e o aviso; "Salvar" grava com `pointStatus = pending` (edge case da 014).
+- Ponto pendente: a tela do pedido mostra "Confirme o ponto no mapa" (não bloqueia o pedido,
+  porque a taxa usa a distância aproximada, A-3 da 008), que abre o passo do mapa.
+- CEP no plano B (rua digitada) **e** mapa fora: salva pendente, como acima; quando os dois estão
+  fora não há como exigir o pino, e bloquear o cadastro travaria o primeiro login.
+
+## R-B4. Arraste e chamadas
+
+- O app chama o `preview` só ao **soltar** o pino (não durante o arraste), com a resposta mais nova
+  valendo (respostas tardias descartadas, como na onda 1).
+- Limite por IP já existente para endereço (30/min) vale também para `locate` e `preview`.

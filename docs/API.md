@@ -825,7 +825,7 @@ sem criar o pedido.
 ```
 
 - `subtotal` = soma de `preço do tamanho × quantidade`;
-- entrega: taxa cheia **R$ 7,00**, cobrada **R$ 5,00**; retirada: sem taxa e `discountLabel: null`;
+- entrega: taxa pela distância (1.4.0, ver `GET /orders/{id}/map`), R$ 5,00 até 3 km; o "de" fica R$ 2,00 acima; retirada: sem taxa e `discountLabel: null`;
 - `discount` = `deliveryFeeOriginal − deliveryFee`; `total` = `subtotal + deliveryFee`.
 
 Erros: `400 validation_error`, `400 empty_cart`, `401`, `422 invalid_item`, `422 invalid_size`,
@@ -969,11 +969,179 @@ Erros: `400 validation_error` (inclui chave ausente ou fora do formato), `400 em
 Consulta o pedido **do próprio cliente**. **Não altera nada**: chamar várias vezes devolve o
 mesmo status. Pedido de outro cliente → `404 order_not_found`.
 
-Status: `placed` → `preparing` → `on_the_way` → `delivered` (retirada pula `on_the_way`).
+Status: até a 1.3.0, `placed` → `preparing` → `on_the_way` → `delivered`; na 1.4.0, as cadeias novas da 016 (abaixo).
 Desde a 1.3.0 também `awaiting_payment` (esperando o banco) e `not_paid` (recusado ou estornado),
 que ficam fora da sequência e fora dos "mais pedidos"; o avanço de demonstração não os muda.
 
 Erros: `400`, `401`, `404 order_not_found`.
+
+### Detalhamento e encerramento da entrega (016)
+
+**1.4.0.** Status novos e o encerramento com duas confirmações (cliente e entregador).
+
+- Entrega: `placed` → `preparing` → `awaiting_courier` → `on_the_way` → `at_door` →
+  `delivered` (alguém confirmou) → `completed`. Retirada: `placed` → `preparing` →
+  `ready_for_pickup` → `picked_up`. Também `cancelled` (com `cancellation`). Pedidos antigos
+  `delivered` viraram `completed`.
+- `Order.delivery` (`DeliveryProgress`): `atDoorAt`, `doorSeen`, `customerConfirmed`,
+  `courierDelivered`, `notice` (`absent_retry` ou `null`). A divergência entre as marcações
+  **nunca** aparece para o cliente (vai para a fila interna de análise).
+- `Order.cancellation` (`Cancellation`): `reason` (`customer`, `absent`, `refused`),
+  `cancelledAt` e `refund` (`Refund`: `status`, `amount`, `retainedDeliveryFee`,
+  `retainedCancellationFee`, `method`, `cardLast4`). O cupom usado volta à carteira.
+- Itens: `sizeMl`, `imageUrl` e `customizationSummary`, gravados no momento da compra.
+- Prazos (`DELIVERY_CONFIRM_TIMEOUT_MIN`, 60 por padrão): sem confirmações, `at_door` vira
+  `delivered` depois de 1 prazo e `completed` depois de 2; uma confirmação sozinha conclui
+  depois de 1 prazo. Valem na leitura e na varredura (`DELIVERY_SWEEP_SECONDS`).
+
+| Rota | Resposta | Erros |
+|---|---|---|
+| `POST /orders/{id}/received` | `200` `Order` ("Recebi meu café"; repetir → o mesmo) | `404 order_not_found`, `409 invalid_order_state` |
+| `POST /orders/{id}/door-seen` | `204` (a animação da porta já tocou) | `404 order_not_found` |
+| `POST /demo/orders/{id}/courier` `{ "mark": "delivered" \| "absent" \| "refused" }` | `200` `Order` — **Simulado** (o entregador, até a 028) | `403 demo_disabled`, `409 invalid_order_state`, `400 validation_error` |
+| `POST /demo/orders/{id}/review` `{ "decision": "retry" \| "cancel" \| "cancel_full_refund" \| "close" }` | `200` `Order` — **Simulado** (o ADM, até a 025) | `403 demo_disabled`, `409 invalid_order_state`, `400 validation_error` |
+| `POST /demo/deliveries/sweep` `{ "now": "<ISO 8601>"? }` | `200 { "closed": n }` — **Simulado** | `403 demo_disabled`, `400 validation_error` |
+
+### Cancelar pedido e reembolso (017)
+
+**1.4.0.** Só o dono; de outra conta → `404 order_not_found`.
+
+| Rota | Resposta | Erros |
+|---|---|---|
+| `GET /orders/{id}/cancellation` | `200` `CancellationQuote` (`allowed`, `reason`, `refundAmount`, `retainedDeliveryFee`, `retainedCancellationFee`, `feePercent`); nada é gravado | `404 order_not_found` |
+| `POST /orders/{id}/cancel` | `200` `Order` (`cancelled`, `cancellation.reason: customer`, `refund.status: processing`); repetir → o mesmo | `409 cancel_not_allowed` |
+| `POST /orders/{id}/refund` (cabeçalho `Idempotency-Key`) | `200` `Order` (`refund.status`: `requested`, `refunded` ou `failed`); mesma chave → um estorno só | `400` (sem chave), `409 refund_not_available` |
+| `POST /demo/orders/{id}/cancellation/settle` | `200` `Order` (`processing → available` agora) — **Simulado** | `403 demo_disabled` |
+
+- Pode cancelar em `placed`, `preparing` e `awaiting_courier`. Depois (`on_the_way`, `at_door`,
+  `ready_for_pickup`, encerrados) → `allowed: false`, `reason: already_out`.
+- Valor: antes do preparo, 100% do que foi pago pelos produtos; depois, menos a taxa de
+  cancelamento do pedido (`cancellation_fee_percent`, 10%). A taxa de entrega não volta. O
+  cupom usado volta à carteira.
+- Reembolso: `processing` → (banco simulado, `PAYMENT_DELAY_MS`) `available` → "Solicitar
+  reembolso" → `requested` → `refunded` ou `failed` ("Tentar de novo", mesma chave).
+- `Cart.cancellationFeePercent` (aviso do pedido) e `GET /legal/cancellation` (políticas, com a
+  taxa configurada no texto; não entra no aceite).
+
+### Comprovante e nota fiscal de demonstração (018)
+
+**1.4.0.** Só o dono; de outra conta → `404 order_not_found`. Os arquivos são gerados pelo
+servidor (o app só salva ou compartilha) e vão com `Cache-Control: no-store` e o nome no
+`Content-Disposition`.
+
+| Rota | Resposta | Erros |
+|---|---|---|
+| `GET /orders/{id}/receipt` | `200 application/pdf` (comprovante: "Demonstração", "Este comprovante não é documento fiscal.", cupom, personalização e, se cancelado, o reembolso) | `409 receipt_not_available` (sem pagamento aprovado) |
+| `GET /orders/{id}/invoice` | `200` `Invoice` (`status` `processing`/`issued`/`cancelled`, `number`, `series`, `accessKey` de 44 dígitos, `issuedAt`, `cancelledAt`) | `409 receipt_not_available` |
+| `GET /orders/{id}/invoice/pdf` | `200 application/pdf` (DANFE NFC-e em cupom de 80 mm, QR para a página de demonstração, tarja "CANCELADA") | `409 invoice_not_ready` (em processamento) |
+| `GET /orders/{id}/invoice/xml` | `200 application/xml` (leiaute simplificado 4.00, `<tpAmb>2</tpAmb>`, "SEM VALOR FISCAL") | `409 invoice_not_ready` |
+| `GET /demo/nfce?chave={44 dígitos}` | `200 text/html` "Documento de demonstração, sem valor fiscal" — **Simulado** | `404` chave desconhecida |
+
+- `Order.invoice` (`Invoice` ou `null`): `null` sem pagamento aprovado.
+- Uma nota por pedido: baixar de novo devolve o mesmo número e a mesma chave. Emitida na
+  aprovação (cartão ou Pix); falha na emissão deixa `processing` e o servidor tenta de novo a
+  cada `FISCAL_RETRY_SECONDS`. Cancelamento ou estorno → `cancelled`.
+- Textos do cliente são escapados no XML (sem entidades externas) e no PDF. Emitente fictício e
+  como trocar pela emissão real: [SIMULACOES.md](SIMULACOES.md).
+
+### Avaliações dos cafés e do pedido (019)
+
+**1.4.0.** Só quem **recebeu** o café avalia (pedido `delivered`, `completed` ou `picked_up`).
+Uma avaliação por café e uma por pedido; repetir edita (idempotente).
+
+| Rota | Corpo | Resposta | Erros |
+|---|---|---|---|
+| `PUT /me/reviews/products/{id}` | `RatingRequest` `{ "rating": 1..5, "comment": "..." \| null }` | `200` `MyReview` (`rating`, `comment`, `status` `visible`/`hidden`, `updatedAt`) | `403 review_not_allowed` (não recebeu o café), `404 product_not_found`, `400 validation_error` |
+| `PUT /orders/{id}/rating` | `RatingRequest` | `200` `MyReview` | `404 order_not_found` (inclusive de outra conta), `409 order_not_received`, `400 validation_error` |
+
+- Campos novos: `Review.verifiedPurchase` (selo "Comprou este café"), `Product.canReview` e
+  `Product.myReview` (só no `GET /products/{id}`), `Order.rating` (`OrderRatingState`:
+  `orderRated`, `rating`, `pendingProductIds`; `null` se o pedido não foi recebido).
+- Comentário: até **250 caracteres como o cliente vê** (um emoji composto conta 1; o servidor
+  conta com o pacote `characters`); controle, caracteres invisíveis e marcas de direção são
+  removidos (o ZWJ dos emojis fica); no máximo 3 quebras de linha seguidas; só espaços → `null`.
+  O texto é guardado e devolvido **igual** (`<script>` volta como texto): a proteção é a consulta
+  parametrizada no servidor e o `Text` no app.
+- A avaliação do pedido fica só para a loja: não aparece em nenhuma rota de produto.
+- Avaliação oculta pela moderação (`hidden`, 026) não entra na média nem na lista; o autor ainda
+  a vê em `myReview`.
+
+### Notificações no app (020)
+
+**1.4.0 (fecha a onda 5).** Criadas **pelo servidor** nos eventos do pedido, por conta; o app só
+lê. Só as da própria conta, últimos 30 dias, mais nova primeiro.
+
+| Rota | Resposta | Erros |
+|---|---|---|
+| `GET /me/notifications?cursor=&limit=` (1–20, padrão 20) | `200` `NotificationPage` `{ items: Notification[], nextCursor }` | `400 validation_error` |
+| `GET /me/notifications/unread-count` | `200` `{ "count": 3 }` | — |
+| `POST /me/notifications/{id}/read` | `204` (idempotente) | `404 notification_not_found` (inclusive de outra conta) |
+| `POST /me/notifications/read-all` | `204` | — |
+| `POST /demo/pix/{orderId}/expiring` (**Simulado**, DEMO_MODE) | `200` `{ "notified": true }` | `403 demo_disabled`, `404` |
+
+`Notification`: `id`, `type`, `title` (até 120), `body` (até 240), `link { screen, orderId }`,
+`read`, `createdAt`. `screen`: `order_detail`, `pix`, `order_rating` ou `chat` (029, onda 7).
+
+| Evento | `type` | Título | Leva a |
+|---|---|---|---|
+| Pagamento aprovado (cartão, Pix, corpo 1.2.0) | `order_confirmed` | "Pedido confirmado" | `order_detail` |
+| Pronto para retirada | `ready_for_pickup` | "Seu pedido está pronto para retirada" | `order_detail` |
+| Saiu para entrega | `out_for_delivery` | "Seu pedido saiu para entrega" | `order_detail` |
+| Na porta | `at_door` | "Seu café está na porta!" | `order_detail` |
+| Entregue, concluído ou retirado | `delivered` e depois `rate_order` | "Pedido entregue. Bom café!" / "Conte como foi seu pedido" | `order_detail` / `order_rating` |
+| Aprovado e estornado (007) | `payment_refunded` | "O valor de R$ X foi estornado" | `order_detail` |
+| Cancelado por você (017) | `order_cancelled` | "Pedido cancelado" | `order_detail` |
+| Entregador não encontrou (sem o "Recebi") | `courier_absent_retry` | "O entregador não encontrou você. Ele vai tentar de novo em breve." | `order_detail` |
+| Cancelado na entrega (ausente, recusado) | `delivery_cancelled` | o motivo da 016 | `order_detail` |
+| Reembolso disponível / concluído (017) | `refund_available` / `refund_completed` | "Reembolso disponível: R$ X" / "Reembolso concluído: R$ X" | `order_detail` |
+| Pix a 2 minutos de expirar | `pix_expiring` | "Seu Pix expira em 2 minutos" | `pix` |
+| Nota emitida (018) | `invoice_issued` | "Nota fiscal disponível (demonstração)" | `order_detail` |
+
+- Uma por pedido e tipo (repetir o evento não duplica), menos `courier_absent_retry` (uma por
+  tentativa) e `pix_expiring` (uma por cobrança).
+- A marcação escondida do entregador (divergência da 016) **não** gera notificação.
+- Título e texto só levam números do pedido e valores em R$; o app mostra sempre como texto.
+
+### `POST /me/address/locate` e `POST /me/address/preview`
+
+**1.4.0 (014-B).** Passo do mapa do cadastro de endereço; nenhuma das duas grava nada.
+
+- `locate` (corpo do `PUT /me/address`, sem `point`) → `AddressLocation`: `point` provável,
+  `found` (`false` = centro do setor ou a loja; o cliente arrasta o pino), `source`, `tileUrl`,
+  `attribution`. Mesmos erros do `PUT` (CEP, Palmas, limite de 30 por minuto).
+- `preview` (`{ "point": { "lat": -10.1792, "lng": -48.3281 } }`) → `RoutePreview`: trajeto da
+  loja ao ponto, `distanceMeters`, `deliveryFee` (pela distância) e `source`. Ponto fora de
+  Palmas → `422 outside_service_area`; sem caminho → `422 no_route`.
+- `PUT /me/address` aceita `point` (opcional): válido → `pointStatus: confirmed` e o `point` na
+  resposta e no `GET /me`; sem ponto → `pending` (como na 014-A).
+
+### `GET /orders/{id}/map`
+
+**1.4.0 (008).** Mapa da entrega, calculado pelo servidor. Só o dono vê; de outra conta ou
+inexistente → `404 order_not_found`.
+
+```json
+{
+  "orderId": "ord_1003", "deliveryType": "deliver",
+  "store": { "lat": -10.1845, "lng": -48.3336 },
+  "destination": { "lat": -10.1789, "lng": -48.3276 },
+  "route": { "points": [{ "lat": -10.1845, "lng": -48.3336 }, { "lat": -10.1789, "lng": -48.3276 }],
+             "distanceMeters": 1200, "durationSeconds": 170 },
+  "courier": { "name": "Carlos Lima", "position": { "lat": -10.1820, "lng": -48.3336 } },
+  "stage": "on_the_way", "stageLabel": "Saiu para entrega", "etaMinutes": 2,
+  "source": "osm", "tileUrl": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  "attribution": "© colaboradores do OpenStreetMap"
+}
+```
+
+- `source`: `osm` (consultado agora), `cache` (trajeto guardado, 30 dias) ou `fallback` (plano B:
+  trajeto aproximado em "L", sem imagens; `tileUrl: null`). Serviço fora **nunca** vira erro.
+- Retirada: `destination`, `route` e `courier` são `null` (só a loja).
+- Entregador: na loja até "Saiu para entrega"; sobre o trajeto, pelo tempo desde a saída (até
+  95%); no destino depois da chega. `etaMinutes` é `null` depois da chegada.
+- **Taxa de entrega pela distância (008 A-3):** R$ 5,00 até 3 km, mais R$ 1,00 por km (ou
+  fração) acima, com teto de R$ 15,00; o "de" riscado fica R$ 2,00 acima. A distância é a do
+  trajeto guardado ou, sem ele, a aproximada; o cálculo nunca chama a rede.
 
 ## Demonstração (Simulado)
 
@@ -981,8 +1149,9 @@ Detalhes, onde ficam e como remover: [SIMULACOES.md](SIMULACOES.md).
 
 ### `POST /demo/orders/{id}/advance`
 
-**Simulado.** Avança **uma** etapa do pedido do próprio cliente e devolve o pedido (`200`). Em
-`delivered`, devolve o pedido igual. Pedido de outro cliente → `404` e nada muda. Só funciona
+**Simulado.** Avança **uma** etapa do pedido do próprio cliente e devolve o pedido (`200`). Na 1.4.0 para em
+`at_door` (entrega) ou `picked_up` (retirada) e devolve o pedido igual; o fim vem das
+confirmações (016). Pedido de outro cliente → `404` e nada muda. Só funciona
 com o servidor em `DEMO_MODE=true`; desligado → `403 demo_disabled`.
 
 ### `POST /demo/reset`

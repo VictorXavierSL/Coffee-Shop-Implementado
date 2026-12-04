@@ -194,6 +194,13 @@ abstract final class CouponService {
       UPDATE account_coupons SET status = 'available', reserved_order_id = NULL
        WHERE reserved_order_id = @order''', {'order': orderId});
 
+  /// 016 A-1: pedido pago e cancelado devolve o cupom usado à carteira, se ainda estiver no prazo.
+  static Future<void> restore(QueryFn q, String orderId, DateTime now) => q('''
+      UPDATE account_coupons
+         SET uses = GREATEST(uses - 1, 0), used_order_id = NULL, used_at = NULL,
+             status = CASE WHEN expires_at IS NULL OR expires_at > @now THEN 'available' ELSE status END
+       WHERE used_order_id = @order''', {'order': orderId, 'now': now});
+
   /// Cupom de boas-vindas (R8), na mesma transação que cria a conta.
   static Future<void> welcome(QueryFn q, String userId, DateTime now) => q('''
       INSERT INTO account_coupons (user_id, coupon_id, origin, status, expires_at, created_at)

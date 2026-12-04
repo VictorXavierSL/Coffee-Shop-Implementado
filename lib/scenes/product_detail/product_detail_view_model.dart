@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/foundation.dart';
@@ -22,7 +24,9 @@ class ProductDetailViewModel extends ChangeNotifier
     required CartStore cartStore,
     required FavoritesStore favoritesStore,
     this.editing,
+    ProductReviewServer? reviewServer,
   })  : _server = server,
+        _reviewServer = reviewServer,
         _coordinator = coordinator,
         _cart = cartStore,
         _favorites = favoritesStore {
@@ -36,6 +40,7 @@ class ProductDetailViewModel extends ChangeNotifier
   final CartLine? editing;
   bool get isEditing => editing != null;
   final ProductDetailServer _server;
+  final ProductReviewServer? _reviewServer;
   final ProductDetailCoordinator _coordinator;
   final CartStore _cart;
   final FavoritesStore _favorites;
@@ -306,8 +311,104 @@ class ProductDetailViewModel extends ChangeNotifier
             rating: r.rating,
             dateLabel: Formatters.date(r.createdAt.toLocal()),
             comment: r.comment,
+            verifiedPurchase: r.verifiedPurchase,
           ),
       ];
+
+  // ------------------------------------------------------------- 019: avaliar este café
+
+  static const onlyBuyers = 'Só quem comprou pode avaliar.';
+  static const reviewThanks = 'Obrigado pela avaliação!';
+
+  bool _rating = false;
+  int _draftRating = 0;
+  String _draftComment = '';
+  String? _ratingError;
+  bool _savingReview = false;
+
+  MyReview? get myReview => _product?.myReview;
+
+  /// Link "Avaliar este café": comprou, recebeu e ainda não avaliou (FR-009).
+  bool get canRateHere => _reviewServer != null && (_product?.canReview ?? false) && myReview == null;
+
+  /// "Só quem comprou pode avaliar." para quem nunca recebeu o café.
+  bool get showOnlyBuyers => _product != null && !(_product!.canReview) && myReview == null;
+
+  /// A avaliação do cliente, oculta pela moderação (026): só ele vê, com o aviso.
+  ReviewTileViewModel? get myHiddenReview {
+    final r = myReview;
+    if (r == null || !r.hidden) return null;
+    return ReviewTileFactory.make(
+      authorName: 'Sua avaliação',
+      rating: r.rating,
+      dateLabel: Formatters.date(r.updatedAt.toLocal()),
+      comment: r.comment,
+      hidden: true,
+    );
+  }
+
+  bool get isRatingOpen => _rating;
+
+  void openRating() {
+    _rating = true;
+    _draftRating = 0;
+    _draftComment = '';
+    _ratingError = null;
+    notifyListeners();
+  }
+
+  void closeRating() {
+    _rating = false;
+    notifyListeners();
+  }
+
+  RatingFormViewModel get ratingForm => RatingFormFactory.make(
+        title: 'Avaliar ${_product?.name ?? 'este café'}',
+        rating: _draftRating,
+        comment: _draftComment,
+        commentCount: ReviewText.count(_draftComment),
+        maxLength: ReviewText.max,
+        errorText: _ratingError,
+        isSaving: _savingReview,
+        onRatingChanged: (v) {
+          _draftRating = v;
+          _ratingError = null;
+          notifyListeners();
+        },
+        onCommentChanged: (v) {
+          _draftComment = ReviewText.clip(v);
+          notifyListeners();
+        },
+        onSubmit: submitRating,
+      );
+
+  /// Envia; uma falha mantém a nota e o texto (FR-011). Depois, relê o café e as avaliações.
+  Future<void> submitRating() async {
+    final server = _reviewServer;
+    if (server == null || _savingReview) return;
+    if (_draftRating < 1) {
+      _ratingError = 'Escolha de 1 a 5 estrelas.';
+      notifyListeners();
+      return;
+    }
+    _savingReview = true;
+    _ratingError = null;
+    notifyListeners();
+    try {
+      await server.save(productId, _draftRating, ReviewText.clean(_draftComment));
+      _rating = false;
+      _coordinator.showMessage(AppMessageFactory.success(reviewThanks));
+      final fresh = await _server.product(productId);
+      _product = fresh;
+      unawaited(loadReviews());
+    } on ApiException catch (e) {
+      if (e.statusCode == 401) return _coordinator.sessionExpired();
+      _ratingError = e.code == 'review_not_allowed' ? onlyBuyers : ErrorCatalog.resolve(e).title;
+    } finally {
+      _savingReview = false;
+      notifyListeners();
+    }
+  }
 
   /// Açúcar: escolha única, sem custo.
   List<SelectableChipViewModel> get sugarOptions => [

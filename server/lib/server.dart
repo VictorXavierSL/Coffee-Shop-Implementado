@@ -1,4 +1,4 @@
-/// Servidor de demonstração do Coffee Shop (spec 002). Contrato 1.3.0 (onda 4: 007, 015).
+/// Servidor de demonstração do Coffee Shop (spec 002). Contrato 1.4.0 (onda 5: 008, 014-B, 016–020).
 library;
 
 import 'package:shelf/shelf.dart';
@@ -13,6 +13,8 @@ import 'src/avatars/avatar_routes.dart';
 import 'src/cart/cart_routes.dart';
 import 'src/coupons/coupon_routes.dart';
 import 'src/catalog/catalog_routes.dart';
+import 'src/catalog/review_routes.dart';
+import 'src/notifications/notification_routes.dart';
 import 'src/config.dart';
 import 'src/db/database.dart';
 import 'src/demo/demo_routes.dart';
@@ -28,7 +30,11 @@ import 'src/http/request_log.dart';
 import 'src/http/responses.dart';
 import 'src/legal/legal_routes.dart';
 import 'src/legal/terms_gate.dart';
+import 'src/map/map_routes.dart';
 import 'src/orders/order_routes.dart';
+import 'src/fiscal/document_routes.dart';
+import 'src/orders/cancel_routes.dart';
+import 'src/orders/delivery_routes.dart';
 import 'src/payments/pix_routes.dart';
 import 'src/seed/seed_base.dart';
 
@@ -43,12 +49,25 @@ export 'src/auth/session_service.dart';
 export 'src/config.dart';
 export 'src/db/database.dart';
 export 'src/legal/legal_texts.dart';
+export 'src/map/map_provider.dart';
+export 'src/map/map_service.dart';
+export 'src/map/osm_map_provider.dart';
+export 'src/map/palmas_area.dart';
+export 'src/map/route_math.dart';
 export 'src/payments/br_code.dart';
 export 'src/payments/card_brand.dart';
 export 'src/payments/card_vault.dart';
 export 'src/payments/payment_gateway.dart';
 export 'src/payments/pix_gateway.dart';
 export 'src/payments/pix_settler.dart';
+export 'src/orders/delivery_routes.dart' show DeliverySweeper, DeliveryRoutes;
+export 'src/orders/cancel_routes.dart' show CancellationSettler, CancelRoutes;
+export 'src/fiscal/access_key.dart';
+export 'src/fiscal/fiscal_issuer.dart';
+export 'src/fiscal/invoice_service.dart' show InvoiceRetrier, InvoiceService;
+export 'src/fiscal/xml_text.dart';
+export 'src/orders/delivery_closing.dart';
+export 'src/orders/refund_policy.dart';
 export 'src/seed/seed_base.dart';
 
 /// Caminhos conhecidos da API (sem `/v1`), para separar `404` de `405` e saber quem pede sessão.
@@ -67,6 +86,8 @@ final _known = <RegExp>[
     r'me/avatar',
     r'me/legal-acceptance',
     r'me/address',
+    r'me/address/locate',
+    r'me/address/preview',
     r'avatars/[^/]+',
     r'legal',
     r'legal/[^/]+',
@@ -92,6 +113,21 @@ final _known = <RegExp>[
     r'orders',
     r'orders/quote',
     r'orders/[^/]+',
+    r'orders/[^/]+/map',
+    r'orders/[^/]+/(received|door-seen)',
+    r'demo/orders/[^/]+/(courier|review)',
+    r'demo/deliveries/sweep',
+    r'orders/[^/]+/(cancellation|cancel|refund)',
+    r'demo/orders/[^/]+/cancellation/settle',
+    r'orders/[^/]+/(receipt|invoice)',
+    r'orders/[^/]+/invoice/(pdf|xml)',
+    r'demo/nfce',
+    r'me/reviews/products/[^/]+',
+    r'orders/[^/]+/rating',
+    r'me/notifications',
+    r'me/notifications/(unread-count|read-all)',
+    r'me/notifications/[^/]+/read',
+    r'demo/pix/[^/]+/expiring',
     r'orders/[^/]+/pix',
     r'orders/[^/]+/pix/(renew|cancel)',
     r'demo/orders/[^/]+/pix/settle',
@@ -115,6 +151,7 @@ const _public = {
   'POST v1/auth/password/reset',
   'POST v1/demo/reset',
   'GET v1/demo/inbox',
+  'GET v1/demo/nfce',
   'GET v1/legal',
 };
 
@@ -145,6 +182,12 @@ Handler buildHandler(AppContext ctx) {
   final coupons = CouponRoutes(ctx);
   final pix = PixRoutes(ctx);
   final cards = CardRoutes(ctx);
+  final maps = MapRoutes(ctx);
+  final deliveries = DeliveryRoutes(ctx);
+  final cancels = CancelRoutes(ctx);
+  final documents = DocumentRoutes(ctx);
+  final reviews = ReviewRoutes(ctx);
+  final notifications = NotificationRoutes(ctx);
 
   final router = Router(notFoundHandler: (Request request) {
     return _isKnown(request.url.path)
@@ -169,6 +212,8 @@ Handler buildHandler(AppContext ctx) {
     ..post('/v1/me/legal-acceptance', legal.accept)
     ..get('/v1/cep/<cep>', address.cep)
     ..put('/v1/me/address', address.save)
+    ..post('/v1/me/address/locate', address.locate)
+    ..post('/v1/me/address/preview', address.preview)
     ..get('/v1/categories', catalog.categories)
     ..get('/v1/products', catalog.products)
     ..get('/v1/products/<id>', catalog.product)
@@ -195,6 +240,29 @@ Handler buildHandler(AppContext ctx) {
     ..post('/v1/orders/quote', orders.quote)
     ..post('/v1/orders', orders.create)
     ..get('/v1/orders/<id>', orders.get)
+    ..get('/v1/orders/<id>/map', maps.orderMap)
+    ..post('/v1/orders/<id>/received', deliveries.received)
+    ..post('/v1/orders/<id>/door-seen', deliveries.doorSeen)
+    ..post('/v1/demo/orders/<id>/courier', deliveries.courier)
+    ..post('/v1/demo/orders/<id>/review', deliveries.review)
+    ..post('/v1/demo/deliveries/sweep', deliveries.sweep)
+    ..get('/v1/orders/<id>/cancellation', cancels.quote)
+    ..post('/v1/orders/<id>/cancel', cancels.cancel)
+    ..post('/v1/orders/<id>/refund', cancels.refund)
+    ..post('/v1/demo/orders/<id>/cancellation/settle', cancels.settle)
+    ..get('/v1/orders/<id>/receipt', documents.receipt)
+    ..get('/v1/orders/<id>/invoice', documents.invoice)
+    ..get('/v1/orders/<id>/invoice/pdf', documents.invoicePdf)
+    ..get('/v1/orders/<id>/invoice/xml', documents.invoiceXml)
+    ..get('/v1/demo/nfce', documents.nfcePage)
+    ..put('/v1/me/reviews/products/<id>', reviews.saveProductReview)
+    ..put('/v1/orders/<id>/rating', reviews.saveOrderRating)
+    // 020: notificações (fixas antes da que tem parâmetro).
+    ..get('/v1/me/notifications', notifications.list)
+    ..get('/v1/me/notifications/unread-count', notifications.unreadCount)
+    ..post('/v1/me/notifications/read-all', notifications.readAll)
+    ..post('/v1/me/notifications/<id>/read', notifications.read)
+    ..post('/v1/demo/pix/<id>/expiring', pix.expiring)
     ..get('/v1/orders/<id>/pix', pix.get)
     ..post('/v1/orders/<id>/pix/renew', pix.renew)
     ..post('/v1/orders/<id>/pix/cancel', pix.cancel)

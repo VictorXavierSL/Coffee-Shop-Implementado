@@ -2,6 +2,7 @@ import 'package:postgres/postgres.dart';
 import 'package:shelf/shelf.dart';
 
 import '../app_context.dart';
+import '../fiscal/invoice_service.dart';
 import '../http/auth.dart';
 import '../http/responses.dart';
 import '../orders/order_routes.dart';
@@ -67,7 +68,7 @@ class PixRoutes {
   /// Atalho "Simular pagamento agora" (DEMO_MODE): o banco responde já, com o resultado sorteado.
   Future<Response> settle(Request request, String id) async {
     if (!ctx.config.demoMode) return demoDisabled();
-    return _locked(request, id, (q, charge, now) async {
+    final response = await _locked(request, id, (q, charge, now) async {
       if (charge.status != 'awaiting') {
         return apiError(409, 'pix_not_awaiting', 'Este Pix não está mais aguardando pagamento.');
       }
@@ -75,6 +76,15 @@ class PixRoutes {
       ctx.log('${utc(now)} pix ${charge.orderId}: ${charge.status} (atalho de demonstração)');
       return jsonOk((await PixService.latestJson(q, id, now))!);
     });
+    await InvoiceService.ensure(ctx, id); // 018
+    return response;
+  }
+
+  /// `POST /demo/pix/{orderId}/expiring` (DEMO_MODE, 020): o aviso de 2 minutos agora, para testar.
+  /// Pix já pago, recusado ou expirado → nenhum aviso (`notified: false`).
+  Future<Response> expiring(Request request, String id) async {
+    if (!ctx.config.demoMode) return demoDisabled();
+    return _locked(request, id, (q, charge, now) async => jsonOk({'notified': await PixService.notifyExpiring(q, charge, now)}));
   }
 
   /// Valida o caminho, confere o dono, trava a cobrança mais recente e aplica o que já venceu

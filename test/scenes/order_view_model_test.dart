@@ -31,6 +31,11 @@ class FakeOrderServer implements OrderServer {
   @override
   Address? get defaultAddress => address;
 
+  bool pointPending = false;
+
+  @override
+  bool get addressPointPending => pointPending;
+
   @override
   Future<List<SavedCard>> cards() async => savedCards;
 
@@ -123,6 +128,9 @@ class FakeOrderServer implements OrderServer {
 
 class FakeOrderCoordinator implements OrderCoordinator {
   final events = <String>[];
+
+  @override
+  void openCancellationPolicies() => events.add('policies');
 
   /// Botão tocado no resultado do pagamento.
   String? destination = PaymentDestination.tracking;
@@ -232,6 +240,17 @@ void main() {
 
     expect(cart.cart.deliveryType, DeliveryType.pickUp);
     expect(vm.summaryRows.map((r) => r.label), ['Preço', 'Total']);
+  });
+
+  test('017: aviso do cancelamento (entrega × retirada) e link das políticas', () async {
+    await vm.start();
+    expect(vm.cancellationNotice, startsWith('Se cancelar, a taxa de entrega não é devolvida'));
+    expect(vm.cancellationNotice, contains('10%'));
+    vm.selectDeliveryType(1);
+    await settle();
+    expect(vm.cancellationNotice, 'Se cancelar depois que o preparo começar, ficam retidos 10% dos produtos.');
+    vm.openCancellationPolicies();
+    expect(coordinator.events, contains('policies'));
   });
 
   test('stepper altera o carrinho; chegar a zero esvazia a sacola', () async {
@@ -395,6 +414,17 @@ void main() {
     await vm.placeOrder();
     expect(server.sent.last['expectedTotal'], 21.9);
     expect(server.keys[1], isNot(server.keys[0]), reason: 'nova confirmação é outra tentativa');
+  });
+
+  test('014-B: ponto pendente → "Confirme o ponto no mapa", que abre o formulário e volta ao pedido', () async {
+    server.pointPending = true;
+    vm = OrderViewModel(server: server, coordinator: coordinator, cartStore: cart);
+    await vm.start();
+    expect(vm.editAddressButton.label, 'Confirme o ponto no mapa');
+    server.pointPending = false;
+    await vm.editAddress();
+    expect(coordinator.events, ['address_form']);
+    expect(vm.editAddressButton.label, 'Editar endereço');
   });
 
   test('sem endereço: "Fazer pedido" desativado; cadastrar abre o formulário e relê', () async {

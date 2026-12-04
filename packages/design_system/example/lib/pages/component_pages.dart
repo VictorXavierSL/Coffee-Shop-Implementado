@@ -385,6 +385,91 @@ class ProductPage extends StatelessWidget {
                 ),
               ),
             ),
+            ShowcaseItem(
+              caption: 'Com o selo (019)',
+              child: SizedBox(
+                width: 300,
+                child: ReviewTileComponent(
+                  viewModel: ReviewTileFactory.make(
+                      authorName: 'Ana S.', rating: 5, dateLabel: '03/12/2026', comment: 'Chegou quentinho.', verifiedPurchase: true),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Formulário de avaliação (019)',
+              child: SizedBox(
+                width: 320,
+                child: RatingFormComponent(
+                  viewModel: RatingFormFactory.make(
+                    title: 'Caffe Mocha',
+                    subtitle: 'Café 1 de 2',
+                    rating: 4,
+                    comment: 'Cremoso ☕',
+                    onRatingChanged: (_) {},
+                    onCommentChanged: (_) {},
+                    onSubmit: () {},
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Notificações (020)',
+          items: [
+            ShowcaseItem(
+              caption: 'Não lida',
+              child: SizedBox(
+                width: 320,
+                child: NotificationTileComponent(
+                  viewModel: NotificationTileFactory.make(
+                      type: 'out_for_delivery',
+                      title: 'Seu pedido saiu para entrega',
+                      body: 'Pedido 1001: acompanhe o entregador no mapa.',
+                      timeLabel: 'há 5 min',
+                      unread: true,
+                      onTap: () {}),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Lida',
+              child: SizedBox(
+                width: 320,
+                child: NotificationTileComponent(
+                  viewModel: NotificationTileFactory.make(
+                      type: 'invoice_issued',
+                      title: 'Nota fiscal disponível (demonstração)',
+                      body: 'Pedido 1001: baixe o PDF ou o XML no detalhamento.',
+                      timeLabel: 'ontem',
+                      onTap: () {}),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Aviso curto no topo, com "+2"',
+              child: SizedBox(
+                width: 340,
+                child: NotificationBannerComponent(
+                  viewModel: NotificationBannerFactory.make(
+                      type: 'pix_expiring',
+                      title: 'Seu Pix expira em 2 minutos',
+                      body: 'Pedido 1001: pague antes que o código vença.',
+                      extraCount: 2,
+                      onTap: () {},
+                      onDismiss: () {}),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Contador "9+" na aba',
+              child: SizedBox(
+                width: 340,
+                child: BottomNavBarComponent(
+                  viewModel: BottomNavBarFactory.coffeeShop(selected: CoffeeTab.home, bagCount: 2, notificationCount: 12),
+                ),
+              ),
+            ),
           ],
         ),
         ShowcaseSection(
@@ -680,6 +765,85 @@ class _CheckoutPageState extends State<CheckoutPage> {
               child: PaymentMethodTileComponent(
                 viewModel: PaymentMethodTileFactory.savedCard(
                     label: 'Visa •••• 4242', holderAndExpiry: 'ANA SOUZA · 12/30', isSelected: true, onTap: _noop),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Detalhamento do pedido (016)',
+          items: [
+            ShowcaseItem(
+              caption: 'Barras (entrega, etapa 3)',
+              child: SizedBox(
+                width: 300,
+                child: ProgressStepsComponent(
+                  viewModel: ProgressStepsFactory.make(
+                    labels: const ['Pedido confirmado', 'Preparação', 'Aguardando entregador', 'Saiu para entrega', 'Estamos na porta'],
+                    current: 2,
+                  ),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Item do pedido',
+              child: SizedBox(
+                width: 300,
+                child: OrderItemTileComponent(
+                  viewModel: OrderItemTileFactory.make(
+                    name: 'Caffe Mocha', size: 'M', sizeMl: 250, quantity: 2, lineTotal: 29.8, customization: 'Leite de aveia · +1 shot'),
+                ),
+              ),
+            ),
+            const ShowcaseItem(
+              caption: 'Na porta (delivery_at_door)',
+              child: StateAnimationView(id: StateAnimationId.deliveryAtDoor, dimension: 200),
+            ),
+            ShowcaseItem(
+              caption: 'Pedido cancelado (017)',
+              child: SizedBox(
+                width: 300,
+                height: 480,
+                child: OrderCancelledComponent(
+                  viewModel: OrderCancelledFactory.make(onViewOrder: () {}, onBackToMenu: () {}),
+                ),
+              ),
+            ),
+          ],
+        ),
+        ShowcaseSection(
+          title: 'Mapa da entrega (008)',
+          items: [
+            ShowcaseItem(
+              caption: 'Mapa simplificado (plano B)',
+              child: SizedBox(
+                width: 300,
+                height: 200,
+                child: SimpleMapComponent(
+                  viewModel: SimpleMapFactory.delivery(
+                    store: (lat: -10.1845, lng: -48.3336),
+                    destination: (lat: -10.1789, lng: -48.3276),
+                    route: const [(lat: -10.1845, lng: -48.3336), (lat: -10.1789, lng: -48.3336), (lat: -10.1789, lng: -48.3276)],
+                    courier: (lat: -10.1800, lng: -48.3336),
+                    onRetry: _noop,
+                  ),
+                ),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Retirada',
+              child: SizedBox(
+                width: 300,
+                height: 200,
+                child: SimpleMapComponent(viewModel: SimpleMapFactory.pickUp(store: (lat: -10.1845, lng: -48.3336), showNotice: false)),
+              ),
+            ),
+            ShowcaseItem(
+              caption: 'Resumo',
+              child: SizedBox(
+                width: 300,
+                child: MapSummaryComponent(
+                  viewModel: MapSummaryFactory.make(stage: 'Saiu para entrega', distanceMeters: 3200, etaMinutes: 12, courierName: 'Carlos Lima'),
+                ),
               ),
             ),
           ],

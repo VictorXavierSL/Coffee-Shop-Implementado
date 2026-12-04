@@ -60,7 +60,7 @@ O repositório é dividido em três partes independentes:
 | **Aceite dos termos** | Aparece quando há versão nova dos Termos ou da Política, ou no primeiro acesso pelo Google/Apple. "Aceitar" segue; "Sair" / "Agora não" sai da conta |
 | **Documento legal** | Termos de Uso, Política de Privacidade e Créditos, em texto puro, com a versão e a data de vigência |
 | **Endereço** | Obrigatório no primeiro acesso: CEP (busca rua e setor), quadra, lote, complemento e referência. Só Palmas-TO |
-| **Home** | Localização, barra de busca (abre a tela de busca), filtro e "Ver todos" (abrem o catálogo), banner promocional (abre **Promoções**; sem promoção ativa, o banner some), abas de categoria, grade de produtos, botão "+" que adiciona ao carrinho, barra inferior com 5 abas (Início, Catálogo, Favoritos, Sacola com contador, Notificações), fixa na tela: entre Início, Catálogo e Favoritos só o conteúdo troca, com esmaecer, popup "Indicação do dia", tema claro/escuro e sair |
+| **Home** | Localização, barra de busca (abre a tela de busca), filtro e "Ver todos" (abrem o catálogo), banner promocional (abre **Promoções**; sem promoção ativa, o banner some), abas de categoria, grade de produtos, botão "+" que adiciona ao carrinho, barra inferior com 5 abas (Início, Catálogo, Favoritos, Sacola com contador, Notificações com o contador de não lidas até "9+", que abre a lista; 020 A-1), fixa na tela: entre Início, Catálogo e Favoritos só o conteúdo troca, com esmaecer, popup "Indicação do dia", tema claro/escuro e sair |
 | **Busca** | A barra sobe ao topo (380 ms); busca por nome, descrição, grão e origem, sem diferenciar acentos, depois de 300 ms sem digitar e com 2 a 50 caracteres; últimas 5 buscas guardadas só no aparelho; "Mais pedidos" com o campo vazio; sem resultado, "Ver catálogo" |
 | **Catálogo** | Todos os cafés, com as categorias do servidor, o total ("7 cafés") e a lista paginada; aberto já filtrado pelo "Ver todos" |
 | **Favoritos** | Os favoritos da conta, guardados no servidor (o mesmo em qualquer aparelho); o coração muda na hora e volta se a gravação falhar |
@@ -70,6 +70,9 @@ O repositório é dividido em três partes independentes:
 | **Promoções** | Promoções ativas com a do banner em destaque, regra, validade e cupom; "Salvar cupom" ("Salvo") e "Ver cafés" com os cafés participantes; sem promoção, "Nenhuma promoção agora. Volte em breve!" |
 | **Pix** | Tela própria (sem o loading de tela inteira): valor, **QR Code** e **código copia e cola** do servidor, "Copiar código" ("Código copiado!"), "Aguardando pagamento…", tempo restante (10 min) e a etiqueta "Demonstração". Vai sozinha ao resultado; expirado oferece "Gerar novo Pix"; "Escolher outra forma de pagamento" cancela; sair e voltar não perde o Pix ("Ver Pix" no pedido e no painel). O código **não pode ser pago** em banco nenhum |
 | **Acompanhamento** | Tempo restante, barra de 4 etapas, status do pedido e card do entregador. "Atualizar status" avança o pedido pela rota de demonstração (`POST /demo/orders/{id}/advance`) |
+| **Detalhamento do pedido** | Barras das etapas (5 na entrega, 3 na retirada), itens do momento da compra, resumo com cupom e cartão mascarado, "Recebi meu café", "Seu café está na porta!", "Acompanhar pedido" (mapa), "Cancelar pedido" com reembolso e, com pagamento aprovado, **"Baixar comprovante"** e **"Nota fiscal"** (situação "(demonstração)", PDF do DANFE e XML; salvos no aparelho ou compartilhados) |
+| **Avaliar pedido** | Aberta pelo "Avaliar pedido" ou pelo cartão "Avalie seu pedido" do detalhamento (só pedido recebido): "Como foi o pedido?" (só para a loja) e cada café do pedido, um por vez, com 1 a 5 estrelas e comentário opcional de até 250 caracteres ("N/250"); "Obrigado pela avaliação!", marcado como avaliado e "Editar avaliação" |
+| **Notificações** | Aberta pela aba "Notificações" da barra inferior: avisos do pedido criados pelo servidor (confirmado, pronto, saiu, na porta, entregue, estorno, cancelado, reembolso, Pix a 2 minutos de expirar, nota emitida, "Conte como foi seu pedido"), mais nova primeiro, 20 por vez ("Ver mais"), últimos 30 dias; não lidas destacadas, "há 5 min", "Marcar todas como lidas"; tocar marca como lida e abre o detalhamento, o Pix ou a avaliação. Vazia: "Nenhuma notificação por enquanto." Fora da Home, uma nova aparece como **aviso curto no topo** por 4 s (tocável, "+N"), menos na tela do mesmo assunto e durante o resultado do pagamento |
 
 **Contas de demonstração** (detalhes em [docs/SIMULACOES.md](docs/SIMULACOES.md)):
 
@@ -96,6 +99,21 @@ avaliações"). Depois que a Home carrega sem erro, o app pede a indicação do 
 da mesma categoria ou do mesmo grão de um pedido seu, ou o mais pedido da loja) e mostra o popup
 com a chance que vem do servidor (`RECOMMENDATION_CHANCE`, padrão 25%), uma vez por abertura do
 app. Regras em [docs/SIMULACOES.md](docs/SIMULACOES.md).
+
+**Notificações (spec 020):** o servidor cria as notificações nos eventos do pedido (só o que o
+cliente vê; a marcação escondida do entregador nunca vira aviso) e o app só as lê: a aba
+"Notificações" da barra inferior mostra o contador e abre a lista (decisão 020 A-1: a aba, sem sino
+na barra de cima). Com o app aberto, o contador é buscado a cada 5 s; fora da Home, uma nova aparece
+como aviso curto no topo. Na onda 5 os eventos vêm das operações de demonstração (ver
+[docs/SIMULACOES.md](docs/SIMULACOES.md)); o Painel do entregador, a tela do ADM e o chat (onda 7)
+usarão as mesmas notificações. O som do aviso fica para a onda 8 (012).
+
+**Avaliações (spec 019):** só quem **recebeu** o café avalia (o servidor confere; nos detalhes
+aparece "Avaliar este café" ou "Só quem comprou pode avaliar."), com o selo "Comprou este café".
+Uma avaliação por café e uma por pedido; avaliar de novo edita. O comentário tem até 250
+caracteres como o cliente vê (um emoji conta 1: o servidor usa o pacote `characters`, aprovado na
+019 A-2) e é sempre mostrado como texto. Pedido "entregue" com divergência escondida também pode
+ser avaliado (019 A-1). A avaliação do pedido fica só para a loja (painel de ADM, onda 7).
 
 **Inter telas (specs 003 e 004):** toda espera que bloqueia a tela mostra o café fumegante com a
 frase do fluxo ("Entrando…", "Preparando seu cardápio…"); cada erro previsto tem a sua tela
@@ -245,7 +263,7 @@ em memória (`MockApiClient`) fica só para os testes, e os dois passam pela mes
 testes de contrato.
 
 - **Fonte única:** [`packages/api_contract/openapi.yaml`](packages/api_contract/openapi.yaml)
-  (OpenAPI 3.0.3) · **versão 1.3.0** (onda 4: carrinho na conta, Pix, personalização, cadastro de cartão, promoções e cupons) · histórico em
+  (OpenAPI 3.0.3) · **versão 1.4.0** (onda 5: mapa da entrega, detalhamento, cancelamento e reembolso, comprovante e nota, avaliações e notificações) · histórico em
   [docs/API_CHANGELOG.md](docs/API_CHANGELOG.md).
 - **Endereço base:** `http://localhost:8080/v1` (web e iOS) · `http://10.0.2.2:8080/v1` (emulador Android).
 - **Autenticação:** `Authorization: Bearer <token>` em todas as rotas, menos as marcadas "não";
@@ -280,6 +298,7 @@ testes de contrato.
 | POST | `/me/legal-acceptance` | sim | Aceite dos termos | [ver](docs/API.md#post-melegal-acceptance) |
 | GET | `/cep/{cep}` | sim | Endereço (busca o CEP pelo servidor) | [ver](docs/API.md#get-cepcep) |
 | PUT | `/me/address` | sim | Endereço (salvar) | [ver](docs/API.md#put-meaddress) |
+| POST | `/me/address/locate`, `/me/address/preview` | sim | Cadastro de endereço: passo do mapa (1.4.0, 014-B) | [ver](docs/API.md#post-meaddresslocate-e-post-meaddresspreview) |
 | GET | `/categories` | sim | Home (abas) | [ver](docs/API.md#get-categories) |
 | GET | `/products?categoryId=&q=` | sim | Home (grade por categoria) | [ver](docs/API.md#get-products) |
 | GET | `/products/{id}` | sim | Detalhes | [ver](docs/API.md#get-productsid) |
@@ -306,7 +325,26 @@ testes de contrato.
 | POST | `/demo/orders/{id}/pix/settle` | sim | "Simular pagamento agora" — **Simulado** | [ver](docs/API.md#pix-015) |
 | POST | `/orders/quote` | sim | **Obsoleta desde a 1.3.0** (o resumo vem do carrinho) | [ver](docs/API.md#post-ordersquote) |
 | POST | `/orders` | sim | Pedido ("Fazer pedido": o carrinho, pago no banco simulado; exige `Idempotency-Key`) | [ver](docs/API.md#post-orders) |
-| GET | `/orders/{id}` | sim | Acompanhamento (só leitura) | [ver](docs/API.md#get-ordersid) |
+| GET | `/orders/{id}` | sim | Detalhamento e acompanhamento (só leitura; prazos da entrega aplicados na leitura) | [ver](docs/API.md#get-ordersid) |
+| GET | `/orders/{id}/map` | sim | Acompanhamento: mapa da entrega (1.4.0, 008) | [ver](docs/API.md#get-ordersidmap) |
+| POST | `/orders/{id}/received` | sim | Detalhamento: "Recebi meu café" (1.4.0, 016) | [ver](docs/API.md#detalhamento-e-encerramento-da-entrega-016) |
+| POST | `/orders/{id}/door-seen` | sim | Detalhamento: a animação "Seu café está na porta!" já tocou (016) | [ver](docs/API.md#detalhamento-e-encerramento-da-entrega-016) |
+| POST | `/demo/orders/{id}/courier`, `/demo/orders/{id}/review` | sim | **Não utilizadas pelo app**: marcação do entregador e decisão do ADM até a 028/025 — **Simulado** | [ver](docs/API.md#detalhamento-e-encerramento-da-entrega-016) |
+| POST | `/demo/deliveries/sweep` | sim | **Não utilizada pelo app**: aplica os prazos da entrega — **Simulado** | [ver](docs/API.md#detalhamento-e-encerramento-da-entrega-016) |
+| GET | `/orders/{id}/cancellation` | sim | Detalhamento: prévia do "Cancelar pedido" (1.4.0, 017) | [ver](docs/API.md#cancelar-pedido-e-reembolso-017) |
+| POST | `/orders/{id}/cancel` | sim | Detalhamento: "Sim, cancelar" (017) | [ver](docs/API.md#cancelar-pedido-e-reembolso-017) |
+| POST | `/orders/{id}/refund` | sim | Detalhamento: "Solicitar reembolso" (exige `Idempotency-Key`, 017) | [ver](docs/API.md#cancelar-pedido-e-reembolso-017) |
+| POST | `/demo/orders/{id}/cancellation/settle` | sim | **Não utilizada pelo app**: o banco confirma o cancelamento agora — **Simulado** | [ver](docs/API.md#cancelar-pedido-e-reembolso-017) |
+| GET | `/orders/{id}/receipt` | sim | Detalhamento: "Baixar comprovante" (PDF, 1.4.0, 018) | [ver](docs/API.md#comprovante-e-nota-fiscal-de-demonstra%C3%A7%C3%A3o-018) |
+| GET | `/orders/{id}/invoice`, `/invoice/pdf`, `/invoice/xml` | sim | Detalhamento: "Nota fiscal" (situação, DANFE e XML de demonstração, 018) | [ver](docs/API.md#comprovante-e-nota-fiscal-de-demonstra%C3%A7%C3%A3o-018) |
+| GET | `/demo/nfce?chave=` | não | **Não utilizada pelo app**: página aberta pelo QR da NFC-e — **Simulado** | [ver](docs/API.md#comprovante-e-nota-fiscal-de-demonstra%C3%A7%C3%A3o-018) |
+| PUT | `/me/reviews/products/{id}` | sim | Avaliar pedido e detalhes do café: avaliação do café (só quem recebeu; 1.4.0, 019) | [ver](docs/API.md#avalia%C3%A7%C3%B5es-dos-caf%C3%A9s-e-do-pedido-019) |
+| PUT | `/orders/{id}/rating` | sim | Avaliar pedido: "Como foi o pedido?" (019) | [ver](docs/API.md#avalia%C3%A7%C3%B5es-dos-caf%C3%A9s-e-do-pedido-019) |
+| GET | `/me/notifications?cursor=&limit=` | sim | Notificações: lista (20 por vez, 30 dias; 1.4.0, 020) | [ver](docs/API.md#notifica%C3%A7%C3%B5es-no-app-020) |
+| GET | `/me/notifications/unread-count` | sim | Contador da aba "Notificações" (a cada 5 s) | [ver](docs/API.md#notifica%C3%A7%C3%B5es-no-app-020) |
+| POST | `/me/notifications/{id}/read` | sim | Tocar numa notificação | [ver](docs/API.md#notifica%C3%A7%C3%B5es-no-app-020) |
+| POST | `/me/notifications/read-all` | sim | "Marcar todas como lidas" | [ver](docs/API.md#notifica%C3%A7%C3%B5es-no-app-020) |
+| POST | `/demo/pix/{orderId}/expiring` | sim | **Simulado**: aviso "Seu Pix expira em 2 minutos" agora (020) | [ver](docs/API.md#notifica%C3%A7%C3%B5es-no-app-020) |
 | POST | `/demo/orders/{id}/advance` | sim | Acompanhamento ("Atualizar status") — **Simulado** | [ver](docs/API.md#post-demoordersidadvance) |
 | POST | `/demo/reset` | chave | **Não utilizada pelo app** — só demonstração, **Simulado** | [ver](docs/API.md#post-demoreset) |
 | GET | `/demo/inbox?to=` | não | Recuperar senha (aviso "Caixa de demonstração") — **Simulado** | [ver](docs/API.md#get-demoinbox) |
@@ -385,10 +423,12 @@ flutter run
 ## 8. Servidor de demonstração
 
 O servidor (`server/`, spec 002) é um programa **separado do app**: Dart + `shelf` + **Postgres**,
-atendendo o contrato 1.3.0 (seção 5). Os dados de demonstração ficam em Palmas-TO, com preços em
+atendendo o contrato 1.4.0 (seção 5). Os dados de demonstração ficam em Palmas-TO, com preços em
 R$ e a loja na Praça dos Girassóis. Nada pede administrador. Pacotes do servidor: `shelf`,
-`shelf_router`, `postgres`, `bcrypt`, `crypto`, `http` (ViaCEP, 014-A) e `qr` (o QR Code do Pix,
-015; constitution 2.2.0). O app não ganhou pacote para o Pix.
+`shelf_router`, `postgres`, `bcrypt`, `crypto`, `http` (ViaCEP, 014-A), `qr` (o QR Code do Pix,
+015; constitution 2.2.0) e `characters` (comentário das avaliações contado como o cliente vê, 019
+A-2). O app não ganhou pacote para o Pix. Na onda 5, o app ganhou `flutter_map` e `latlong2` (mapa
+da entrega, 008 A-1) e `share_plus` (salvar o comprovante e a nota, 018 A-2).
 
 **Pré-requisitos:** Flutter/Dart (o mesmo do app) e o **PostgreSQL 16+**. Sugestão sem
 administrador: o zip de binários do PostgreSQL extraído em `%USERPROFILE%\tools\pgsql`
@@ -438,6 +478,12 @@ do git. Variáveis da onda 2:
 | `PAYMENT_TIMEOUT_MS` | `15000` | Onda 4: tempo limite do banco; sem resposta, o valor é estornado |
 | `PIX_EXPIRY_SECONDS` | `600` | Onda 4 (015): prazo do Pix; use `30` para ver a expiração |
 | `PIX_SETTLE_SECONDS` | `5-15` | Onda 4 (015): quando o banco simulado responde ao Pix (faixa ou número, 0 a 600 s) |
+| `MAP_PROVIDER` | `osm` | Onda 5 (008): `osm` usa OSRM, Nominatim e as imagens do OpenStreetMap; `simulated` usa sempre o mapa simplificado (sem internet) |
+| `MAP_ROUTE_URL`, `MAP_GEOCODE_URL`, `MAP_TILE_URL` | servidores públicos | Onda 5 (008): endereços dos serviços; `MAP_TILE_URL` vazio = sem imagens |
+| `MAP_CONTACT` | vazio | Onda 5 (008): contato que vai no `User-Agent` (pedido pelas regras de uso do OpenStreetMap) |
+| `MAP_TIMEOUT_MS`, `MAP_CACHE_DAYS` | `5000`, `30` | Onda 5 (008): espera dos serviços e validade do cache do trajeto |
+| `DELIVERY_CONFIRM_TIMEOUT_MIN`, `DELIVERY_SWEEP_SECONDS` | `60`, `30` | Onda 5 (016): prazo das confirmações da entrega e intervalo da varredura |
+| `FISCAL_ISSUER`, `FISCAL_RETRY_SECONDS` | `simulated`, `30` | Onda 5 (018): emissor da NFC-e (só o simulado) e intervalo para tentar de novo as notas em processamento |
 
 **Cupons de demonstração (022-A):** toda conta nova (e Bia, Caio e Davi) recebe o `BEMVINDO10`
 (10% no primeiro pedido, 30 dias). Os outros, um por caso:
@@ -463,6 +509,33 @@ de teste `4242 4242 4242 4242` (Visa), `5555 5555 5555 4444` (Mastercard), `6362
 (detalhes em [docs/SIMULACOES.md](docs/SIMULACOES.md)). O número completo e o código nunca são
 gravados.
 Nada é cobrado. Detalhes e como trocar por um banco real: [docs/SIMULACOES.md](docs/SIMULACOES.md#pagamento-007).
+
+**Mapa e taxa de entrega (008):** o acompanhamento mostra o mapa real (OpenStreetMap) com o
+trajeto e o entregador, atualizado a cada 5 s. Se o serviço de mapa não responder, aparece o mapa
+simplificado, sem erro. A taxa de entrega é pela distância: R$ 5,00 até 3 km, + R$ 1,00 por km,
+teto R$ 15,00. Detalhes: [docs/SIMULACOES.md](docs/SIMULACOES.md#mapa-da-entrega-008).
+
+**Detalhamento do pedido (016):** depois do pagamento, "Acompanhar pedido" abre o detalhamento
+(barras das etapas, itens com ml e personalização, resumo e cartão mascarado), que leva ao mapa.
+Na porta, toca "Seu café está na porta!" e aparece "Recebi meu café". O entregador e o ADM ainda
+não têm tela: as marcações deles são operações de demonstração. Detalhes:
+[docs/SIMULACOES.md](docs/SIMULACOES.md#encerramento-da-entrega-016).
+
+**Cancelar pedido (017):** no detalhamento, "Cancelar pedido" aparece até "Aguardando
+entregador". Antes do preparo volta 100% dos produtos; depois, ficam retidos 10% (taxa de
+cancelamento). A taxa de entrega não volta, e o cupom usado volta para a carteira. O reembolso
+tem dois passos: o banco simulado confirma o cancelamento e o cliente toca em "Solicitar
+reembolso". A tela do pedido avisa as regras e leva às "Políticas de cancelamento e reembolso".
+Detalhes: [docs/SIMULACOES.md](docs/SIMULACOES.md#cancelamento-e-reembolso-017).
+
+**Comprovante e NFC-e de demonstração (018):** com o pagamento aprovado, o servidor emite uma
+NFC-e **simulada** (modelo 65, sem SEFAZ, emitente fictício, chave de 44 dígitos, QR para uma
+página de demonstração) e gera o comprovante, o DANFE e o XML, todos marcados "SEM VALOR FISCAL —
+DOCUMENTO DE DEMONSTRAÇÃO". Cancelar o pedido cancela a nota. **Decisão técnica:** o pacote `pdf`
+aprovado não instala junto do `qr ^4` usado pelo Pix; em vez de rebaixar o QR, o servidor usa um
+gerador de PDF pequeno próprio (`server/lib/src/fiscal/simple_pdf.dart`), sem dependência nova.
+No app, o `share_plus` salva ou compartilha no celular; na web, o arquivo baixa por link. O que a
+emissão real exige e como trocar: [docs/SIMULACOES.md](docs/SIMULACOES.md#comprovante-e-nfc-e-simulada-018).
 
 **CEP (ViaCEP e plano B):** o app nunca chama o serviço de CEP; o servidor consulta o ViaCEP e
 guarda o resultado por 30 dias. Se o ViaCEP não responder em 5 s, o servidor aceita o CEP pela
@@ -553,8 +626,47 @@ A versão anterior deste repositório era só um catálogo de componentes (`lib/
   por pedido, revalidado em toda resposta, reservado no pedido e consumido só na aprovação),
   `BEMVINDO10` na conta nova e bloqueio de 15 min após 10 códigos inválidos; migração
   `010_coupons`. **Onda 4 concluída.**
+- 2026-12-03: **onda 5, spec 008**, contrato 1.4.0 (primeira fatia): mapa da entrega com
+  `flutter_map` e imagens do OpenStreetMap (trajeto pelo OSRM, cache de 30 dias, plano B com o
+  mapa simplificado do Design System), entregador sobre o trajeto e taxa de entrega pela
+  distância (R$ 5,00 até 3 km, + R$ 1,00/km, teto R$ 15,00); migração `011_map`.
+- 2026-12-03: **onda 5, spec 014-B**, contrato 1.4.0 (segunda fatia): passo do mapa no cadastro
+  de endereço (pino com trajeto e taxa, "Confirmar endereço"; mapa fora salva pendente) e
+  "Confirme o ponto no mapa" no pedido.
+- 2026-12-03: **onda 5, spec 016**, contrato 1.4.0 (terceira fatia): tela de detalhamento do
+  pedido (destino do "Acompanhar pedido"), status novos (`awaiting_courier`, `at_door`,
+  `completed`, retirada `ready_for_pickup`/`picked_up`, `cancelled`), encerramento com duas
+  confirmações e prazos, animação `delivery_at_door`, componentes `ProgressSteps` e
+  `OrderItemTile`; migração `012_order_detail`.
+- 2026-12-03: **onda 5, spec 017**, contrato 1.4.0 (quarta fatia): cancelar pedido pelo
+  detalhamento (prévia do servidor, taxa de 10% depois do preparo, entrega não volta, cupom
+  volta), reembolso em dois passos com chave de idempotência, tela `OrderCancelled`, aviso e
+  políticas de cancelamento (novo documento legal); migração `013_cancellation`.
+- 2026-12-03: **onda 5, spec 018**, contrato 1.4.0 (quinta fatia): comprovante em PDF e NFC-e
+  simulada (DANFE e XML), emitida na aprovação e cancelada com o pedido, com nova tentativa;
+  gerador de PDF próprio no servidor (o `pdf` conflita com o `qr` do Pix); `share_plus` no app;
+  migração `014_invoices`.
+- 2026-12-03: **onda 5, spec 019**, contrato 1.4.0 (sexta fatia): avaliação do pedido e dos
+  cafés por quem recebeu (cena "Avaliar pedido", convite no detalhamento, "Avaliar este café" e selo
+  "Comprou este café" nos detalhes), componente `RatingForm`, pacote `characters` no servidor e no
+  `core`; migração `015_ratings`.
+- 2026-12-03: **onda 5, spec 020**, contrato 1.4.0 (última fatia, fecha a onda 5): notificações
+  criadas pelo servidor nos eventos do pedido (aviso do Pix a 2 minutos incluído), lista aberta pela
+  aba "Notificações" (020 A-1: a aba, sem sino em cima), contador a cada 5 s e aviso curto no topo;
+  componentes `NotificationTile` e `NotificationBanner`; migração `016_notifications`.
+- 2026-12-03: correções da onda 5 achadas no teste do dono: o aviso curto não usa mais tooltip
+  (ficava acima do Navigator, sem `Overlay`, e quebrava a tela do mapa) e o download pelo navegador
+  voltou a funcionar (o `Blob` do JavaScript precisava do nome certo).
+- 2026-12-03: **onda 6 planejada** (010, 011-B, 014-C, 021-B, 022-B), contrato **1.5.0**. Decisões
+  do dono: o perfil abre pela **foto no topo da Home** (no lugar do botão Sair; tema e Sair passam
+  para os atalhos do perfil; a barra inferior continua com 5 abas) e "Baixar meus dados" gera **um
+  único JSON formatado**. Excluir a conta anonimiza pedidos, notas e avaliações ("Cliente
+  removido" / "Cliente") e apaga o resto (migração `018_account_deletion`, planejada).
 
 ## Créditos
 
 Padrão visual: prévia 04 deste projeto (`/visual-nao-implementado-04`). Ponto de partida: *Coffee
 Shop Mobile App Design* (Figma Community), reimplementado em Flutter para fins de estudo.
+
+Mapa: dados e imagens © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright)
+(ODbL); trajetos pelo [OSRM](https://project-osrm.org).

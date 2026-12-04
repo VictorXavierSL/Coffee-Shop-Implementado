@@ -218,7 +218,7 @@ abstract final class MockAccountValidation {
     out.addAll(_addressPart(body['lot'], 'lot', 1, 10, _lotText));
     out.addAll(_optionalText(body['complement'], 'complement', 80));
     out.addAll(_optionalText(body['reference'], 'reference', 120));
-    out.addAll(_unknown(body, {'cep', 'street', 'district', 'block', 'lot', 'complement', 'reference', 'city', 'state'}));
+    out.addAll(_unknown(body, {'cep', 'street', 'district', 'block', 'lot', 'complement', 'reference', 'city', 'state', 'point'}));
     return out;
   }
 

@@ -163,6 +163,19 @@ abstract final class ErrorCatalog {
     'invalid_cep': _field('invalid_cep', InterScreenKind.fieldError, InterScreenTexts.invalidCep),
     'outside_service_area':
         _field('outside_service_area', InterScreenKind.fieldError, InterScreenTexts.outsideServiceArea),
+    // Onda 5 (014-B): pino num ponto sem caminho; aviso no passo do mapa.
+    'no_route': _field('no_route', InterScreenKind.fieldError, InterScreenTexts.noRoute),
+    // Onda 5 (016): ação que não vale mais para o pedido; aviso e a tela é relida.
+    'invalid_order_state': _field('invalid_order_state', InterScreenKind.inlineMessage, InterScreenTexts.invalidOrderState),
+    // Onda 5 (017): aviso no detalhamento.
+    'cancel_not_allowed': _field('cancel_not_allowed', InterScreenKind.inlineMessage, InterScreenTexts.cancelNotAllowed),
+    'refund_not_available': _field('refund_not_available', InterScreenKind.inlineMessage, InterScreenTexts.refundNotAvailable),
+    'receipt_not_available': _field('receipt_not_available', InterScreenKind.inlineMessage, InterScreenTexts.receiptNotAvailable),
+    'invoice_not_ready': _field('invoice_not_ready', InterScreenKind.inlineMessage, InterScreenTexts.invoiceNotReady),
+    'review_not_allowed': _field('review_not_allowed', InterScreenKind.inlineMessage, InterScreenTexts.reviewNotAllowed),
+    'order_not_received': _field('order_not_received', InterScreenKind.inlineMessage, InterScreenTexts.orderNotReceived),
+    'notification_not_found':
+        _field('notification_not_found', InterScreenKind.inlineMessage, InterScreenTexts.notificationNotFound), // 020
     // Onda 4 (007): avisos na própria tela do pedido ou do painel (research R11).
     'total_changed': _field('total_changed', InterScreenKind.inlineMessage, InterScreenTexts.totalChanged),
     'card_required': _field('card_required', InterScreenKind.fieldError, InterScreenTexts.cardRequired),

@@ -105,6 +105,21 @@ enum StateAnimationId {
     TimelineMark('covered', 950),
     TimelineMark('revealed', 1900),
     ])),
+  /// "Seu café está na porta!" (016 R7): o café passa com a motinha; buzina em 750 e 950 ms.
+  deliveryAtDoor('delivery_at_door', AnimationTimeline(durationMs: 1900, marks: [
+    TimelineMark('pass_starts', 0),
+    TimelineMark('horn_1', 750),
+    TimelineMark('horn_2', 950),
+    TimelineMark('revealed', 1900),
+  ])),
+  /// "Pedido cancelado com sucesso." (017 R7): xícara triste tomba e derrama.
+  orderCancelled('order_cancelled', AnimationTimeline(durationMs: 2000, marks: [
+    TimelineMark('appears', 0),
+    TimelineMark('tips', 600),
+    TimelineMark('spill_starts', 900),
+    TimelineMark('puddle_full', 1800),
+    TimelineMark('message', 2000),
+  ])),
   /// Barra de busca que sobe ao topo (031 research R7). Não é tela de estado: só a linha do
   /// tempo mora aqui; a transição fica no app (`lib/app/transitions/search_bar_rise_route.dart`).
   searchBarRise('search_bar_rise', AnimationTimeline(durationMs: 380, marks: [

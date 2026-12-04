@@ -70,6 +70,9 @@ class FakeHomeCoordinator implements HomeCoordinator {
   void goToOrder() => events.add('order');
 
   @override
+  void goToNotifications() => events.add('notifications');
+
+  @override
   void goToPromotions(String highlightId) => events.add('promotions:$highlightId');
 
   @override

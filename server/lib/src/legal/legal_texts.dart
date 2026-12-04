@@ -62,6 +62,29 @@ abstract final class LegalTexts {
 ## Seus direitos
 - Você pode ver e corrigir seus dados no app. Baixar os dados e excluir a conta entram numa próxima versão do app.''';
 
+  static const cancellationTitle = 'Políticas de cancelamento e reembolso';
+
+  /// 017 R5: `{{taxa}}` é trocado pela taxa configurada ao servir o texto. Demonstração.
+  static const cancellation = '''Demonstração: nenhum valor é cobrado nem devolvido de verdade. Estas regras mostram como o cancelamento funcionaria.
+
+## Quando dá para cancelar
+- Pelo detalhamento do pedido, enquanto ele estiver em "Pedido confirmado", "Preparação" ou "Aguardando entregador".
+- Depois que o pedido sai para entrega (ou fica pronto para retirada), não dá mais para cancelar pelo app.
+
+## Quanto volta
+- Antes do preparo começar: 100% do valor pago pelos produtos.
+- Depois que o preparo começou: o valor pago pelos produtos menos {{taxa}}% (taxa de cancelamento).
+- A taxa de entrega não é devolvida no cancelamento pelo cliente.
+- O valor é calculado sobre o que você pagou, já com o desconto do cupom. O cupom usado volta para a sua carteira, se ainda estiver no prazo.
+
+## Como o reembolso acontece
+- Ao cancelar, o banco confirma o cancelamento ("Processando o cancelamento…").
+- Depois, toque em "Solicitar reembolso". O valor volta pela mesma forma de pagamento: no cartão usado ou na chave Pix de origem.
+
+## Cancelamentos pela entrega
+- Se o entregador não encontrar você ou se o pedido for recusado na porta, o pedido é cancelado pela loja e o reembolso segue as mesmas regras.
+- Em caso de dúvida, a loja pode decidir devolver o valor todo, incluindo a entrega.''';
+
   static const credits = '''O Coffee Shop é um projeto de estudo, sem fim financeiro nem comercial, e serve apenas como ferramenta de estudo. Pagamentos, Pix, cartões, e-mails e nota fiscal são simulados e nada é cobrado.
 
 ## Agradecimentos

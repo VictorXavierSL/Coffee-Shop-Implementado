@@ -3,6 +3,7 @@ import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/recommendation_lottery.dart';
+import '../../app/notifications/notification_poller.dart';
 import '../../app/safe_change_notifier.dart';
 import '../../app/inter_screens/error_catalog.dart';
 import '../../app/inter_screens/inter_screen_controller.dart';
@@ -26,7 +27,9 @@ class HomeViewModel extends ChangeNotifier
     required ThemeController themeController,
     RecommendationLottery? lottery,
     Listenable? menuRequests,
+    NotificationPoller? notificationPoller,
   })  : _server = server,
+        _notifications = notificationPoller,
         _menuRequests = menuRequests,
         _coordinator = coordinator,
         _cart = cartStore,
@@ -37,7 +40,12 @@ class HomeViewModel extends ChangeNotifier
     _favorites.addListener(notifyListeners);
     _theme.addListener(notifyListeners);
     _menuRequests?.addListener(_showMenu);
+    // 020: o contador da aba "Notificações" começa com a Home (sessão ativa).
+    _notifications?.unread.addListener(notifyListeners);
+    _notifications?.hold();
   }
+
+  final NotificationPoller? _notifications;
 
   /// "Voltar ao cardápio": a Home volta na aba Início.
   final Listenable? _menuRequests;
@@ -209,8 +217,8 @@ class HomeViewModel extends ChangeNotifier
       case CoffeeTab.bag:
         _coordinator.goToOrder();
       case CoffeeTab.notifications:
-        _coordinator.showMessage(
-            AppMessageFactory.info('Nenhuma notificação por enquanto.'));
+        // 020 A-1: a aba abre a lista (não é uma aba de conteúdo, como a Sacola).
+        _coordinator.goToNotifications();
     }
   }
 
@@ -218,6 +226,7 @@ class HomeViewModel extends ChangeNotifier
 
   Future<void> logout() async {
     await _server.logout();
+    _notifications?.stop();
     _cart.clear();
     _favorites.clear();
     _coordinator.goToLogin();
@@ -311,6 +320,7 @@ class HomeViewModel extends ChangeNotifier
   BottomNavBarViewModel get bottomNav => BottomNavBarFactory.coffeeShop(
         selected: _tab,
         bagCount: _cart.count,
+        notificationCount: _notifications?.unread.value ?? 0,
         onSelected: selectTab,
       );
 
@@ -340,6 +350,8 @@ class HomeViewModel extends ChangeNotifier
     _cart.removeListener(notifyListeners);
     _favorites.removeListener(notifyListeners);
     _theme.removeListener(notifyListeners);
+    _notifications?.unread.removeListener(notifyListeners);
+    _notifications?.release();
     _menuRequests?.removeListener(_showMenu);
     super.dispose();
   }

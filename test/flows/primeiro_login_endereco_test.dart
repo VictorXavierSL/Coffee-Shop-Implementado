@@ -73,6 +73,10 @@ void main() {
       ..onLot('10');
     await vm.save();
     await pumpEventQueue();
+    // 014-B: o passo do mapa abre; no simulador é sempre o plano B (salva com o ponto pendente).
+    expect((vm.onMapStep, vm.mapDown), (true, true));
+    await vm.confirmPoint();
+    await pumpEventQueue();
 
     final saved = coordinator.savedUser!;
     expect(saved.hasAddress, isTrue);

@@ -39,9 +39,9 @@ void main() {
         'total': 19.90,
       };
 
-  test('contrato carrega na versão 1.3.0 com as 52 operações (13 da 1.0.0 + 16 da onda 2 + 7 da onda 3 + 5 da 007 + 4 da 015 + 1 da 023 + 1 da 011-A + 5 da 022-A)', () {
-    expect(contract.version, '1.3.0');
-    expect(contract.operations, hasLength(52));
+  test('contrato carrega na versão 1.4.0 com as operações da onda 5 (52 até a 1.3.0 + 008, 014-B, 016, 017, 018, 019 e 020)', () {
+    expect(contract.version, '1.4.0');
+    expect(contract.operations, hasLength(76));
   });
 
   group('onda 4 (1.3.0, 007)', () {
@@ -63,6 +63,7 @@ void main() {
           'deliveryType': 'deliver',
           'summary': summary(),
           'notices': <Object?>[],
+          'cancellationFeePercent': 10,
         };
 
     test('carrinho conforme passa; linha sem lineId é acusada', () {
@@ -116,7 +117,14 @@ void main() {
               status: 200,
               body: {'items': [product()], 'total': 1, 'nextOffset': null}),
           isEmpty);
-      final review = {'id': 'rv_01', 'authorName': 'Carla M.', 'rating': 5, 'comment': null, 'createdAt': '2026-11-28T18:00:00Z'};
+      final review = {
+        'id': 'rv_01',
+        'authorName': 'Carla M.',
+        'rating': 5,
+        'comment': null,
+        'createdAt': '2026-11-28T18:00:00Z',
+        'verifiedPurchase': true,
+      };
       expect(
           validator.validate(
               method: 'GET',
@@ -130,7 +138,7 @@ void main() {
 
   test('rotas simuladas têm x-simulated e "Simulado" no resumo', () {
     final demo = contract.operations.where((o) => o.pathTemplate.startsWith('/demo/'));
-    expect(demo, hasLength(5));
+    expect(demo, hasLength(11));
     for (final op in demo) {
       expect(op.isSimulated, isTrue, reason: op.label);
       expect(op.raw['summary'].toString(), startsWith('Simulado'), reason: op.label);

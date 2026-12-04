@@ -13,6 +13,46 @@ Fonte única: [`packages/api_contract/openapi.yaml`](../packages/api_contract/op
 O app **ignora campos desconhecidos**, então uma mudança MINOR não quebra versões antigas do
 app. A versão vai em `info.version`, em `GET /v1/health` e no cabeçalho `X-Contract-Version`.
 
+## 1.4.0 — 2026-12-03 (onda 5: 008, 014-B, 016, 017, 018, 019, 020)
+
+MINOR, em fatias (uma por spec). Rotas e campos novos; nada removido.
+
+- **008 — Mapa da entrega**: `GET /orders/{id}/map` (`DeliveryMap`, `MapPoint`, `MapRoute`,
+  `MapSource`, `MapCourier`). Trajeto real pelo OSRM e imagens do OpenStreetMap, com cache de
+  30 dias e plano B (`source: fallback`) sem erro. A taxa de entrega passa a depender da
+  distância (R$ 5,00 até 3 km, + R$ 1,00/km, teto R$ 15,00); o formato do resumo não muda.
+- **014-B — Ponto do endereço**: `POST /me/address/locate` (`AddressLocation`) e
+  `POST /me/address/preview` (`RoutePreview`); `point` opcional em `AddressRequest` e
+  `DeliveryAddress` (`pointStatus: confirmed`); erro novo `422 no_route`.
+- **016 — Detalhamento do pedido**: status novos (`awaiting_courier`, `at_door`, `completed`,
+  `ready_for_pickup`, `picked_up`, `cancelled`); `Order.delivery` (`DeliveryProgress`),
+  `Order.cancellation` (`Cancellation`, `Refund`); itens com `sizeMl`, `imageUrl`,
+  `customizationSummary`. Rotas `POST /orders/{id}/received`, `POST /orders/{id}/door-seen` e,
+  simuladas, `POST /demo/orders/{id}/courier`, `/review` e `POST /demo/deliveries/sweep`. Erro
+  novo `409 invalid_order_state`. Variáveis `DELIVERY_CONFIRM_TIMEOUT_MIN`,
+  `DELIVERY_SWEEP_SECONDS`. Um app antigo vê status desconhecido; o da 1.3.0 o trata como
+  `not_paid` (aceito: o pedido segue no detalhamento novo).
+- **017 — Cancelar pedido**: `GET /orders/{id}/cancellation` (`CancellationQuote`),
+  `POST /orders/{id}/cancel`, `POST /orders/{id}/refund` (`Idempotency-Key`) e, simulada,
+  `POST /demo/orders/{id}/cancellation/settle`. `Cart.cancellationFeePercent` (obrigatório),
+  `LegalType` + `cancellation`. Erros novos `409 cancel_not_allowed` e
+  `409 refund_not_available`. Migração `013_cancellation`.
+- **018 — Comprovante e NFC-e simulada**: `GET /orders/{id}/receipt` (PDF),
+  `GET /orders/{id}/invoice` (`Invoice`, `InvoiceStatus`), `/invoice/pdf` (DANFE),
+  `/invoice/xml` e, simulada, `GET /demo/nfce?chave=`. `Order.invoice` (opcional). Erros novos
+  `409 receipt_not_available` e `409 invoice_not_ready`. Variáveis `FISCAL_ISSUER`,
+  `FISCAL_RETRY_SECONDS`. Migração `014_invoices`.
+- **019 — Avaliações**: `PUT /me/reviews/products/{id}` e `PUT /orders/{id}/rating`
+  (`RatingRequest`, `MyReview`, `OrderRatingState`); `Review.verifiedPurchase` (obrigatório),
+  `Product.canReview` e `Product.myReview` (só no detalhe), `Order.rating` (opcional). Erros novos
+  `403 review_not_allowed` e `409 order_not_received`; comentário longo → `400 validation_error`.
+  Migração `015_ratings`.
+- **020 — Notificações** (fecha a 1.4.0): `GET /me/notifications` (cursor, 20 por vez, 30 dias),
+  `GET /me/notifications/unread-count`, `POST /me/notifications/{id}/read`,
+  `POST /me/notifications/read-all` e a demonstração `POST /demo/pix/{orderId}/expiring`
+  (`NotificationType`, `NotificationLink`, `Notification`, `NotificationPage`, `UnreadCount`). Erro
+  novo `404 notification_not_found`. Migração `016_notifications` (com `pix_charges.expiring_notified_at`).
+
 ## 1.3.0 — 2026-12-03 (onda 4: 007)
 
 MINOR: rotas, campos, status e códigos novos; o corpo antigo do pedido continua aceito.

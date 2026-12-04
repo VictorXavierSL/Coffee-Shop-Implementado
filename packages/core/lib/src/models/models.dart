@@ -221,10 +221,18 @@ class Product {
     this.bean,
     this.profile,
     this.customization,
+    this.canReview = false,
+    this.myReview,
   });
 
   /// Opções de personalização (023); só no detalhe (`GET /products/{id}`).
   final CustomizationOptions? customization;
+
+  /// 019 (só no detalhe): o cliente recebeu um pedido com este café e pode avaliá-lo.
+  final bool canReview;
+
+  /// 019 (só no detalhe): a avaliação do cliente, se já fez.
+  final MyReview? myReview;
 
   /// Grão e índices (1.2.0); `null` → o app oculta o cartão ou os índices.
   final Bean? bean;
@@ -267,6 +275,8 @@ class Product {
         profile: json['profile'] is Map ? SensoryProfile.fromJson(json['profile'] as Json) : null,
         customization:
             json['customization'] is Map ? CustomizationOptions.fromJson(json['customization'] as Json) : null,
+        canReview: json['canReview'] as bool? ?? false,
+        myReview: json['myReview'] is Map ? MyReview.fromJson(json['myReview'] as Json) : null,
       );
 
   /// Preço "a partir de": o do menor tamanho.
@@ -292,7 +302,14 @@ class ProductPage {
 /// Avaliação só de leitura (006 US2). [authorName] já vem reduzido ("Carla M.").
 @immutable
 class Review {
-  const Review({required this.id, required this.authorName, required this.rating, required this.createdAt, this.comment});
+  const Review({
+    required this.id,
+    required this.authorName,
+    required this.rating,
+    required this.createdAt,
+    this.comment,
+    this.verifiedPurchase = false,
+  });
 
   final String id;
   final String authorName;
@@ -300,12 +317,55 @@ class Review {
   final String? comment;
   final DateTime createdAt;
 
+  /// 1.4.0 (019): selo "Comprou este café".
+  final bool verifiedPurchase;
+
   factory Review.fromJson(Json json) => Review(
         id: json['id'] as String,
         authorName: json['authorName'] as String,
         rating: json['rating'] as int,
         comment: json['comment'] as String?,
         createdAt: DateTime.parse(json['createdAt'] as String),
+        verifiedPurchase: json['verifiedPurchase'] as bool? ?? false,
+      );
+}
+
+/// Avaliação do próprio cliente (019): de um café ou do pedido.
+@immutable
+class MyReview {
+  const MyReview({required this.rating, this.comment, this.hidden = false, required this.updatedAt});
+
+  final int rating;
+  final String? comment;
+
+  /// "Oculta pela moderação" (026).
+  final bool hidden;
+  final DateTime updatedAt;
+
+  factory MyReview.fromJson(Json json) => MyReview(
+        rating: json['rating'] as int,
+        comment: json['comment'] as String?,
+        hidden: json['status'] == 'hidden',
+        updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '') ?? DateTime.utc(1970),
+      );
+}
+
+/// `Order.rating` (019): avaliação do pedido e os cafés ainda sem avaliação.
+@immutable
+class OrderRatingState {
+  const OrderRatingState({required this.orderRated, this.rating, this.pendingProductIds = const []});
+
+  final bool orderRated;
+  final MyReview? rating;
+  final List<String> pendingProductIds;
+
+  /// Ainda há o que avaliar (convite "Avalie seu pedido").
+  bool get hasPending => !orderRated || pendingProductIds.isNotEmpty;
+
+  factory OrderRatingState.fromJson(Json json) => OrderRatingState(
+        orderRated: json['orderRated'] as bool? ?? false,
+        rating: json['rating'] is Map ? MyReview.fromJson(json['rating'] as Json) : null,
+        pendingProductIds: (json['pendingProductIds'] as List? ?? const []).cast<String>(),
       );
 }
 
@@ -494,8 +554,26 @@ enum PaymentMethod {
 enum OrderStatus {
   placed('placed'),
   preparing('preparing'),
+
+  /// 1.4.0 (016): pronto, esperando o entregador.
+  awaitingCourier('awaiting_courier'),
   onTheWay('on_the_way'),
+
+  /// 1.4.0 (016): o entregador chegou ("Seu café está na porta!").
+  atDoor('at_door'),
+
+  /// Entregue para o cliente (1.4.0: falta a outra confirmação; antes era o fim).
   delivered('delivered'),
+
+  /// 1.4.0 (016): concluído (as duas confirmações ou o prazo).
+  completed('completed'),
+
+  /// 1.4.0 (016): retirada.
+  readyForPickup('ready_for_pickup'),
+  pickedUp('picked_up'),
+
+  /// 1.4.0 (016/017): cancelado (motivo em `Order.cancellation`).
+  cancelled('cancelled'),
 
   /// Esperando o banco ou o Pix (1.3.0, 007).
   awaitingPayment('awaiting_payment'),
@@ -506,11 +584,20 @@ enum OrderStatus {
   const OrderStatus(this.apiValue);
   final String apiValue;
 
-  /// Quantas das 4 etapas já foram concluídas (0 enquanto não pago).
-  int get completedSteps => isConfirmed ? index + 1 : 0;
+  /// Quantas das 4 etapas do acompanhamento antigo já foram concluídas (0 enquanto não pago).
+  int get completedSteps => switch (this) {
+        placed => 1,
+        preparing || awaitingCourier => 2,
+        onTheWay || readyForPickup => 3,
+        atDoor || delivered || completed || pickedUp => 4,
+        cancelled || awaitingPayment || notPaid => 0,
+      };
 
-  /// Pedido pago e confirmado (as 4 etapas da entrega).
-  bool get isConfirmed => index <= delivered.index;
+  /// Pedido pago e confirmado.
+  bool get isConfirmed => this != awaitingPayment && this != notPaid;
+
+  /// Encerrado para o cliente (sem "Acompanhar pedido").
+  bool get isClosed => const {delivered, completed, pickedUp, cancelled, notPaid}.contains(this);
 
   /// Desconhecido → [notPaid] (007 data-model: o app o ignora na lista).
   static OrderStatus fromApi(String value) =>
@@ -581,6 +668,9 @@ class OrderLine {
     required this.size,
     required this.quantity,
     required this.unitPrice,
+    this.sizeMl,
+    this.imageUrl,
+    this.customizationSummary,
   });
 
   final String productId;
@@ -589,12 +679,22 @@ class OrderLine {
   final int quantity;
   final double unitPrice;
 
+  /// 1.4.0 (016): ml e foto do momento da compra; resumo da personalização (023).
+  final int? sizeMl;
+  final String? imageUrl;
+  final String? customizationSummary;
+
+  double get total => unitPrice * quantity;
+
   factory OrderLine.fromJson(Json json) => OrderLine(
         productId: json['productId'] as String,
         name: json['name'] as String,
         size: json['size'] as String,
         quantity: json['quantity'] as int,
         unitPrice: (json['unitPrice'] as num).toDouble(),
+        sizeMl: json['sizeMl'] as int?,
+        imageUrl: json['imageUrl'] as String?,
+        customizationSummary: json['customizationSummary'] as String?,
       );
 }
 
@@ -607,6 +707,158 @@ class Courier {
 
   factory Courier.fromJson(Json json) =>
       Courier(name: json['name'] as String, phone: json['phone'] as String);
+}
+
+/// Progresso da entrega (016). A marcação escondida do entregador nunca chega aqui (FR-025).
+@immutable
+class DeliveryProgress {
+  const DeliveryProgress({
+    this.atDoorAt,
+    this.doorSeen = false,
+    this.customerConfirmed = false,
+    this.courierDelivered = false,
+    this.absentRetry = false,
+  });
+
+  final DateTime? atDoorAt;
+  final bool doorSeen;
+  final bool customerConfirmed;
+  final bool courierDelivered;
+
+  /// "O entregador não encontrou você no endereço. Ele vai tentar de novo em breve."
+  final bool absentRetry;
+
+  static const none = DeliveryProgress();
+
+  factory DeliveryProgress.fromJson(Json json) => DeliveryProgress(
+        atDoorAt: json['atDoorAt'] is String ? DateTime.tryParse(json['atDoorAt'] as String) : null,
+        doorSeen: json['doorSeen'] == true,
+        customerConfirmed: json['customerConfirmed'] == true,
+        courierDelivered: json['courierDelivered'] == true,
+        absentRetry: json['notice'] == 'absent_retry',
+      );
+}
+
+/// Estado do reembolso do cancelamento (016/017).
+enum RefundStatus {
+  processing('processing'),
+  available('available'),
+  requested('requested'),
+  refunded('refunded'),
+  failed('failed');
+
+  const RefundStatus(this.apiValue);
+  final String apiValue;
+
+  static RefundStatus fromApi(String? v) => values.firstWhere((s) => s.apiValue == v, orElse: () => processing);
+}
+
+@immutable
+class Refund {
+  const Refund({
+    required this.status,
+    required this.amount,
+    required this.retainedDeliveryFee,
+    required this.retainedCancellationFee,
+    required this.method,
+    this.cardLast4,
+  });
+
+  final RefundStatus status;
+  final double amount;
+  final double retainedDeliveryFee;
+  final double retainedCancellationFee;
+  final PaymentMethod method;
+  final String? cardLast4;
+
+  factory Refund.fromJson(Json json) => Refund(
+        status: RefundStatus.fromApi(json['status'] as String?),
+        amount: (json['amount'] as num).toDouble(),
+        retainedDeliveryFee: (json['retainedDeliveryFee'] as num? ?? 0).toDouble(),
+        retainedCancellationFee: (json['retainedCancellationFee'] as num? ?? 0).toDouble(),
+        method: PaymentMethod.fromApi(json['method'] as String?),
+        cardLast4: json['cardLast4'] as String?,
+      );
+}
+
+/// Por que o pedido foi cancelado.
+enum CancelReason {
+  customer('customer'),
+  absent('absent'),
+  refused('refused');
+
+  const CancelReason(this.apiValue);
+  final String apiValue;
+
+  static CancelReason fromApi(String? v) => values.firstWhere((s) => s.apiValue == v, orElse: () => customer);
+}
+
+/// NFC-e de demonstração (018).
+@immutable
+class Invoice {
+  const Invoice({required this.status, this.number, required this.series, this.accessKey, this.issuedAt, this.cancelledAt});
+
+  /// `processing`, `issued`, `cancelled`.
+  final String status;
+  final int? number;
+  final int series;
+  final String? accessKey;
+  final DateTime? issuedAt;
+  final DateTime? cancelledAt;
+
+  factory Invoice.fromJson(Json json) => Invoice(
+        status: json['status'] as String? ?? 'processing',
+        number: json['number'] as int?,
+        series: json['series'] as int? ?? 1,
+        accessKey: json['accessKey'] as String?,
+        issuedAt: json['issuedAt'] is String ? DateTime.tryParse(json['issuedAt'] as String) : null,
+        cancelledAt: json['cancelledAt'] is String ? DateTime.tryParse(json['cancelledAt'] as String) : null,
+      );
+}
+
+/// Prévia do cancelamento (017): valores pela etapa de agora.
+@immutable
+class CancellationQuote {
+  const CancellationQuote({
+    required this.allowed,
+    required this.refundAmount,
+    required this.retainedDeliveryFee,
+    required this.retainedCancellationFee,
+    required this.feePercent,
+    this.reason,
+  });
+
+  final bool allowed;
+
+  /// `already_out`, `not_paid`, `already_cancelled` (`null` quando pode).
+  final String? reason;
+  final double refundAmount;
+  final double retainedDeliveryFee;
+  final double retainedCancellationFee;
+  final num feePercent;
+
+  factory CancellationQuote.fromJson(Json json) => CancellationQuote(
+        allowed: json['allowed'] == true,
+        reason: json['reason'] as String?,
+        refundAmount: (json['refundAmount'] as num).toDouble(),
+        retainedDeliveryFee: (json['retainedDeliveryFee'] as num? ?? 0).toDouble(),
+        retainedCancellationFee: (json['retainedCancellationFee'] as num? ?? 0).toDouble(),
+        feePercent: json['feePercent'] as num? ?? 10,
+      );
+}
+
+@immutable
+class Cancellation {
+  const Cancellation({required this.reason, required this.cancelledAt, this.refund});
+  final CancelReason reason;
+  final DateTime cancelledAt;
+  final Refund? refund;
+
+  factory Cancellation.fromJson(Json json) => Cancellation(
+        reason: CancelReason.fromApi(json['reason'] as String?),
+        cancelledAt: DateTime.parse(json['cancelledAt'] as String),
+        refund: json['refund'] is Json ? Refund.fromJson(json['refund'] as Json) : null,
+      );
 }
 
 @immutable
@@ -624,7 +876,21 @@ class Order {
     this.courier,
     this.payment,
     this.pix,
+    this.delivery = DeliveryProgress.none,
+    this.cancellation,
+    this.invoice,
+    this.rating,
   });
+
+  /// 1.4.0 (018): resumo da nota (null sem pagamento aprovado).
+  final Invoice? invoice;
+
+  /// 019: avaliação do pedido; `null` se ainda não foi recebido.
+  final OrderRatingState? rating;
+
+  /// 1.4.0 (016): progresso da entrega e cancelamento.
+  final DeliveryProgress delivery;
+  final Cancellation? cancellation;
 
   /// Resultado do pagamento (1.3.0); `null` em dados antigos.
   final PaymentInfo? payment;
@@ -656,7 +922,114 @@ class Order {
         courier: json['courier'] == null ? null : Courier.fromJson(json['courier'] as Json),
         payment: json['payment'] is Json ? PaymentInfo.fromJson(json['payment'] as Json) : null,
         pix: json['pix'] is Json ? PixCharge.fromJson(json['pix'] as Json) : null,
+        delivery: json['delivery'] is Json ? DeliveryProgress.fromJson(json['delivery'] as Json) : DeliveryProgress.none,
+        cancellation: json['cancellation'] is Json ? Cancellation.fromJson(json['cancellation'] as Json) : null,
+        invoice: json['invoice'] is Json ? Invoice.fromJson(json['invoice'] as Json) : null,
+        rating: json['rating'] is Json ? OrderRatingState.fromJson(json['rating'] as Json) : null,
       );
+}
+
+// ---------------------------------------------------------------------------------- onda 5
+
+/// Ponto geográfico (008).
+@immutable
+class MapPoint {
+  const MapPoint(this.lat, this.lng);
+  final double lat;
+  final double lng;
+
+  factory MapPoint.fromJson(Json json) => MapPoint((json['lat'] as num).toDouble(), (json['lng'] as num).toDouble());
+
+  Json toJson() => {'lat': lat, 'lng': lng};
+
+  @override
+  bool operator ==(Object other) => other is MapPoint && other.lat == lat && other.lng == lng;
+
+  @override
+  int get hashCode => Object.hash(lat, lng);
+}
+
+/// Trajeto pelas ruas (ou aproximado no plano B).
+@immutable
+class MapRoute {
+  const MapRoute({required this.points, required this.distanceMeters, required this.durationSeconds});
+  final List<MapPoint> points;
+  final int distanceMeters;
+  final int durationSeconds;
+
+  factory MapRoute.fromJson(Json json) => MapRoute(
+        points: (json['points'] as List).cast<Json>().map(MapPoint.fromJson).toList(),
+        distanceMeters: json['distanceMeters'] as int,
+        durationSeconds: json['durationSeconds'] as int,
+      );
+}
+
+/// De onde veio o trajeto: consultado agora, guardado ou o plano B.
+enum MapSource {
+  osm('osm'),
+  cache('cache'),
+  fallback('fallback');
+
+  const MapSource(this.apiValue);
+  final String apiValue;
+
+  /// Desconhecido → [fallback] (o app usa o mapa simplificado).
+  static MapSource fromApi(String? value) => values.firstWhere((s) => s.apiValue == value, orElse: () => fallback);
+}
+
+/// `GET /orders/{id}/map` (008): tudo calculado pelo servidor.
+@immutable
+class DeliveryMap {
+  const DeliveryMap({
+    required this.orderId,
+    required this.deliveryType,
+    required this.store,
+    required this.stage,
+    required this.stageLabel,
+    required this.source,
+    this.destination,
+    this.route,
+    this.courierName,
+    this.courierPosition,
+    this.etaMinutes,
+    this.tileUrl,
+    this.attribution,
+  });
+
+  final String orderId;
+  final DeliveryType deliveryType;
+  final MapPoint store;
+  final MapPoint? destination;
+  final MapRoute? route;
+  final String? courierName;
+  final MapPoint? courierPosition;
+  final String stage;
+  final String stageLabel;
+  final int? etaMinutes;
+  final MapSource source;
+  final String? tileUrl;
+  final String? attribution;
+
+  bool get isFallback => source == MapSource.fallback || tileUrl == null;
+
+  factory DeliveryMap.fromJson(Json json) {
+    final courier = json['courier'];
+    return DeliveryMap(
+      orderId: json['orderId'] as String,
+      deliveryType: DeliveryType.fromApi(json['deliveryType'] as String),
+      store: MapPoint.fromJson(json['store'] as Json),
+      destination: json['destination'] is Json ? MapPoint.fromJson(json['destination'] as Json) : null,
+      route: json['route'] is Json ? MapRoute.fromJson(json['route'] as Json) : null,
+      courierName: courier is Json ? courier['name'] as String? : null,
+      courierPosition: courier is Json && courier['position'] is Json ? MapPoint.fromJson(courier['position'] as Json) : null,
+      stage: json['stage'] as String,
+      stageLabel: json['stageLabel'] as String? ?? '',
+      etaMinutes: json['etaMinutes'] as int?,
+      source: MapSource.fromApi(json['source'] as String?),
+      tileUrl: json['tileUrl'] as String?,
+      attribution: json['attribution'] as String?,
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------------- onda 4
@@ -913,7 +1286,11 @@ class Cart {
     required this.summary,
     this.notices = const [],
     this.pendingPayment,
+    this.cancellationFeePercent = 10,
   });
+
+  /// 1.4.0 (017 FR-010): taxa de cancelamento depois do preparo, para o aviso do pedido.
+  final num cancellationFeePercent;
 
   /// Cupom aplicado (022-A), o mesmo de `summary.coupon`.
   AppliedCoupon? get coupon => summary.coupon;
@@ -942,6 +1319,7 @@ class Cart {
         notices: ((json['notices'] as List?) ?? const []).cast<Json>().map(CartNotice.fromJson).toList(),
         pendingPayment:
             json['pendingPayment'] is Json ? PendingPayment.fromJson(json['pendingPayment'] as Json) : null,
+        cancellationFeePercent: json['cancellationFeePercent'] as num? ?? 10,
       );
 }
 
@@ -1146,7 +1524,10 @@ class RememberedAccount {
 enum LegalType {
   terms('terms'),
   privacy('privacy'),
-  credits('credits');
+  credits('credits'),
+
+  /// 017: políticas de cancelamento e reembolso (só leitura, sem aceite).
+  cancellation('cancellation');
 
   const LegalType(this.apiValue);
   final String apiValue;
@@ -1223,7 +1604,11 @@ class DeliveryAddress {
     this.city = 'Palmas',
     this.state = 'TO',
     this.pointConfirmed = false,
+    this.point,
   });
+
+  /// Ponto confirmado no mapa (014-B); `null` enquanto pendente.
+  final MapPoint? point;
 
   /// 8 dígitos, sem hífen.
   final String cep;
@@ -1257,6 +1642,23 @@ class DeliveryAddress {
         state: json['state'] as String? ?? 'TO',
         pointConfirmed: json['pointStatus'] == 'confirmed',
         formatted: json['formatted'] as String? ?? '',
+        point: json['point'] is Json ? MapPoint.fromJson(json['point'] as Json) : null,
+      );
+
+  /// Cópia com o ponto escolhido no mapa (vai no `PUT`).
+  DeliveryAddress withPoint(MapPoint? point) => DeliveryAddress(
+        cep: cep,
+        street: street,
+        district: district,
+        block: block,
+        lot: lot,
+        formatted: formatted,
+        complement: complement,
+        reference: reference,
+        city: city,
+        state: state,
+        pointConfirmed: pointConfirmed,
+        point: point,
       );
 
   Json toRequestJson() => {
@@ -1267,7 +1669,48 @@ class DeliveryAddress {
         'lot': lot,
         if (complement != null && complement!.isNotEmpty) 'complement': complement,
         if (reference != null && reference!.isNotEmpty) 'reference': reference,
+        if (point != null) 'point': point!.toJson(),
       };
+}
+
+/// `POST /me/address/locate` (014-B): ponto provável do endereço.
+@immutable
+class AddressLocation {
+  const AddressLocation({required this.point, required this.found, required this.source, this.tileUrl, this.attribution});
+  final MapPoint point;
+
+  /// `false` = centro do setor ou a loja: o cliente arrasta o pino.
+  final bool found;
+  final MapSource source;
+  final String? tileUrl;
+  final String? attribution;
+
+  factory AddressLocation.fromJson(Json json) => AddressLocation(
+        point: MapPoint.fromJson(json['point'] as Json),
+        found: json['found'] == true,
+        source: MapSource.fromApi(json['source'] as String?),
+        tileUrl: json['tileUrl'] as String?,
+        attribution: json['attribution'] as String?,
+      );
+}
+
+/// `POST /me/address/preview` (014-B): trajeto, distância e taxa até o pino.
+@immutable
+class RoutePreview {
+  const RoutePreview({required this.destination, required this.route, required this.distanceMeters, required this.deliveryFee, required this.source});
+  final MapPoint destination;
+  final MapRoute route;
+  final int distanceMeters;
+  final double deliveryFee;
+  final MapSource source;
+
+  factory RoutePreview.fromJson(Json json) => RoutePreview(
+        destination: MapPoint.fromJson(json['destination'] as Json),
+        route: MapRoute.fromJson(json['route'] as Json),
+        distanceMeters: json['distanceMeters'] as int,
+        deliveryFee: (json['deliveryFee'] as num).toDouble(),
+        source: MapSource.fromApi(json['source'] as String?),
+      );
 }
 
 /// Resultado de `GET /cep/{cep}` (014-A).
@@ -1289,5 +1732,89 @@ class CepResult {
         street: json['street'] as String?,
         district: json['district'] as String?,
         fromFallback: json['source'] == 'fallback',
+      );
+}
+
+// ------------------------------------------------------------------ 020: notificações
+
+/// Destino de uma notificação: a tela e o pedido (020).
+enum NotificationScreen {
+  orderDetail('order_detail'),
+  pix('pix'),
+  orderRating('order_rating'),
+  chat('chat'),
+  unknown('unknown');
+
+  const NotificationScreen(this.apiValue);
+  final String apiValue;
+
+  static NotificationScreen fromApi(Object? value) =>
+      values.firstWhere((s) => s.apiValue == value, orElse: () => NotificationScreen.unknown);
+}
+
+/// Notificação do cliente (020). Título e texto vêm prontos do servidor (texto puro).
+@immutable
+class AppNotification {
+  const AppNotification({
+    required this.id,
+    required this.type,
+    required this.title,
+    required this.body,
+    required this.screen,
+    this.orderId,
+    required this.read,
+    required this.createdAt,
+  });
+
+  final String id;
+
+  /// `order_confirmed`, `pix_expiring`… (tipo desconhecido continua aparecendo, compatível).
+  final String type;
+  final String title;
+  final String body;
+  final NotificationScreen screen;
+  final String? orderId;
+  final bool read;
+  final DateTime createdAt;
+
+  AppNotification copyWith({bool? read}) => AppNotification(
+        id: id,
+        type: type,
+        title: title,
+        body: body,
+        screen: screen,
+        orderId: orderId,
+        read: read ?? this.read,
+        createdAt: createdAt,
+      );
+
+  factory AppNotification.fromJson(Json json) {
+    final link = (json['link'] as Map?)?.cast<String, dynamic>() ?? const {};
+    return AppNotification(
+      id: json['id'] as String,
+      type: json['type'] as String? ?? 'unknown',
+      title: json['title'] as String? ?? '',
+      body: json['body'] as String? ?? '',
+      screen: NotificationScreen.fromApi(link['screen']),
+      orderId: link['orderId'] as String?,
+      read: json['read'] as bool? ?? false,
+      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.utc(1970),
+    );
+  }
+}
+
+/// Página de notificações (020): 20 por vez, `nextCursor` nulo no fim.
+@immutable
+class NotificationPage {
+  const NotificationPage({required this.items, this.nextCursor});
+
+  final List<AppNotification> items;
+  final String? nextCursor;
+
+  factory NotificationPage.fromJson(Json json) => NotificationPage(
+        items: [
+          for (final i in (json['items'] as List? ?? const [])) AppNotification.fromJson((i as Map).cast<String, dynamic>()),
+        ],
+        nextCursor: json['nextCursor'] as String?,
       );
 }

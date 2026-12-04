@@ -47,6 +47,7 @@ class Flow {
     auth = AuthRepository(api: client, sessionStore: session);
     catalog = CatalogRepository(api: client);
     orders = OrderRepository(api: client);
+    maps = MapRepository(api: client);
     cards = CardRepository(api: client);
     coupons = CouponRepository(api: client);
     cart = CartStore(repository: CartRepository(api: client));
@@ -60,6 +61,7 @@ class Flow {
   late final AuthRepository auth;
   late final CatalogRepository catalog;
   late final OrderRepository orders;
+  late final MapRepository maps;
 
   LoginViewModel login(FakeLoginCoordinator c) => LoginViewModel(server: DefaultLoginServer(authRepository: auth), coordinator: c)
     ..onIdentifierChanged('ana@coffee.dev')
@@ -92,7 +94,7 @@ class Flow {
           cartStore: cart);
 
   OrderTrackingViewModel tracking(String id, FakeTrackingCoordinator c) =>
-      OrderTrackingViewModel(orderId: id, server: DefaultOrderTrackingServer(orderRepository: orders), coordinator: c);
+      OrderTrackingViewModel(orderId: id, server: DefaultOrderTrackingServer(orderRepository: orders, mapRepository: maps), coordinator: c);
 }
 
 /// Roda [action] avançando o relógio de 50 em 50 ms e devolve as frases de loading que

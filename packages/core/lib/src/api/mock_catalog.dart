@@ -88,7 +88,7 @@ class MockCatalog {
   /// Produto 1.2.0: grão, perfil, ml e a nota calculada das avaliações (006 R2).
   Json productJson(Json stored) {
     final id = stored['id'] as String;
-    final mine = reviews.where((r) => r['productId'] == id).toList();
+    final mine = reviews.where((r) => r['productId'] == id && _visible(r)).toList();
     final beanId = stored['beanId'] as String?;
     return {
       for (final e in stored.entries)
@@ -98,6 +98,9 @@ class MockCatalog {
       'bean': beanId == null ? null : beans[beanId],
     };
   }
+
+  /// Oculta pela moderação (026) não entra na média nem na lista.
+  static bool _visible(Json r) => (r['status'] ?? 'visible') == 'visible';
 
   /// Média com 1 casa, meio para cima; 0 sem avaliações.
   static double _average(List<Json> list) {
@@ -120,7 +123,7 @@ class MockCatalog {
     }
     final limit = int.parse(query['limit'] ?? '5');
     final offset = int.parse(query['offset'] ?? '0');
-    final mine = reviews.where((r) => r['productId'] == productId).toList()
+    final mine = reviews.where((r) => r['productId'] == productId && _visible(r)).toList()
       ..sort((a, b) {
         final byDate = (b['createdAt'] as String).compareTo(a['createdAt'] as String);
         return byDate != 0 ? byDate : (a['id'] as String).compareTo(b['id'] as String);
@@ -138,6 +141,8 @@ class MockCatalog {
             'rating': r['rating'],
             'comment': r['comment'],
             'createdAt': r['createdAt'],
+            // 1.4.0 (019): selo "Comprou este café".
+            'verifiedPurchase': _db.ratings.bought(r['userId'] as String, productId),
           },
       ],
       'nextOffset': page.isNotEmpty && next < mine.length ? next : null,

@@ -151,6 +151,11 @@ class AddressFormViewModel extends ChangeNotifier with SafeChangeNotifier, Inter
       reference: _reference.trim().isEmpty ? null : _reference.trim(),
       formatted: '',
     );
+    await _openMap(address);
+  }
+
+  /// `PUT /me/address` (com ou sem ponto).
+  Future<void> _persist(DeliveryAddress address) async {
     _isSaving = true;
     notifyListeners();
     final error = await runBlocking(InterScreenTexts.savingAddress, () => _server.save(address),
@@ -165,12 +170,135 @@ class AddressFormViewModel extends ChangeNotifier with SafeChangeNotifier, Inter
       if (error.code == 'outside_service_area' || error.code == 'cep_not_found' || error.code == 'invalid_cep') {
         _cepError = ErrorCatalog.resolve(error).title;
         _cepOk = false;
+        _pending = null;
+      } else if (error.code == 'no_route' && onMapStep) {
+        _mapError = ErrorCatalog.resolve(error).title;
       } else {
         _formError = ErrorCatalog.resolve(error).title;
       }
     }
     notifyListeners();
   }
+
+  // ------------------------------------------------------------ 014-B: passo do mapa
+
+  /// Endereço validado esperando o ponto (passo do mapa aberto).
+  DeliveryAddress? _pending;
+  AddressLocation? _location;
+  MapPoint? _pin;
+  RoutePreview? _preview;
+  String? _mapError;
+  int _previewSeq = 0;
+  bool _mapDown = false;
+
+  /// O passo do mapa está aberto.
+  bool get onMapStep => _pending != null;
+  AddressLocation? get location => _location;
+  MapPoint? get pin => _pin;
+  RoutePreview? get routePreview => _preview;
+  String? get mapError => _mapError;
+
+  /// Sem imagens (serviço fora ou plano B): mapa simplificado e salvar com o ponto pendente.
+  bool get mapDown => _mapDown || _location?.tileUrl == null;
+
+  /// Abre o passo do mapa. Serviço fora → salva pendente, sem tela de erro (FR-011 da 008).
+  Future<void> _openMap(DeliveryAddress address) async {
+    final AddressLocation location;
+    try {
+      location = await _server.locate(address);
+    } on ApiException catch (e) {
+      if (e.code == 'outside_service_area' || e.code == 'cep_not_found' || e.code == 'invalid_cep') {
+        _cepError = ErrorCatalog.resolve(e).title;
+        _cepOk = false;
+        notifyListeners();
+        return;
+      }
+      return _persist(address);
+    } on Object {
+      return _persist(address);
+    }
+    _pending = address;
+    _location = location;
+    _pin = location.point;
+    _mapDown = false;
+    notifyListeners();
+    await onPinMoved(location.point);
+  }
+
+  /// O pino parou: pede a prévia; respostas atrasadas são descartadas.
+  Future<void> onPinMoved(MapPoint point) async {
+    _pin = point;
+    final seq = ++_previewSeq;
+    _mapError = null;
+    notifyListeners();
+    try {
+      final preview = await _server.preview(point);
+      if (seq != _previewSeq) return;
+      _preview = preview;
+    } on ApiException catch (e) {
+      if (seq != _previewSeq) return;
+      _preview = null;
+      if (e.code == 'no_route') {
+        _mapError = 'Não achamos um caminho até este ponto. Arraste o pino para a rua.';
+      } else if (e.code == 'outside_service_area') {
+        _mapError = 'Entregamos apenas em Palmas - TO. Arraste o pino para dentro da cidade.';
+      } else {
+        _mapDown = true;
+      }
+    } on Object {
+      if (seq != _previewSeq) return;
+      _mapDown = true;
+    }
+    notifyListeners();
+  }
+
+  /// "Confirmar endereço" com o ponto; com o mapa fora, salva com o ponto pendente.
+  Future<void> confirmPoint() async {
+    final address = _pending;
+    if (address == null) return;
+    if (mapDown) return _persist(address);
+    if (_pin == null || _preview == null) return;
+    await _persist(address.withPoint(_pin));
+  }
+
+  /// Volta do mapa ao formulário.
+  void backToForm() {
+    _pending = null;
+    _preview = null;
+    _mapError = null;
+    _previewSeq++;
+    notifyListeners();
+  }
+
+  bool get canConfirm => onMapStep && !_isSaving && (mapDown || (_preview != null && _mapError == null));
+
+  MapSummaryViewModel? get mapSummary {
+    final p = _preview;
+    if (p == null) return null;
+    return MapSummaryFactory.make(
+        stage: 'Taxa de entrega: ${_money(p.deliveryFee)}', distanceMeters: p.distanceMeters, etaMinutes: null);
+  }
+
+  static String _money(double v) => 'R\$ ${v.toStringAsFixed(2).replaceAll('.', ',')}';
+
+  SimpleMapViewModel get simpleMap {
+    GeoXY xy(MapPoint p) => (lat: p.lat, lng: p.lng);
+    const store = (lat: -10.1845, lng: -48.3336);
+    final pin = _pin;
+    if (pin == null) return SimpleMapFactory.pickUp(store: store);
+    return SimpleMapViewModel(
+      store: store,
+      destination: xy(pin),
+      route: [for (final p in _preview?.route.points ?? const <MapPoint>[]) xy(p)],
+      notice: 'Mapa indisponível agora. Salve o endereço e confirme o ponto depois.',
+    );
+  }
+
+  ActionButtonViewModel get confirmButton => ActionButtonFactory.primary(
+      label: mapDown ? 'Salvar endereço' : 'Confirmar endereço',
+      isLoading: _isSaving,
+      isEnabled: canConfirm || _isSaving,
+      onPressed: confirmPoint);
 
   void close() => _coordinator.close();
 

@@ -105,4 +105,66 @@ void main() {
       expect(coordinator.savedUser, isNull);
     });
   });
+  group('passo do mapa (014-B)', () {
+    Future<AddressFormViewModel> filled(FakeAddressServer server) async {
+      final vm = make(server, FakeAddressCoordinator());
+      vm.onCepChanged('77006002');
+      await pumpEventQueue();
+      vm
+        ..onBlock('Quadra 104 Norte')
+        ..onLot('10');
+      return vm;
+    }
+
+    AddressLocation located({bool found = true, String? tiles = 'https://t/{z}/{x}/{y}.png'}) => AddressLocation(
+        point: const MapPoint(-10.1789, -48.3276), found: found, source: MapSource.osm, tileUrl: tiles, attribution: 'OSM');
+
+    test('achado: abre o mapa, mostra a taxa e salva com o ponto confirmado', () async {
+      final server = FakeAddressServer()..location = located();
+      final vm = await filled(server);
+      await vm.save();
+      expect((vm.onMapStep, vm.mapDown, server.saved), (true, false, null));
+      expect(vm.mapSummary!.detail, '1,2 km');
+      expect(vm.confirmButton.label, 'Confirmar endereço');
+      await vm.onPinMoved(const MapPoint(-10.1792, -48.3281));
+      await vm.confirmPoint();
+      expect(server.saved!.point, const MapPoint(-10.1792, -48.3281));
+    });
+
+    test('não achado: o mapa abre no ponto aproximado e pede para arrastar', () async {
+      final server = FakeAddressServer()..location = located(found: false);
+      final vm = await filled(server);
+      await vm.save();
+      expect((vm.onMapStep, vm.location!.found), (true, false));
+    });
+
+    test('fora de Palmas e sem trajeto: aviso no mapa e "Confirmar" desligado', () async {
+      final server = FakeAddressServer()..location = located();
+      final vm = await filled(server);
+      await vm.save();
+      server.previewError = const ApiException(statusCode: 422, code: 'no_route', message: 'x');
+      await vm.onPinMoved(const MapPoint(-10.2, -48.36));
+      expect((vm.mapError, vm.canConfirm), (InterScreenTexts.noRoute, false));
+      server.previewError = const ApiException(statusCode: 422, code: 'outside_service_area', message: 'x');
+      await vm.onPinMoved(const MapPoint(-10.17, -48.88));
+      expect(vm.mapError, contains('Palmas'));
+      expect(vm.canConfirm, isFalse);
+    });
+
+    test('mapa fora: salva direto com o ponto pendente, sem inter tela', () async {
+      final server = FakeAddressServer();
+      final vm = await filled(server);
+      await vm.save();
+      expect((vm.onMapStep, server.saved!.point, vm.interScreen), (false, null, null));
+    });
+
+    test('sem imagens (plano B): mapa simplificado e "Salvar endereço" pendente', () async {
+      final server = FakeAddressServer()..location = located(found: false, tiles: null);
+      final vm = await filled(server);
+      await vm.save();
+      expect((vm.mapDown, vm.confirmButton.label), (true, 'Salvar endereço'));
+      await vm.confirmPoint();
+      expect(server.saved!.point, isNull);
+    });
+  });
 }

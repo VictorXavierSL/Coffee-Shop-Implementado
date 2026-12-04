@@ -6,6 +6,9 @@ abstract interface class OrderServer {
   /// Endereço de entrega da conta (014-A); `null` = ainda não cadastrado.
   Address? get defaultAddress;
 
+  /// 014-B: o endereço salvo ainda não tem o ponto confirmado no mapa.
+  bool get addressPointPending;
+
   /// `GET /me/cards` — cartões salvos, mascarados (007 D-B).
   Future<List<SavedCard>> cards();
 
@@ -56,6 +59,12 @@ class DefaultOrderServer implements OrderServer {
 
   @override
   Address? get defaultAddress => _auth.currentUser?.address;
+
+  @override
+  bool get addressPointPending {
+    final a = _auth.currentUser?.deliveryAddress;
+    return a != null && !a.pointConfirmed;
+  }
 
   @override
   Future<List<SavedCard>> cards() => _cards.list();

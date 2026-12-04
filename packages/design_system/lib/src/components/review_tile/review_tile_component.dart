@@ -38,6 +38,13 @@ class ReviewTileComponent extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           StarRow(value: viewModel.rating.toDouble(), size: 14),
+          if (viewModel.verifiedPurchase || viewModel.hidden) ...[
+            const SizedBox(height: 2),
+            Text(
+              viewModel.hidden ? 'Oculta pela moderação' : 'Comprou este café',
+              style: AppTypography.caption.copyWith(color: viewModel.hidden ? c.danger : c.success),
+            ),
+          ],
           if (viewModel.comment != null) ...[
             const SizedBox(height: AppSpacing.xxs),
             Text(viewModel.comment!, style: AppTypography.bodyLight.copyWith(color: c.textBody)),

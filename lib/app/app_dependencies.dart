@@ -3,6 +3,8 @@ import 'package:design_system/design_system.dart';
 import 'package:flutter/foundation.dart';
 
 import 'api_config.dart';
+import 'file_saver.dart';
+import 'notifications/notification_poller.dart';
 import 'recommendation_lottery.dart';
 import 'secure_search_history.dart';
 import 'secure_storage_vault.dart';
@@ -58,10 +60,20 @@ class AppDependencies {
   final RecommendationLottery recommendationLottery = RecommendationLottery();
 
   late final OrderRepository orderRepository = OrderRepository(api: apiClient);
+  late final MapRepository mapRepository = MapRepository(api: apiClient);
   late final CartRepository cartRepository = CartRepository(api: apiClient);
   late final CardRepository cardRepository = CardRepository(api: apiClient);
   late final CouponRepository couponRepository = CouponRepository(api: apiClient);
   late final HealthRepository healthRepository = HealthRepository(api: apiClient);
+  late final DocumentRepository documentRepository = DocumentRepository(api: apiClient);
+  late final ReviewRepository reviewRepository = ReviewRepository(api: apiClient);
+  late final NotificationRepository notificationRepository = NotificationRepository(api: apiClient);
+
+  /// Contador e novas notificações (020): começa na Home, para no "Sair" e na sessão expirada.
+  late final NotificationPoller notificationPoller = NotificationPoller(repository: notificationRepository);
+
+  /// Salvar o comprovante e a nota (018): link de download na web, folha de compartilhar no celular.
+  FileSaver fileSaver = platformFileSaver();
 
   /// Endereço base das fotos (`/v1/avatars/...` vem relativo do servidor).
   String? absoluteUrl(String? path) {

@@ -98,4 +98,49 @@ void main() {
     expect(cart.lines.single.customizationSummary, 'Amêndoa · Pouco açúcar');
     expect(cart.lines.single.unitPrice, closeTo(line.unitPrice + 2, 0.001));
   });
+
+  test('019: "Só quem comprou" antes; depois de receber, "Avaliar este café" e o selo', () async {
+    final session = InMemorySessionStore();
+    final api = AuthorizedApiClient(inner: MockApiClient(latency: Duration.zero, demoMode: true), sessionStore: session);
+    await AuthRepository(api: api, sessionStore: session).login(identifier: 'ana@coffee.dev', password: '123456');
+    final detailServer = DefaultProductDetailServer(catalogRepository: CatalogRepository(api: api));
+    final reviewServer = DefaultProductReviewServer(reviewRepository: ReviewRepository(api: api));
+    ProductDetailViewModel make() => ProductDetailViewModel(
+          productId: 'p_flat_white',
+          server: detailServer,
+          coordinator: coordinator,
+          cartStore: CartStore(repository: CartRepository(api: api)),
+          favoritesStore: FavoritesStore(),
+          reviewServer: reviewServer,
+        );
+    final before = make();
+    await before.load();
+    expect((before.showOnlyBuyers, before.canRateHere), (true, false));
+    before.dispose();
+
+    await CartRepository(api: api).add('p_flat_white');
+    final orders = OrderRepository(api: api);
+    final order = await orders.checkout(
+        deliveryType: DeliveryType.pickUp, paymentMethod: PaymentMethod.pix, idempotencyKey: OrderRepository.newIdempotencyKey());
+    await orders.settlePixDemo(order.id);
+    for (var i = 0; i < 4; i++) {
+      await orders.advanceDemo(order.id);
+    }
+
+    final vm = make();
+    await vm.load();
+    expect((vm.showOnlyBuyers, vm.canRateHere), (false, true));
+    vm.openRating();
+    await vm.submitRating();
+    expect(vm.ratingForm.errorText, isNotNull); // sem nota
+    vm.ratingForm.onRatingChanged!(5);
+    vm.ratingForm.onCommentChanged!('Ótimo <b>mesmo</b>');
+    await vm.submitRating();
+    await vm.loadReviews();
+    expect((vm.isRatingOpen, vm.canRateHere, vm.myReview!.rating), (false, false, 5));
+    expect(coordinator.events, contains('message:${ProductDetailViewModel.reviewThanks}'));
+    final mine = vm.reviewTiles.firstWhere((t) => t.comment == 'Ótimo <b>mesmo</b>');
+    expect(mine.verifiedPurchase, isTrue);
+    vm.dispose();
+  });
 }

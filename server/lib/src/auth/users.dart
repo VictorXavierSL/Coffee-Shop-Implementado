@@ -7,7 +7,8 @@ Future<Map<String, Object?>> userJson(AppContext ctx, String id) async {
   final r = await ctx.db.query('''
     SELECT u.id, u.name, u.email, u.username, u.role, u.avatar_id, u.member_since, u.address_title,
            u.address_line, u.provider, u.email_confirmed_at,
-           a.cep, a.street, a.district, a.block, a.lot, a.complement, a.reference, a.point_status
+           a.cep, a.street, a.district, a.block, a.lot, a.complement, a.reference, a.point_status,
+           a.latitude, a.longitude
       FROM users u LEFT JOIN addresses a ON a.user_id = u.id
      WHERE u.id = @id''', {'id': id});
   final u = r.first.toColumnMap();
@@ -41,6 +42,10 @@ Map<String, Object?> deliveryAddressJson(Map<String, dynamic> a) => {
       'city': 'Palmas',
       'state': 'TO',
       'pointStatus': a['point_status'],
+      // 1.4.0 (014-B): só o ponto confirmado; o do seed (pendente) fica para a taxa.
+      'point': a['point_status'] == 'confirmed' && a['latitude'] != null
+          ? {'lat': (a['latitude'] as num).toDouble(), 'lng': (a['longitude'] as num).toDouble()}
+          : null,
       'formatted': formatAddress(a['block'] as String, a['street'] as String, a['lot'] as String, a['district'] as String),
     };
 

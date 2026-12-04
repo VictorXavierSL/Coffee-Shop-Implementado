@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Coffee Shop API
-  version: 1.3.0
+  version: 1.4.0
   description: |
     Contrato da API do Coffee Shop (Mobile II) — parte BASE (onda 1), fatia da onda 2
     (1.1.0: contas e login da 005, termos e créditos da 021-A, endereço da 014-A), fatia da onda 3
@@ -9,7 +9,9 @@ info:
     e fatia da onda 4 (1.3.0: carrinho no servidor, cartão salvo e pagamento com estorno da 007;
     Pix com QR Code e código copia e cola da 015; personalização da bebida da 023;
     cadastro de cartão de demonstração da 011-A;
-    promoções e cupons da 022-A).
+    promoções e cupons da 022-A) e fatia da onda 5 (1.4.0: mapa de entrega com trajeto da 008;
+    ponto do endereço da 014-B; detalhamento e encerramento do pedido da 016; cancelamento e
+    reembolso da 017; comprovante e NFC-e simulada da 018; avaliações da 019; notificações da 020).
     Fonte única do contrato; resumo no README e detalhe em docs/API.md.
     - Todos os valores monetários são em real (R$), número com até 2 casas (ex.: 14.90).
     - Datas em ISO 8601, UTC, com "Z".
@@ -28,6 +30,7 @@ tags:
   - name: Autenticação
   - name: Catálogo
   - name: Pedidos
+  - name: Notificações
   - name: Demonstração
   - name: Termos
   - name: Endereço
@@ -35,6 +38,7 @@ tags:
   - name: Carrinho
   - name: Cartões
   - name: Cupons
+  - name: Mapa
 paths:
   /health:
     get:
@@ -368,13 +372,415 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
         '404': { $ref: '#/components/responses/OrderNotFound' }
+  /orders/{id}/map:
+    get:
+      tags: [Mapa]
+      summary: Mapa do pedido do próprio cliente (008) — trajeto pelas ruas, distância, tempo e entregador
+      description: |
+        Trajeto e posição do entregador calculados pelo servidor (o app nunca fala com o serviço de
+        mapa). Falha do serviço de mapa não é erro: 200 com source = fallback (trajeto aproximado,
+        tileUrl = null). Posição do entregador por etapa: na loja antes de "Saiu para entrega", sobre
+        o trajeto durante, no destino depois. Ver docs/SIMULACOES.md.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Mapa do pedido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeliveryMap' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+  /orders/{id}/received:
+    post:
+      tags: [Pedidos]
+      summary: '"Recebi meu café" (016): confirma a entrega na porta (idempotente)'
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Pedido depois da confirmação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/InvalidOrderState' }
+  /orders/{id}/door-seen:
+    post:
+      tags: [Pedidos]
+      summary: A animação "Seu café está na porta!" já tocou (016, idempotente)
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '204': { description: Registrado }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+  /demo/orders/{id}/courier:
+    post:
+      tags: [Demonstração]
+      summary: "Simulado: marcação do entregador (016; a 028 troca pelo painel do entregador)"
+      x-simulated: true
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mark]
+              properties:
+                mark: { type: string, enum: [delivered, absent, refused] }
+      responses:
+        '200':
+          description: Pedido depois da marcação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/DemoDisabledOrTerms' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/InvalidOrderState' }
+  /demo/orders/{id}/review:
+    post:
+      tags: [Demonstração]
+      summary: "Simulado: decisão da análise da entrega (016; a 025 troca pela tela do ADM)"
+      x-simulated: true
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [retry, cancel, cancel_full_refund, close] }
+      responses:
+        '200':
+          description: Pedido depois da decisão
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/DemoDisabledOrTerms' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/InvalidOrderState' }
+  /orders/{id}/cancellation:
+    get:
+      tags: [Pedidos]
+      summary: "Prévia do cancelamento (017): valores pela etapa de agora; nada é gravado"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Prévia
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CancellationQuote' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+  /orders/{id}/cancel:
+    post:
+      tags: [Pedidos]
+      summary: "Cancelar pedido (017): pela etapa do momento; repetir devolve o mesmo"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Pedido cancelado (reembolso em processing)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/CancelNotAllowed' }
+  /orders/{id}/refund:
+    post:
+      tags: [Pedidos]
+      summary: "Solicitar reembolso (017): idempotente pela Idempotency-Key"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Pedido com o reembolso requested, refunded ou failed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/RefundNotAvailable' }
+  /demo/orders/{id}/cancellation/settle:
+    post:
+      tags: [Demonstração]
+      summary: "Simulado: o banco confirma o cancelamento agora (processing → available, 017)"
+      x-simulated: true
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Pedido com o reembolso disponível
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/DemoDisabledOrTerms' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+  /orders/{id}/receipt:
+    get:
+      tags: [Pedidos]
+      summary: "Comprovante do pedido em PDF (018; não é documento fiscal)"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: PDF com Content-Disposition (nome do servidor) e Cache-Control no-store
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/ReceiptNotAvailable' }
+  /orders/{id}/invoice:
+    get:
+      tags: [Pedidos]
+      summary: "Situação da NFC-e de demonstração (018)"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Nota
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invoice' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/ReceiptNotAvailable' }
+  /orders/{id}/invoice/pdf:
+    get:
+      tags: [Pedidos]
+      summary: "DANFE NFC-e em PDF (018; SEM VALOR FISCAL)"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: PDF
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/InvoiceNotReady' }
+  /orders/{id}/invoice/xml:
+    get:
+      tags: [Pedidos]
+      summary: "XML da NFC-e de demonstração (018; tpAmb 2, SEM VALOR FISCAL)"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: XML
+          content:
+            application/xml: { schema: { type: string, format: binary } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/InvoiceNotReady' }
+  /me/reviews/products/{id}:
+    put:
+      tags: [Catálogo]
+      summary: "Avaliar um café (019): cria ou edita a avaliação do cliente; só quem recebeu o café"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RatingRequest' }
+      responses:
+        '200':
+          description: Avaliação gravada (repetir edita; idempotente)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyReview' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ReviewNotAllowed' }
+        '404': { $ref: '#/components/responses/ProductNotFound' }
+  /orders/{id}/rating:
+    put:
+      tags: [Pedidos]
+      summary: "Avaliar a experiência do pedido (019): só o dono, só pedido recebido"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RatingRequest' }
+      responses:
+        '200':
+          description: Avaliação do pedido gravada (repetir edita; idempotente)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyReview' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/OrderNotFound' }
+        '409': { $ref: '#/components/responses/OrderNotReceived' }
+  /me/notifications:
+    get:
+      tags: [Notificações]
+      summary: "Notificações da conta (020): mais nova primeiro, últimos 30 dias, 20 por vez"
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string, pattern: '^[0-9]{1,18}$' }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 20, default: 20 }
+      responses:
+        '200':
+          description: Página de notificações
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /me/notifications/unread-count:
+    get:
+      tags: [Notificações]
+      summary: "Contador de não lidas (020; o app consulta a cada 5 s em primeiro plano)"
+      responses:
+        '200':
+          description: Contador
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UnreadCount' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /me/notifications/read-all:
+    post:
+      tags: [Notificações]
+      summary: "Marcar todas como lidas (020)"
+      responses:
+        '204': { description: Todas lidas }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+  /me/notifications/{id}/read:
+    post:
+      tags: [Notificações]
+      summary: "Marcar como lida (020; idempotente; só as da própria conta)"
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '204': { description: Lida }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/NotificationNotFound' }
+  /demo/pix/{id}/expiring:
+    post:
+      tags: [Demonstração]
+      summary: "Simulado: cria agora o aviso \"Seu Pix expira em 2 minutos\" (020; só Pix aguardando)"
+      description: |
+        Só com DEMO_MODE=true; desligado → 403 demo_disabled. Pix já pago, recusado ou expirado →
+        `notified: false`. O aviso sai uma vez por cobrança. Ver docs/SIMULACOES.md.
+      x-simulated: true
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: Se o aviso foi criado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notified]
+                properties:
+                  notified: { type: boolean }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/DemoDisabledOrTerms' }
+        '404': { $ref: '#/components/responses/OrderOrPixNotFound' }
+  /demo/nfce:
+    get:
+      tags: [Demonstração]
+      summary: "Simulado: página do QR da NFC-e (documento de demonstração, sem valor fiscal; 018)"
+      x-simulated: true
+      security: []
+      parameters:
+        - name: chave
+          in: query
+          required: true
+          schema: { type: string, pattern: '^\d{44}$' }
+      responses:
+        '200':
+          description: Página HTML
+          content:
+            text/html: { schema: { type: string } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /demo/deliveries/sweep:
+    post:
+      tags: [Demonstração]
+      summary: "Simulado: aplica agora os prazos de confirmação da entrega (016)"
+      x-simulated: true
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                now: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Quantos pedidos mudaram
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [closed]
+                properties:
+                  closed: { type: integer, minimum: 0 }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/DemoDisabledOrTerms' }
   /demo/orders/{id}/advance:
     post:
       tags: [Demonstração]
       summary: "Simulado: avança uma etapa do pedido do próprio cliente"
       description: |
-        Substitui o avanço que antes acontecia no GET. deliver: placed → preparing → on_the_way → delivered;
-        pick_up: placed → preparing → delivered. Em delivered, devolve o pedido igual (idempotente).
+        Substitui o avanço que antes acontecia no GET. 1.4.0 (016): deliver: placed → preparing →
+        awaiting_courier → on_the_way → at_door; pick_up: placed → preparing → ready_for_pickup →
+        picked_up. No fim da cadeia, devolve o pedido igual (idempotente).
         Só com o servidor em DEMO_MODE=true; desligado → 403 demo_disabled.
         Ver docs/SIMULACOES.md.
       x-simulated: true
@@ -730,6 +1136,54 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
         '404': { $ref: '#/components/responses/CepNotFound' }
+        '422': { $ref: '#/components/responses/InvalidAddress' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+  /me/address/locate:
+    post:
+      tags: [Endereço]
+      summary: Ponto provável do endereço no mapa (014-B), sem gravar nada
+      description: |
+        Busca o ponto pelo serviço de mapa (com cache de 30 dias). Não achado ou serviço fora:
+        centro do setor (ou a loja) com found = false. Serviço fora nunca é erro (source = fallback).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddressRequest' }
+      responses:
+        '200':
+          description: Ponto provável
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AddressLocation' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
+        '404': { $ref: '#/components/responses/CepNotFound' }
+        '422': { $ref: '#/components/responses/InvalidAddress' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+  /me/address/preview:
+    post:
+      tags: [Endereço]
+      summary: Trajeto, distância e taxa até um ponto (014-B), sem gravar nada
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [point]
+              properties:
+                point: { $ref: '#/components/schemas/MapPoint' }
+      responses:
+        '200':
+          description: Prévia do trajeto e da taxa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoutePreview' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TermsAcceptanceRequired' }
         '422': { $ref: '#/components/responses/InvalidAddress' }
         '429': { $ref: '#/components/responses/TooManyAttempts' }
   /products/{id}/reviews:
@@ -1134,9 +1588,9 @@ components:
       type: string
       enum: [pix, credit, debit]
     OrderStatus:
-      description: "awaiting_payment = esperando o banco ou o Pix; not_paid = recusado, estornado, expirado ou cancelado antes de confirmar (1.3.0)"
+      description: "awaiting_payment = esperando o banco ou o Pix; not_paid = recusado, estornado, expirado ou cancelado antes de confirmar (1.3.0). 1.4.0 (016): awaiting_courier, at_door, completed, ready_for_pickup, picked_up, cancelled; delivered = entregue para o cliente, falta a outra confirmação"
       type: string
-      enum: [placed, preparing, on_the_way, delivered, awaiting_payment, not_paid]
+      enum: [placed, preparing, awaiting_courier, on_the_way, at_door, delivered, completed, ready_for_pickup, picked_up, cancelled, awaiting_payment, not_paid]
     Error:
       type: object
       required: [error]
@@ -1271,7 +1725,7 @@ components:
         createdAt: { type: string, format: date-time }
     LegalType:
       type: string
-      enum: [terms, privacy, credits]
+      enum: [terms, privacy, credits, cancellation]
     LegalVersion:
       type: object
       required: [version, effectiveAt]
@@ -1312,6 +1766,9 @@ components:
         lot: { type: string, minLength: 1, maxLength: 10 }
         complement: { type: string, maxLength: 80 }
         reference: { type: string, maxLength: 120 }
+        point:
+          description: "1.4.0 (014-B): ponto confirmado no mapa; sem ponto, pointStatus = pending"
+          allOf: [{ $ref: '#/components/schemas/MapPoint' }]
     DeliveryAddress:
       description: Endereço de entrega completo (014-A). O Address da 1.0.0 (title, line) não muda.
       type: object
@@ -1328,6 +1785,10 @@ components:
         state: { type: string, enum: [TO] }
         pointStatus: { type: string, enum: [pending, confirmed] }
         formatted: { type: string, maxLength: 160 }
+        point:
+          description: "1.4.0 (014-B): ponto confirmado; null enquanto pendente"
+          allOf: [{ $ref: '#/components/schemas/MapPoint' }]
+          nullable: true
     CepResult:
       type: object
       required: [cep, street, district, city, state, source]
@@ -1377,13 +1838,14 @@ components:
         illustration: { $ref: '#/components/schemas/Id' }
     Review:
       type: object
-      required: [id, authorName, rating, comment, createdAt]
+      required: [id, authorName, rating, comment, createdAt, verifiedPurchase]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         authorName: { type: string, description: "primeiro nome + inicial do sobrenome (Carla M.)" }
         rating: { type: integer, minimum: 1, maximum: 5 }
-        comment: { type: string, nullable: true, maxLength: 250 }
+        comment: { type: string, nullable: true, description: "até 250 caracteres como o cliente vê (graphemes)" }
         createdAt: { type: string, format: date-time }
+        verifiedPurchase: { type: boolean, description: "1.4.0 (019): selo \"Comprou este café\"" }
     ReviewPage:
       type: object
       required: [average, total, items, nextOffset]
@@ -1451,6 +1913,82 @@ components:
           description: "1.3.0 (023): opções de personalização; só no detalhe (GET /products/{id}), ausente nas listas"
           allOf: [{ $ref: '#/components/schemas/CustomizationOptions' }]
           nullable: true
+        canReview:
+          type: boolean
+          description: "1.4.0 (019): o cliente recebeu um pedido com este café; só no detalhe"
+        myReview:
+          description: "1.4.0 (019): a avaliação do cliente (mesmo oculta pela moderação); só no detalhe"
+          allOf: [{ $ref: '#/components/schemas/MyReview' }]
+          nullable: true
+    RatingRequest:
+      type: object
+      description: "1.4.0 (019): nota de 1 a 5 e comentário opcional (até 250 caracteres como o cliente vê)"
+      required: [rating]
+      additionalProperties: false
+      properties:
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, nullable: true }
+    MyReview:
+      type: object
+      description: "1.4.0 (019): avaliação do próprio cliente; hidden = oculta pela moderação (026)"
+      required: [rating, comment, status, updatedAt]
+      properties:
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, nullable: true }
+        status: { type: string, enum: [visible, hidden] }
+        updatedAt: { type: string, format: date-time }
+    OrderRatingState:
+      type: object
+      description: "1.4.0 (019): avaliação do pedido e cafés do pedido ainda sem avaliação"
+      required: [orderRated, rating, pendingProductIds]
+      properties:
+        orderRated: { type: boolean }
+        rating:
+          allOf: [{ $ref: '#/components/schemas/MyReview' }]
+          nullable: true
+        pendingProductIds:
+          type: array
+          items: { $ref: '#/components/schemas/Id' }
+    NotificationType:
+      type: string
+      description: "1.4.0 (020). chat_message fica reservado para a 029 (onda 7)"
+      enum: [order_confirmed, ready_for_pickup, out_for_delivery, at_door, delivered, payment_refunded,
+             order_cancelled, courier_absent_retry, delivery_cancelled, refund_available, refund_completed,
+             pix_expiring, invoice_issued, rate_order, chat_message]
+    NotificationLink:
+      type: object
+      description: "Destino ao tocar (020)"
+      required: [screen, orderId]
+      properties:
+        screen: { type: string, enum: [order_detail, pix, order_rating, chat] }
+        orderId:
+          allOf: [{ $ref: '#/components/schemas/Id' }]
+          nullable: true
+    Notification:
+      type: object
+      description: "1.4.0 (020): título e texto montados pelo servidor, sempre texto puro"
+      required: [id, type, title, body, link, read, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        type: { $ref: '#/components/schemas/NotificationType' }
+        title: { type: string, maxLength: 120 }
+        body: { type: string, maxLength: 240 }
+        link: { $ref: '#/components/schemas/NotificationLink' }
+        read: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    NotificationPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Notification' }
+        nextCursor: { type: string, nullable: true }
+    UnreadCount:
+      type: object
+      required: [count]
+      properties:
+        count: { type: integer, minimum: 0 }
     Promotion:
       type: object
       required: [id, tag, title, imageUrl]
@@ -1622,7 +2160,7 @@ components:
         message: { type: string }
     Cart:
       type: object
-      required: [lines, count, deliveryType, summary, notices]
+      required: [lines, count, deliveryType, summary, notices, cancellationFeePercent]
       properties:
         lines:
           type: array
@@ -1642,6 +2180,11 @@ components:
           description: "1.3.0 (022-A): o mesmo de summary.coupon"
           allOf: [{ $ref: '#/components/schemas/AppliedCoupon' }]
           nullable: true
+        cancellationFeePercent:
+          type: number
+          minimum: 0
+          maximum: 50
+          description: "1.4.0 (017): taxa de cancelamento depois do preparo (aviso do pedido)"
     PendingPayment:
       type: object
       required: [orderId, method, expiresAt]
@@ -1727,6 +2270,79 @@ components:
           description: "1.3.0 (022-A): cupom aplicado; total = subtotal + deliveryFee − coupon.amount, nunca abaixo de 1.00. discount/discountLabel seguem sendo o desconto da taxa"
           allOf: [{ $ref: '#/components/schemas/AppliedCoupon' }]
           nullable: true
+    MapPoint:
+      type: object
+      required: [lat, lng]
+      properties:
+        lat: { type: number, minimum: -90, maximum: 90 }
+        lng: { type: number, minimum: -180, maximum: 180 }
+    MapRoute:
+      type: object
+      required: [points, distanceMeters, durationSeconds]
+      properties:
+        points:
+          type: array
+          minItems: 2
+          maxItems: 5002
+          items: { $ref: '#/components/schemas/MapPoint' }
+        distanceMeters: { type: integer, minimum: 0 }
+        durationSeconds: { type: integer, minimum: 0 }
+    MapSource:
+      description: "osm = consultou o serviço agora; cache = trajeto guardado; fallback = plano B (aproximado)"
+      type: string
+      enum: [osm, cache, fallback]
+    MapCourier:
+      type: object
+      required: [name, position]
+      properties:
+        name: { type: string }
+        position: { $ref: '#/components/schemas/MapPoint' }
+    AddressLocation:
+      description: Ponto provável do endereço (014-B)
+      type: object
+      required: [point, found, source, tileUrl, attribution]
+      properties:
+        point: { $ref: '#/components/schemas/MapPoint' }
+        found: { type: boolean, description: "false = centro do setor ou a loja; o cliente arrasta o pino" }
+        source: { $ref: '#/components/schemas/MapSource' }
+        tileUrl: { type: string, nullable: true }
+        attribution: { type: string, nullable: true }
+    RoutePreview:
+      description: Trajeto, distância e taxa até um ponto (014-B)
+      type: object
+      required: [destination, route, distanceMeters, deliveryFee, source]
+      properties:
+        destination: { $ref: '#/components/schemas/MapPoint' }
+        route: { $ref: '#/components/schemas/MapRoute' }
+        distanceMeters: { type: integer, minimum: 0 }
+        deliveryFee: { $ref: '#/components/schemas/Money' }
+        source: { $ref: '#/components/schemas/MapSource' }
+    DeliveryMap:
+      type: object
+      required: [orderId, deliveryType, store, destination, route, courier, stage, stageLabel, etaMinutes, source, tileUrl, attribution]
+      properties:
+        orderId: { $ref: '#/components/schemas/Id' }
+        deliveryType: { $ref: '#/components/schemas/DeliveryType' }
+        store: { $ref: '#/components/schemas/MapPoint' }
+        destination:
+          description: "null na retirada (Retire aqui)"
+          allOf: [{ $ref: '#/components/schemas/MapPoint' }]
+          nullable: true
+        route:
+          allOf: [{ $ref: '#/components/schemas/MapRoute' }]
+          nullable: true
+        courier:
+          allOf: [{ $ref: '#/components/schemas/MapCourier' }]
+          nullable: true
+        stage: { $ref: '#/components/schemas/OrderStatus' }
+        stageLabel: { type: string }
+        etaMinutes: { type: integer, minimum: 0, nullable: true }
+        source: { $ref: '#/components/schemas/MapSource' }
+        tileUrl:
+          description: "Modelo {z}/{x}/{y} das imagens do mapa; null = só o mapa simplificado"
+          type: string
+          nullable: true
+        attribution: { type: string, nullable: true }
     OrderItem:
       type: object
       required: [productId, name, size, quantity, unitPrice]
@@ -1736,6 +2352,67 @@ components:
         size: { $ref: '#/components/schemas/SizeCode' }
         quantity: { type: integer, minimum: 1 }
         unitPrice: { $ref: '#/components/schemas/Money' }
+        sizeMl: { type: integer, nullable: true, description: "1.4.0 (016): ml do momento da compra" }
+        imageUrl: { type: string, nullable: true }
+        customizationSummary: { type: string, nullable: true, description: "1.4.0 (016, 023): resumo da personalização" }
+    DeliveryProgress:
+      description: Progresso da entrega (016). A marcação escondida do entregador nunca aparece.
+      type: object
+      required: [atDoorAt, doorSeen, customerConfirmed, courierDelivered, notice]
+      properties:
+        atDoorAt: { type: string, format: date-time, nullable: true }
+        doorSeen: { type: boolean }
+        customerConfirmed: { type: boolean }
+        courierDelivered: { type: boolean }
+        notice: { type: string, enum: [absent_retry], nullable: true }
+    Refund:
+      description: Reembolso do cancelamento (016/017)
+      type: object
+      required: [status, amount, retainedDeliveryFee, retainedCancellationFee, method, cardLast4]
+      properties:
+        status: { type: string, enum: [processing, available, requested, refunded, failed] }
+        amount: { $ref: '#/components/schemas/Money' }
+        retainedDeliveryFee: { $ref: '#/components/schemas/Money' }
+        retainedCancellationFee: { $ref: '#/components/schemas/Money' }
+        method: { $ref: '#/components/schemas/PaymentMethod' }
+        cardLast4: { type: string, nullable: true }
+    InvoiceStatus:
+      type: string
+      enum: [processing, issued, cancelled]
+    Invoice:
+      type: object
+      description: "1.4.0 (018): NFC-e de demonstração (modelo 65), sem SEFAZ"
+      required: [status, number, series, accessKey, issuedAt, cancelledAt]
+      properties:
+        status: { $ref: '#/components/schemas/InvoiceStatus' }
+        number: { type: integer, nullable: true }
+        series: { type: integer }
+        accessKey: { type: string, pattern: '^\d{44}$', nullable: true }
+        issuedAt: { type: string, format: date-time, nullable: true }
+        cancelledAt: { type: string, format: date-time, nullable: true }
+    CancellationQuote:
+      type: object
+      description: "1.4.0 (017): prévia do cancelamento pela etapa de agora"
+      required: [allowed, reason, refundAmount, retainedDeliveryFee, retainedCancellationFee, feePercent]
+      properties:
+        allowed: { type: boolean }
+        reason:
+          type: string
+          enum: [already_out, not_paid, already_cancelled]
+          nullable: true
+        refundAmount: { $ref: '#/components/schemas/Money' }
+        retainedDeliveryFee: { $ref: '#/components/schemas/Money' }
+        retainedCancellationFee: { $ref: '#/components/schemas/Money' }
+        feePercent: { type: number, minimum: 0, maximum: 50 }
+    Cancellation:
+      type: object
+      required: [reason, cancelledAt, refund]
+      properties:
+        reason: { type: string, enum: [customer, absent, refused] }
+        cancelledAt: { type: string, format: date-time }
+        refund:
+          allOf: [{ $ref: '#/components/schemas/Refund' }]
+          nullable: true
     Courier:
       type: object
       required: [name, phone]
@@ -1744,8 +2421,20 @@ components:
         phone: { type: string }
     Order:
       type: object
-      required: [id, userId, status, deliveryType, address, paymentMethod, items, summary, createdAt, estimatedMinutes, courier, payment]
+      required: [id, userId, status, deliveryType, address, paymentMethod, items, summary, createdAt, estimatedMinutes, courier, payment, delivery, cancellation]
       properties:
+        invoice:
+          description: "1.4.0 (018): resumo da nota; null sem pagamento aprovado"
+          allOf: [{ $ref: '#/components/schemas/Invoice' }]
+          nullable: true
+        rating:
+          description: "1.4.0 (019): null se o pedido não foi recebido"
+          allOf: [{ $ref: '#/components/schemas/OrderRatingState' }]
+          nullable: true
+        delivery: { $ref: '#/components/schemas/DeliveryProgress' }
+        cancellation:
+          allOf: [{ $ref: '#/components/schemas/Cancellation' }]
+          nullable: true
         payment: { $ref: '#/components/schemas/PaymentInfo' }
         pix:
           description: "Cobrança Pix mais recente (015); null fora do Pix ou no corpo antigo"
@@ -1825,6 +2514,46 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
     OrderNotFound:
       description: "404 order_not_found — inexistente ou de outro cliente"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ReceiptNotAvailable:
+      description: "409 receipt_not_available — sem pagamento aprovado (1.4.0, 018)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InvoiceNotReady:
+      description: "409 invoice_not_ready — a nota ainda está em processamento (1.4.0, 018)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ReviewNotAllowed:
+      description: "403 review_not_allowed (só quem recebeu o café avalia) ou terms_acceptance_required (1.4.0, 019)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    OrderNotReceived:
+      description: "409 order_not_received — o pedido ainda não foi recebido (1.4.0, 019)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotificationNotFound:
+      description: "404 notification_not_found — inclusive a de outra conta (1.4.0, 020)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    CancelNotAllowed:
+      description: "409 cancel_not_allowed — o pedido já saiu e não pode mais ser cancelado (1.4.0, 017)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RefundNotAvailable:
+      description: "409 refund_not_available — o reembolso ainda não está disponível (1.4.0, 017)"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InvalidOrderState:
+      description: "409 invalid_order_state — a ação não vale para o status atual do pedido (1.4.0)"
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -1954,7 +2683,7 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     InvalidAddress:
-      description: "422 invalid_cep (Informe um CEP com 8 dígitos.) | outside_service_area (Entregamos apenas em Palmas - TO.)"
+      description: "422 invalid_cep (Informe um CEP com 8 dígitos.) | outside_service_area (Entregamos apenas em Palmas - TO.) | no_route (Não achamos um caminho até este ponto. Arraste o pino para a rua.)"
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }

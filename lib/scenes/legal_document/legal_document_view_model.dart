@@ -47,6 +47,7 @@ class LegalDocumentViewModel extends ChangeNotifier with SafeChangeNotifier, Int
         LegalType.terms => 'Termos de Uso',
         LegalType.privacy => 'Política de Privacidade',
         LegalType.credits => 'Créditos',
+        LegalType.cancellation => 'Políticas de cancelamento e reembolso',
       };
 
   String? get versionLabel {

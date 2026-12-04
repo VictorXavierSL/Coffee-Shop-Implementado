@@ -964,6 +964,88 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 
 ---
 
+### 2026-12-03 — 67. Onda 5 planejada (008, 014-B, 016, 017, 018, 019, 020), sem commit
+- Pedido do dono: planejar a onda 5 pelo `specs/ONDAS.md`, parar antes do implement e listar o que
+  precisa dele. Cada parte tem plan, research, data-model, contrato (fatias do **1.4.0**),
+  quickstart e tasks; a 014-B foi acrescentada como "Parte B" nos arquivos da 014.
+- Migrações planejadas: `011_map` (008), `012_order_detail` (016), `013_cancellation` (017),
+  `014_invoices` (018), `015_ratings` (019), `016_notifications` (020); a 014-B não cria tabela.
+- Decisões técnicas: estados do pedido só acrescentados (MINOR); confirmação dupla e prazos no
+  servidor (`DeliveryClosing`, `DeliverySweeper`); marcações do entregador e decisão do ADM por
+  operações de demonstração até a onda 7; `RefundPolicy` única (016 e 017); reembolso em dois
+  passos; NFC-e simulada por trás do `FiscalIssuer`; avaliação só de quem recebeu; notificações
+  criadas pelo servidor, consulta a cada 5 s.
+- Análise cruzada da onda: três correções (colunas de `refunds` e schema `Refund` movidos para a
+  016; estados novos no mapa da 008; o servidor não tem o pacote `characters`, virou pergunta).
+- **A confirmar com o dono (9)**: 008 A-1 `flutter_map`/`latlong2`, A-2 serviços do
+  OpenStreetMap/OSRM, A-3 taxa de entrega; 016 A-1 cupom e reembolso no cancelamento; 018 A-1
+  `pdf`, A-2 `share_plus`; 019 A-1 avaliar pedido com divergência escondida, A-2 `characters`;
+  **020 A-1 divergência com o README** (sino na barra superior × aba "Notificações" da barra
+  inferior).
+
+### 2026-12-03 — 68. Onda 5 implementada (008, 014-B, 016, 017, 018, 019, 020), sem commit
+- Respostas do dono aos 9 itens do ponto 67: todos **aprovados como propostos** (registrado em
+  "A confirmar com o dono — RESPONDIDO" de cada plano). 020 A-1: a **aba "Notificações" da barra
+  inferior** abre a lista e mostra o contador, sem sino em cima (fiel ao README).
+- Implementado nas duas pontas (servidor e simulador do `core`), com o contrato **1.4.0** fechado
+  em fatias e a mesma bateria de contrato verde nos dois. Migrações `011_map` a `016_notifications`.
+- 018: o pacote `pdf` conflita com o `qr` do Pix (015). Ficou um **gerador de PDF próprio** no
+  servidor (`simple_pdf.dart`), documentado no README e no `docs/SIMULACOES.md`, com o caminho
+  para trocar. `share_plus` no app (018 A-2).
+- 019: pacote `characters` no servidor e no `core` (A-2), para contar o comentário como o cliente
+  vê. Comentário inválido responde `400 validation_error` (o código que já existia); o rascunho
+  do contrato falava em `422 validation_failed`, que não existe, e foi corrigido nas fatias 019 e
+  020. "Avaliar este café" nos detalhes, selo "Comprou este café", componente `RatingForm`.
+- 020: notificações criadas pelo servidor na transação de cada evento (a marcação escondida do
+  entregador nunca vira aviso), uma por pedido e tipo; aviso do Pix a 2 minutos no `PixSettler` e
+  pela demonstração `POST /demo/pix/{orderId}/expiring`. No app, `NotificationPoller` (5 s, a Home
+  o segura, "Sair"/sessão expirada param), aviso curto no topo pelo `NotificationBannerHost` e
+  `ScreenTracker` (não aparece na Home, na lista, na tela do mesmo assunto; espera o resultado do
+  pagamento). Componentes `NotificationTile`, `NotificationBanner` e o contador "9+".
+- Simplificação a revisar: "espera o fim da animação em tela inteira" ficou como "espera a pessoa
+  sair do resultado do pagamento"; a tela do pedido cancelado (017) não segura o aviso.
+- Adiado como planejado: testes robustos e esteira (onda 7), sons (onda 8), eventos do Painel do
+  entregador, do ADM e do chat (onda 7).
+- Suítes: app 250, `core` 289, Design System 65, `api_contract` 23, servidor 391 (bateria de
+  contrato no servidor e no simulador); `flutter analyze` sem avisos; `flutter build web` OK.
+- **Sem commit**, a pedido do dono.
+
+
+### 2026-12-03 — 69. Correções da onda 5 pelo teste do dono e onda 6 planejada, sem commit
+- Teste do dono no celular (prints fora do repositório): tela vermelha ao atualizar o mapa e
+  "Não foi possível baixar o arquivo" no comprovante. Causas e correções:
+  - O aviso curto (020) fica no `builder` do `MaterialApp`, acima do Navigator, sem `Overlay`; o
+    tooltip do "fechar" quebrava a tela. Tirado o tooltip (rótulo "Fechar aviso" pelo `Semantics`);
+    teste novo `test/app/notification_banner_host_test.dart` (falha com o tooltip, passa sem).
+  - Download pelo navegador (018): faltava `@JS('Blob')` em `lib/app/file_saver/web_download_web.dart`
+    ("_Blob is not a constructor"). Conferido num Chrome sem janela, antes (erro) e depois (OK).
+  - Ponta a ponta da onda 5 contra o servidor (roteiro fora do repositório, como a Ana pelo
+    celular): **36 de 36** (mapa em cada etapa, porta, recebido, notificações em ordem,
+    comprovante/PDF/XML, avaliações, cancelamento com reembolso, aviso do Pix, contador).
+  - O dono conferiu no celular: funcionando.
+- Onda 6 planejada (plan + research + data-model + contratos + quickstart + tasks), contrato
+  **1.5.0**:
+  - **010** (plano novo): cenas `profile` e `profile_edit`, `ProfileMug` no DS, `PATCH /me`,
+    `PUT /me/email`, `PUT /me/password` (encerra as outras sessões), `GET /me/orders` (cursor, 10
+    por vez); migração `017_profile` (só índice). 18 tarefas.
+  - **011-B**: cena `my_cards`, `DELETE /me/cards/{id}`. 6 tarefas.
+  - **014-C**: `address_form` no modo edição pelo perfil; sem contrato novo. 3 tarefas.
+  - **021-B**: seção de termos no perfil, `POST /me/data-export` (JSON, 1 por hora),
+    `GET /me/deletion` e `POST /me/delete` (anonimiza pedidos, notas e avaliações; apaga o resto;
+    tudo ou nada); migração `018_account_deletion`. 10 tarefas.
+  - **022-B**: cena `my_coupons` (Disponíveis, Usados e expirados, "Vence hoje", "Usar");
+    `GET /me/coupons` ganha `history` e `expiresToday`. 6 tarefas.
+- Decisões do dono: o perfil abre pela **foto no topo da Home** (no lugar do botão Sair; tema e
+  Sair viram atalhos do perfil; barra inferior com 5 abas) e "Baixar meus dados" é **um único JSON
+  formatado**.
+- Análise cruzada (feita à mão, sem a skill): sem conflito entre as partes; a única pendência é a
+  **B-1 da 021-B** (Política versão 2, que pede novo aceite a contas fora do seed).
+- **Como continuar**: (1) o dono responde a B-1 e aprova a onda 6; (2) `.specify/feature.json` já
+  aponta para `specs/010-tela-usuario`; (3) `/speckit-implement` na ordem 010 → 011-B → 014-C →
+  021-B → 022-B, contrato primeiro (T001 da 010), cada parte com a bateria no simulador e no
+  servidor; (4) ao fim, docs, README, suítes e ponto novo aqui. Onda 5 e estas correções continuam
+  **sem commit**.
+
 ## Decisões vigentes
 
 | Tema | Decisão |
@@ -979,7 +1061,7 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Mock em memória | `MockApiClient` só para testes |
 | Testes nas ondas | Só os que mostram que o app não quebrou; ponta a ponta e robustos na onda 7 (pedido do dono, ponto 60) |
 | Histórico de buscas | Só no aparelho, `flutter_secure_storage` (D-A, ponto 60); memória na web |
-| Contrato | Primeiro o contrato; evidente no README; detalhe em `docs/API.md`; ~~OpenAPI a confirmar~~ → **OpenAPI 3.0.3**, ~~versão 1.0.0~~ → ~~1.1.0 (onda 2, ponto 58)~~ → ~~1.2.0 (onda 3, ponto 60)~~ → **1.3.0** (onda 4, ponto 65), em `packages/api_contract`, prefixo `/v1`, dinheiro em reais com 2 casas (ponto 46) |
+| Contrato | Primeiro o contrato; evidente no README; detalhe em `docs/API.md`; ~~OpenAPI a confirmar~~ → **OpenAPI 3.0.3**, ~~versão 1.0.0~~ → ~~1.1.0 (onda 2, ponto 58)~~ → ~~1.2.0 (onda 3, ponto 60)~~ → ~~1.3.0 (onda 4, ponto 65)~~ → **1.4.0** (onda 5, ponto 68), em `packages/api_contract`, prefixo `/v1`, dinheiro em reais com 2 casas (ponto 46) |
 | Login | E-mail **ou** nome de usuário; bloqueio após 5 erros por 15 min (`429 account_locked`), somando e-mail e usuário da mesma conta, exista a conta ou não; limite por IP (login 20/15 min, recuperação 10/15 min, cadastro 10/h, `429 too_many_attempts`); sessão de 24 h; hash; conta lembrada no aparelho com boas-vindas (pontos 48, 57 e 58) |
 | Pedido | `POST /orders` idempotente por `Idempotency-Key` (ponto 48) |
 | Tempo limite | ~~15 s~~ → **10 s** para virar "fora do ar" (ponto 47) |
@@ -997,6 +1079,9 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Sacola | Aba Sacola = pedido completo; ícone da sacola no topo (Home inclusa) = painel lateral (ponto 64) |
 | Cupons | Um por pedido; folha com o campo + "Seus cupons"; `LEVE2` = 50% no Caffe Mocha e no Flat White; desconto só nos produtos, total nunca abaixo de R$ 1,00; reservado no pedido e consumido na aprovação (pontos 64 e 65) |
 | Esteira (009) | No fim da onda 7 (ponto 64) |
+| Notificações | Criadas pelo servidor nos eventos do pedido; aba "Notificações" da barra inferior com o contador ("9+") abre a lista, sem sino em cima (020 A-1, ponto 68); consulta a cada 5 s; aviso curto no topo fora da Home |
+| PDF do comprovante e da nota | Gerador próprio no servidor (`simple_pdf.dart`): o pacote `pdf` conflita com o `qr` (ponto 68) |
+| Erro de validação | Sempre `400 validation_error` (o `422 validation_failed` dos rascunhos da 019 e da 020 foi corrigido, ponto 68) |
 | QR do Pix | Pacote `qr` só no servidor; o app desenha a matriz (constitution 2.2.0, ponto 62) |
 | Moeda | Real (R$), obrigatório |
 | Dados de demonstração | Palmas-TO; loja na Praça dos Girassóis |
@@ -1008,7 +1093,7 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
 | Avaliações na vitrine | Média e total **calculados** das avaliações gravadas (seed com 3 a 6 por café, de clientes de demonstração que compraram); o "Avaliar" só entra com a 019, na onda 5 (plano da 006, 2026-12-03) |
 | Carrinho lateral | Em todas as telas de compra, menos no mapa (e durante a animação da porta, 016) |
 | Mapa | ~~Desenhado no app, sem pacote~~ → serviço de mapa **real e gratuito** consultado pelo servidor, trajeto pelas ruas, base na Praça dos Girassóis; o desenhado vira plano B (008, 2026-12-02) |
-| Dependências | Só de animação (exceções: foto de perfil, áudio, mapa gratuito 1.2.0, salvar arquivos 1.4.0, GPS e navegação do entregador 1.7.0, `http` 1.7.1, `image_picker` e `flutter_secure_storage` 2.1.0/2.1.1; no servidor, `qr` 2.2.0) |
+| Dependências | Só de animação (exceções: foto de perfil, áudio, mapa gratuito 1.2.0, salvar arquivos 1.4.0, GPS e navegação do entregador 1.7.0, `http` 1.7.1, `image_picker` e `flutter_secure_storage` 2.1.0/2.1.1; no servidor, `qr` 2.2.0; na onda 5, `flutter_map` e `latlong2` (008), `share_plus` (018) e `characters` no servidor e no `core` (019), ponto 68) |
 | Segurança e acesso | Todo texto de fora é não confiável (1.5.0); papéis cliente/adm/entregador conferidos no servidor (1.6.0/1.7.0) |
 | Animações | Separadas e identificadas (`docs/ASSETS.md`); Flutter puro (`CustomPainter`), id + linha do tempo + registro para trocar (ponto 50) |
 | Resultado do pagamento | Tela inteira (celular = xícara): café + "certo" em latte art, ou fumaça vermelha + X; dois botões; saída contínua (o líquido passa) |
@@ -1043,7 +1128,7 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 | 017 | `specs/017-cancelar-pedido` | Cancelar pedido antes de sair, com reembolso só dos produtos (10% após o preparo); feita junto da 016 |
 | 018 | `specs/018-comprovante-nota-fiscal` | Comprovante do pedido e NFC-e simulada |
 | 019 | `specs/019-avaliacao-pedido` | Avaliação do pedido e dos cafés |
-| 020 | `specs/020-notificacoes` | Notificações no app (sino na Home) |
+| 020 | `specs/020-notificacoes` | Notificações no app (aba "Notificações" da barra inferior, 020 A-1) |
 | 021 | `specs/021-termos-privacidade` | Termos de uso, privacidade (LGPD) e créditos |
 | 022 | `specs/022-promocoes-cupons` | Promoções e cupons de desconto |
 | 023 | `specs/023-personalizar-bebida` | Personalizar a bebida (açúcar, leite, adicionais, observação) |
@@ -1063,7 +1148,9 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 - Branch de trabalho: `dev`. ~~PR `dev` → `main` pendente~~ → PR #1 mesclado (`5a2b5b3`).
 - Máquinas: `C:\Users\07115605106\project\meu-app` (ponto 58) e `C:\Users\joaov\Downloads\projecto`
   (ponto 64), com Flutter, PostgreSQL e specify-cli em `%USERPROFILE%\tools`.
-- Feature ativa: `specs/022-promocoes-cupons` (última da onda 4) (`.specify/feature.json`, fora do git).
+- Feature ativa: `specs/010-tela-usuario` (primeira da onda 6, planejada) (`.specify/feature.json`, fora do git).
+- **Onda 6 planejada** (ponto 69): 010, 011-B, 014-C, 021-B, 022-B, contrato 1.5.0; aguarda a B-1 e a aprovação.
+- **Onda 5 implementada** (ponto 68): 008, 014-B, 016, 017, 018, 019 e 020, contrato 1.4.0; **sem commit**.
 - **Onda 4 implementada** (ponto 65), testada no celular pelo dono e corrigida (ponto 66);
   commitada na `dev`.
 - **Onda 3 implementada** (ponto 60) e commitada (`109bff8`, `33530ff`, enviados).
@@ -1087,5 +1174,9 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
    60). Falta: o dono conferir na tela e pedir o commit; confirmar se a esteira (009) vai para a
    onda 7.
 6. ~~Onda 4: plan → tasks → analyze~~ → feito (ponto 62) → ~~implement~~ → feito (ponto 65).
-   Commitada (ponto 66). Próxima: onda 5 (008, 014-B, 016–020).
-7. **No final do projeto** (depois da onda 8): GIFs das animações no README (ponto 59).
+   Commitada (ponto 66).
+7. Onda 5: ~~plan → tasks → analyze~~ → feito (ponto 67) → ~~implement~~ → feito (ponto 68).
+   Falta: o dono conferir na tela (mapa, detalhamento, cancelamento, comprovante e nota,
+   avaliações, notificações), revisar as decisões do ponto 68 e pedir o commit na `dev`.
+8. Onda 6 (perfil: 010, 011-B, 014-C, 021-B, 022-B): ~~plan → tasks → analyze~~ → feito (ponto 69). Falta: o dono responder a B-1 da 021-B e aprovar; depois `/speckit-implement` na ordem 010 → 011-B → 014-C → 021-B → 022-B.
+9. **No final do projeto** (depois da onda 8): GIFs das animações no README (ponto 59).

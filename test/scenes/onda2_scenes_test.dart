@@ -156,6 +156,26 @@ class FakeAddressServer implements AddressFormServer {
     return _user();
   }
 
+  /// 014-B: sem ponto configurado, o mapa "está fora" e o endereço é salvo pendente.
+  AddressLocation? location;
+  ApiException? previewError;
+
+  @override
+  Future<AddressLocation> locate(DeliveryAddress address) async =>
+      location ?? (throw const ApiException(statusCode: 503, code: 'server_unavailable', message: 'x'));
+
+  @override
+  Future<RoutePreview> preview(MapPoint point) async {
+    if (previewError != null) throw previewError!;
+    return RoutePreview(
+      destination: point,
+      route: MapRoute(points: [const MapPoint(-10.1845, -48.3336), point], distanceMeters: 1200, durationSeconds: 170),
+      distanceMeters: 1200,
+      deliveryFee: 5,
+      source: MapSource.osm,
+    );
+  }
+
   bool loggedOut = false;
 
   @override

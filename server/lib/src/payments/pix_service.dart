@@ -4,6 +4,7 @@ import 'package:postgres/postgres.dart';
 
 import '../coupons/coupon_service.dart';
 import '../http/responses.dart';
+import '../notifications/notification_service.dart';
 import '../orders/order_routes.dart';
 import 'payment_gateway.dart';
 import 'pix_gateway.dart';
@@ -96,6 +97,7 @@ abstract final class PixService {
     switch (charge.outcome) {
       case 'paid':
         await finish(q, charge, now, status: 'paid', attemptStatus: 'approved', reason: null, orderStatus: 'placed');
+        await NotificationService.emit(q, charge.orderId, 'order_confirmed', now); // 020
         await q('DELETE FROM cart_lines WHERE user_id = @user AND id = ANY(@ids)',
             {'user': userId, 'ids': TypedValue(Type.textArray, charge.cartLineIds)});
       case 'refunded':
@@ -105,6 +107,7 @@ abstract final class PixService {
           INSERT INTO refunds (attempt_id, amount, reason, created_at)
           SELECT id, amount, 'confirmation_failed', @now FROM payment_attempts WHERE id = @id
           ON CONFLICT (attempt_id) DO NOTHING''', {'id': charge.attemptId, 'now': now});
+        await NotificationService.emitForAttempt(q, charge.attemptId, 'payment_refunded', now); // 020
       default:
         await finish(q, charge, now,
             status: 'declined', attemptStatus: 'declined', reason: SimulatedPaymentGateway.declinedReason);
@@ -131,6 +134,18 @@ abstract final class PixService {
     // 022-A (R6): pago consome o cupom; recusado, estornado, expirado ou cancelado libera.
     orderStatus == 'placed' ? await CouponService.consume(q, charge.orderId, now) : await CouponService.release(q, charge.orderId);
     charge.row['status'] = status;
+  }
+
+  /// 020 (015 T026): aviso "Seu Pix expira em 2 minutos", uma vez por cobrança, só se ainda
+  /// aguardando. Devolve se avisou.
+  static Future<bool> notifyExpiring(QueryFn q, PixCharge charge, DateTime now) async {
+    if (charge.status != 'awaiting') return false;
+    final r = await q('''
+      UPDATE pix_charges SET expiring_notified_at = @now
+       WHERE id = @id AND status = 'awaiting' AND expiring_notified_at IS NULL RETURNING id''', {'id': charge.id, 'now': now});
+    if (r.isEmpty) return false;
+    await NotificationService.emit(q, charge.orderId, 'pix_expiring', now);
+    return true;
   }
 
   /// `Cart.pendingPayment` (US3): o Pix valendo da conta, ou `null`.

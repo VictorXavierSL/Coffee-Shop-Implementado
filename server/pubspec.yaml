@@ -11,6 +11,9 @@ environment:
 # Princípio X: só o necessário para HTTP, Postgres e hash.
 dependencies:
   bcrypt: ^1.1.3
+  # 019 A-2 (aprovada em 2026-12-03): contar o comentário em caracteres como o cliente vê
+  # (graphemes), igual ao app. Do time do Dart, BSD-3.
+  characters: ^1.3.0
   crypto: ^3.0.3
   # Consulta ao ViaCEP (014-A), permitida pelo princípio X desde a emenda 1.3.0.
   http: ^1.2.0

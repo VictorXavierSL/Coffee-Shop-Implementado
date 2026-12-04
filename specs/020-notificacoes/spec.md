@@ -27,6 +27,12 @@ notificações."
   **cancelamento e reembolso** (016 e 017) e **nota fiscal emitida e convite para avaliar** (018 e
   019).
 
+### Session 2026-12-03 (plan da onda 5)
+
+- Q: Sino na barra superior (spec) ou aba "Notificações" da barra inferior (README)? → A: **aba da
+  barra inferior** (o README prevalece). Em toda a spec, onde se lê "sino" vale **a aba
+  "Notificações" com o contador**; não há sino na barra superior.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Ver as notificações pelo sino da Home (Priority: P1)
@@ -127,8 +133,9 @@ n- Decisão do ADM na revisão (025): o cliente recebe a notificação do result
 
 ### Functional Requirements
 
-- **FR-001**: A barra superior da Home MUST ter um **sino** (ícone do Material) com o número de
-  notificações não lidas (até "9+"), que abre a **lista de notificações**.
+- **FR-001** (ajustado em 2026-12-03, decisão do dono, README prevalece): a aba **"Notificações"**
+  da barra inferior da Home MUST mostrar o número de notificações não lidas (até "9+") e abrir a
+  **lista de notificações**. ~~Sino na barra superior~~ substituído pela aba.
 - **FR-002**: A lista MUST mostrar as notificações da mais nova para a mais antiga, cada uma com
   ícone do tipo, título, texto curto e tempo relativo ("há 5 min"), com as não lidas destacadas,
   carregando 20 por vez, e o botão "Marcar todas como lidas".

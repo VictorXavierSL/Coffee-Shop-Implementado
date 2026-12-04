@@ -181,12 +181,22 @@ Pix" + "Voltar ao carrinho"; destino `PaymentDestination.renewPix`), 015.
 | **BeanScale** | `index(label, value)`: rótulo, 5 grãos (cheio, meio, vazio) e o valor ("3,5") | Índices dos detalhes (006, prévia 04) |
 | **BeanCard** | `make(name, origin, roast, artKey)`: saco de grãos, "GRÃO", nome e "Origem: MG · torra média" | Cartão do grão (006) |
 | **RatingSummary** | `make(average, count)`, `empty()` ("Ainda sem avaliações") | Resumo das avaliações (006) |
-| **ReviewTile** | `make(authorName, rating, dateLabel, comment)`: o texto aparece literalmente | Avaliação (006) |
+| **ReviewTile** | `make(authorName, rating, dateLabel, comment, verifiedPurchase, hidden)`: o texto aparece literalmente; selo "Comprou este café" e "Oculta pela moderação" (019) | Avaliação (006, 019) |
 | **RecommendationDialog** | `make(productName, basedOn, relation, ...)`: "INDICAÇÃO DO DIA", café, motivo, "Ver café" e "Agora não" | Popup da Home (006) |
 | **ProductListTile** | `make` (coração com `isFavorite`, "+" com `onAdd`), `unavailable` (esmaecido, sem "+") | Favoritos (006), busca e catálogo (031) |
 | **SearchBar** | `homeTrigger` (só aparência, abre a busca), `active` (voltar, "×", até 50 caracteres) | Barra de busca (031) |
 | **SearchHistoryList** | `recent(entries, onSelected, onClear)`: "Buscas recentes" e "Limpar" | Histórico da busca (031) |
 | **StudyFooter** | `make(onTerms, onPrivacy, onCredits)`: "Projeto de estudo · sem fins comerciais" e os links Termos, Privacidade e Créditos | Rodapé do login, do cadastro e do aceite (021-A) |
+| **SimpleMap** | `delivery(store, destination, route, courier, onRetry)`, `pickUp(store)` ("Retire aqui"); fundo em grade, trajeto, loja, destino, entregador e o aviso "Mapa simplificado" com "Tentar de novo". Desenhado com `CustomPainter`, sem rede | Plano B do mapa da entrega (008) |
+| **MapSummary** | `make(stage, distanceMeters, etaMinutes, courierName)`: etapa e "3,2 km · 12 min" | Acompanhamento (008) |
+| **ProgressSteps** | `make(labels, current)`: barras cheia/atual/vazia (5 na entrega, 3 na retirada), enchendo em sequência; rótulo da etapa atual | Detalhamento do pedido (016) |
+| **OrderItemTile** | `make(name, size, sizeMl, quantity, lineTotal, imageUrl, customization)`: foto, "M · 250 ml · 2x", preço e personalização | Detalhamento do pedido (016) |
+| **OrderCancelled** | `make(onViewOrder, onBackToMenu)`: tela inteira com a animação `order_cancelled`, "Pedido cancelado com sucesso.", "Ver pedido" e "Voltar ao cardápio" | Cancelar pedido (017) |
+| **RatingForm** | `make(title, subtitle, rating, comment, commentCount, maxLength, errorText, isSaving, onRatingChanged, onCommentChanged, onSubmit)`: 5 estrelas de entrada ("N de 5 estrelas" no leitor de tela), comentário com contador "N/250" (em caracteres como o cliente vê), erro e "Enviar avaliação" com loading; o botão só liga com nota | Avaliação do pedido e dos cafés (019) |
+| **ActionButton** (secundário) | `secondary(isLoading)`: loading compacto também no botão secundário (018) | Baixar comprovante e nota |
+| **NotificationTile** | `make(type, title, body, timeLabel, unread, onTap)`: ícone do tipo, título, texto e "há 5 min" (texto literal); não lida com fundo destacado, negrito e o ponto | Notificações (020) |
+| **NotificationBanner** | `make(type, title, body, extraCount, onTap, onDismiss)`: o cartão do aviso curto no topo, "+N" quando vieram várias (quem mostra e conta os 4 s é o app) | Aviso curto (020) |
+| **BottomNavBar** (contador) | `BottomNavItem.badgeMax`: o contador das notificações para em "9+"; a Sacola mostra o número | Barra inferior (020) |
 
 Ilustrações **BeanGlyph** e **BeanBagArt** (com o `BeanBagRegistry`): ver [ASSETS.md](ASSETS.md).
 

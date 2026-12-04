@@ -9,7 +9,7 @@ import 'mock_validation.dart';
 
 /// Simulador em memória que implementa o protocolo [ApiClient] — **só para testes**.
 ///
-/// Responde como o contrato 1.3.0 (`packages/api_contract/openapi.yaml`): mesmos caminhos,
+/// Responde como o contrato 1.4.0 (`packages/api_contract/openapi.yaml`): mesmos caminhos,
 /// códigos HTTP e corpos JSON. Cada resposta passa por `jsonEncode`/`jsonDecode` para
 /// simular a serialização da rede. Os testes de contrato (`test/contract/`) rodam a mesma
 /// bateria contra ele e contra o servidor real da 002.
@@ -34,7 +34,7 @@ class MockApiClient implements ApiClient {
   /// `DEMO_RESET_KEY` do servidor.
   final String? demoKey;
 
-  static const contractVersion = '1.3.0';
+  static const contractVersion = '1.4.0';
 
   MockDatabase get database => _db;
   MockAccounts get _accounts => _db.accounts;
@@ -124,10 +124,12 @@ class MockApiClient implements ApiClient {
       (HttpMethod.post, ['me', 'legal-acceptance']) => _accounts.accept(userId, body),
       (HttpMethod.get, ['cep', final cep]) => _accounts.cep(userId, cep),
       (HttpMethod.put, ['me', 'address']) => _accounts.saveAddress(userId, body),
+      (HttpMethod.post, ['me', 'address', 'locate']) => _accounts.locate(userId, body),
+      (HttpMethod.post, ['me', 'address', 'preview']) => _accounts.preview(userId, body),
       (HttpMethod.get, ['me']) => ApiResponse(200, _db.userJson(userId)),
       (HttpMethod.get, ['categories']) => ApiResponse(200, {'items': _db.categories}),
       (HttpMethod.get, ['products']) => _products(r.query),
-      (HttpMethod.get, ['products', final id]) => _product(id),
+      (HttpMethod.get, ['products', final id]) => _product(id, userId),
       (HttpMethod.get, ['products', final id, 'reviews']) => _catalog.reviewsPage(id, r.query),
       (HttpMethod.get, ['me', 'favorites']) => _catalog.favorites(userId),
       (HttpMethod.put, ['me', 'favorites', final id]) => _catalog.addFavorite(userId, id),
@@ -142,7 +144,7 @@ class MockApiClient implements ApiClient {
       (HttpMethod.put, ['me', 'cart', 'coupon']) =>
         _db.coupons.apply(userId, body, r.query['deliveryType'] ?? 'deliver'),
       (HttpMethod.delete, ['me', 'cart', 'coupon']) => _db.coupons.remove(userId, r.query['deliveryType'] ?? 'deliver'),
-      (HttpMethod.post, ['orders', 'quote']) => _quote(body),
+      (HttpMethod.post, ['orders', 'quote']) => _quote(body, userId),
       (HttpMethod.get, ['me', 'cart']) => _db.cart.get(userId, r.query),
       (HttpMethod.post, ['me', 'cart', 'items']) => _db.cart.add(userId, body),
       (HttpMethod.put, ['me', 'cart', 'items', final id]) => _db.cart.edit(userId, id, body),
@@ -152,12 +154,38 @@ class MockApiClient implements ApiClient {
       (HttpMethod.post, ['me', 'cards']) => _db.cart.createCard(userId, body),
       (HttpMethod.post, ['orders']) => _createOrder(userId, body, headers['idempotency-key']),
       (HttpMethod.get, ['orders', final id]) => _getOrder(userId, id),
+      (HttpMethod.get, ['orders', final id, 'map']) => _orderMap(userId, id),
+      (HttpMethod.get, ['orders', final id, 'receipt']) => _withOrder(userId, id, _db.documents.receipt),
+      (HttpMethod.get, ['orders', final id, 'invoice']) => _withOrder(userId, id, _db.documents.invoice),
+      (HttpMethod.get, ['orders', final id, 'invoice', final kind]) when kind == 'pdf' || kind == 'xml' => _withOrder(
+          userId, id, (o) => _db.documents.invoiceFile(o, pdf: kind == 'pdf', customerName: '${_db.userJson(userId)['name']}')),
+      (HttpMethod.get, ['orders', final id, 'cancellation']) => _withOrder(userId, id, _db.delivery.quote),
+      (HttpMethod.post, ['orders', final id, 'cancel']) => _withOrder(userId, id, _db.delivery.cancelByCustomer),
+      (HttpMethod.post, ['orders', final id, 'refund']) =>
+        _withOrder(userId, id, (o) => _db.delivery.refund(o, headers['idempotency-key'])),
+      (HttpMethod.post, ['demo', 'orders', final id, 'cancellation', 'settle']) =>
+        _demo(() => _withOrder(userId, id, _db.delivery.settle)),
+      (HttpMethod.post, ['orders', final id, 'received']) => _withOrder(userId, id, _db.delivery.received),
+      (HttpMethod.put, ['orders', final id, 'rating']) => _withOrder(userId, id, (o) => _db.ratings.saveOrder(o, body)),
+      (HttpMethod.put, ['me', 'reviews', 'products', final id]) => _db.ratings.saveProduct(userId, id, body),
+      (HttpMethod.post, ['orders', final id, 'door-seen']) => _withOrder(userId, id, _db.delivery.doorSeen),
+      (HttpMethod.post, ['demo', 'orders', final id, 'courier']) =>
+        _demo(() => _withOrder(userId, id, (o) => _db.delivery.courier(o, body['mark']))),
+      (HttpMethod.post, ['demo', 'orders', final id, 'review']) =>
+        _demo(() => _withOrder(userId, id, (o) => _db.delivery.review(o, body['decision']))),
+      (HttpMethod.post, ['demo', 'deliveries', 'sweep']) => _demo(() => _sweep(body)),
       (HttpMethod.get, ['orders', final id, 'pix']) => _db.cart.getPix(userId, id),
       (HttpMethod.post, ['orders', final id, 'pix', 'renew']) => _db.cart.renewPix(userId, id),
       (HttpMethod.post, ['orders', final id, 'pix', 'cancel']) => _db.cart.cancelPix(userId, id),
       (HttpMethod.post, ['demo', 'orders', final id, 'pix', 'settle']) =>
         _db.cart.settlePix(userId, id, demoMode: demoMode),
       (HttpMethod.post, ['demo', 'orders', final id, 'advance']) => _advance(userId, id),
+      // 020: notificações.
+      (HttpMethod.get, ['me', 'notifications']) => _db.notifications.list(userId, r.query),
+      (HttpMethod.get, ['me', 'notifications', 'unread-count']) => _db.notifications.unreadCount(userId),
+      (HttpMethod.post, ['me', 'notifications', 'read-all']) => _db.notifications.readAll(userId),
+      (HttpMethod.post, ['me', 'notifications', final id, 'read']) => _db.notifications.read(userId, id),
+      (HttpMethod.post, ['demo', 'pix', final id, 'expiring']) => _db.cart.expiringPix(userId, id, demoMode: demoMode),
       _ => _error(405, 'method_not_allowed', 'Método não permitido nesta rota.'),
     };
   }
@@ -169,13 +197,20 @@ class MockApiClient implements ApiClient {
         ['demo', 'reset'] || ['demo', 'inbox'] || ['demo', 'legal', _, 'publish'] => true,
         ['auth', 'register'] || ['auth', 'external'] || ['auth', 'remembered'] || ['auth', 'resume'] => true,
         ['auth', 'password', 'forgot'] || ['auth', 'password', 'reset'] => true,
-        ['me', 'avatar'] || ['me', 'legal-acceptance'] || ['me', 'address'] || ['avatars', _] => true,
+        ['me', 'avatar'] || ['me', 'legal-acceptance'] || ['me', 'address'] || ['me', 'address', 'locate' || 'preview'] || ['avatars', _] => true,
         ['legal'] || ['legal', _] || ['cep', _] => true,
         ['products', _, 'reviews'] || ['me', 'favorites'] || ['me', 'favorites', _] => true,
         ['me', 'recommendation'] || ['catalog', 'products'] || ['catalog', 'popular'] => true,
         ['me', 'cart'] || ['me', 'cart', 'items'] || ['me', 'cart', 'items', _] || ['me', 'cards'] => true,
+        ['orders', _, 'map'] || ['orders', _, 'rating'] || ['me', 'reviews', 'products', _] => true,
+        ['orders', _, 'received' || 'door-seen'] || ['demo', 'orders', _, 'courier' || 'review'] => true,
+        ['demo', 'deliveries', 'sweep'] => true,
+        ['orders', _, 'receipt' || 'invoice'] || ['orders', _, 'invoice', 'pdf' || 'xml'] => true,
+        ['orders', _, 'cancellation' || 'cancel' || 'refund'] || ['demo', 'orders', _, 'cancellation', 'settle'] => true,
         ['orders', _, 'pix'] || ['orders', _, 'pix', 'renew' || 'cancel'] => true,
         ['demo', 'orders', _, 'pix', 'settle'] => true,
+        ['me', 'notifications'] || ['me', 'notifications', 'unread-count' || 'read-all'] => true,
+        ['me', 'notifications', _, 'read'] || ['demo', 'pix', _, 'expiring'] => true,
         ['promotions', _, 'products'] || ['me', 'coupons'] || ['me', 'coupons', _] || ['me', 'cart', 'coupon'] => true,
         _ => false,
       };
@@ -222,19 +257,23 @@ class MockApiClient implements ApiClient {
     return ApiResponse(200, {'items': [for (final p in items) _catalog.productJson(p)]});
   }
 
-  ApiResponse _product(String id) {
+  ApiResponse _product(String id, String userId) {
     final problems = MockValidation.pathId(id);
     if (problems.isNotEmpty) return _validation(problems);
     final product = _db.findProduct(id);
     return product == null
         ? _error(404, 'product_not_found', 'Produto não encontrado.')
-        : ApiResponse(200, {..._catalog.productJson(product), 'customization': _db.cart.customization.optionsJson(id)});
+        : ApiResponse(200, {
+            ..._catalog.productJson(product),
+            'customization': _db.cart.customization.optionsJson(id),
+            ..._db.ratings.productState(userId, id), // 019
+          });
   }
 
   // --------------------------------------------------------------- pedidos
 
   /// Calcula os valores em centavos. Devolve o erro ou o resumo e as linhas.
-  (ApiResponse? error, Json summary, List<Json> lines) _price(Json body) {
+  (ApiResponse? error, Json summary, List<Json> lines) _price(Json body, {String? userId}) {
     final rawItems = (body['items'] as List).cast<Map>();
     final lines = <Json>[];
     var subtotal = 0;
@@ -268,8 +307,8 @@ class MockApiClient implements ApiClient {
     }
 
     final isDelivery = body['deliveryType'] == DeliveryType.deliver.apiValue;
-    final feeOriginal = isDelivery ? MockDatabase.deliveryFeeOriginalCents : 0;
-    final fee = isDelivery ? MockDatabase.deliveryFeeCents : 0;
+    final fee = isDelivery ? _db.map.feeCents(userId) : 0;
+    final feeOriginal = isDelivery ? fee + 200 : 0;
     final discount = feeOriginal - fee;
 
     return (
@@ -296,10 +335,10 @@ class MockApiClient implements ApiClient {
     return null;
   }
 
-  ApiResponse _quote(Json body) {
+  ApiResponse _quote(Json body, String userId) {
     final invalid = _checkOrderBody(body, order: false);
     if (invalid != null) return invalid;
-    final (error, summary, _) = _price(body);
+    final (error, summary, _) = _price(body, userId: userId);
     return error ?? ApiResponse(200, summary);
   }
 
@@ -333,7 +372,7 @@ class MockApiClient implements ApiClient {
       return ApiResponse(201, _db.findOrder(previous.orderId), const {'idempotent-replayed': 'true'});
     }
 
-    final (error, summary, lines) = _price(body);
+    final (error, summary, lines) = _price(body, userId: userId);
     if (error != null) return error;
 
     final address = body['address'] as Map?;
@@ -353,7 +392,31 @@ class MockApiClient implements ApiClient {
   /// Consulta sem efeito colateral: confere o dono antes e nunca muda o pedido (FR-007).
   ApiResponse _getOrder(String userId, String id) {
     final order = _ownedOrder(userId, id);
-    return order is ApiResponse ? order : ApiResponse(200, _db.cart.withPix(order as Json));
+    if (order is Json) _db.delivery.tick(order); // 016 R3: prazos também na leitura
+    if (order is Json) _db.delivery.settleIfDue(order); // 017 R4
+    if (order is Json) _db.documents.ensure(order); // 018: Pix aprovado depois
+    return order is ApiResponse ? order : ApiResponse(200, _db.ratings.decorate(_db.cart.withPix(order as Json)));
+  }
+
+  /// 016: ação sobre um pedido do próprio cliente (404 para os outros).
+  ApiResponse _withOrder(String userId, String id, ApiResponse Function(Json order) action) {
+    final order = _ownedOrder(userId, id);
+    return order is ApiResponse ? order : action(order as Json);
+  }
+
+  ApiResponse _demo(ApiResponse Function() action) =>
+      demoMode ? action() : _error(403, 'demo_disabled', 'Operação de demonstração indisponível.');
+
+  ApiResponse _sweep(Json body) {
+    final raw = body['now'];
+    final now = raw == null ? _db.now().toUtc() : (raw is String ? DateTime.tryParse(raw)?.toUtc() : null);
+    if (now == null) return _validation([MockValidation.field('now', 'format')]);
+    return ApiResponse(200, {'closed': _db.delivery.sweep(now)});
+  }
+
+  ApiResponse _orderMap(String userId, String id) {
+    final order = _ownedOrder(userId, id);
+    return order is ApiResponse ? order : _db.map.orderMap(order as Json);
   }
 
   ApiResponse _advance(String userId, String id) {

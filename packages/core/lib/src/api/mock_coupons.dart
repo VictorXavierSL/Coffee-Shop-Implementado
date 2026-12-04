@@ -351,6 +351,7 @@ class MockCoupons {
         w['uses'] = (w['uses'] as int) + 1;
         w['status'] = 'used';
         w['reservedOrderId'] = null;
+        w['usedOrderId'] = orderId;
         if (_cartCoupon[userId] == couponId) _cartCoupon.remove(userId);
       }
     }
@@ -362,6 +363,20 @@ class MockCoupons {
         if (w['reservedOrderId'] != orderId) continue;
         w['status'] = 'available';
         w['reservedOrderId'] = null;
+      }
+    }
+  }
+
+  /// 016 A-1: pedido pago e cancelado devolve o cupom à carteira, se ainda estiver no prazo.
+  void restore(String orderId) {
+    for (final coupons in _wallet.values) {
+      for (final w in coupons.values) {
+        if (w['usedOrderId'] != orderId) continue;
+        w['uses'] = ((w['uses'] as int) - 1).clamp(0, 1 << 30);
+        w['usedOrderId'] = null;
+        final expires = w['expiresAt'];
+        final expired = expires is DateTime && !expires.isAfter(_now);
+        if (!expired) w['status'] = 'available';
       }
     }
   }

@@ -142,6 +142,9 @@ export 'src/components/recommendation_dialog/recommendation_dialog_view_model.da
 export 'src/components/review_tile/review_tile_component.dart';
 export 'src/components/review_tile/review_tile_factory.dart';
 export 'src/components/review_tile/review_tile_view_model.dart';
+export 'src/components/rating_form/rating_form_component.dart';
+export 'src/components/rating_form/rating_form_factory.dart';
+export 'src/components/rating_form/rating_form_view_model.dart';
 export 'src/components/search_bar/search_bar_component.dart';
 export 'src/components/search_bar/search_bar_factory.dart';
 export 'src/components/search_bar/search_bar_view_model.dart';
@@ -149,3 +152,32 @@ export 'src/components/search_history_list/search_history_list_component.dart';
 export 'src/components/search_history_list/search_history_list_factory.dart';
 export 'src/components/search_history_list/search_history_list_view_model.dart';
 export 'src/components/rating_summary/star_row.dart';
+
+// Onda 5 (008): mapa simplificado (plano B) e resumo do mapa
+export 'src/components/map_summary/map_summary_component.dart';
+export 'src/components/map_summary/map_summary_factory.dart';
+export 'src/components/map_summary/map_summary_view_model.dart';
+export 'src/components/simple_map/simple_map_component.dart';
+export 'src/components/simple_map/simple_map_factory.dart';
+export 'src/components/simple_map/simple_map_view_model.dart';
+
+// Onda 5 (016): barras do pedido e item do pedido
+export 'src/components/order_item_tile/order_item_tile_component.dart';
+export 'src/components/order_item_tile/order_item_tile_factory.dart';
+export 'src/components/order_item_tile/order_item_tile_view_model.dart';
+export 'src/components/progress_steps/progress_steps_component.dart';
+export 'src/components/progress_steps/progress_steps_factory.dart';
+export 'src/components/progress_steps/progress_steps_view_model.dart';
+
+// Onda 5 (017): tela do pedido cancelado
+export 'src/components/order_cancelled/order_cancelled_component.dart';
+export 'src/components/order_cancelled/order_cancelled_factory.dart';
+export 'src/components/order_cancelled/order_cancelled_view_model.dart';
+
+// Onda 5 (020): notificações
+export 'src/components/notification_tile/notification_tile_component.dart';
+export 'src/components/notification_tile/notification_tile_factory.dart';
+export 'src/components/notification_tile/notification_tile_view_model.dart';
+export 'src/components/notification_banner/notification_banner_component.dart';
+export 'src/components/notification_banner/notification_banner_factory.dart';
+export 'src/components/notification_banner/notification_banner_view_model.dart';

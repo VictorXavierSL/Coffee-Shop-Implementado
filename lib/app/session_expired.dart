@@ -15,6 +15,7 @@ import 'inter_screens/inter_screen_texts.dart';
 /// fica), avisa "Sessão expirada. Entre novamente." e vai ao login completo.
 void goToLoginAfterSessionExpired() {
   AppDependencies.instance.authRepository.clearSession();
+  AppDependencies.instance.notificationPoller.stop(); // 020
   AppNavigator.showAppMessage(AppMessageFactory.info(InterScreenTexts.sessionExpired));
   AppNavigator.resetTo(LoginFactory.make());
 }

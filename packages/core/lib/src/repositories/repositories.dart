@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -181,6 +182,14 @@ class AddressRepository {
 
   /// `GET /cep/{cep}` — só depois de 8 dígitos.
   Future<CepResult> lookup(String cep) async => CepResult.fromJson((await _api.get('/cep/$cep'))!);
+
+  /// `POST /me/address/locate` (014-B) — ponto provável, sem gravar.
+  Future<AddressLocation> locate(DeliveryAddress address) async =>
+      AddressLocation.fromJson((await _api.post('/me/address/locate', address.withPoint(null).toRequestJson()))!);
+
+  /// `POST /me/address/preview` (014-B) — trajeto, distância e taxa até o pino, sem gravar.
+  Future<RoutePreview> preview(MapPoint point) async =>
+      RoutePreview.fromJson((await _api.post('/me/address/preview', {'point': point.toJson()}))!);
 
   /// `PUT /me/address` — salva e atualiza o usuário da sessão.
   Future<DeliveryAddress> save(DeliveryAddress address) async {
@@ -399,6 +408,23 @@ class OrderRepository {
     return Order.fromJson(json!);
   }
 
+  /// `GET /orders/{id}/cancellation` (017) — prévia; nada é gravado.
+  Future<CancellationQuote> cancellationQuote(String id) async =>
+      CancellationQuote.fromJson((await _api.get('/orders/$id/cancellation'))!);
+
+  /// `POST /orders/{id}/cancel` (017) — repetir devolve o mesmo.
+  Future<Order> cancel(String id) async => Order.fromJson((await _api.post('/orders/$id/cancel'))!);
+
+  /// `POST /orders/{id}/refund` (017) — a **mesma** [idempotencyKey] ao repetir.
+  Future<Order> requestRefund(String id, {required String idempotencyKey}) async =>
+      Order.fromJson((await _api.post('/orders/$id/refund', null, {'Idempotency-Key': idempotencyKey}))!);
+
+  /// `POST /orders/{id}/received` (016) — "Recebi meu café" (idempotente).
+  Future<Order> confirmReceived(String id) async => Order.fromJson((await _api.post('/orders/$id/received'))!);
+
+  /// `POST /orders/{id}/door-seen` (016) — a animação da porta já tocou.
+  Future<void> markDoorSeen(String id) => _api.post('/orders/$id/door-seen');
+
   /// `GET /orders/{id}/pix` (015) — só consulta a cobrança Pix do pedido.
   Future<PixCharge> pix(String orderId) async => PixCharge.fromJson((await _api.get('/orders/$orderId/pix'))!);
 
@@ -496,3 +522,123 @@ class CardRepository {
 }
 
 List<Json> _items(Json? json) => ((json?['items'] as List?) ?? const []).cast<Json>();
+
+/// Mapa da entrega (008): só consulta; o servidor calcula trajeto, distância e entregador.
+class MapRepository {
+  MapRepository({required ApiClient api}) : _api = api;
+
+  final ApiClient _api;
+
+  /// `GET /orders/{id}/map`.
+  Future<DeliveryMap> orderMap(String orderId) async => DeliveryMap.fromJson((await _api.get('/orders/$orderId/map'))!);
+}
+
+/// Arquivo baixado do servidor (018): bytes, tipo e o nome que o servidor deu
+/// (`Content-Disposition`). O app nunca monta o nome a partir de texto do cliente.
+class DownloadedFile {
+  const DownloadedFile({required this.bytes, required this.contentType, required this.fileName});
+
+  final List<int> bytes;
+  final String contentType;
+  final String fileName;
+
+  /// Lê o `filename="..."` do cabeçalho; sem ele, usa [fallback]. Tira barras e caracteres de
+  /// controle, para o nome nunca virar caminho.
+  static String fileNameFrom(String? disposition, String fallback) {
+    final match = RegExp(r'filename="?([^";]+)"?').firstMatch(disposition ?? '');
+    final raw = match?.group(1)?.trim() ?? '';
+    final safe = raw.replaceAll(RegExp(r'[\/\x00-\x1F\x7F]'), '').replaceAll('..', '');
+    return safe.isEmpty ? fallback : safe;
+  }
+}
+
+/// Comprovante e NFC-e simulada (018). Só o dono do pedido baixa; o conteúdo vem pronto do
+/// servidor.
+class DocumentRepository {
+  DocumentRepository({required ApiClient api}) : _api = api;
+
+  final ApiClient _api;
+
+  /// `GET /orders/{id}/invoice` — situação da nota.
+  Future<Invoice> invoice(String orderId) async => Invoice.fromJson((await _api.get('/orders/$orderId/invoice'))!);
+
+  /// `GET /orders/{id}/receipt` — comprovante em PDF.
+  Future<DownloadedFile> receipt(String orderId) =>
+      _download('/orders/$orderId/receipt', 'comprovante-$orderId.pdf', 'application/pdf');
+
+  /// `GET /orders/{id}/invoice/pdf` — DANFE NFC-e (demonstração).
+  Future<DownloadedFile> invoicePdf(String orderId) =>
+      _download('/orders/$orderId/invoice/pdf', 'nfce-$orderId.pdf', 'application/pdf');
+
+  /// `GET /orders/{id}/invoice/xml` — XML da NFC-e (demonstração).
+  Future<DownloadedFile> invoiceXml(String orderId) =>
+      _download('/orders/$orderId/invoice/xml', 'nfce-$orderId.xml', 'application/xml');
+
+  Future<DownloadedFile> _download(String path, String fallbackName, String fallbackType) async {
+    final ApiResponse response;
+    try {
+      response = await _api.send(ApiRequest(method: HttpMethod.get, path: path));
+    } on TimeoutException {
+      throw ApiException.timeout;
+    }
+    if (!response.isSuccess) throw ApiException.fromResponse(response);
+    final bytes = response.bytes;
+    if (bytes == null || bytes.isEmpty) {
+      throw const ApiException(statusCode: 0, code: 'unknown_error', message: 'Arquivo vazio.');
+    }
+    return DownloadedFile(
+      bytes: bytes,
+      contentType: (response.headers['content-type'] ?? fallbackType).split(';').first.trim(),
+      fileName: DownloadedFile.fileNameFrom(response.headers['content-disposition'], fallbackName),
+    );
+  }
+}
+
+/// Avaliações (019): só quem recebeu o café avalia; repetir edita.
+class ReviewRepository {
+  ReviewRepository({required ApiClient api}) : _api = api;
+
+  final ApiClient _api;
+
+  /// `PUT /me/reviews/products/{productId}`.
+  Future<MyReview> saveProductReview(String productId, {required int rating, String? comment}) async =>
+      MyReview.fromJson((await _api.put('/me/reviews/products/$productId', _body(rating, comment)))!);
+
+  /// `PUT /orders/{id}/rating` — a experiência do pedido.
+  Future<MyReview> saveOrderRating(String orderId, {required int rating, String? comment}) async =>
+      MyReview.fromJson((await _api.put('/orders/$orderId/rating', _body(rating, comment)))!);
+
+  static Json _body(int rating, String? comment) {
+    final text = comment?.trim();
+    return {'rating': rating, 'comment': (text == null || text.isEmpty) ? null : text};
+  }
+}
+
+/// Notificações da conta (020): lista, contador, lida e todas lidas.
+class NotificationRepository {
+  NotificationRepository({required ApiClient api}) : _api = api;
+
+  final ApiClient _api;
+
+  /// `GET /me/notifications?cursor=` — mais nova primeiro.
+  Future<NotificationPage> page({String? cursor}) async => NotificationPage.fromJson(
+      (await _api.get('/me/notifications', query: {if (cursor != null) 'cursor': cursor}))!);
+
+  /// `GET /me/notifications/unread-count`.
+  Future<int> unreadCount() async => ((await _api.get('/me/notifications/unread-count'))!['count'] as num).toInt();
+
+  /// As que chegaram depois de [lastId] (para o aviso curto), da mais nova para a mais antiga.
+  /// Sem [lastId], a primeira página inteira.
+  Future<List<AppNotification>> since(String? lastId) async {
+    final items = (await page()).items;
+    if (lastId == null) return items;
+    final i = items.indexWhere((n) => n.id == lastId);
+    return i < 0 ? items : items.sublist(0, i);
+  }
+
+  /// `POST /me/notifications/{id}/read` (idempotente).
+  Future<void> markRead(String id) => _api.post('/me/notifications/$id/read');
+
+  /// `POST /me/notifications/read-all`.
+  Future<void> markAllRead() => _api.post('/me/notifications/read-all');
+}

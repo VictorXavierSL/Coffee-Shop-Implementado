@@ -42,7 +42,8 @@ class GatewayResult {
 /// `server/lib/src/payments/` e troque o [SimulatedPaymentGateway] em `createContext`.
 abstract interface class PaymentGateway {
   Future<GatewayResult> charge(ChargeRequest request);
-  Future<void> refund(String attemptId, String reason);
+  /// Estorno; [amountCents] parcial no cancelamento (017 R4), `null` = o valor todo.
+  Future<void> refund(String attemptId, String reason, {int? amountCents});
 }
 
 /// Banco simulado (docs/SIMULACOES.md, seção Pagamento): espera de [delayMin] a [delayMax] e
@@ -82,5 +83,5 @@ class SimulatedPaymentGateway implements PaymentGateway {
   }
 
   @override
-  Future<void> refund(String attemptId, String reason) async {}
+  Future<void> refund(String attemptId, String reason, {int? amountCents}) async {}
 }

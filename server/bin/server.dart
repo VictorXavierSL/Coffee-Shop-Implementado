@@ -31,6 +31,9 @@ Future<void> main() async {
 
   // 015: liquida e expira o Pix a cada segundo (research R3).
   final pixSettler = PixSettler(ctx)..start();
+  final deliverySweeper = DeliverySweeper(ctx)..start(); // 016: prazos da entrega
+  final cancellationSettler = CancellationSettler(ctx)..start(); // 017: banco simulado do cancelamento
+  final invoiceRetrier = InvoiceRetrier(ctx)..start(); // 018: notas pendentes e as que faltam
   final server = await io.serve(buildHandler(ctx), InternetAddress.anyIPv4, config.port);
   print('Coffee Shop API ${Config.contractVersion} em http://0.0.0.0:${server.port}/v1'
       '${config.demoMode ? ' (modo de demonstração ligado)' : ''}');
@@ -38,6 +41,9 @@ Future<void> main() async {
   // Ctrl+C: fecha o servidor e o pool.
   ProcessSignal.sigint.watch().first.then((_) async {
     pixSettler.stop();
+    deliverySweeper.stop();
+    cancellationSettler.stop();
+    invoiceRetrier.stop();
     await server.close();
     await ctx.db.close();
     exit(0);

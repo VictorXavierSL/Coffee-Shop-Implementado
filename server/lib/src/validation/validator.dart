@@ -23,7 +23,7 @@ abstract final class Validator {
   static const deliveryTypes = {'deliver', 'pick_up'};
   static const paymentMethods = {'pix', 'credit', 'debit'};
   static const providers = {'google', 'apple'};
-  static const legalTypes = {'terms', 'privacy', 'credits'};
+  static const legalTypes = {'terms', 'privacy', 'credits', 'cancellation'};
   static const maxQueryLength = 60;
   static const maxItems = 30;
 
@@ -232,7 +232,7 @@ abstract final class Validator {
     out.addAll(_addressPart(body['lot'], 'lot', 1, 10, _lotText));
     out.addAll(_optionalText(body['complement'], 'complement', 80));
     out.addAll(_optionalText(body['reference'], 'reference', 120));
-    out.addAll(_unknown(body, {'cep', 'street', 'district', 'block', 'lot', 'complement', 'reference', 'city', 'state'}));
+    out.addAll(_unknown(body, {'cep', 'street', 'district', 'block', 'lot', 'complement', 'reference', 'city', 'state', 'point'}));
     return out;
   }
 

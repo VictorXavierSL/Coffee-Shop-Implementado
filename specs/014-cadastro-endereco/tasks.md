@@ -81,3 +81,33 @@
 
 - Total: **21 tarefas** (Setup 2 · Foundational 6 · US1 9 · Polish 4).
 - Onda 2 inteira: 005 (74) + 021-A (32) + 014-A (21) = **127 tarefas**.
+
+---
+
+# Tasks: Parte B — Confirmação do ponto no mapa (014-B, onda 5)
+
+**Pré-requisito**: 008 (fases 1–3: contrato 1.4.0 aberto, `MapProvider`, `PalmasArea`, `SimpleMap`).
+**Antes do implement**: A-1 e A-2 da 008 respondidos.
+
+## Phase B1: Contrato e servidor
+
+- [X] T022 Fatia 014-B em `packages/api_contract/openapi.yaml` ([contrato](contracts/address-1.4.0.md)): `AddressRequest.point`, `DeliveryAddress.point`, `AddressLocation`, `RoutePreview`, `POST /me/address/locate`, `POST /me/address/preview`, erro `422 no_route`; `docs/API.md` e `API_CHANGELOG.md`
+- [X] T023 Regras da bateria "endereço 1.4.0" em `contract_suite.dart` (falhando)
+- [X] T024 `locate`, `preview` e o `PUT` com ponto em `server/lib/src/address/address_routes.dart` (research R-B1 a R-B3; centro do setor; limite por IP); bateria verde contra o servidor (`MAP_PROVIDER=simulated`)
+- [X] T025 [P] Simulador: as mesmas rotas no `MockApiClient`; bateria verde contra o simulador
+
+## Phase B2: App (US2 da 008 / FR-007 da 014)
+
+- [X] T026 [P] `core`: `AddressLocation`, `RoutePreview`, `DeliveryAddress.point`; `AddressRepository.locate`, `preview`, `save(point)`
+- [X] T027 Passo do mapa na cena `lib/scenes/address_form/`: pino arrastável no mapa real, `preview` ao soltar (respostas tardias descartadas), `MapSummary` com distância e taxa, "Confirmar endereço"; mapa fora → `SimpleMap`, aviso e salvar pendente; CEP no plano B → pino obrigatório quando o mapa responde
+- [X] T028 Tela do pedido: endereço com ponto pendente mostra "Confirme o ponto no mapa", que abre o passo do mapa e volta ao pedido
+- [X] T029 Casos em `test/scenes/address_form_view_model_test.dart` (achado, não achado, fora de Palmas, sem trajeto, mapa fora) e no `order_view_model_test.dart` (ponto pendente)
+
+## Phase B3: Polish
+
+- [X] T030 [P] `docs/SIMULACOES.md` (ponto do endereço, centro do setor, plano B), `docs/INTER_TELAS.md`, `docs/API.md`; README (passo do mapa no cadastro)
+- [X] T031 `flutter analyze` e as suítes verdes
+- [ ] ~~T032~~ (adiada para a onda 7) Textos maliciosos e acesso negado das rotas novas
+
+Total da parte B: **10 tarefas**.
+

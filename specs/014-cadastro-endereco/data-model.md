@@ -51,3 +51,19 @@ Davi entra também na tabela de aceites da 021-A (versão vigente).
 - **`DeliveryAddress`** (`core`): os campos acima menos `user_id`, mais `formatted` (uma linha para mostrar). O `Address` da onda 1 (`title`, `line`) continua para o pedido e o `User.address`.
 - **`CepResult`**: `street?`, `district?`, `city`, `state`, `source`.
 - `User.hasAddress` (ausente = `true`, para não travar servidores antigos) e `User.deliveryAddress` (ausente = `null`).
+
+---
+
+# Parte B (014-B, onda 5)
+
+- **Sem migração nova**: `addresses.latitude`, `longitude` e `point_status` existem desde a
+  `004_address`. A `011_map` (008) traz `map_geocodes` e `map_routes`.
+- Contrato ([contracts/address-1.4.0.md](contracts/address-1.4.0.md)):
+  - `AddressRequest.point: MapPoint` (opcional).
+  - `DeliveryAddress.point: MapPoint|null` (opcional na leitura, para respostas antigas).
+  - `AddressLocation { point: MapPoint, found: boolean, source: MapSource, tileUrl, attribution }`.
+  - `RoutePreview { destination: MapPoint, route: MapRoute, distanceMeters, deliveryFee: Money,
+    source: MapSource }`.
+- Regras: `point` fora de `PalmasArea` → `422 outside_service_area` ("Esse ponto fica fora de
+  Palmas. Ajuste o pino."); sem trajeto → `422 no_route`. Com `point` válido o `PUT` grava
+  `point_status = confirmed`; sem `point`, `pending` (como na 014-A).

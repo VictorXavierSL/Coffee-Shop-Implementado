@@ -27,6 +27,8 @@ As telas tocam a animação **uma vez** e param no quadro final; só o loading f
 | `payment_success` | `payment_success/payment_success.dart` | 2300 | fill_starts 0 · screen_full 1500 · check_starts 1750 · check_done 2300 | tela de café com o "certo" de leite | pagamento aprovado |
 | `payment_failure` | `payment_failure/payment_failure.dart` | 2300 | smoke_starts 0 · screen_full 1500 · x_stroke_1 1750 · x_stroke_2 1950 · x_done 2300 | fumaça vermelha com o X | recusado, estornado |
 | `coffee_pass` | `coffee_pass/coffee_pass.dart` | 1900 | pass_starts 0 · covered 950 · revealed 1900 | — | café passando (recuperações e volta da rede) |
+| `delivery_at_door` | `delivery_at_door/delivery_at_door.dart` | 1900 | pass_starts 0 · horn_1 750 · horn_2 950 · revealed 1900 | buzina (onda 8) | "Seu café está na porta!": café passando com a motinha (016) |
+| `order_cancelled` | `order_cancelled/order_cancelled.dart` | 2000 | appears 0 · tips 600 · spill_starts 900 · puddle_full 1800 · message 2000 | som triste (onda 8) | "Pedido cancelado com sucesso.": xícara triste tomba e derrama (017) |
 | saída do pagamento | `paymentExitTimeline` em `state_animation_id.dart` | 800 | exit_starts 0 · destination 800 | — | botões do resultado do pagamento |
 | `search_bar_rise` | só a linha do tempo, em `state_animation_id.dart`; a transição fica no app (`lib/app/transitions/search_bar_rise_route.dart`) | 380 | lift 0 · arrive 380 · keyboard 380 | — | a barra de busca da Home sobe ao topo (031). **Exceção à 013**: esta troca de tela não usa as transições comuns. Não é tela de estado (`isNavigation`), por isso não tem desenho no registro |
 
@@ -34,8 +36,7 @@ O café passando das recuperações começa no marco `pass_starts` e dura sempre
 tocado por cima de tudo (`CoffeePassTransition`). Quando a tela está coberta (`covered`), a
 cena troca o conteúdo por baixo (`onRecovered`), e a borda de trás revela o destino.
 
-Reservados para as próximas ondas, usando a mesma base: `order_cancelled` (017),
-`delivery_at_door` (016), `account_review` e `account_blocked` (030).
+Reservados para as próximas ondas, usando a mesma base: `account_review` e `account_blocked` (030).
 
 ## Ilustrações do catálogo (onda 3, 006)
 

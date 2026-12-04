@@ -242,10 +242,11 @@ class MockCart {
     };
   }
 
-  static Json summaryOf(List<Json> rows, {required bool delivery}) {
+  /// Taxa pela distância até o endereço da conta (008 FR-010), igual à do servidor.
+  Json summaryOf(List<Json> rows, {required bool delivery, String? userId}) {
     final subtotal = rows.fold<int>(0, (a, r) => a + ((r['lineTotal'] as num) * 100).round());
-    final feeOriginal = delivery ? MockDatabase.deliveryFeeOriginalCents : 0;
-    final fee = delivery ? MockDatabase.deliveryFeeCents : 0;
+    final fee = delivery ? _db.map.feeCents(userId) : 0;
+    final feeOriginal = delivery ? fee + 200 : 0;
     final discount = feeOriginal - fee;
     return {
       'subtotal': subtotal / 100,
@@ -260,7 +261,7 @@ class MockCart {
   Json cartJson(String userId, {String deliveryType = 'deliver'}) {
     final notices = _refresh(userId);
     final lines = rows(userId);
-    final coupon = _db.coupons.revalidate(userId, lines, summaryOf(lines, delivery: deliveryType == 'deliver'));
+    final coupon = _db.coupons.revalidate(userId, lines, summaryOf(lines, delivery: deliveryType == 'deliver', userId: userId));
     return {
       'lines': lines,
       'count': lines.fold<int>(0, (a, l) => a + (l['quantity'] as int)),
@@ -268,6 +269,7 @@ class MockCart {
       'summary': coupon.summary,
       'notices': [...notices, if (coupon.notice != null) coupon.notice!],
       'coupon': coupon.summary['coupon'],
+      'cancellationFeePercent': 10, // 017 FR-010
       'pendingPayment': switch (_pendingOf(userId)) {
         final c? => {
             'orderId': c['orderId'],
@@ -397,7 +399,7 @@ class MockCart {
       }
     }
     // 022-A (R6, R7): o cupom é revalidado; se saiu, o total mudou; reservado em outro pedido, recusa.
-    final coupon = _db.coupons.revalidate(userId, lines, summaryOf(lines, delivery: delivery));
+    final coupon = _db.coupons.revalidate(userId, lines, summaryOf(lines, delivery: delivery, userId: userId));
     if (coupon.notice != null) {
       return _error(409, 'total_changed', 'Os valores mudaram. Confira o total antes de pagar.',
           {'cart': cartJson(userId, deliveryType: body['deliveryType'] as String)..['notices'] = [coupon.notice]});
@@ -441,6 +443,7 @@ class MockCart {
             'size': l['size'],
             'quantity': l['quantity'],
             'unitPrice': l['unitPrice'],
+            'customizationSummary': l['customizationSummary'],
           },
       ],
       summary: summary,
@@ -563,6 +566,13 @@ class MockCart {
   void tickPix() {
     for (final c in _pix) {
       _resolve(c);
+      // 020 (015 T026): o aviso de 2 minutos, como o PixSettler.
+      final expires = c['expiresAt'] as DateTime;
+      final settles = c['settlesAt'] as DateTime?;
+      if (c['status'] == 'awaiting' && expires.isAfter(_now) && !expires.isAfter(_now.add(const Duration(minutes: 2))) &&
+          (settles == null || settles.isAfter(_now))) {
+        _notifyExpiring(c);
+      }
     }
   }
 
@@ -604,6 +614,14 @@ class MockCart {
     }
     final orderId = order['id'] as String;
     orderStatus == OrderStatus.placed.apiValue ? _db.coupons.consume(orderId) : _db.coupons.release(orderId);
+    // 020: os mesmos avisos do servidor.
+    if (orderStatus == OrderStatus.placed.apiValue) {
+      _db.notifications.emit(order, 'order_confirmed');
+      _db.documents.ensure(order); // 018: Pix aprovado → nota (como no servidor)
+    }
+    if (attemptStatus == 'refunded') {
+      _db.notifications.emit(order, 'payment_refunded', amount: ((order['summary'] as Json)['total'] as num));
+    }
   }
 
   /// Confere o caminho e o dono e devolve a cobrança mais recente (já com o que venceu aplicado).
@@ -669,6 +687,22 @@ class MockCart {
     }
     _settle(charge);
     return ApiResponse(200, _pixJson(charge));
+  }
+
+  /// `POST /demo/pix/{orderId}/expiring` (020): o aviso agora; Pix que não está aguardando → nada.
+  ApiResponse expiringPix(String userId, String orderId, {required bool demoMode}) {
+    if (!demoMode) return _error(403, 'demo_disabled', 'Operação de demonstração indisponível.');
+    final (error, charge) = _charge(userId, orderId);
+    if (error != null) return error;
+    return ApiResponse(200, {'notified': _notifyExpiring(charge!)});
+  }
+
+  /// Uma vez por cobrança, só se ainda aguardando.
+  bool _notifyExpiring(Json c) {
+    if (c['status'] != 'awaiting' || c['expiringNotified'] == true) return false;
+    c['expiringNotified'] = true;
+    _db.notifications.emit(_db.findOrder(c['orderId'] as String)!, 'pix_expiring');
+    return true;
   }
 
   static ApiResponse _alreadyPaid() => _error(409, 'pix_already_paid', 'Este Pix já foi pago.');

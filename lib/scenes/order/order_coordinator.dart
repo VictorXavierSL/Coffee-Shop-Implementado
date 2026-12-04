@@ -6,7 +6,8 @@ import '../../app/app_navigator.dart';
 import '../../app/session_expired.dart';
 import '../address_form/address_form_factory.dart';
 import '../card_form/card_form_factory.dart';
-import '../order_tracking/order_tracking_factory.dart';
+import '../legal_document/legal_document_factory.dart';
+import '../order_detail/order_detail_factory.dart';
 import '../payment_result/payment_result_factory.dart';
 import '../pix_payment/pix_payment_factory.dart';
 import '../product_detail/product_detail_factory.dart';
@@ -45,14 +46,20 @@ abstract interface class OrderCoordinator {
 
   /// Um cupom por pedido: trocar o atual pede confirmação.
   Future<bool> confirmCouponSwap(String current, String next);
+
+  /// 017 FR-011: "Políticas de cancelamento e reembolso".
+  void openCancellationPolicies();
 }
 
 class DefaultOrderCoordinator implements OrderCoordinator {
   @override
+  void openCancellationPolicies() => AppNavigator.push<void>(LegalDocumentFactory.make(LegalType.cancellation));
+
+  @override
   void back() => AppNavigator.pop<void>();
 
   @override
-  void goToTracking(String orderId) => AppNavigator.replace(OrderTrackingFactory.make(orderId));
+  void goToTracking(String orderId) => AppNavigator.replace(OrderDetailFactory.make(orderId));
 
   @override
   void showMessage(AppMessageViewModel message) => AppNavigator.showAppMessage(message);

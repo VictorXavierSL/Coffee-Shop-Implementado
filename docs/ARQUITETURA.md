@@ -324,6 +324,60 @@ LoginStep` e em `stepsFor`.
   de "aguardando", abre o resultado e devolve o destino à tela do pedido. Relógio, consulta e área
   de transferência ficam atrás de interfaces (testes sem esperar).
 
+## Onda 5: mapa da entrega (008)
+
+- **Acompanhamento** (`lib/scenes/order_tracking/`): o servidor da cena ganhou `map(id)`
+  (`MapRepository.orderMap`, `GET /orders/{id}/map`). A ViewModel consulta pedido e mapa a cada
+  5 s com a tela aberta (`startPolling`, cancelado no `dispose`), sem loading. A View usa o
+  `flutter_map` (exceção ao princípio X, 008 A-1) com as imagens do `tileUrl`, o trajeto, a loja,
+  o destino, o entregador e a atribuição do OpenStreetMap. Sem `tileUrl`, com `source: fallback`
+  ou sem nenhuma imagem em 5 s, troca pelo `SimpleMap` do Design System. Erro no mapa nunca vira
+  inter tela; o painel lateral do carrinho não abre aqui (FR-014).
+- **Servidor** (`server/lib/src/map/`): `MapProvider` (`OsmMapProvider` real e
+  `SimulatedMapProvider`), `MapService` (cache, plano B, progresso e rótulos), `RouteMath` e
+  `PalmasArea`. A taxa de entrega (`DeliveryFeeRule`) usa só distâncias guardadas ou
+  aproximadas, nunca a rede.
+
+## Onda 5: detalhamento do pedido (016)
+
+- **Detalhamento** (`lib/scenes/order_detail/`, cinco papéis): destino do "Acompanhar
+  pedido" do resultado do pagamento e do Pix aprovado. Consulta o pedido a cada 5 s (para ao
+  sair, ao encerrar e em segundo plano), mostra as barras (`OrderStages` do `core`, pura e
+  testada), os itens do momento da compra (`OrderItemTile`), o resumo com o cupom, o cartão
+  mascarado, "Recebi meu café" em `at_door`, a animação da porta (uma vez, `door-seen`) e o
+  "Acompanhar pedido" que abre o mapa da 008. "Chat (em breve)" fica desativado até a 029.
+- **Servidor** (`server/lib/src/orders/`): `order_status.dart` (cadeias de entrega e
+  retirada), `DeliveryClosing.next` (regras puras do encerramento com duas confirmações),
+  `RefundPolicy.compute` (reembolso sobre o valor pago), `DeliveryRoutes` (confirmações,
+  demonstrações e prazos na leitura) e o `DeliverySweeper` (varredura periódica).
+- **Simulador**: `MockDelivery` com as mesmas regras.
+- **Cancelar (017)**: o detalhamento ganhou "Cancelar pedido" (prévia do servidor na janela
+  `AppNavigator.confirm`), a tela inteira `OrderCancelled` do Design System e o reembolso em dois
+  passos (chave de idempotência guardada na ViewModel para repetir). No servidor, `CancelRoutes`
+  e o `CancellationSettler`; o pedido (007) ganhou o aviso e o link das políticas (`LegalType.cancellation`).
+- **Comprovante e nota (018)**: o servidor gera os arquivos (`server/lib/src/fiscal/`:
+  `FiscalIssuer` + `SimulatedFiscalIssuer`, `InvoiceService`, `InvoiceRetrier`, `nfce_xml.dart`,
+  `pdf_documents.dart` sobre o `simple_pdf.dart`, `DocumentRoutes`). No `core`, o
+  `DocumentRepository` devolve `DownloadedFile` (bytes, tipo e o nome do servidor). No app, o
+  `FileSaver` (`lib/app/file_saver.dart`: `ShareFileSaver` no celular, `WebFileSaver` por
+  `dart:js_interop` na web) é injetado no ViewModel do detalhamento, que mostra "Baixar
+  comprovante" e "Nota fiscal" (PDF e XML) com loading no botão e "Tentar de novo".
+- **Avaliações (019)**: cena `lib/scenes/order_rating/` (cinco papéis), aberta pelo "Avaliar
+  pedido" e pelo cartão "Avalie seu pedido" do detalhamento: "Como foi o pedido?" e os cafés, um
+  por vez, com o `RatingForm` do Design System; rascunho na ViewModel (uma falha não o perde). Nos
+  detalhes do café, "Avaliar este café" (formulário na própria tela, por um `ProductReviewServer`
+  à parte), "Só quem comprou pode avaliar." e o selo "Comprou este café". No `core`,
+  `ReviewRepository` e `ReviewText` (contador e limpeza iguais aos do servidor); no servidor,
+  `ReviewRoutes` e `TextRules.reviewComment` (`characters`), com consultas parametrizadas.
+- **Notificações (020)**: no servidor, `NotificationService.emit` dentro da transação de cada
+  evento (só o que o cliente vê) e `NotificationRoutes`. No app, `lib/app/notifications/`:
+  `NotificationPoller` (no `AppDependencies`; a Home o segura enquanto montada, "Sair" e sessão
+  expirada param), `NotificationBannerHost` (no `builder` do `MaterialApp`, por cima de toda tela),
+  `ScreenTracker` (observador do `Navigator`: o assunto da tela do topo, declarado pela
+  `ScreenSubjectScope` nas factories), a regra pura `bannerDecision` e `NotificationDestinations`
+  (abre o assunto). Cena `lib/scenes/notifications/` (cinco papéis), aberta pela aba
+  "Notificações" da barra inferior (020 A-1).
+
 ## Padrões de projeto usados
 
 | Padrão | Onde |

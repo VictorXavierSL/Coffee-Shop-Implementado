@@ -30,6 +30,17 @@ class Config {
     this.pixExpiry = const Duration(seconds: 600),
     this.pixSettleMin = const Duration(seconds: 5),
     this.pixSettleMax = const Duration(seconds: 15),
+    this.mapProvider = 'osm',
+    this.mapRouteUrl = 'https://router.project-osrm.org',
+    this.mapGeocodeUrl = 'https://nominatim.openstreetmap.org',
+    this.mapTileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    this.mapContact = '',
+    this.mapTimeout = const Duration(milliseconds: 5000),
+    this.mapCacheDays = 30,
+    this.deliveryConfirmTimeout = const Duration(minutes: 60),
+    this.deliverySweepInterval = const Duration(seconds: 30),
+    this.fiscalIssuer = 'simulated',
+    this.fiscalRetryInterval = const Duration(seconds: 30),
   });
 
   final int port;
@@ -84,8 +95,29 @@ class Config {
   final Duration pixSettleMin;
   final Duration pixSettleMax;
 
-  static const contractVersion = '1.3.0';
-  static const serverVersion = '1.3.0';
+  /// Mapa (008): `osm` (OSRM + Nominatim) ou `simulated` (plano B sempre).
+  final String mapProvider;
+  final String mapRouteUrl;
+  final String mapGeocodeUrl;
+
+  /// Modelo das imagens do mapa (`{z}/{x}/{y}`); vazio = o app usa só o mapa simplificado.
+  final String mapTileUrl;
+
+  /// Contato no `User-Agent` dos serviços públicos (política do Nominatim). Vazio = sem contato.
+  final String mapContact;
+  final Duration mapTimeout;
+  final int mapCacheDays;
+
+  /// Prazos da confirmação da entrega (016 FR-024, `DELIVERY_CONFIRM_TIMEOUT_MIN`).
+  final Duration deliveryConfirmTimeout;
+  final Duration deliverySweepInterval;
+
+  /// Emissor da nota (018 FR-009): só `simulated` nesta versão.
+  final String fiscalIssuer;
+  final Duration fiscalRetryInterval;
+
+  static const contractVersion = '1.4.0';
+  static const serverVersion = '1.4.0';
 
   /// Lê o ambiente. [envFile] padrão: `.env` na pasta atual (rode dentro de `server/`).
   /// Valor inválido → [ConfigException] citando a variável, sem mostrar segredos.
@@ -201,6 +233,19 @@ class Config {
       pixExpiry: Duration(seconds: number('PIX_EXPIRY_SECONDS', 600, 1, 3600)),
       pixSettleMin: pixSettle.$1,
       pixSettleMax: pixSettle.$2,
+      mapProvider: choice('MAP_PROVIDER', 'osm', {'osm', 'simulated'}),
+      mapRouteUrl: text('MAP_ROUTE_URL', 'https://router.project-osrm.org'),
+      mapGeocodeUrl: text('MAP_GEOCODE_URL', 'https://nominatim.openstreetmap.org'),
+      mapTileUrl: values.containsKey('MAP_TILE_URL')
+          ? values['MAP_TILE_URL']!.trim()
+          : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      mapContact: (values['MAP_CONTACT'] ?? '').trim(),
+      mapTimeout: Duration(milliseconds: number('MAP_TIMEOUT_MS', 5000, 500, 30000)),
+      mapCacheDays: number('MAP_CACHE_DAYS', 30, 1, 365),
+      deliveryConfirmTimeout: Duration(minutes: number('DELIVERY_CONFIRM_TIMEOUT_MIN', 60, 1, 1440)),
+      deliverySweepInterval: Duration(seconds: number('DELIVERY_SWEEP_SECONDS', 30, 1, 3600)),
+      fiscalIssuer: choice('FISCAL_ISSUER', 'simulated', {'simulated'}),
+      fiscalRetryInterval: Duration(seconds: number('FISCAL_RETRY_SECONDS', 30, 1, 3600)),
     );
   }
 
@@ -224,6 +269,9 @@ class Config {
     Duration? pixExpiry,
     Duration? pixSettleMin,
     Duration? pixSettleMax,
+    String? mapProvider,
+    String? mapTileUrl,
+    Duration? deliveryConfirmTimeout,
   }) =>
       Config(
         port: port,
@@ -251,6 +299,17 @@ class Config {
         pixExpiry: pixExpiry ?? this.pixExpiry,
         pixSettleMin: pixSettleMin ?? this.pixSettleMin,
         pixSettleMax: pixSettleMax ?? this.pixSettleMax,
+        mapProvider: mapProvider ?? this.mapProvider,
+        mapRouteUrl: mapRouteUrl,
+        mapGeocodeUrl: mapGeocodeUrl,
+        mapTileUrl: mapTileUrl ?? this.mapTileUrl,
+        mapContact: mapContact,
+        mapTimeout: mapTimeout,
+        mapCacheDays: mapCacheDays,
+        deliveryConfirmTimeout: deliveryConfirmTimeout ?? this.deliveryConfirmTimeout,
+        deliverySweepInterval: deliverySweepInterval,
+        fiscalIssuer: fiscalIssuer,
+        fiscalRetryInterval: fiscalRetryInterval,
       );
 
   /// Carregador simples de `.env` (sem pacote): `CHAVE=valor`, linhas `#` ignoradas.

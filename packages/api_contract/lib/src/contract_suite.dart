@@ -488,14 +488,14 @@ void runContractSuite(ContractTarget target) {
       expect(advanced.body!['status'], 'preparing');
     });
 
-    test('avanço na entrega e na retirada, idempotente em delivered', () async {
+    test('avanço na entrega e na retirada, idempotente no fim (1.4.0, 016 regras 1 e 2)', () async {
       final deliver = (await placeOrder(token, deliverOrder())).body!['id'] as String;
       final seen = <String>[];
-      for (var i = 0; i < 4; i++) {
+      for (var i = 0; i < 5; i++) {
         final r = await call('POST', '/demo/orders/$deliver/advance', token: token);
         seen.add(r.body!['status'] as String);
       }
-      expect(seen, ['preparing', 'on_the_way', 'delivered', 'delivered']);
+      expect(seen, ['preparing', 'awaiting_courier', 'on_the_way', 'at_door', 'at_door']);
 
       final pick = (await placeOrder(token, {
         'deliveryType': 'pick_up',
@@ -506,11 +506,11 @@ void runContractSuite(ContractTarget target) {
       }))
           .body!['id'] as String;
       final picked = <String>[];
-      for (var i = 0; i < 3; i++) {
+      for (var i = 0; i < 4; i++) {
         final r = await call('POST', '/demo/orders/$pick/advance', token: token);
         picked.add(r.body!['status'] as String);
       }
-      expect(picked, ['preparing', 'delivered', 'delivered']);
+      expect(picked, ['preparing', 'ready_for_pickup', 'picked_up', 'picked_up']);
     });
 
     test('pedido inexistente → 404; id fora do formato → 400', () async {
@@ -1808,6 +1808,635 @@ void runContractSuite(ContractTarget target) {
       expect((r.statusCode, code(r)), (403, 'demo_disabled'));
     }, skip: target.makeDemoOffClient == null ? 'sem cliente com o demo desligado' : false);
   });
+
+  // ------------------------------------------------------------------ onda 5 (1.4.0)
+
+  /// Distância (m) de um ponto até a linha, projeção plana local (igual à do servidor).
+  double distanceToLine(Map p, List line) {
+    double best = double.infinity;
+    final k = cos((p['lat'] as num) * pi / 180);
+    for (var i = 1; i < line.length; i++) {
+      final a = line[i - 1] as Map, b = line[i] as Map;
+      final ax = ((a['lng'] as num) - (p['lng'] as num)) * k, ay = (a['lat'] as num) - (p['lat'] as num);
+      final bx = ((b['lng'] as num) - (p['lng'] as num)) * k, by = (b['lat'] as num) - (p['lat'] as num);
+      final dx = bx - ax, dy = by - ay;
+      final len2 = dx * dx + dy * dy;
+      final t = (len2 == 0 ? 0.0 : -(ax * dx + ay * dy) / len2).clamp(0.0, 1.0);
+      final cx = ax + dx * t, cy = ay + dy * t;
+      final d = sqrt(cx * cx + cy * cy) * (pi / 180) * 6371000;
+      if (d < best) best = d;
+    }
+    return best;
+  }
+
+  group('mapa 1.4.0 (008)', () {
+    late String token;
+    setUp(() async => token = await login());
+
+    Future<Map<String, dynamic>> mapOf(String id) async {
+      final r = await call('GET', '/orders/$id/map', token: token);
+      expect(r.statusCode, 200);
+      return r.body!;
+    }
+
+    test('regras 1, 6 e 7: trajeto da loja ao destino, estável e no plano B sem imagens', () async {
+      final id = (await placeOrder(token, deliverOrder())).body!['id'] as String;
+      final map = await mapOf(id);
+      final route = map['route'] as Map;
+      final points = route['points'] as List;
+      expect(points.length, greaterThanOrEqualTo(2));
+      expect(points.first, map['store']);
+      expect(points.last, map['destination']);
+      expect(route['distanceMeters'] as int, greaterThan(0));
+      expect((map['source'], map['tileUrl'], map['attribution']), ('fallback', null, null));
+      expect(map['stageLabel'], isNotEmpty);
+      final again = await mapOf(id);
+      expect(again['route'], map['route']);
+    });
+
+    test('regra 2: retirada só com a loja', () async {
+      final id = (await placeOrder(token, {
+        'deliveryType': 'pick_up',
+        'paymentMethod': 'debit',
+        'items': [
+          {'productId': 'p_flat_white', 'size': 'S', 'quantity': 1},
+        ],
+      }))
+          .body!['id'] as String;
+      final map = await mapOf(id);
+      expect((map['destination'], map['route'], map['courier']), (null, null, null));
+      expect(map['deliveryType'], 'pick_up');
+    });
+
+    test('regras 3 e 4: entregador sobre o trajeto; na loja antes de sair, no destino ao chegar', () async {
+      final id = (await placeOrder(token, deliverOrder())).body!['id'] as String;
+      var map = await mapOf(id);
+      final line = (map['route'] as Map)['points'] as List;
+      expect((map['courier'] as Map)['position'], map['store']);
+      for (var i = 0; i < 6; i++) {
+        final adv = await call('POST', '/demo/orders/$id/advance', token: token);
+        map = await mapOf(id);
+        final courier = map['courier'] as Map?;
+        if (courier == null) continue;
+        expect(distanceToLine(courier['position'] as Map, line), lessThan(1), reason: '${adv.body!['status']}');
+        if (const {'placed', 'preparing', 'awaiting_courier'}.contains(map['stage'])) {
+          expect(courier['position'], map['store']);
+        }
+      }
+      expect(const {'delivered', 'at_door', 'completed'}, contains(map['stage']));
+      expect((map['courier'] as Map)['position'], map['destination']);
+      expect(map['etaMinutes'], isNull);
+    });
+
+    test('regra 5: pedido de outra conta → 404 order_not_found', () async {
+      final id = (await placeOrder(token, deliverOrder())).body!['id'] as String;
+      final other = await target.otherUserToken!();
+      final r = await call('GET', '/orders/$id/map', token: other);
+      expect((r.statusCode, code(r)), (404, 'order_not_found'));
+    }, skip: target.otherUserToken == null ? 'sem outra conta' : false);
+  });
+  group('endereço 1.4.0 (014-B)', () {
+    late String token;
+    setUp(() async => token = await login());
+
+    Map<String, dynamic> address() =>
+        {'cep': '77006-002', 'street': 'Alameda 5', 'district': 'Plano Diretor Norte', 'block': 'Quadra 104 Norte', 'lot': '10'};
+    bool inPalmas(Map p) =>
+        (p['lat'] as num) > -10.6 && (p['lat'] as num) < -9.9 && (p['lng'] as num) > -48.6 && (p['lng'] as num) < -48.0;
+
+    test('regra 1: locate devolve um ponto em Palmas, sem gravar nada', () async {
+      final r = await call('POST', '/me/address/locate', token: token, body: address());
+      expect(r.statusCode, 200);
+      expect(inPalmas(r.body!['point'] as Map), isTrue);
+      expect(r.body!['found'], isA<bool>());
+    });
+
+    test('regras 2 e 3: preview até um ponto em Palmas; Paraíso → 422 outside_service_area', () async {
+      const point = {'lat': -10.1789, 'lng': -48.3276};
+      final r = await call('POST', '/me/address/preview', token: token, body: {'point': point});
+      expect(r.statusCode, 200);
+      final points = (r.body!['route'] as Map)['points'] as List;
+      expect((points.first as Map)['lat'], closeTo(-10.1845, 1e-4));
+      expect((points.last as Map)['lat'], closeTo(-10.1789, 1e-4));
+      expect(r.body!['deliveryFee'] as num, greaterThan(0));
+      final out = await call('POST', '/me/address/preview', token: token, body: {
+        'point': {'lat': -10.1757, 'lng': -48.8823},
+      });
+      expect((out.statusCode, code(out)), (422, 'outside_service_area'));
+      final bad = await call('POST', '/me/address/preview', token: token, body: {'point': 'x'});
+      expect(bad.statusCode, 400);
+    });
+
+    test('regras 4 e 5: PUT com ponto → confirmed e o mesmo ponto no /me; sem ponto → pending', () async {
+      const point = {'lat': -10.1792, 'lng': -48.3281};
+      final saved = await call('PUT', '/me/address', token: token, body: {...address(), 'point': point});
+      expect((saved.statusCode, saved.body!['pointStatus']), (200, 'confirmed'));
+      final me = await call('GET', '/me', token: token);
+      final p = (me.body!['deliveryAddress'] as Map)['point'] as Map;
+      expect(((p['lat'] as num).toDouble(), (p['lng'] as num).toDouble()), (-10.1792, -48.3281));
+      final pending = await call('PUT', '/me/address', token: token, body: address());
+      expect((pending.body!['pointStatus'], pending.body!['point']), ('pending', null));
+    });
+  });
+
+  group('detalhamento 1.4.0 (016)', () {
+    late String token;
+    setUp(() async => token = await login());
+
+    Future<String> atDoor() async {
+      final id = (await placeOrder(token, deliverOrder())).body!['id'] as String;
+      for (var i = 0; i < 4; i++) {
+        await call('POST', '/demo/orders/$id/advance', token: token);
+      }
+      return id;
+    }
+
+    Future<Map<String, dynamic>> courier(String id, String mark) async {
+      final r = await call('POST', '/demo/orders/$id/courier', token: token, body: {'mark': mark});
+      expect(r.statusCode, 200, reason: '$mark: ${r.body}');
+      return r.body!;
+    }
+
+    test('regras 3 e 4: "Recebi" na porta → delivered (idempotente); entregador confirma → completed', () async {
+      final id = await atDoor();
+      final r = await call('POST', '/orders/$id/received', token: token);
+      expect((r.statusCode, r.body!['status'], (r.body!['delivery'] as Map)['customerConfirmed']), (200, 'delivered', true));
+      final again = await call('POST', '/orders/$id/received', token: token);
+      expect(again.body!['status'], 'delivered');
+      expect((await courier(id, 'delivered'))['status'], 'completed');
+    });
+
+    test('regra 5: ausente sem "Recebi" → na porta com aviso; nova tentativa → on_the_way', () async {
+      final id = await atDoor();
+      final absent = await courier(id, 'absent');
+      expect((absent['status'], (absent['delivery'] as Map)['notice']), ('at_door', 'absent_retry'));
+      final retry = await call('POST', '/demo/orders/$id/review', token: token, body: {'decision': 'retry'});
+      expect((retry.body!['status'], (retry.body!['delivery'] as Map)['notice']), ('on_the_way', null));
+    });
+
+    test('regra 6: "Recebi" e depois ausente → o cliente continua vendo entregue, sem aviso', () async {
+      final id = await atDoor();
+      await call('POST', '/orders/$id/received', token: token);
+      final r = await courier(id, 'absent');
+      final d = r['delivery'] as Map;
+      expect((r['status'], d['courierDelivered'], d['notice']), ('delivered', false, null));
+    });
+
+    test('regra 7: recusado → cancelado (refused) com reembolso processing', () async {
+      final id = await atDoor();
+      final r = await courier(id, 'refused');
+      final c = r['cancellation'] as Map;
+      expect((r['status'], c['reason']), ('cancelled', 'refused'));
+      expect((c['refund'] as Map)['status'], 'processing');
+      expect((c['refund'] as Map)['retainedDeliveryFee'] as num, greaterThan(0));
+    });
+
+    test('regra 8: prazos pela varredura (61 min → delivered; mais 61 → completed)', () async {
+      final id = await atDoor();
+      final at = DateTime.parse(((await call('GET', '/orders/$id', token: token)).body!['delivery'] as Map)['atDoorAt'] as String);
+      await call('POST', '/demo/deliveries/sweep', token: token, body: {'now': at.add(const Duration(minutes: 61)).toIso8601String()});
+      expect((await call('GET', '/orders/$id', token: token)).body!['status'], 'delivered');
+      final s = await call('POST', '/demo/deliveries/sweep', token: token,
+          body: {'now': at.add(const Duration(minutes: 123)).toIso8601String()});
+      expect(s.statusCode, 200);
+      expect((await call('GET', '/orders/$id', token: token)).body!['status'], 'completed');
+    });
+
+    test('regra 9: "Recebi" fora da porta → 409 invalid_order_state', () async {
+      final id = (await placeOrder(token, deliverOrder())).body!['id'] as String;
+      final r = await call('POST', '/orders/$id/received', token: token);
+      expect((r.statusCode, code(r)), (409, 'invalid_order_state'));
+    });
+
+    test('regra 10: pedido de outra conta → 404 em GET, received e door-seen', () async {
+      final id = await atDoor();
+      final other = await target.otherUserToken!();
+      for (final (m, p) in [('GET', '/orders/$id'), ('POST', '/orders/$id/received'), ('POST', '/orders/$id/door-seen')]) {
+        final r = await call(m, p, token: other);
+        expect((r.statusCode, code(r)), (404, 'order_not_found'), reason: p);
+      }
+      expect((await call('POST', '/orders/$id/door-seen', token: token)).statusCode, 204);
+      expect(((await call('GET', '/orders/$id', token: token)).body!['delivery'] as Map)['doorSeen'], isTrue);
+    });
+
+    test('regra 11: itens com o ml do momento da compra', () async {
+      final r = await placeOrder(token, deliverOrder());
+      final item = (r.body!['items'] as List).first as Map;
+      expect(item['sizeMl'], isA<int>());
+      expect(item.containsKey('customizationSummary'), isTrue);
+      expect((r.body!['delivery'] as Map)['customerConfirmed'], isFalse);
+      expect(r.body!['cancellation'], isNull);
+    });
+  });
+
+  group('cancelamento 1.4.0 (017)', () {
+    late String token;
+    setUp(() async => token = await login());
+
+    Future<String> placed({bool pickUp = false, int advance = 0}) async {
+      final body = deliverOrder();
+      if (pickUp) {
+        body['deliveryType'] = 'pick_up';
+        body.remove('address');
+      }
+      final id = (await placeOrder(token, body)).body!['id'] as String;
+      for (var i = 0; i < advance; i++) {
+        await call('POST', '/demo/orders/$id/advance', token: token);
+      }
+      return id;
+    }
+
+    Future<Map<String, dynamic>> quote(String id) async => (await call('GET', '/orders/$id/cancellation', token: token)).body!;
+
+    test('regras 1 e 2: prévia antes do preparo (100%) e na preparação (90%)', () async {
+      final id = await placed();
+      final q = await quote(id);
+      final order = (await call('GET', '/orders/$id', token: token)).body!;
+      final s = order['summary'] as Map;
+      final products = ((s['total'] as num) - (s['deliveryFee'] as num));
+      expect((q['allowed'], q['retainedCancellationFee']), (true, 0));
+      expect(q['refundAmount'] as num, closeTo(products, 0.001));
+      expect(q['retainedDeliveryFee'] as num, closeTo(s['deliveryFee'] as num, 0.001));
+      await call('POST', '/demo/orders/$id/advance', token: token);
+      final q2 = await quote(id);
+      expect(q2['refundAmount'] as num, closeTo(products - (q2['retainedCancellationFee'] as num), 0.001));
+      expect(q2['retainedCancellationFee'] as num, closeTo(products * 0.1, 0.011));
+    });
+
+    test('regra 3: retirada em preparação → 90%, sem taxa de entrega', () async {
+      final q = await quote(await placed(pickUp: true, advance: 1));
+      expect((q['allowed'], q['retainedDeliveryFee']), (true, 0));
+      expect(q['retainedCancellationFee'] as num, greaterThan(0));
+    });
+
+    test('regra 4: depois de sair → allowed false e 409 cancel_not_allowed', () async {
+      final id = await placed(advance: 3);
+      final q = await quote(id);
+      expect((q['allowed'], q['reason']), (false, 'already_out'));
+      final r = await call('POST', '/orders/$id/cancel', token: token);
+      expect((r.statusCode, code(r)), (409, 'cancel_not_allowed'));
+      final pickUp = await placed(pickUp: true, advance: 2);
+      expect((await quote(pickUp))['allowed'], isFalse);
+    });
+
+    test('regras 5, 6 e 7: cancelar duas vezes; reembolso só depois de available; mesma chave', () async {
+      final id = await placed();
+      final first = await call('POST', '/orders/$id/cancel', token: token);
+      final again = await call('POST', '/orders/$id/cancel', token: token);
+      expect((first.statusCode, again.statusCode, again.body!['status']), (200, 200, 'cancelled'));
+      expect(((again.body!['cancellation'] as Map)['refund'] as Map)['status'], 'processing');
+      final early = await call('POST', '/orders/$id/refund', token: token, headers: {'Idempotency-Key': key()});
+      expect((early.statusCode, code(early)), (409, 'refund_not_available'));
+      final settled = await call('POST', '/demo/orders/$id/cancellation/settle', token: token);
+      expect(((settled.body!['cancellation'] as Map)['refund'] as Map)['status'], 'available');
+      final k = key();
+      final r1 = await call('POST', '/orders/$id/refund', token: token, headers: {'Idempotency-Key': k});
+      final r2 = await call('POST', '/orders/$id/refund', token: token, headers: {'Idempotency-Key': k});
+      expect(r1.statusCode, 200);
+      expect(((r2.body!['cancellation'] as Map)['refund'] as Map)['status'], 'refunded');
+      final noKey = await call('POST', '/orders/$id/refund', token: token);
+      expect(noKey.statusCode, 400);
+    });
+
+    test('regras 8 e 9: carrinho com a taxa; políticas com "10%"', () async {
+      final cart = await call('GET', '/me/cart', token: token);
+      expect(cart.body!['cancellationFeePercent'], 10);
+      final legal = await call('GET', '/legal/cancellation');
+      expect((legal.statusCode, legal.body!['type']), (200, 'cancellation'));
+      expect(legal.body!['body'] as String, contains('10%'));
+    });
+
+    test('regra 10: pedido de outra conta → 404 nas três rotas', () async {
+      final id = await placed();
+      final other = await target.otherUserToken!();
+      for (final (m, p) in [('GET', '/orders/$id/cancellation'), ('POST', '/orders/$id/cancel'), ('POST', '/orders/$id/refund')]) {
+        final r = await call(m, p, token: other, headers: {'Idempotency-Key': key()});
+        expect((r.statusCode, code(r)), (404, 'order_not_found'), reason: p);
+      }
+    });
+  });
+
+  group('documentos 1.4.0 (018)', () {
+    late String token;
+    setUp(() async => token = await login());
+
+    bool keyValid(String key) {
+      var sum = 0;
+      var weight = 2;
+      for (var i = 42; i >= 0; i--) {
+        sum += int.parse(key[i]) * weight;
+        weight = weight == 9 ? 2 : weight + 1;
+      }
+      final rest = sum % 11;
+      return (rest < 2 ? 0 : 11 - rest) == int.parse(key[43]);
+    }
+
+    String text(ContractResponse r) => latin1.decode(r.bytes ?? const []);
+
+    Future<String> approved([String? t]) async =>
+        (await placeOrder(t ?? token, deliverOrder())).body!['id'] as String;
+
+    test('regras 1, 2 e 3: nota emitida com chave válida; PDF e XML; mesmo número e chave', () async {
+      final id = await approved();
+      final nf = await call('GET', '/orders/$id/invoice', token: token);
+      expect((nf.statusCode, nf.body!['status']), (200, 'issued'));
+      final key = nf.body!['accessKey'] as String;
+      expect(RegExp(r'^\d{44}$').hasMatch(key) && keyValid(key), isTrue);
+      final receipt = await call('GET', '/orders/$id/receipt', token: token);
+      final pdf = await call('GET', '/orders/$id/invoice/pdf', token: token);
+      final xml = await call('GET', '/orders/$id/invoice/xml', token: token);
+      expect((receipt.statusCode, pdf.statusCode, xml.statusCode), (200, 200, 200));
+      expect(text(receipt), startsWith('%PDF-'));
+      expect(text(pdf), startsWith('%PDF-'));
+      final x = utf8.decode(xml.bytes!);
+      expect(x, contains('<tpAmb>2</tpAmb>'));
+      expect(x, contains('SEM VALOR FISCAL'));
+      final again = await call('GET', '/orders/$id/invoice', token: token);
+      expect((again.body!['number'], again.body!['accessKey']), (nf.body!['number'], key));
+      expect(((await call('GET', '/orders/$id', token: token)).body!['invoice'] as Map)['status'], 'issued');
+    });
+
+    test('regra 4: pagamento recusado → 409 receipt_not_available', () async {
+      await addToCart(token, 'p_mocha_fusi');
+      final r = await placeOrder(token, cartOrder(payment: 'debit', cardId: await firstCardId(token)));
+      final id = r.body!['id'] as String;
+      final receipt = await call('GET', '/orders/$id/receipt', token: token);
+      expect((receipt.statusCode, code(receipt)), (409, 'receipt_not_available'));
+      final nf = await call('GET', '/orders/$id/invoice', token: token);
+      expect((nf.statusCode, code(nf)), (409, 'receipt_not_available'));
+    });
+
+    test('regra 5: cancelado depois da emissão → nota cancelada; arquivos com "CANCELAD"', () async {
+      final id = await approved();
+      await call('GET', '/orders/$id/invoice', token: token);
+      await call('POST', '/orders/$id/cancel', token: token);
+      final nf = await call('GET', '/orders/$id/invoice', token: token);
+      expect(nf.body!['status'], 'cancelled');
+      expect(text(await call('GET', '/orders/$id/invoice/pdf', token: token)), contains('CANCELAD'));
+      expect(text(await call('GET', '/orders/$id/receipt', token: token)), contains('CANCELAD'));
+    });
+
+    test('regra 6: nome com <script> e & → XML escapado', () async {
+      final account = {...newAccount(), 'name': 'Ana <script>alert(1)</script> & Cia'};
+      final reg = await call('POST', '/auth/register', body: account);
+      expect(reg.statusCode, anyOf(200, 201));
+      final t = reg.body!['token'] as String;
+      final id = await approved(t);
+      final x = utf8.decode((await call('GET', '/orders/$id/invoice/xml', token: t)).bytes!);
+      expect(x, isNot(contains('<script>')));
+      expect(x, contains('&lt;script&gt;'));
+      expect(x, contains('&amp; Cia'));
+    });
+
+    test('regra 7: pedido de outra conta → 404 nas quatro rotas', () async {
+      final id = await approved();
+      final other = await target.otherUserToken!();
+      for (final p in ['receipt', 'invoice', 'invoice/pdf', 'invoice/xml']) {
+        final r = await call('GET', '/orders/$id/$p', token: other);
+        expect((r.statusCode, code(r)), (404, 'order_not_found'), reason: p);
+      }
+    });
+  });
+
+  group('avaliações 1.4.0 (019)', () {
+    late String token;
+    setUp(() async {
+      // Conta nova: nunca recebeu nada (as avaliações de outras rodadas não atrapalham).
+      final reg = await call('POST', '/auth/register', body: newAccount());
+      expect(reg.statusCode, anyOf(200, 201));
+      token = reg.body!['token'] as String;
+    });
+
+    Future<String> received({String product = 'p_caffe_mocha'}) async {
+      final id = (await placeOrder(token, deliverOrder(product: product))).body!['id'] as String;
+      for (var i = 0; i < 4; i++) {
+        await call('POST', '/demo/orders/$id/advance', token: token);
+      }
+      final r = await call('POST', '/orders/$id/received', token: token);
+      expect(r.statusCode, 200, reason: '${r.body}');
+      return id;
+    }
+
+    Future<ContractResponse> rateProduct(String product, Object? rating, [Object? comment]) =>
+        call('PUT', '/me/reviews/products/$product', token: token, body: {'rating': rating, 'comment': comment});
+
+    test('regra 1: café nunca recebido → canReview false e 403 review_not_allowed', () async {
+      final p = await call('GET', '/products/p_flat_white', token: token);
+      expect((p.body!['canReview'], p.body!['myReview']), (false, null));
+      final r = await rateProduct('p_flat_white', 5);
+      expect((r.statusCode, code(r)), (403, 'review_not_allowed'));
+    });
+
+    test('regras 2 e 3: recebido → cria, editar não duplica; selo e média mudam', () async {
+      await received();
+      final before = await call('GET', '/products/p_caffe_mocha/reviews', token: token);
+      expect((await call('GET', '/products/p_caffe_mocha', token: token)).body!['canReview'], isTrue);
+      final created = await rateProduct('p_caffe_mocha', 1, 'Fraco hoje');
+      expect((created.statusCode, created.body!['rating'], created.body!['status']), (200, 1, 'visible'));
+      final page = await call('GET', '/products/p_caffe_mocha/reviews', token: token);
+      expect(page.body!['total'], (before.body!['total'] as int) + 1);
+      expect(page.body!['average'], lessThan(before.body!['average'] as num));
+      final mine = (page.body!['items'] as List).cast<Map>().firstWhere((i) => i['comment'] == 'Fraco hoje');
+      expect(mine['verifiedPurchase'], isTrue);
+      final edited = await rateProduct('p_caffe_mocha', 4, 'Melhorou');
+      expect(edited.body!['rating'], 4);
+      final again = await call('GET', '/products/p_caffe_mocha/reviews', token: token);
+      expect(again.body!['total'], page.body!['total']);
+      final detail = await call('GET', '/products/p_caffe_mocha', token: token);
+      expect(((detail.body!['myReview'] as Map)['comment']), 'Melhorou');
+    });
+
+    test('regras 4 e 5: pedido em rota → 409; recebido cria; não aparece nos produtos', () async {
+      final open = (await placeOrder(token, deliverOrder())).body!['id'] as String;
+      final early = await call('PUT', '/orders/$open/rating', token: token, body: {'rating': 5});
+      expect((early.statusCode, code(early)), (409, 'order_not_received'));
+      expect((await call('GET', '/orders/$open', token: token)).body!['rating'], isNull);
+      final id = await received();
+      final pending = (await call('GET', '/orders/$id', token: token)).body!['rating'] as Map;
+      expect((pending['orderRated'], (pending['pendingProductIds'] as List).join(',')), (false, 'p_caffe_mocha'));
+      final r = await call('PUT', '/orders/$id/rating', token: token, body: {'rating': 5, 'comment': 'Pedido da experiência'});
+      expect(r.statusCode, 200);
+      final state = (await call('GET', '/orders/$id', token: token)).body!['rating'] as Map;
+      expect(state['orderRated'], isTrue);
+      final page = await call('GET', '/products/p_caffe_mocha/reviews', token: token, query: {'limit': '20'});
+      expect((page.body!['items'] as List).any((i) => (i as Map)['comment'] == 'Pedido da experiência'), isFalse);
+    });
+
+    test('regras 6, 7 e 8: limite, só espaços, texto malicioso e invisíveis', () async {
+      await received();
+      final long = await rateProduct('p_caffe_mocha', 3, 'a' * 251);
+      expect((long.statusCode, code(long)), (400, 'validation_error'));
+      expect((await rateProduct('p_caffe_mocha', 3, '☕' * 250)).statusCode, 200);
+      expect((await rateProduct('p_caffe_mocha', 3, '   ')).body!['comment'], isNull);
+      const xss = '<script>alert(1)</script>';
+      expect((await rateProduct('p_caffe_mocha', 3, xss)).body!['comment'], xss);
+      const sql = "' OR '1'='1";
+      expect((await rateProduct('p_caffe_mocha', 3, sql)).body!['comment'], sql);
+      expect((await rateProduct('p_caffe_mocha', 3, 'bom\u{200B}\u{202E}café')).body!['comment'], 'bomcafé');
+      final bad = await rateProduct('p_caffe_mocha', 6);
+      expect((bad.statusCode, code(bad)), (400, 'validation_error'));
+    });
+
+    test('regra 9: pedido de outra conta → 404 order_not_found', () async {
+      final id = await received();
+      final other = await target.otherUserToken!();
+      final r = await call('PUT', '/orders/$id/rating', token: other, body: {'rating': 5});
+      expect((r.statusCode, code(r)), (404, 'order_not_found'));
+    });
+  });
+
+  group('notificações 1.4.0 (020)', () {
+    late String token;
+    setUp(() async {
+      final reg = await call('POST', '/auth/register', body: newAccount());
+      expect(reg.statusCode, anyOf(200, 201));
+      token = reg.body!['token'] as String;
+    });
+
+    Future<List<Map>> all() async {
+      final items = <Map>[];
+      String? cursor;
+      do {
+        final r = await call('GET', '/me/notifications', token: token, query: {if (cursor != null) 'cursor': cursor});
+        expect(r.statusCode, 200, reason: '${r.body}');
+        items.addAll((r.body!['items'] as List).cast<Map>());
+        cursor = r.body!['nextCursor'] as String?;
+      } while (cursor != null);
+      return items;
+    }
+
+    /// Tipos do pedido na ordem em que foram criados.
+    Future<List<String>> typesOf(String orderId) async =>
+        [for (final n in (await all()).reversed) if ((n['link'] as Map)['orderId'] == orderId) n['type'] as String];
+
+    Future<int> unread() async => (await call('GET', '/me/notifications/unread-count', token: token)).body!['count'] as int;
+
+    Future<String> placed({bool pickUp = false, int advance = 0}) async {
+      final body = deliverOrder();
+      if (pickUp) {
+        body['deliveryType'] = 'pick_up';
+        body.remove('address');
+      }
+      final id = (await placeOrder(token, body)).body!['id'] as String;
+      for (var i = 0; i < advance; i++) {
+        await call('POST', '/demo/orders/$id/advance', token: token);
+      }
+      return id;
+    }
+
+    test('regra 1: pedido aprovado → order_confirmed para o detalhamento; contador sobe', () async {
+      expect(await unread(), 0);
+      final id = await placed();
+      final list = await all();
+      final n = list.firstWhere((n) => n['type'] == 'order_confirmed');
+      expect(((n['link'] as Map)['screen'], (n['link'] as Map)['orderId'], n['read']), ('order_detail', id, false));
+      expect(n['title'], 'Pedido confirmado');
+      expect(await unread(), list.where((n) => n['read'] == false).length);
+    });
+
+    test('regras 2 e 3: saiu, porta, recebido → delivered e rate_order, na ordem', () async {
+      final id = await placed(advance: 4);
+      final r = await call('POST', '/orders/$id/received', token: token);
+      expect(r.statusCode, 200);
+      final types = (await typesOf(id)).where((t) => t != 'invoice_issued').toList();
+      expect(types.join(','), 'order_confirmed,out_for_delivery,at_door,delivered,rate_order');
+      final rate = (await all()).firstWhere((n) => n['type'] == 'rate_order');
+      expect((rate['link'] as Map)['screen'], 'order_rating');
+    });
+
+    test('regras 4 e 5: ausente depois de recebido → nada; ausente sem recebido → courier_absent_retry', () async {
+      final a = await placed(advance: 4);
+      await call('POST', '/orders/$a/received', token: token);
+      final before = (await typesOf(a)).length;
+      expect((await call('POST', '/demo/orders/$a/courier', token: token, body: {'mark': 'absent'})).statusCode, 200);
+      expect((await typesOf(a)).length, before);
+      final b = await placed(advance: 4);
+      expect((await call('POST', '/demo/orders/$b/courier', token: token, body: {'mark': 'absent'})).statusCode, 200);
+      expect(await typesOf(b), contains('courier_absent_retry'));
+    });
+
+    test('regra 6: cancelar → order_cancelled; settle → refund_available; refund → refund_completed', () async {
+      final id = await placed(advance: 1);
+      expect((await call('POST', '/orders/$id/cancel', token: token)).statusCode, 200);
+      await call('POST', '/demo/orders/$id/cancellation/settle', token: token);
+      final r = await call('POST', '/orders/$id/refund', token: token, headers: {'Idempotency-Key': key()});
+      expect(r.statusCode, 200);
+      final types = await typesOf(id);
+      for (final t in ['order_cancelled', 'refund_available', 'refund_completed']) {
+        expect(types, contains(t));
+      }
+      expect(types.indexOf('order_cancelled'), lessThan(types.indexOf('refund_completed')));
+      final done = (await all()).firstWhere((n) => n['type'] == 'refund_completed');
+      expect(done['title'] as String, startsWith('Reembolso concluído: R\$ '));
+    });
+
+    test('regra 7: nota emitida → invoice_issued; estorno → payment_refunded', () async {
+      final id = await placed();
+      expect((await call('GET', '/orders/$id/invoice', token: token)).body!['status'], 'issued');
+      expect(await typesOf(id), contains('invoice_issued'));
+      token = await login(); // a conta de demonstração tem cartão salvo
+      await clearCart(token);
+      await addToCart(token, 'p_caffe_panna');
+      final refunded = await placeOrder(token, cartOrder(cardId: await firstCardId(token)));
+      expect((refunded.body!['payment'] as Map)['status'], 'refunded');
+      final n = (await all())
+          .firstWhere((n) => n['type'] == 'payment_refunded' && (n['link'] as Map)['orderId'] == refunded.body!['id']);
+      expect(n['title'] as String, startsWith('O valor de R\$ '));
+    });
+
+    test('regra 8: Pix pendente → pix_expiring para a tela do Pix (uma vez); Pix pago → nenhum', () async {
+      await addToCart(token, 'p_caffe_mocha');
+      final id = (await placeOrder(token, cartOrder(payment: 'pix'))).body!['id'] as String;
+      final first = await call('POST', '/demo/pix/$id/expiring', token: token);
+      expect((first.statusCode, first.body!['notified']), (200, true));
+      expect((await call('POST', '/demo/pix/$id/expiring', token: token)).body!['notified'], isFalse);
+      final n = (await all()).firstWhere((n) => n['type'] == 'pix_expiring');
+      expect(((n['link'] as Map)['screen'], n['title']), ('pix', 'Seu Pix expira em 2 minutos'));
+      await call('POST', '/demo/orders/$id/pix/settle', token: token);
+      expect((await call('POST', '/demo/pix/$id/expiring', token: token)).body!['notified'], isFalse);
+      expect((await typesOf(id)).where((t) => t == 'pix_expiring').length, 1);
+    });
+
+    test('regra 9: read e read-all', () async {
+      await placed();
+      final n = (await all()).first;
+      final r1 = await call('POST', '/me/notifications/${n['id']}/read', token: token);
+      final r2 = await call('POST', '/me/notifications/${n['id']}/read', token: token);
+      expect((r1.statusCode, r2.statusCode), (204, 204));
+      expect((await all()).firstWhere((x) => x['id'] == n['id'])['read'], isTrue);
+      expect((await call('POST', '/me/notifications/read-all', token: token)).statusCode, 204);
+      expect(await unread(), 0);
+    });
+
+    test('regra 10: notificação de outra conta → 404 e nunca na lista', () async {
+      await placed();
+      final mine = (await all()).first['id'];
+      final other = await target.otherUserToken!();
+      final r = await call('POST', '/me/notifications/$mine/read', token: other);
+      expect((r.statusCode, code(r)), (404, 'notification_not_found'));
+      final theirs = await call('GET', '/me/notifications', token: other);
+      expect((theirs.body!['items'] as List).any((n) => (n as Map)['id'] == mine), isFalse);
+      final none = await call('POST', '/me/notifications/ntf_nao_existe/read', token: token);
+      expect(code(none), 'notification_not_found');
+    });
+
+    test('regra 11: paginação de 20 sem repetir; limit fora da faixa → 400', () async {
+      for (var i = 0; i < 6; i++) {
+        await placed(pickUp: true, advance: 3); // confirmado, pronto, entregue e convite
+      }
+      final first = await call('GET', '/me/notifications', token: token);
+      expect((first.body!['items'] as List).length, 20);
+      expect(first.body!['nextCursor'], isNotNull);
+      final items = await all();
+      expect(items.length, greaterThanOrEqualTo(24));
+      expect(items.map((n) => n['id']).toSet().length, items.length);
+      expect(await unread(), items.length);
+      final bad = await call('GET', '/me/notifications', token: token, query: {'limit': '21'});
+      expect((bad.statusCode, code(bad)), (400, 'validation_error'));
+    });
+  });
+
+  // -- fim da onda 5 --
 }
 
 /// CRC16-CCITT (polinômio 0x1021, início 0xFFFF) em 4 hexadecimais maiúsculos: o campo 63 do BR

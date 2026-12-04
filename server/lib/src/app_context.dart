@@ -1,8 +1,12 @@
+import 'fiscal/fiscal_issuer.dart';
 import 'address/cep_provider.dart';
 import 'auth/external_identity.dart';
 import 'auth/password_hasher.dart';
 import 'auth/session_service.dart';
 import 'config.dart';
+import 'map/map_provider.dart';
+import 'map/map_service.dart';
+import 'map/osm_map_provider.dart';
 import 'db/database.dart';
 import 'payments/payment_gateway.dart';
 import 'payments/pix_gateway.dart';
@@ -20,6 +24,8 @@ class AppContext {
     CepProvider? cepProvider,
     PaymentGateway? paymentGateway,
     PixGateway? pixGateway,
+    MapProvider? mapProvider,
+    FiscalIssuer? fiscalIssuer,
   })  : externalProvider = externalProvider ??
             (config.externalAuth == 'real' ? const RealProviderPlaceholder() : const SimulatedProvider()),
         cepProvider = cepProvider ?? (config.cepProvider == 'simulated' ? SimulatedCepProvider() : ViaCepProvider()),
@@ -30,13 +36,27 @@ class AppContext {
               delayMin: config.paymentDelayMin,
               delayMax: config.paymentDelayMax,
             ),
+        fiscalIssuer = fiscalIssuer ?? SimulatedFiscalIssuer(),
         pixGateway = pixGateway ??
             SimulatedPixGateway(
               approvalRate: config.paymentApprovalRate,
               mode: config.paymentSimulation,
               settleMin: config.pixSettleMin,
               settleMax: config.pixSettleMax,
-            );
+            ),
+        mapService = MapService(
+          mapProvider ??
+              (config.mapProvider == 'simulated'
+                  ? const SimulatedMapProvider()
+                  : OsmMapProvider(
+                      routeUrl: config.mapRouteUrl,
+                      geocodeUrl: config.mapGeocodeUrl,
+                      contact: config.mapContact,
+                      timeout: config.mapTimeout,
+                    )),
+          cacheDays: config.mapCacheDays,
+          now: now,
+        );
 
   final Config config;
   final Database db;
@@ -61,4 +81,10 @@ class AppContext {
 
   /// Pix (015): o simulado, ou um real que implemente [PixGateway].
   final PixGateway pixGateway;
+
+  /// Nota fiscal (018): a simulada, ou uma real que implemente [FiscalIssuer].
+  final FiscalIssuer fiscalIssuer;
+
+  /// Mapa (008): provedor (OSRM + Nominatim ou o simulado), cache e plano B.
+  final MapService mapService;
 }

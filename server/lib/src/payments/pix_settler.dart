@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:postgres/postgres.dart';
 
 import '../app_context.dart';
+import '../fiscal/invoice_service.dart';
 import '../http/responses.dart';
 import 'pix_service.dart';
 
@@ -30,9 +31,22 @@ class PixSettler {
     try {
       final now = ctx.now().toUtc();
       final due = await ctx.db.query('''
-        SELECT pc.id, o.user_id FROM pix_charges pc JOIN orders o ON o.id = pc.order_id
+        SELECT pc.id, o.user_id, o.id FROM pix_charges pc JOIN orders o ON o.id = pc.order_id
          WHERE pc.status = 'awaiting' AND (pc.settles_at <= @now OR pc.expires_at <= @now)
          ORDER BY pc.created_at LIMIT 100''', {'now': now});
+      // 020 (015 T026): Pix pendente que vence nos próximos 2 minutos e ainda sem aviso.
+      final expiring = await ctx.db.query('''
+        SELECT pc.id FROM pix_charges pc
+         WHERE pc.status = 'awaiting' AND pc.expiring_notified_at IS NULL
+           AND pc.expires_at > @now AND pc.expires_at <= @soon AND pc.settles_at > @now
+         ORDER BY pc.created_at LIMIT 100''', {'now': now, 'soon': now.add(const Duration(minutes: 2))});
+      for (final row in expiring) {
+        await ctx.db.transaction((tx) async {
+          Future<Result> q(String sql, [Map<String, Object?> p = const {}]) => tx.execute(Sql.named(sql), parameters: p);
+          final charge = await PixService.lockIfFree(q, row[0] as String);
+          if (charge != null) await PixService.notifyExpiring(q, charge, now);
+        });
+      }
       var changed = 0;
       for (final row in due) {
         final done = await ctx.db.transaction<bool>((tx) async {
@@ -43,7 +57,10 @@ class PixSettler {
           if (charge.status != 'awaiting') ctx.log('${utc(now)} pix ${charge.orderId}: ${charge.status}');
           return charge.status != 'awaiting';
         });
-        if (done) changed++;
+        if (done) {
+          changed++;
+          await InvoiceService.ensure(ctx, row[2] as String); // 018: Pix aprovado → nota
+        }
       }
       return changed;
     } catch (e) {

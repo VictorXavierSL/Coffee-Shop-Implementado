@@ -4,7 +4,7 @@ import 'package:design_system/design_system.dart';
 import '../../app/app_navigator.dart';
 import '../address_form/address_form_factory.dart';
 import '../order/order_factory.dart';
-import '../order_tracking/order_tracking_factory.dart';
+import '../order_detail/order_detail_factory.dart';
 import '../pix_payment/pix_payment_factory.dart';
 import '../product_detail/product_detail_factory.dart';
 
@@ -51,7 +51,7 @@ class DefaultCartPanelCoordinator implements CartPanelCoordinator {
     AppNavigator.push<String>(PixPaymentFactory.make(orderId)).then((destination) {
       switch (destination) {
         case PaymentDestination.tracking:
-          AppNavigator.push<void>(OrderTrackingFactory.make(orderId));
+          AppNavigator.push<void>(OrderDetailFactory.make(orderId));
         case PaymentDestination.otherPayment || PaymentDestination.cart:
           AppNavigator.push<void>(OrderFactory.make());
         default:

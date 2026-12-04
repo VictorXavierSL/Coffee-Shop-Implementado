@@ -1,27 +1,30 @@
-/// Máquina de status da base (001 data-model: OrderStatus — transições).
-/// deliver: placed → preparing → on_the_way → delivered; pick_up pula on_the_way.
-/// 1.3.0 (007): `awaiting_payment` e `not_paid` ficam fora da máquina (o avanço não os muda).
+/// Máquina de status do pedido (016 research R2, contrato 1.4.0).
+/// entrega:  placed → preparing → awaiting_courier → on_the_way → at_door (→ delivered → completed
+///           pelas confirmações ou prazos, `DeliveryClosing`).
+/// retirada: placed → preparing → ready_for_pickup → picked_up.
+/// `awaiting_payment`, `not_paid`, `cancelled` e os encerrados ficam fora do avanço.
 abstract final class OrderStatusMachine {
-  static const order = ['placed', 'preparing', 'on_the_way', 'delivered'];
+  static const deliveryChain = ['placed', 'preparing', 'awaiting_courier', 'on_the_way', 'at_door'];
+  static const pickUpChain = ['placed', 'preparing', 'ready_for_pickup', 'picked_up'];
   static const unpaid = ['awaiting_payment', 'not_paid'];
+
+  /// Encerrados para o cliente (não avançam).
+  static const closed = ['delivered', 'completed', 'picked_up', 'cancelled'];
 
   /// Minutos estimados iniciais.
   static int initialMinutes({required bool delivery}) => delivery ? 10 : 5;
 
-  /// Próximo status; em `delivered` (e nos não pagos) devolve o mesmo (avanço idempotente).
+  /// Próximo status pelo avanço de demonstração; no fim da cadeia (e fora dela) devolve o mesmo.
   static String next(String status, {required bool delivery}) {
-    if (unpaid.contains(status)) return status;
-    final i = order.indexOf(status);
-    if (i < 0) throw ArgumentError('status desconhecido: $status');
-    if (status == 'delivered') return status;
-    final candidate = order[i + 1];
-    if (!delivery && candidate == 'on_the_way') return 'delivered';
-    return candidate;
+    final chain = delivery ? deliveryChain : pickUpChain;
+    final i = chain.indexOf(status);
+    if (i < 0 || i == chain.length - 1) return status;
+    return chain[i + 1];
   }
 
-  /// Minutos depois de avançar: −3 por etapa, mínimo 1, 0 em `delivered`.
+  /// Minutos depois de avançar: −3 por etapa, mínimo 1, 0 no fim.
   static int nextMinutes(int minutes, String nextStatus) {
-    if (nextStatus == 'delivered') return 0;
+    if (nextStatus == 'at_door' || nextStatus == 'picked_up') return 0;
     final m = minutes - 3;
     return m < 1 ? 1 : m;
   }

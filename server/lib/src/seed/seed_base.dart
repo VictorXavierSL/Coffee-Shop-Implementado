@@ -1,5 +1,6 @@
 import 'package:postgres/postgres.dart';
 
+import '../map/map_provider.dart';
 import '../auth/password_hasher.dart';
 import '../catalog/search_text.dart';
 import '../db/database.dart';
@@ -25,6 +26,12 @@ class SeedBase {
 
   /// Tabelas de dados (o reset as esvazia; `schema_migrations` fica).
   static const dataTables = [
+    'notifications', // 020
+    'order_ratings', // 019
+    'invoices',
+    'delivery_reviews',
+    'map_geocodes',
+    'map_routes',
     'pix_charges',
     'product_extras',
     'extras',
@@ -86,10 +93,22 @@ class SeedBase {
     final scenario = await _db.query("SELECT count(*) FROM products WHERE id = 'p_mocha_fusi' AND payment_scenario IS NOT NULL");
     // 022-A: base sem os cupons de demonstração também é restaurada.
     final coupons = await _db.query('SELECT count(*) FROM coupons');
+    // 008: base sem a taxa pela distância também é restaurada.
+    final mapFee = await _db.query("SELECT count(*) FROM settings WHERE key = 'delivery_fee_per_km'");
+    // 016: base sem a taxa de cancelamento também é restaurada.
+    final cancelFee = await _db.query("SELECT count(*) FROM settings WHERE key = 'cancellation_fee_percent'");
+    // 017: base sem as políticas de cancelamento também é restaurada.
+    final cancelPolicy = await _db.query("SELECT count(*) FROM legal_documents WHERE type = 'cancellation'");
+    // 018: base sem o emitente fictício também é restaurada.
+    final fiscal = await _db.query("SELECT count(*) FROM settings WHERE key = 'fiscal_cnpj'");
     if ((docs.first[0] as int) > 0 &&
         (beans.first[0] as int) > 0 &&
         (scenario.first[0] as int) > 0 &&
-        (coupons.first[0] as int) > 0) {
+        (coupons.first[0] as int) > 0 &&
+        (mapFee.first[0] as int) > 0 &&
+        (cancelFee.first[0] as int) > 0 &&
+        (cancelPolicy.first[0] as int) > 0 &&
+        (fiscal.first[0] as int) > 0) {
       return false;
     }
     await reset();
@@ -102,6 +121,8 @@ class SeedBase {
     final hash = _hasher.hash(demoPassword); // fora da transação (research S11: transação curta)
     await _db.transaction((tx) async {
       await tx.execute('TRUNCATE ${dataTables.join(', ')} RESTART IDENTITY CASCADE');
+      await tx.execute('ALTER SEQUENCE invoice_number_seq RESTART WITH 1'); // 018
+      await tx.execute('ALTER SEQUENCE notification_seq RESTART WITH 1'); // 020
       await _apply(tx, hash);
     });
     return watch.elapsed;
@@ -114,9 +135,22 @@ class SeedBase {
     for (final s in const {
       'delivery_fee_original': '7.00',
       'delivery_fee': '5.00',
+      // 008 FR-010 (A-3): taxa pela distância.
+      'delivery_fee_base': '5.00',
+      'delivery_fee_base_km': '3',
+      'delivery_fee_per_km': '1.00',
+      'delivery_fee_max': '15.00',
+      // 016/017: taxa de cancelamento depois do preparo (a 025 ajusta).
+      'cancellation_fee_percent': '10',
       'courier_name': 'Carlos Lima',
       'courier_phone': '(63) 90000-0000',
       'store_name': 'Coffee Shop Praça dos Girassóis',
+      // 018 R5: emitente fictício da NFC-e de demonstração (nenhum dado de empresa real).
+      'fiscal_company_name': 'Coffee Shop Demonstração Ltda',
+      'fiscal_trade_name': 'Coffee Shop',
+      'fiscal_cnpj': '99999999000191',
+      'fiscal_ie': 'ISENTO-DEMONSTRAÇÃO',
+      'fiscal_address': 'Praça dos Girassóis, s/n, Plano Diretor Sul, Palmas-TO, 77001-002',
     }.entries) {
       await run('INSERT INTO settings (key, value) VALUES (@k, @v)', {'k': s.key, 'v': s.value});
     }
@@ -154,6 +188,7 @@ class SeedBase {
       ('terms', LegalTexts.termsTitle, LegalTexts.terms),
       ('privacy', LegalTexts.privacyTitle, LegalTexts.privacy),
       ('credits', LegalTexts.creditsTitle, LegalTexts.credits),
+      ('cancellation', LegalTexts.cancellationTitle, LegalTexts.cancellation), // 017
     ]) {
       await run('''
         INSERT INTO legal_documents (type, version, title, body, changes_summary, effective_at)
@@ -171,8 +206,11 @@ class SeedBase {
     for (final a in seedAddresses) {
       await run('''
         INSERT INTO addresses (user_id, cep, street, district, block, lot, complement, reference, city, state,
-                               point_status, cep_source, updated_at)
-        VALUES (@user, @cep, @street, @district, @block, @lot, NULL, NULL, 'Palmas', 'TO', 'pending', 'viacep', @at)''', {
+                               latitude, longitude, point_status, cep_source, updated_at)
+        VALUES (@user, @cep, @street, @district, @block, @lot, NULL, NULL, 'Palmas', 'TO', @lat, @lng, 'pending', 'viacep', @at)''', {
+        // 008 T008: pontos conferidos no OpenStreetMap em 2026-12-03 (ainda a confirmar pelo cliente, 014-B).
+        'lat': SimulatedMapProvider.byCep[a.cep]?.lat,
+        'lng': SimulatedMapProvider.byCep[a.cep]?.lng,
         'user': a.userId,
         'cep': a.cep,
         'street': a.street,
@@ -297,7 +335,7 @@ class SeedBase {
       INSERT INTO orders (id, user_id, status, delivery_type, address_title, address_line, payment_method,
                           subtotal, delivery_fee_original, delivery_fee, discount, discount_label, total,
                           estimated_minutes, courier_name, courier_phone, created_at)
-      VALUES ('ord_1001', 'u_1', 'delivered', 'deliver', 'Casa',
+      VALUES ('ord_1001', 'u_1', 'completed', 'deliver', 'Casa',
               'Quadra 104 Norte, Alameda 5, Lote 10, Plano Diretor Norte, Palmas-TO', 'pix',
               29.80, 7.00, 5.00, 2.00, '1 desconto aplicado', 34.80, 0,
               'Carlos Lima', '(63) 90000-0000', '2026-11-20T15:30:00Z')''', {});
@@ -308,7 +346,7 @@ class SeedBase {
       INSERT INTO orders (id, user_id, status, delivery_type, payment_method,
                           subtotal, delivery_fee_original, delivery_fee, discount, discount_label, total,
                           estimated_minutes, created_at)
-      VALUES ('ord_1002', 'u_1', 'delivered', 'pick_up', 'debit',
+      VALUES ('ord_1002', 'u_1', 'completed', 'pick_up', 'debit',
               9.90, 0, 0, 0, NULL, 9.90, 0, '2026-11-25T09:10:00Z')''', {});
     await run('''
       INSERT INTO order_items (order_id, line, product_id, name, size, quantity, unit_price)
@@ -551,7 +589,7 @@ class SeedBase {
       await run('''
         INSERT INTO orders (id, user_id, status, delivery_type, payment_method, subtotal, delivery_fee_original,
                             delivery_fee, discount, discount_label, total, estimated_minutes, created_at)
-        VALUES (@id, @user, 'delivered', 'pick_up', 'debit', @sub, 0, 0, 0, NULL, @sub, 0, @at)''', {
+        VALUES (@id, @user, 'completed', 'pick_up', 'debit', @sub, 0, 0, 0, NULL, @sub, 0, @at)''', {
         'id': o.$1,
         'user': o.$2,
         'sub': TypedValue(Type.numeric, centsText(subtotal)),

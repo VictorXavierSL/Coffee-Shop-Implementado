@@ -27,6 +27,7 @@ abstract final class HomeFactory {
       themeController: deps.themeController,
       lottery: deps.recommendationLottery,
       menuRequests: AppNavigator.menuRequests,
+      notificationPoller: deps.notificationPoller,
     );
     void backHome() => viewModel.selectTab(CoffeeTab.home);
     return HomeView(

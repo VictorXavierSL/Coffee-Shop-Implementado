@@ -19,6 +19,13 @@ dependencies:
   # Exceções ao princípio X (constitution 2.1.0, spec 005): foto de perfil e cofre do lembrete.
   image_picker: ^1.1.2
   flutter_secure_storage: ^9.2.2
+  # Exceção ao princípio X (emenda 1.2.0, 008 A-1 aprovada em 2026-12-03): mapa real com
+  # imagens do OpenStreetMap; sem elas, o app usa o SimpleMap do Design System.
+  flutter_map: ^8.1.1
+  latlong2: ^0.9.1
+  # Exceção ao princípio X (emenda 1.4.0, 018 A-2 aprovada em 2026-12-03): salvar ou compartilhar o
+  # comprovante e a nota no celular (BSD-3, gratuito). Na web o download é por link, sem pacote.
+  share_plus: ^12.0.2
 
 dev_dependencies:
   flutter_test:

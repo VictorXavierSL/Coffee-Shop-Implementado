@@ -198,6 +198,21 @@ class _Reviews extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (summary != null) RatingSummaryComponent(viewModel: summary),
+        // 019: avaliar este café (quem recebeu e ainda não avaliou) ou o aviso.
+        if (viewModel.isRatingOpen) ...[
+          const SizedBox(height: AppSpacing.sm),
+          RatingFormComponent(viewModel: viewModel.ratingForm),
+          TextButton(onPressed: viewModel.closeRating, child: const Text('Cancelar')),
+        ] else if (viewModel.canRateHere)
+          TextButton(onPressed: viewModel.openRating, child: const Text('Avaliar este café'))
+        else if (viewModel.showOnlyBuyers) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(ProductDetailViewModel.onlyBuyers, style: AppTypography.caption.copyWith(color: c.textSecondary)),
+        ],
+        if (viewModel.myHiddenReview != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          ReviewTileComponent(viewModel: viewModel.myHiddenReview!),
+        ],
         for (final tile in viewModel.reviewTiles) ...[
           const SizedBox(height: AppSpacing.sm),
           ReviewTileComponent(viewModel: tile),

@@ -8,7 +8,15 @@ class ReviewTileViewModel {
     required this.rating,
     required this.dateLabel,
     this.comment,
+    this.verifiedPurchase = false,
+    this.hidden = false,
   });
+
+  /// 019: selo "Comprou este café".
+  final bool verifiedPurchase;
+
+  /// 019: a avaliação do próprio cliente, oculta pela moderação (026).
+  final bool hidden;
 
   /// Nome curto ("Carla M.").
   final String authorName;

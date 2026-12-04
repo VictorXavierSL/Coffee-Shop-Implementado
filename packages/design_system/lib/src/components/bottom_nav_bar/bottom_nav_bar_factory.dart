@@ -43,6 +43,7 @@ abstract final class BottomNavBarFactory {
           activeIcon: Icons.notifications_rounded,
           label: 'Notificações',
           badgeCount: notificationCount,
+          badgeMax: 9,
         ),
       ],
     );

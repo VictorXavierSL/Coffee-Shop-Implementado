@@ -4,6 +4,7 @@ import '../coupons/coupon_service.dart';
 import '../orders/order_routes.dart' show QueryFn;
 import '../orders/pricing.dart';
 import '../payments/pix_service.dart';
+import '../map/map_service.dart';
 import 'customization.dart';
 import 'customization_store.dart';
 
@@ -155,16 +156,25 @@ abstract final class CartService {
   }
 
   /// Taxas da entrega (cheia e cobrada), das `settings`.
-  static Future<({int original, int charged})> fees(QueryFn q) async {
-    final r = await q("SELECT key, value FROM settings WHERE key IN ('delivery_fee_original', 'delivery_fee')");
-    final s = {for (final row in r) row[0] as String: row[1] as String};
-    return (original: parseCents(s['delivery_fee_original'] ?? '0'), charged: parseCents(s['delivery_fee'] ?? '0'));
+  /// Taxa de entrega da conta (008 FR-010): pela distância até o endereço salvo, sem rede, para o
+  /// carrinho, a cotação e o pedido darem o mesmo valor.
+  static Future<({int original, int charged})> fees(QueryFn q, {String? userId}) async {
+    final r = await q("SELECT key, value FROM settings WHERE key LIKE 'delivery_fee%'");
+    final rule = DeliveryFeeRule.fromSettings({for (final row in r) row[0] as String: row[1] as String});
+    final meters = userId == null ? null : await MapService.deliveryDistance(q, userId);
+    return (original: rule.originalCents(meters), charged: rule.chargedCents(meters));
   }
 
-  static Future<PriceSummary> summaryOf(QueryFn q, List<CartRow> rows, {required bool delivery}) async {
-    final f = await fees(q);
+  static Future<PriceSummary> summaryOf(QueryFn q, List<CartRow> rows, {required bool delivery, String? userId}) async {
+    final f = await fees(q, userId: userId);
     return PriceSummary.of([for (final r in rows) r.priced],
         delivery: delivery, feeOriginalCents: f.original, feeCents: f.charged);
+  }
+
+  /// Taxa de cancelamento configurada (017, `settings`).
+  static Future<num> cancellationFeePercent(QueryFn q) async {
+    final r = await q("SELECT value FROM settings WHERE key = 'cancellation_fee_percent'");
+    return r.isEmpty ? 10 : num.tryParse(r.first[0] as String) ?? 10;
   }
 
   /// O `Cart` do contrato.
@@ -178,7 +188,7 @@ abstract final class CartService {
     final removed = await refresh(q, userId);
     if (removed.isNotEmpty) notices = [...notices, ...removed];
     final lines = await rows(q, userId);
-    final base = await summaryOf(q, lines, delivery: deliveryType == 'deliver');
+    final base = await summaryOf(q, lines, delivery: deliveryType == 'deliver', userId: userId);
     // 022-A (R6): o cupom aplicado é revalidado em toda resposta; se saiu, vem o aviso.
     final coupon = await CouponService.revalidate(
         q, userId, [for (final l in lines) l.priced], base, now ?? DateTime.now().toUtc());
@@ -192,6 +202,8 @@ abstract final class CartService {
       'notices': notices,
       'pendingPayment': await PixService.pendingPayment(q, userId, now ?? DateTime.now().toUtc()),
       'coupon': summary.couponJson,
+      // 017 FR-010: aviso do pedido.
+      'cancellationFeePercent': await cancellationFeePercent(q),
     };
   }
 

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../foundations/app_theme.dart';
 import 'coffee_pass/coffee_pass.dart';
+import 'delivery_at_door/delivery_at_door.dart';
+import 'order_cancelled/order_cancelled.dart';
 import 'coffee_spilled/coffee_spilled.dart';
 import 'coffee_spilled_recover/coffee_spilled_recover.dart';
 import 'coffee_spilled_retry_fail/coffee_spilled_retry_fail.dart';
@@ -69,6 +71,7 @@ class StateAnimationRegistry {
         StateAnimationId.paymentSuccess => Icons.check_circle_outline_rounded,
         StateAnimationId.paymentFailure => Icons.cancel_outlined,
         StateAnimationId.cupEmpty || StateAnimationId.cupEmptyRecover => Icons.coffee_outlined,
+        StateAnimationId.deliveryAtDoor => Icons.delivery_dining_rounded,
         _ => Icons.local_cafe_outlined,
       };
 
@@ -91,6 +94,8 @@ class StateAnimationRegistry {
       StateAnimationId.paymentSuccess: (ms, c) => PaymentSuccessPainter(ms: ms, colors: c.colors),
       StateAnimationId.paymentFailure: (ms, c) => PaymentFailurePainter(ms: ms, colors: c.colors),
       StateAnimationId.coffeePass: (ms, c) => CoffeePassPainter(ms: ms, colors: c.colors),
+      StateAnimationId.deliveryAtDoor: (ms, c) => DeliveryAtDoorPainter(ms: ms, colors: c.colors),
+      StateAnimationId.orderCancelled: (ms, c) => OrderCancelledPainter(ms: ms, colors: c.colors),
     };
     for (final entry in painters.entries) {
       final id = entry.key;

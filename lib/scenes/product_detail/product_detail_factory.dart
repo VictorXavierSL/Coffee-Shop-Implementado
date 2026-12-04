@@ -22,6 +22,7 @@ abstract final class ProductDetailFactory {
       cartStore: deps.cartStore,
       favoritesStore: deps.favoritesStore,
       editing: editing,
+      reviewServer: DefaultProductReviewServer(reviewRepository: deps.reviewRepository),
     );
     return ProductDetailView(viewModel: viewModel);
   }

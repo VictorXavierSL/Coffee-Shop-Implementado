@@ -51,7 +51,7 @@ rota simulada aparece no contrato com `x-simulated: true` e "Simulado" no resumo
   indisponível); a promoção "Leve 2, pague 1"; dois pedidos de histórico já entregues
   (`ord_1001` entrega e `ord_1002` retirada; na onda 3 entram também os `ord_0901` a `ord_0906`
   dos clientes de demonstração, ver abaixo) e o entregador Carlos Lima. A taxa de entrega é
-  R$ 7,00 cheia e R$ 5,00 cobrada (tabela `settings`). O próximo pedido é o `ord_1003`.
+  pela distância (008: R$ 5,00 até 3 km; ver "Mapa da entrega"). O próximo pedido é o `ord_1003`.
 - **Contas** (todas já aceitaram os Termos e a Política 1.0):
 
   | Conta | Como entrar | Endereço |
@@ -342,6 +342,139 @@ conta nova recebe o `BEMVINDO10` (30 dias, só para o primeiro pedido pago).
 `promotions`, migração `010_coupons`); basta apagá-los do seed e cadastrar os reais (o cadastro
 pelo ADM chega na 025, onda 7).
 
+## Mapa da entrega (008)
+
+- **Serviços (gratuitos, sem chave):** trajeto pelo **OSRM** (`router.project-osrm.org`), ponto do
+  endereço pelo **Nominatim** e imagens do **OpenStreetMap** (`tile.openstreetmap.org`). Só o
+  servidor chama o trajeto e o ponto; o app só baixa as imagens do `tileUrl`.
+- **Atribuição:** "© colaboradores do OpenStreetMap", sempre visível no mapa real (também em
+  [Créditos](../README.md#créditos)).
+- **Limites respeitados:** `User-Agent` próprio (`CoffeeShopDemo/1.4`, com `MAP_CONTACT` se
+  houver), 1 pedido por segundo no Nominatim, 5 s de espera (`MAP_TIMEOUT_MS`) e cache de 30
+  dias (`MAP_CACHE_DAYS`, tabelas `map_routes` e `map_geocodes`, migração `011_map`).
+- **Área:** só Palmas-TO (polígono do município em `server/lib/src/map/palmas_area.dart`); uma
+  resposta fora da área é tratada como serviço fora.
+- **Pontos de demonstração** (conferidos no OpenStreetMap em 2026-12-03):
+
+  | Ponto | Latitude, longitude |
+  |---|---|
+  | Loja (Praça dos Girassóis) | -10.1845, -48.3336 |
+  | Ana (104 Norte, CEP 77006-002) | -10.1789, -48.3276 |
+  | Bia (Taquaralto, CEP 77064-540) | -10.3345, -48.2926 |
+  | Caio (ACSU SO 20, CEP 77015-202) | -10.1948, -48.3360 (aproximado pela 202 Sul) |
+
+- **Plano B (`source: fallback`):** com o serviço fora, lento ou com `MAP_PROVIDER=simulated`, o
+  servidor devolve um trajeto aproximado em "L" (distância em linha reta × 1,3, 7 m/s) e
+  `tileUrl: null`; o app mostra o **mapa simplificado** (`SimpleMap` do Design System) com o
+  aviso e "Tentar de novo". Se as imagens não chegarem em 5 s, o app faz o mesmo. O plano B não
+  entra no cache, então o mapa real volta sozinho. Nunca vira tela de "fora do ar".
+- **Entregador (Simulado):** a posição sai do tempo desde "Saiu para entrega" sobre o trajeto
+  (até 95%), não de um GPS. O GPS real chega com o painel do entregador (028, onda 7).
+- **Taxa pela distância:** R$ 5,00 até 3 km, + R$ 1,00 por km ou fração, teto R$ 15,00 (tabela
+  `settings`: `delivery_fee_base`, `delivery_fee_base_km`, `delivery_fee_per_km`,
+  `delivery_fee_max`). O cálculo usa o trajeto guardado ou o aproximado, nunca a rede, por isso
+  carrinho e pedido mostram sempre o mesmo valor.
+- **Ponto do endereço (014-B):** depois do formulário, o cadastro abre o mapa com o pino no
+  ponto provável (Nominatim; não achado = centro do setor). O cliente arrasta o mapa sob o pino e
+  vê a distância e a taxa; "Confirmar endereço" grava o ponto (`confirmed`). Com o mapa fora, o
+  endereço é salvo com o ponto pendente e o pedido mostra "Confirme o ponto no mapa". Até lá, a
+  taxa usa o ponto aproximado do CEP ou do setor.
+- **Simulador (`MockApiClient`):** sempre o plano B, com a mesma geometria e a mesma taxa.
+- **Como trocar de serviço:** implemente `MapProvider` (`server/lib/src/map/map_provider.dart`)
+  e escolha por `MAP_PROVIDER`; as URLs ficam em `MAP_ROUTE_URL`, `MAP_GEOCODE_URL` e
+  `MAP_TILE_URL` (vazio = sem imagens, sempre o mapa simplificado). Para um volume real de
+  uso, troque os servidores públicos por um próprio ou pago (as regras de uso do OSRM e do
+  OpenStreetMap pedem isso).
+
+## Encerramento da entrega (016)
+
+Enquanto o Painel do entregador (028) e a tela do ADM (025) não existem, as marcações do
+entregador e a decisão da análise são **operações de demonstração** (`DEMO_MODE=true`):
+
+- `POST /demo/orders/{id}/courier` com `mark`: `delivered` ("Cliente recebeu"), `absent`
+  ("Cliente ausente", volta a `at_door` com o aviso de nova tentativa) ou `refused` (cancela
+  com o reembolso em `processing` e o cupom de volta).
+- `POST /demo/orders/{id}/review` com `decision`: `retry` (volta a "Saiu para entrega"),
+  `cancel`, `cancel_full_refund` (devolve tudo, inclusive a entrega) ou `close` (conclui).
+- `POST /demo/deliveries/sweep` com `now` opcional: aplica os prazos como se fosse aquele
+  instante. O servidor também varre sozinho a cada `DELIVERY_SWEEP_SECONDS` (30) e aplica os
+  prazos em toda leitura do pedido; o prazo é `DELIVERY_CONFIRM_TIMEOUT_MIN` (60).
+- A fila de análise (`delivery_reviews`) e a marcação do entregador são internas: nunca saem no
+  JSON do cliente.
+
+### Como trocar pelo real
+
+- A 028 grava as mesmas marcações pela conta do entregador (as rotas `/demo/.../courier` saem).
+- A 025 lê a fila `delivery_reviews` e decide pela tela do ADM (as rotas `/demo/.../review`
+  saem).
+- O simulador do app (`packages/core/lib/src/api/mock_delivery.dart`) segue as mesmas regras.
+
+## Cancelamento e reembolso (017)
+
+- O banco simulado confirma o cancelamento depois de `PAYMENT_DELAY_MS` (o mínimo da faixa):
+  o `CancellationSettler` passa o reembolso de `processing` para `available` a cada segundo. Para
+  não esperar, `POST /demo/orders/{id}/cancellation/settle` (**Simulado**).
+- "Solicitar reembolso" chama o `PaymentGateway.refund` com o valor parcial; o banco simulado
+  sempre aceita. Nada é devolvido de verdade (cartão ou Pix).
+- A taxa de cancelamento fica em `settings.cancellation_fee_percent` (10); cada pedido guarda a
+  sua no momento da compra. A tela do ADM para mudar a taxa vem na 025 (onda 7).
+- Como trocar: implemente `PaymentGateway.refund` com o banco real e troque o
+  `CancellationSettler` pela resposta (webhook) do banco.
+
+## Comprovante e NFC-e simulada (018)
+
+**O que é simulado.** Ao aprovar o pagamento (cartão ou Pix), o servidor emite uma **NFC-e de
+demonstração (modelo 65)** a partir de um modelo, **sem consultar a SEFAZ**. O comprovante (PDF),
+o DANFE NFC-e (PDF, cupom de 80 mm) e o XML são gerados pelo servidor; o app só os salva ou
+compartilha (`share_plus` no celular, link de download na web).
+
+- **Emitente fictício** (`settings` do seed, `fiscal_*`): "Coffee Shop Demonstração Ltda",
+  CNPJ `99.999.999/0001-91` (dígitos de verificação corretos, sem empresa real), IE
+  `ISENTO-DEMONSTRAÇÃO`, endereço da loja na Praça dos Girassóis.
+- **Chave de acesso** de 44 dígitos (UF 17, AAMM, CNPJ, modelo 65, série, número, tipo de
+  emissão, código numérico e DV módulo 11) e **protocolo de autorização simulado**.
+- O **QR Code** aponta para `GET /v1/demo/nfce?chave=…`, uma página "Documento de demonstração,
+  sem valor fiscal" — nunca para a SEFAZ.
+- Todo arquivo traz **"SEM VALOR FISCAL — DOCUMENTO DE DEMONSTRAÇÃO"**; o XML marca
+  `<tpAmb>2</tpAmb>` (homologação), sem DTD nem entidades externas. Textos do cliente são
+  escapados (`xml_text.dart`).
+- Uma nota por pedido (idempotente). Se a emissão falhar, o pedido segue e a nota fica "Em
+  processamento"; o `InvoiceRetrier` tenta de novo a cada `FISCAL_RETRY_SECONDS` (30). Cancelar
+  ou estornar o pedido cancela a nota (evento simulado) e os PDFs ganham a tarja "CANCELADA".
+- **PDF sem pacote**: o pacote `pdf` aprovado no plano não instala junto do `qr ^4` do Pix (exigiria
+  rebaixar a biblioteca do QR). O servidor usa um gerador pequeno próprio
+  (`server/lib/src/fiscal/simple_pdf.dart`, PDF 1.4 com fontes padrão e o QR desenhado em
+  retângulos). Trocar pelo `pdf` mais tarde só muda `pdf_documents.dart`.
+
+**Variáveis.** `FISCAL_ISSUER=simulated` (única opção hoje) e `FISCAL_RETRY_SECONDS=30`.
+
+**O que a emissão real exige.** Certificado digital A1 do contribuinte, credenciamento como
+emissor de NFC-e na SEFAZ-TO, o código de segurança do contribuinte (CSC) para o QR Code, o
+leiaute oficial completo (com assinatura XML) e um plano de contingência (emissão off-line).
+
+**Como trocar.** Implemente `FiscalIssuer` (`server/lib/src/fiscal/fiscal_issuer.dart`) com a
+emissão real, aceite o novo valor em `FISCAL_ISSUER` (`config.dart`) e escolha a implementação em
+`app_context.dart`. Troque o emitente do seed pelos dados reais e o QR pela URL de consulta da
+SEFAZ. O app e o contrato não mudam. Para remover a nota, retire o `InvoiceService` das
+aprovações e as rotas `/invoice*`; o comprovante continua.
+
+## Notificações (020)
+
+As notificações são **reais** no servidor (tabela `notifications`, criadas na mesma transação de
+cada evento). O que é simulado são os **eventos**: na onda 5 eles vêm das operações de
+demonstração da 016 e da 017 (avançar, entregador, decisão da análise, banco do cancelamento) e do
+banco simulado do pagamento. Na onda 7 (028, 025, 029) os mesmos eventos virão do Painel do
+entregador e da tela do ADM, sem mudar o contrato.
+
+- **Aviso do Pix**: o `PixSettler` cria "Seu Pix expira em 2 minutos" quando faltam 2 minutos e o
+  Pix continua pendente (uma vez por cobrança). Para testar sem esperar:
+  `POST /v1/demo/pix/{orderId}/expiring` (só com `DEMO_MODE=true`).
+- **No app**: o contador é buscado a cada 5 s com o app aberto (`NotificationPoller`); não há
+  push. Trocar por push (FCM ou Web Push) exige só outra forma de acordar o app: a lista e o
+  contrato continuam.
+- O simulador em memória do `core` (`MockNotifications`) cria as mesmas notificações nos mesmos
+  eventos; a bateria de contrato roda nos dois.
+
 ## Outras simulações
 
-As demais simulações (mapa com plano B…) entram aqui nas ondas em que forem implementadas.
+As demais simulações entram aqui nas ondas em que forem implementadas.
