@@ -107,7 +107,7 @@
 
 - [X] T030 [P] `docs/SIMULACOES.md` (ponto do endereço, centro do setor, plano B), `docs/INTER_TELAS.md`, `docs/API.md`; README (passo do mapa no cadastro)
 - [X] T031 `flutter analyze` e as suítes verdes
-- [ ] ~~T032~~ (adiada para a onda 7) Textos maliciosos e acesso negado das rotas novas
+- [X] ~~T032~~ (adiada para a onda 7) Textos maliciosos e acesso negado das rotas novas → **feita** na onda 9 (009): portões `malicious_text_test.dart` e `access_denied_test.dart`
 
 Total da parte B: **10 tarefas**.
 

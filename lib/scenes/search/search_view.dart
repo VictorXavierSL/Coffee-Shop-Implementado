@@ -24,17 +24,24 @@ class _SearchViewState extends State<SearchView> {
   void initState() {
     super.initState();
     vm.start();
+    // Marco `keyboard` (380 ms): o campo recebe o foco quando a barra chega ao topo.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _watchRoute());
   }
 
-  /// Marco `keyboard` (380 ms): o campo recebe o foco quando a barra chega ao topo.
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_routeAnimation != null) return;
-    final animation = ModalRoute.of(context)?.animation;
+  /// 009 T014: a primeira montagem da rota é fora da tela (medida dos Heroes), e lá a animação já
+  /// parece concluída; ler nesse momento dava o foco no início da subida. Por isso a decisão
+  /// espera o quadro em que a rota está na tela.
+  void _watchRoute() {
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    if (route?.offstage ?? false) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _watchRoute());
+      return;
+    }
+    final animation = route?.animation;
     _routeAnimation = animation;
     if (animation == null || animation.isCompleted) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _focusField());
+      _focusField();
     } else {
       animation.addStatusListener(_onRouteStatus);
     }

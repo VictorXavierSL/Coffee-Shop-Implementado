@@ -135,6 +135,6 @@ com o perfil, a exportação e a exclusão.
 - [X] T081 [US5] Cena `lib/scenes/account_deletion/`: o que apaga e o que guarda, senha ou `EXCLUIR`, recusa com pedido em andamento, segunda confirmação com reembolso, "Sua conta foi excluída." e volta ao login esquecendo a conta lembrada
 - [X] T082 [P] Testes das ViewModels (exportar, limite, exclusão com cada recusa); textos no `ErrorCatalog`
 - [X] T083 Docs: Política versão 2 (B-1: baixar meus dados e o que a exclusão apaga e guarda; seed com o aceite), `SIMULACOES.md`, API, README; suítes verdes
-- [ ] ~~T084~~ (adiada para a onda 7) Textos maliciosos (FR-014) e acesso negado
+- [X] ~~T084~~ (adiada para a onda 7) Textos maliciosos (FR-014) e acesso negado → **feita** na onda 9 (009): `malicious_text_test.dart` (JSON exportado) e `access_denied_test.dart`
 
 Total da parte B: **10 tarefas** (+1 adiada).

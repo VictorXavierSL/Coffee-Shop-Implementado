@@ -21,6 +21,9 @@ class TestClient {
       _call(ContractRequest(
           method: 'PUT', path: path, rawBody: bytes, headers: {'content-type': contentType, ..._auth(token)}));
 
+  Future<ContractResponse> patch(String path, {String? token, Map<String, dynamic>? body}) =>
+      _call(ContractRequest(method: 'PATCH', path: path, body: body, headers: _auth(token)));
+
   Future<ContractResponse> delete(String path, {String? token}) =>
       _call(ContractRequest(method: 'DELETE', path: path, headers: _auth(token)));
 

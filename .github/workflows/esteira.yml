@@ -1,0 +1,92 @@
+# Esteira de testes do Coffee Shop (spec 009, onda 9; research R8).
+#
+# Roda a cada push na `dev` e em todo pull request para a `main`. Pela aba Actions dá para rodar à
+# mão, com repetições (decisão A-4: procurar falhas intermitentes, SC-003).
+#
+# O Postgres é um contêiner descartável, só desta execução: a senha abaixo não é segredo de nada.
+# O servidor e os testes leem o banco pelas variáveis de ambiente (não há server/.env aqui).
+name: Esteira
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      repetir:
+        description: Quantas vezes rodar a esteira inteira (SC-003)
+        required: false
+        default: '1'
+
+concurrency:
+  group: esteira-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  esteira:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: coffee
+          POSTGRES_PASSWORD: esteira-ci
+          POSTGRES_DB: coffee_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U coffee"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_HOST: 127.0.0.1
+      DATABASE_PORT: '5432'
+      DATABASE_USER: coffee
+      DATABASE_PASSWORD: esteira-ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+
+      - name: Dependências
+        run: |
+          flutter pub get
+          (cd packages/design_system && flutter pub get)
+          (cd packages/core && flutter pub get)
+          (cd packages/api_contract && dart pub get)
+          (cd server && dart pub get)
+
+      - name: Esteira
+        id: esteira
+        run: |
+          chmod +x tool/esteira.sh
+          ./tool/esteira.sh --repetir "${{ github.event.inputs.repetir || '1' }}"
+
+      - name: Resumo da execução
+        if: always()
+        run: |
+          if [ -f build/esteira/relatorio.md ]; then
+            cat build/esteira/relatorio.md >> "$GITHUB_STEP_SUMMARY"
+          elif [ -f build/esteira/repeticoes.txt ]; then
+            echo "## Repetições (SC-003)" >> "$GITHUB_STEP_SUMMARY"
+            sed 's/^/- /' build/esteira/repeticoes.txt >> "$GITHUB_STEP_SUMMARY"
+            for r in build/esteira/rodada-*/relatorio.md; do
+              [ -f "$r" ] && { echo; echo "### ${r%/relatorio.md}"; cat "$r"; } >> "$GITHUB_STEP_SUMMARY"
+            done
+          else
+            echo "A esteira não chegou a gerar o relatório." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Relatório como artefato
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-esteira
+          path: build/esteira/
+          retention-days: 14

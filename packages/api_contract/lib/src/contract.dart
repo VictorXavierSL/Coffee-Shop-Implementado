@@ -10,6 +10,7 @@ class ContractOperation {
     required this.responses,
     required this.parameters,
     required this.raw,
+    this.requestBody,
   });
 
   /// Em minúsculas, como no OpenAPI (`get`, `post`...).
@@ -23,6 +24,30 @@ class ContractOperation {
 
   final List<Map<String, Object?>> parameters;
   final Map<String, Object?> raw;
+
+  /// `requestBody` já com `$ref` resolvido (009 T008), ou `null`.
+  final Map<String, Object?>? requestBody;
+
+  /// Schema JSON do corpo da requisição, ou `null` (sem corpo ou corpo binário).
+  Map<String, Object?>? get requestSchema {
+    final content = requestBody?['content'] as Map<String, Object?>?;
+    final json = content?['application/json'] as Map<String, Object?>?;
+    return json?['schema'] as Map<String, Object?>?;
+  }
+
+  /// Exemplo do corpo da requisição no contrato, se houver.
+  Map<String, Object?>? get requestExample {
+    final content = requestBody?['content'] as Map<String, Object?>?;
+    final json = content?['application/json'] as Map<String, Object?>?;
+    final e = json?['example'];
+    return e is Map<String, Object?> ? e : null;
+  }
+
+  /// `security: []` no contrato: a rota não pede token (009 T009).
+  bool get isPublic => raw['security'] is List && (raw['security'] as List).isEmpty;
+
+  /// Tags da operação (`ADM`, `Entregador`, `Demonstração`, `Chat`...).
+  List<String> get tags => [for (final t in (raw['tags'] as List<Object?>?) ?? const []) '$t'];
 
   bool get isSimulated => raw['x-simulated'] == true;
 
@@ -65,6 +90,7 @@ class ContractDocument {
           responses: responses,
           parameters: parameters,
           raw: op,
+          requestBody: _resolve(op['requestBody']) as Map<String, Object?>?,
         ));
       }
     }

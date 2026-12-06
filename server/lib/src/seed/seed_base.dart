@@ -154,13 +154,22 @@ class SeedBase {
   Future<Duration> reset() async {
     final watch = Stopwatch()..start();
     final hash = _hasher.hash(demoPassword); // fora da transação (research S11: transação curta)
-    await _db.transaction((tx) async {
-      await tx.execute('TRUNCATE ${dataTables.join(', ')} RESTART IDENTITY CASCADE');
-      await tx.execute('ALTER SEQUENCE invoice_number_seq RESTART WITH 1'); // 018
-      await tx.execute('ALTER SEQUENCE notification_seq RESTART WITH 1'); // 020
-      await _apply(tx, hash);
-    });
-    return watch.elapsed;
+    // 009 T026: o `TRUNCATE` trava todas as tabelas, e a emissão das notas do seed (que roda sozinha
+    // logo depois de um reset) pode estar no meio. O Postgres desfaz um dos dois (deadlock 40P01);
+    // se for o reset, ele tenta de novo, já que a transação inteira foi desfeita.
+    for (var tentativa = 1;; tentativa++) {
+      try {
+        await _db.transaction((tx) async {
+          await tx.execute('TRUNCATE ${dataTables.join(', ')} RESTART IDENTITY CASCADE');
+          await tx.execute('ALTER SEQUENCE invoice_number_seq RESTART WITH 1'); // 018
+          await tx.execute('ALTER SEQUENCE notification_seq RESTART WITH 1'); // 020
+          await _apply(tx, hash);
+        });
+        return watch.elapsed;
+      } on ServerException catch (e) {
+        if (e.code != '40P01' || tentativa >= 5) rethrow;
+      }
+    }
   }
 
   Future<void> _apply(TxSession tx, String passwordHash) async {

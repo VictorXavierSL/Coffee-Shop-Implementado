@@ -58,7 +58,7 @@ respostas do dono para A-1 e A-2.
 - [X] T020 [P] `docs/SIMULACOES.md` (seção da nota: o que é simulado, emitente fictício, modelo, o que a emissão real exige, como trocar, FR-014), `docs/INTER_TELAS.md`, `docs/ARQUITETURA.md`
 - [X] T021 README: comprovante e NFC-e de demonstração, `FISCAL_*`, contrato 1.4.0
 - [X] T022 `flutter analyze` e as suítes verdes
-- [ ] ~~T023~~ (adiada para a onda 7) Textos maliciosos completos nos arquivos (FR-016) e acesso negado
+- [X] ~~T023~~ (adiada para a onda 7) Textos maliciosos completos nos arquivos (FR-016) e acesso negado → **feita** na onda 9 (009): `malicious_text_test.dart` (XML e PDF da nota) e `access_denied_test.dart`
 
 ## Dependencies & Execution Order
 

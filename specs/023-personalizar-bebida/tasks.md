@@ -67,9 +67,9 @@
 - [X] T020 [P] `docs/DESIGN_SYSTEM.md`, `docs/INTER_TELAS.md` (`invalid_customization`, aviso de extra removido), `docs/ARQUITETURA.md` (modo edição dos detalhes)
 - [X] T021 README: personalização nos detalhes e no carrinho, preços de demonstração
 - [X] T022 Suítes e analisador verdes
-- [ ] ~~T023~~ (adiada para a onda 7) Textos maliciosos na observação e ids com SQL (research R8); preço igual do detalhe ao pedido pago em todos os cafés do seed (SC-001) por integração
-- [ ] ~~T024~~ (adiada para a onda 5) Resumo no detalhamento (016), comprovante e NFC-e (018), FR-009
-- [ ] ~~T025~~ (adiada para a onda 7) Opções e extras editados pelo ADM (025)
+- [X] ~~T023~~ (adiada para a onda 7) Textos maliciosos na observação e ids com SQL (research R8); preço igual do detalhe ao pedido pago em todos os cafés do seed (SC-001) por integração → **feita** na onda 9 (009): `server/test/integration/price_consistency_test.dart` e `malicious_text_test.dart`
+- [X] ~~T024~~ (adiada para a onda 5) Resumo no detalhamento (016), comprovante e NFC-e (018), FR-009 → **feita** na onda 5 (conferida na 009 T003, 2026-12-06)
+- [X] ~~T025~~ (adiada para a onda 7) Opções e extras editados pelo ADM (025) → **feita** na onda 7, 025 (conferida na 009 T003, 2026-12-06)
 
 ## Dependencies & Execution Order
 

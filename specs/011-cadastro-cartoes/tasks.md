@@ -65,7 +65,7 @@ na onda 6.
 - [X] T014 [P] `docs/SIMULACOES.md` (cartões de teste, sem confirmação, lista de prefixos Elo, como trocar por tokenização real), `docs/DESIGN_SYSTEM.md`, `docs/INTER_TELAS.md`
 - [X] T015 README: cadastro de cartão de demonstração e os números de teste
 - [X] T016 Suítes e analisador verdes
-- [ ] ~~T017~~ (adiada para a onda 7) Textos maliciosos (research R5) e busca do número completo/CVV no banco e nos logs (SC-002); acesso sem token
+- [X] ~~T017~~ (adiada para a onda 7) Textos maliciosos (research R5) e busca do número completo/CVV no banco e nos logs (SC-002); acesso sem token → **feita** na onda 9 (009): `malicious_text_test.dart` (número completo e CVV fora do banco e dos logs) e `access_denied_test.dart`
 - [ ] ~~T018~~ (parte B, onda 6) "Meus cartões" no perfil — ver a parte B abaixo (T019–T024)
 
 ## Dependencies & Execution Order

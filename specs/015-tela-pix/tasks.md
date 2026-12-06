@@ -74,9 +74,9 @@
 - [X] T022 [P] `docs/SIMULACOES.md` (Pix: chave `.invalid`, tempo, prazo, atalho, como trocar por um Pix real), `docs/INTER_TELAS.md`, `docs/DESIGN_SYSTEM.md`, `docs/ARQUITETURA.md` (`PixSettler`)
 - [X] T023 README: Pix com QR e prazo, variáveis `PIX_*`, dependência `qr` do servidor (constitution 2.2.0)
 - [X] T024 Suítes e analisador verdes
-- [ ] ~~T025~~ (adiada para a onda 7) Integração com Postgres (último segundo: nunca as duas telas; 0 Pix ativos duplicados, SC-004), caminho malicioso e acesso negado (research R7, R8), leitura do QR por um decodificador (SC-001)
-- [ ] ~~T026~~ (adiada para a onda 5) Notificação "Seu Pix expira em 2 minutos" (FR-014, 020)
-- [ ] ~~T027~~ (adiada para a onda 8) Sons do "Copiar código" e da ida ao resultado (012)
+- [X] ~~T025~~ (adiada para a onda 7) Integração com Postgres (último segundo: nunca as duas telas; 0 Pix ativos duplicados, SC-004), caminho malicioso e acesso negado (research R7, R8), leitura do QR por um decodificador (SC-001) → **feita** na onda 9 (009): `server/test/integration/pix_race_test.dart` (QR pela decisão A-3) e os portões
+- [X] ~~T026~~ (adiada para a onda 5) Notificação "Seu Pix expira em 2 minutos" (FR-014, 020) → **feita** na onda 5, 020 (conferida na 009 T003, 2026-12-06)
+- [X] ~~T027~~ (adiada para a onda 8) Sons do "Copiar código" e da ida ao resultado (012) → **feita** na onda 8, 012 (conferida na 009 T003, 2026-12-06)
 
 ## Dependencies & Execution Order
 

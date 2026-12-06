@@ -1661,6 +1661,77 @@ O usuário escreveu o protótipo e respondeu 15 perguntas, mais 3 de arquitetura
   versão web recompilada. Sem commit.
 - Observação: no iPhone, a chave do silencioso cala o som da web (FR-008).
 
+### 2026-12-06 — 96. Onda 8 na `main`; onda 9 planejada (009), sem implement e sem commit
+- A onda 8 e os pontos 93 a 95 foram commitados (`4d9354a`) e levados à `main` pelo PR #3
+  (`229dbb7`), mesclado pelo dono.
+- Pedido do dono: planejar a onda 9 pelo `specs/ONDAS.md`. O plano da 009 (escrito para o fim da onda
+  7) foi refeito: `plan.md`, `research.md` (R1–R10), `quickstart.md` e `tasks.md` (**27 tarefas**).
+  Sem rota nova e sem mudança de dados.
+- Esteira: `tool/esteira.ps1`/`.sh`, banco próprio `coffee_esteira`, chave de reset gerada por rodada
+  (o `server/.env` nunca é lido pelo script), 10 etapas, relatório com "Fluxo X, passo Y", GitHub
+  Actions com `postgres:18`.
+- Textos maliciosos e acesso negado **lidos do `openapi.yaml`**: campo ou rota nova sem regra faz o
+  teste falhar. Ponta a ponta em `test/e2e/` do app, em sete grupos.
+- Triagem dos testes adiados das ondas 3 a 7: os robustos viram as tarefas T008 a T014; os já
+  entregues por outras ondas (chat, GPS, sons, ADM...) só são conferidos e fechados (T003).
+- **Respostas do dono (todas as recomendadas)**: A-1 prazos longos sem `TEST_CLOCK` (datas recuadas
+  no banco de teste); A-2 mapa e CEP reais só à mão; A-3 QR do Pix sem pacote decodificador; A-4 as
+  10 execuções do SC-003 por `-Repetir 10` e um workflow manual. Falta só aprovar o implement.
+- Ajustes: premissa da spec 009 (onda 9), checklist do `ONDAS.md` (onda 8 concluída, onda 9
+  planejada), `.specify/feature.json` → `specs/009-esteira-testes-fluxos`.
+
+### 2026-12-06 — 97. Onda 10: spec 032 (desempenho e review de código)
+- Pedido do dono, antes do implement da onda 9: uma onda a mais para **testes de desempenho e review
+  de código**. Respostas do dono:
+  - **Onda 10**, depois da esteira, para que as correções passem por ela;
+  - **uma spec só** (o dono corrigiu a escolha de duas specs logo depois);
+  - medir **servidor** (tempo e carga), **app** (fluidez em aparelhos intermediários), **web**
+    (abertura e tamanho), **banco** (consultas lentas e índices), **vários navegadores** (Chrome, Edge,
+    Firefox, Safari do iPhone) e **mais de um usuário ao mesmo tempo**;
+  - review por pacote: **relatório primeiro**, o dono aprova o que corrigir, cada correção com teste.
+- `/speckit-specify` criou a **032 — Testes de desempenho e review de código**
+  (`specs/032-desempenho-review`): 6 histórias, FR-001 a FR-012, metas SC-001 a SC-007 (50 pessoas ao
+  mesmo tempo, leituras < 0,5 s e gravações < 1 s nos 95%; 0 inconsistências; 1 quadro atrasado em
+  100; web < 5 s na 1ª abertura e < 2 s depois; consultas < 100 ms com 10× o volume). Meta não atingida
+  vira achado, não bloqueia a onda. Safari do iPhone à mão; o resto automatizado. Checklist 16/16.
+- Atualizados: `specs/ONDAS.md` (tabela, checklist e encaixe), `CLAUDE.md` e README (10 ondas, 32
+  specs, histórico). `.specify/feature.json` → `specs/032-desempenho-review`.
+- **Próximo**: implementar a onda 9 (aprovação pendente); o plano da 032 só depois dela.
+
+### 2026-12-06 — 98. Onda 9 implementada (009, 26 de 27), sem commit
+- Pedido do dono: "vamos implementar a onda 9". `/speckit-implement` na 009.
+- **Esteira**: `tool/esteira.ps1` e `tool/esteira.sh` (etapas analise, design_system, core,
+  api_contract, servidor, maliciosos, acesso, contrato_http, app, e2e; manual `servico-real`),
+  banco `coffee_esteira`, porta livre, chave de reset nova por rodada, relatório em
+  `build/esteira/` (`relatorio.md` e `.json`, com "Fluxo X, passo Y"). Variáveis documentadas em
+  `docs/SIMULACOES.md`. Workflow `.github/workflows/esteira.yml` (push na `dev`, PR para a `main`,
+  manual com repetições; Postgres 18 descartável; relatório como artefato e no resumo).
+- **Ponta a ponta** (`test/e2e/`): 50 fluxos (catálogo, compra, pedido, perfil, ADM e entregador,
+  inter telas), com os repositórios reais do app contra o servidor de teste.
+- **Portões lidos do `openapi.yaml`**: textos maliciosos em todos os 187 campos de texto
+  (`server/test/support/field_rules.dart`: recusa, guarda literal, busca, neutraliza) e acesso negado
+  em todas as rotas (`access_matrix.dart`: sem login, papel errado, conta em análise ou bloqueada,
+  dado de outro cliente). Campo ou rota sem regra faz a esteira falhar.
+- **Testes robustos**: idempotência (100 reenvios), corridas do Pix e dos cupons, preço igual em
+  detalhe, carrinho e pedido, concorrência no pedido, prazos longos recuando datas no banco (A-1),
+  QR do Pix pelo CRC e pelos quadrados de posição (A-3). Os **25 testes adiados** das ondas 3 a 7
+  foram marcados como feitos nas specs de origem.
+- **Defeitos achados e corrigidos**: (1) deadlock ao consumir cupons em pedidos simultâneos
+  (`CouponService.consume`, ordem das travas); (2) `500` em "Gerar novo Pix" repetido ao mesmo tempo
+  (`PixService.lockLatest` agora confere se a cobrança travada ainda é a mais nova); (3) `500` com
+  caractere de controle na busca de usuários do ADM (agora `400`); (4) app: o campo da busca ganhava
+  o foco no início da subida da barra, e não no fim (a primeira montagem da rota é fora da tela);
+  (5) achado no `-Repetir 10`: o reset da demonstração às vezes dava `500` (deadlock 40P01 entre o
+  `TRUNCATE` e a emissão das notas do seed, que roda sozinha logo depois); agora tenta de novo
+  (`SeedBase.reset`, teste `demo_reset_race_test.dart`). Também afeta o botão de restaurar do ADM.
+  Também: a bateria por HTTP usava a própria Ana como "outro cliente" (agora Davi); e dois defeitos
+  do próprio script da esteira (redirecionamento no `cmd` e nome de log repetido).
+- Aceito por projeto, documentado nas regras dos campos: código de cupom normalizado, extras
+  desconhecidos ignorados, "esqueci a senha" sempre `202`, `../../etc/passwd` no endereço é texto.
+- "Sessão vencida" de ponta a ponta: pela troca de senha em outro aparelho; o caso das 24 h fica nos
+  testes do servidor e do simulador.
+- **Falta**: T025, conferir o workflow no GitHub (exige push, pede o OK do dono). Nada commitado.
+
 ## Decisões vigentes
 
 | Tema | Decisão |
@@ -1760,10 +1831,13 @@ A numeração é a ordem em que foram escritas; a **ordem de implementação** e
 | 029 | `specs/029-chat-entrega` | Chat entre cliente e entregador (ADM só lê) |
 | 030 | `specs/030-telas-conta-analise-bloqueio` | Inter telas de perfil em análise e bloqueado |
 | 031 | `specs/031-busca-catalogo` | Busca de produtos (barra subindo) e catálogo filtrado por categoria; onda 3 |
+| 032 | `specs/032-desempenho-review` | Testes de desempenho (servidor, app, web, banco, navegadores, vários usuários) e review de código com aprovação do dono; onda 10 |
 
 
 
-## Estado atual (em 2026-12-04)
+## Estado atual (em 2026-12-06)
+
+- **Onda 9 implementada** (ponto 98): esteira 009, 26 de 27 tarefas (`-Repetir 10`: 10 de 10 rodadas passaram, 125 min); falta conferir no GitHub (T025). Sem commit. Ondas 1 a 8 concluídas e na `main`. Próxima: onda 10 (032).
 
 - **Onda 7, bloco A implementado** (ponto 75): 024 completa e 030 sem a T007 (fica para o bloco B); contrato 1.6.0; commitado e enviado (`528800c`, ponto 77), junto com o gateway, as inter telas forçadas e o painel compacto (ponto 76).
 - **Bloco B concluído:** 025 (pontos 79 e 80) e 026 com a T007 da 030 (ponto 82) testadas e commitadas (ponto 83); **027 implementada** (ponto 84), testada e commitada (ponto 85). **Bloco C em andamento**: 028 concluída, testada e commitada (pontos 86 a 88); **029** testada e commitada (pontos 89 e 90). **Onda 7 concluída**; a esteira (009) foi para a onda 9 (ponto 90). Onda 8 planejada (ponto 91) e **implementada** (ponto 92), aguardando o teste do dono e o commit.

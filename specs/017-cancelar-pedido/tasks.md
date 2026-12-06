@@ -64,10 +64,10 @@
 - [X] T017 [P] `docs/SIMULACOES.md` (banco simulado no cancelamento e no reembolso, taxa em `settings`), `docs/INTER_TELAS.md` (`cancel_not_allowed`, `refund_not_available`), `docs/ARQUITETURA.md`
 - [X] T018 README: cancelar pedido, tabela de reembolso, políticas, aviso no pedido, contrato 1.4.0
 - [X] T019 `flutter analyze` e as suítes verdes
-- [ ] ~~T020~~ (adiada para a onda 7) Repetição concorrente do cancelamento e do reembolso com Postgres, acesso negado
-- [ ] ~~T021~~ (adiada para a onda 7, 025) Taxa configurável pelo ADM (FR-006a)
-- [ ] ~~T022~~ (adiada para a onda 6, 010) "Cancelado" no histórico do perfil
-- [ ] ~~T023~~ (adiada para a onda 8) Som triste sincronizado (012)
+- [X] ~~T020~~ (adiada para a onda 7) Repetição concorrente do cancelamento e do reembolso com Postgres, acesso negado → **feita** na onda 9 (009): `server/test/integration/order_concurrency_test.dart` e os portões
+- [X] ~~T021~~ (adiada para a onda 7, 025) Taxa configurável pelo ADM (FR-006a) → **feita** na onda 7, 025 (conferida na 009 T003, 2026-12-06)
+- [X] ~~T022~~ (adiada para a onda 6, 010) "Cancelado" no histórico do perfil → **feita** na onda 6, 010 (conferida na 009 T003, 2026-12-06)
+- [X] ~~T023~~ (adiada para a onda 8) Som triste sincronizado (012) → **feita** na onda 8, 012 (conferida na 009 T003, 2026-12-06)
 
 ## Dependencies & Execution Order
 

@@ -77,8 +77,8 @@ serviço real, textos maliciosos, acesso negado e ponta a ponta: onda 7 (adiados
 - [X] T022 [P] `docs/SIMULACOES.md` (seção do mapa: serviços, atribuição, limites, área, pontos de demonstração, plano B, como trocar, FR-015), `docs/DESIGN_SYSTEM.md`, `docs/ARQUITETURA.md`, `docs/INTER_TELAS.md` (`no_route`, plano B), créditos com a atribuição do OpenStreetMap
 - [X] T023 README: mapa real e plano B, variáveis `MAP_*`, taxa pela distância, tabela do contrato 1.4.0 (rota do mapa)
 - [X] T024 `flutter analyze` e as suítes verdes
-- [ ] ~~T025~~ (adiada para a onda 7) Integração real com o OSRM/Nominatim, textos maliciosos (research R8) e acesso negado
-- [ ] ~~T026~~ (adiada para a onda 7, 028) Posição real do entregador por GPS (FR-009)
+- [X] ~~T025~~ (adiada para a onda 7) Integração real com o OSRM/Nominatim, textos maliciosos (research R8) e acesso negado → **feita** na onda 9 (009): `real_services_test.dart` (tag `servico-real`, só à mão, A-2) e os portões
+- [X] ~~T026~~ (adiada para a onda 7, 028) Posição real do entregador por GPS (FR-009) → **feita** na onda 7, 028 (conferida na 009 T003, 2026-12-06)
 - [ ] ~~T027~~ (014-B, nesta onda) US2: confirmar o pino no cadastro de endereço — planejada em `specs/014-cadastro-endereco/tasks.md` (fase 014-B)
 
 ## Dependencies & Execution Order

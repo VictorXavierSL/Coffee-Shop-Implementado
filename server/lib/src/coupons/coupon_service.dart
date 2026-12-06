@@ -195,6 +195,12 @@ abstract final class CouponService {
 
   /// Pagamento aprovado: o cupom vira usado e sai do carrinho.
   static Future<void> consume(QueryFn q, String orderId, DateTime now) async {
+    // 009 (022 SC-004): trava o carrinho ANTES da carteira, na mesma ordem da criação do pedido
+    // (carrinho → cupom). Na ordem contrária, dois pedidos simultâneos com o mesmo cupom davam
+    // deadlock no Postgres (40P01) e o segundo pedido respondia 500.
+    await q('''
+      SELECT 1 FROM carts c JOIN orders o ON o.user_id = c.user_id
+       WHERE o.id = @order FOR UPDATE OF c''', {'order': orderId});
     final r = await q('''
       UPDATE account_coupons ac
          SET uses = ac.uses + 1,

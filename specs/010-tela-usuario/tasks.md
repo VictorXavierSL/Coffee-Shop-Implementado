@@ -51,7 +51,7 @@ partes são atalhos ou itens da tela dela.
 - [X] T016 [P] Testes das ViewModels `profile` e `profile_edit` (dados, histórico paginado, vazio, erro só no histórico, descarte, senha errada)
 - [X] T017 [P] Docs: `docs/API.md`, `API_CHANGELOG.md`, `INTER_TELAS.md`, `ARQUITETURA.md`, `DESIGN_SYSTEM.md`, `SIMULACOES.md` (troca de e-mail simulada); README (Perfil, acesso pela foto, rotas, 1.5.0)
 - [X] T018 `flutter analyze` e as suítes verdes (app, core, DS, api_contract, servidor)
-- [ ] ~~T019~~ (adiada para a onda 7) Textos maliciosos (FR-014) e acesso negado das rotas novas
+- [X] ~~T019~~ (adiada para a onda 7) Textos maliciosos (FR-014) e acesso negado das rotas novas → **feita** na onda 9 (009): portões `malicious_text_test.dart` e `access_denied_test.dart`
 
 ## Dependencies & Execution Order
 

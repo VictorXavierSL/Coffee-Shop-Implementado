@@ -158,4 +158,39 @@ class Database {
   }
 
   Future<void> close() => _pool.close();
+
+  /// Cria o banco de [config] se ele não existir (009 T002: o `coffee_esteira` da esteira).
+  /// Conecta no banco `postgres` com as mesmas credenciais. Devolve `true` se criou agora.
+  ///
+  /// O nome não pode ir como parâmetro no `CREATE DATABASE`, então só nomes simples passam
+  /// (letras minúsculas, números e `_`), conferidos antes (princípio VIII).
+  static Future<bool> ensureExists(Config config) async {
+    final name = config.databaseName;
+    if (!RegExp(r'^[a-z][a-z0-9_]{0,62}$').hasMatch(name)) {
+      throw ArgumentError('Nome de banco inválido para criar: use letras minúsculas, números e _.');
+    }
+    final Connection conn;
+    try {
+      conn = await Connection.open(
+        Endpoint(
+          host: config.databaseHost,
+          port: config.databasePort,
+          database: 'postgres',
+          username: config.databaseUser,
+          password: config.databasePassword,
+        ),
+        settings: const ConnectionSettings(sslMode: SslMode.disable, connectTimeout: Duration(seconds: 3)),
+      );
+    } on Object catch (e) {
+      throw DatabaseUnavailable(e.runtimeType);
+    }
+    try {
+      final found = await conn.execute(Sql.named('SELECT 1 FROM pg_database WHERE datname = @n'), parameters: {'n': name});
+      if (found.isNotEmpty) return false;
+      await conn.execute("CREATE DATABASE $name ENCODING 'UTF8' TEMPLATE template0");
+      return true;
+    } finally {
+      await conn.close();
+    }
+  }
 }

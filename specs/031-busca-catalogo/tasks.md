@@ -42,7 +42,7 @@ desce; "reduzir movimento" troca direto.
 
 ### Tests for User Story 1
 
-- [ ] ~~T006~~ (adiada para a onda 7, testes robustos) [P] [US1] Teste de widget da transição em `test/app/search_bar_rise_route_test.dart`: dura 380 ms (até 450, SC-001), o campo recebe o foco no fim, ao contrário no voltar, 0 ms com `disableAnimations`
+- [X] ~~T006~~ (adiada para a onda 7, testes robustos) [P] [US1] Teste de widget da transição em `test/app/search_bar_rise_route_test.dart`: dura 380 ms (até 450, SC-001), o campo recebe o foco no fim, ao contrário no voltar, 0 ms com `disableAnimations` → **feita** na onda 9 (009): `test/app/search_bar_rise_route_test.dart`
 - [X] T007 [P] [US1] Teste da linha do tempo `search_bar_rise` (marcos `lift` 0, `arrive` 380, `keyboard` 380) em `packages/design_system/test/animation_timeline_test.dart`
 
 ### Implementation for User Story 1
@@ -65,7 +65,7 @@ mais pedidos quando vazia.
 
 ### Tests for User Story 2
 
-- [ ] ~~T012~~ (adiada para a onda 7, testes robustos) [P] [US2] Integração em `server/test/integration/search_test.dart`: resultados da tabela do `data-model.md` ("Seed"), `Café` igual a `cafe`, paginação de `leite`, mais pedidos com Caffe Mocha primeiro, `q` de 1 e 51 caracteres → `400`
+- [X] ~~T012~~ (adiada para a onda 7, testes robustos) [P] [US2] Integração em `server/test/integration/search_test.dart`: resultados da tabela do `data-model.md` ("Seed"), `Café` igual a `cafe`, paginação de `leite`, mais pedidos com Caffe Mocha primeiro, `q` de 1 e 51 caracteres → `400` → **feita** na onda 9 (009): `server/test/integration/search_test.dart`
 - [X] T013 [P] [US2] Testes da `SearchViewModel` em `test/scenes/search_view_model_test.dart` com relógio falso: debounce de 300 ms, menos de 2 caracteres não busca, só espaços mostra o histórico, resposta antiga descartada, próxima página só com `nextOffset`, vazio → "Nenhum café encontrado" com "Ver catálogo", erro de rede → catálogo da 004 e repetição na volta
 - [X] T014 [P] [US2] Testes do histórico em `packages/core/test/search_history_test.dart` (`data-model.md` → `SearchHistoryStore.add`: sem repetir pela forma normalizada, mais nova primeiro, no máximo 5; `clear`) e teste de widget de `SearchHistoryList` com `<script>` literal
 
@@ -104,7 +104,7 @@ mais pedidos quando vazia.
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] ~~T025~~ (adiada para a onda 7, testes robustos) [P] Textos maliciosos (research R11) em `server/test/integration/malicious_text_test.dart` e acesso negado (research R12)
+- [X] ~~T025~~ (adiada para a onda 7, testes robustos) [P] Textos maliciosos (research R11) em `server/test/integration/malicious_text_test.dart` e acesso negado (research R12) → **feita** na onda 9 (009): portões `malicious_text_test.dart` e `access_denied_test.dart`
 - [X] T026 [P] `docs/DESIGN_SYSTEM.md` (`SearchBar`, `SearchHistoryList`, barra de 5 abas), `docs/ARQUITETURA.md` (cenas `search` e `catalog`, histórico), `docs/INTER_TELAS.md` (loadings da busca e do catálogo), `docs/SIMULACOES.md` (mais pedidos)
 - [X] T027 [P] README: busca, catálogo, aba "Catálogo", histórico no aparelho (D-A), constitution 2.1.1
 - [X] T028 Rodar o analisador e as suítes; a conferência do quickstart na tela fica com o dono

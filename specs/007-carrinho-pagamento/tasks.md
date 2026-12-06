@@ -119,9 +119,9 @@ adiados).
 - [X] T034 [P] `docs/DESIGN_SYSTEM.md` (`CartPanel`, `PaymentMethodTile`), `docs/ARQUITETURA.md` (cenas `cart_panel` e `payment_result`, checkout em 3 passos, `CartStore` espelho), `docs/INTER_TELAS.md` (tabela da 007)
 - [X] T035 README: ícone de sacola abre o painel lateral (aba Sacola segue no pedido), carrinho guardado na conta, formas de pagamento, produtos de demonstração do pagamento, tabela do contrato 1.3.0 (rotas da 007), variáveis `PAYMENT_*`
 - [X] T036 `flutter analyze` e as suítes (app, `core`, `design_system`, `api_contract` contra simulador e servidor, `server`) verdes
-- [ ] ~~T037~~ (adiada para a onda 7, testes robustos) Integração com Postgres: 100 reenvios da mesma chave (SC-002), estorno em 100% das aprovações seguidas de falha (SC-003), concorrência no carrinho
-- [ ] ~~T038~~ (adiada para a onda 7) Textos maliciosos de research R9 e acesso negado de research R10
-- [ ] ~~T039~~ (adiada para a onda 5) Aviso de cancelamento e link de políticas (FR-014, 017) e "Acompanhar pedido" → detalhamento (016)
+- [X] ~~T037~~ (adiada para a onda 7, testes robustos) Integração com Postgres: 100 reenvios da mesma chave (SC-002), estorno em 100% das aprovações seguidas de falha (SC-003), concorrência no carrinho → **feita** na onda 9 (009): `server/test/integration/idempotency_test.dart`
+- [X] ~~T038~~ (adiada para a onda 7) Textos maliciosos de research R9 e acesso negado de research R10 → **feita** na onda 9 (009): portões `malicious_text_test.dart` e `access_denied_test.dart`
+- [X] ~~T039~~ (adiada para a onda 5) Aviso de cancelamento e link de políticas (FR-014, 017) e "Acompanhar pedido" → detalhamento (016) → **feita** na onda 5 (conferida na 009 T003, 2026-12-06)
 
 ## Dependencies & Execution Order
 

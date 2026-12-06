@@ -59,9 +59,9 @@ A-1 (porta das notificações).
 - [X] T017 [P] `docs/SIMULACOES.md` (eventos vindos das operações de demonstração), `docs/INTER_TELAS.md`, `docs/ARQUITETURA.md` (poller, aviso curto), `docs/DESIGN_SYSTEM.md`
 - [X] T018 README: notificações (porta decidida em A-1), aviso curto, lista dos eventos, contrato 1.4.0 fechado
 - [X] T019 `flutter analyze` e as suítes verdes
-- [ ] ~~T020~~ (adiada para a onda 7, 028/025/029) Eventos do Painel do entregador, da tela do ADM e "Nova mensagem do entregador"
-- [ ] ~~T021~~ (adiada para a onda 8, 012) Som macio do aviso curto
-- [ ] ~~T022~~ (adiada para a onda 7) Acesso negado e concorrência
+- [X] ~~T020~~ (adiada para a onda 7, 028/025/029) Eventos do Painel do entregador, da tela do ADM e "Nova mensagem do entregador" → **feita** na onda 7, 028/029 (conferida na 009 T003, 2026-12-06)
+- [X] ~~T021~~ (adiada para a onda 8, 012) Som macio do aviso curto → **feita** na onda 8, 012 (conferida na 009 T003, 2026-12-06)
+- [X] ~~T022~~ (adiada para a onda 7) Acesso negado e concorrência → **feita** na onda 9 (009): `server/test/integration/order_concurrency_test.dart` e os portões
 
 ## Dependencies & Execution Order
 

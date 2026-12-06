@@ -103,9 +103,10 @@ ou reprovado.
 
 ## Assumptions
 
-- Fica na onda 7, no fim dela (ver `specs/ONDAS.md`; ~~onda 8~~, decisão do dono em
-  2026-12-03), junto dos testes robustos adiados das ondas 3 a 6; seu `/speckit-plan` só deve ser
-  executado depois das ondas 1 a 6 e das specs 024–030. O teste de sincronia de som (FR-006) entra
-  na onda 8, com a 012. Os testes de cada spec são entregues na onda dela.
+- Fica na **onda 9**, sozinha (ver `specs/ONDAS.md`; ~~onda 8~~ → ~~fim da onda 7~~, decisões do
+  dono em 2026-12-03 e 2026-12-04), junto dos testes robustos adiados das ondas 3 a 7; seu
+  `/speckit-plan` só deve ser executado depois das ondas 1 a 8. O teste de sincronia de som (FR-006)
+  entrou na onda 8, com a 012, e a esteira só o inclui como etapa. Os testes de cada spec são
+  entregues na onda dela.
 - Os testes de ViewModel e de contrato continuam sendo entregues por cada feature (constitution,
   princípio IX); esta esteira os integra e acrescenta os testes de ponta a ponta.

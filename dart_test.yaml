@@ -1,0 +1,5 @@
+# 009 (esteira): os fluxos de ponta a ponta (test/e2e/) usam o servidor de pé e rodam na etapa
+# própria da esteira (`flutter test --tags e2e`, com ESTEIRA_API_URL). Sem o servidor, eles se
+# pulam sozinhos; a etapa "app" os deixa de fora (`--exclude-tags e2e`).
+tags:
+  e2e:

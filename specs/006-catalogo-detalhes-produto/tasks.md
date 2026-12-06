@@ -45,7 +45,7 @@ tamanho escolhido.
 
 ### Tests for User Story 1
 
-- [ ] ~~T009~~ (adiada para a onda 7, testes robustos) [P] [US1] Testes de widget do DS em `packages/design_system/test/bean_scale_test.dart` e `bean_card_test.dart`: 0 → 5 grãos claros, 3,5 → 3 escuros e 1 pela metade, chave de arte desconhecida → arte padrão
+- [X] ~~T009~~ (adiada para a onda 7, testes robustos) [P] [US1] Testes de widget do DS em `packages/design_system/test/bean_scale_test.dart` e `bean_card_test.dart`: 0 → 5 grãos claros, 3,5 → 3 escuros e 1 pela metade, chave de arte desconhecida → arte padrão → **feita** na onda 9 (009): `packages/design_system/test/components/bean_scale_test.dart` e `bean_card_test.dart`
 - [X] T010 [P] [US1] Testes da `ProductDetailViewModel` em `test/scenes/product_detail_view_model_test.dart`: grão e índices formatados ("3,5"), índice `null` oculto, troca de tamanho muda ml e preço sem chamada ao servidor (SC-002), rótulos P/M/G
 
 ### Implementation for User Story 1
@@ -68,8 +68,8 @@ sem "Avaliar" (D-B).
 
 ### Tests for User Story 2
 
-- [ ] ~~T015~~ (adiada para a onda 7, testes robustos) [P] [US2] Integração em `server/test/integration/reviews_test.dart`: média e total batem com a lista, paginação sem repetir, Iced Latte sem avaliações, `limit`/`offset` inválidos → `400`, inexistente → `404`, nome exibido "Carla M." e nenhum id de autor na resposta
-- [ ] ~~T016~~ (adiada para a onda 7, testes robustos) [P] [US2] Testes de widget de `RatingSummary` e `ReviewTile` em `packages/design_system/test/`: `<script>alert(1)</script>` e quebras de linha aparecem literalmente; "Ainda sem avaliações"
+- [X] ~~T015~~ (adiada para a onda 7, testes robustos) [P] [US2] Integração em `server/test/integration/reviews_test.dart`: média e total batem com a lista, paginação sem repetir, Iced Latte sem avaliações, `limit`/`offset` inválidos → `400`, inexistente → `404`, nome exibido "Carla M." e nenhum id de autor na resposta → **feita** na onda 9 (009): `server/test/integration/reviews_test.dart`
+- [X] ~~T016~~ (adiada para a onda 7, testes robustos) [P] [US2] Testes de widget de `RatingSummary` e `ReviewTile` em `packages/design_system/test/`: `<script>alert(1)</script>` e quebras de linha aparecem literalmente; "Ainda sem avaliações" → **feita** na onda 9 (009): `packages/design_system/test/components/rating_review_test.dart`
 - [X] T017 [P] [US2] Testes da `ProductDetailViewModel`: avaliações carregam à parte com loading compacto; falha só nelas mantém o resto e mostra "Tentar novamente"; "Ver mais" pede a próxima página e some quando `nextOffset` é `null`
 
 ### Implementation for User Story 2
@@ -91,10 +91,10 @@ sem "Avaliar" (D-B).
 
 ### Tests for User Story 3
 
-- [ ] ~~T022~~ (adiada para a onda 7, testes robustos) [P] [US3] Integração em `server/test/integration/favorites_test.dart`: `PUT` duas vezes → um item; `DELETE` duas vezes → `204`; sobrevive a outro login; a conta B não vê a A; inexistente no `PUT` → `404`; `productId` malicioso → `400`
+- [X] ~~T022~~ (adiada para a onda 7, testes robustos) [P] [US3] Integração em `server/test/integration/favorites_test.dart`: `PUT` duas vezes → um item; `DELETE` duas vezes → `204`; sobrevive a outro login; a conta B não vê a A; inexistente no `PUT` → `404`; `productId` malicioso → `400` → **feita** na onda 9 (009): `server/test/integration/favorites_test.dart`
 - [X] T023 [P] [US3] Testes do `FavoritesStore` em `packages/core/test/favorites_store_test.dart`: carrega do servidor, atualização otimista, volta o coração na falha, limpa no logout
 - [X] T024 [P] [US3] Testes da `FavoritesViewModel` em `test/scenes/favorites_view_model_test.dart`: lista, desfavoritar some da lista, estado vazio com "Ver cardápio"
-- [ ] ~~T025~~ (adiada para a onda 7, testes robustos) [P] [US3] Teste de fluxo `test/flows/favoritos_entre_sessoes_test.dart`: favoritar 2 → sair → entrar → a caixa mostra os 2 (SC-003)
+- [X] ~~T025~~ (adiada para a onda 7, testes robustos) [P] [US3] Teste de fluxo `test/flows/favoritos_entre_sessoes_test.dart`: favoritar 2 → sair → entrar → a caixa mostra os 2 (SC-003) → **feita** na onda 9 (009): `test/e2e/catalogo_e2e_test.dart` (favoritos entre sessões)
 
 ### Implementation for User Story 3
 
@@ -117,7 +117,7 @@ consumido.
 ### Tests for User Story 4
 
 - [X] T030 [P] [US4] Testes de unidade de `Recommender.pick` em `server/test/unit/recommender_test.dart`: sem pedidos → mais consumido; mesma categoria antes do mesmo grão; ainda não pedido primeiro; todos pedidos → relacionado mais consumido; nenhum disponível → nada; determinística
-- [ ] ~~T031~~ (adiada para a onda 7, testes robustos) [P] [US4] Integração em `server/test/integration/recommendation_test.dart`: Ana → Caffe Panna (`category`, base Americano); Davi → Caffe Mocha (`most_ordered`); `chance` igual à configurada; indisponível nunca indicado
+- [X] ~~T031~~ (adiada para a onda 7, testes robustos) [P] [US4] Integração em `server/test/integration/recommendation_test.dart`: Ana → Caffe Panna (`category`, base Americano); Davi → Caffe Mocha (`most_ordered`); `chance` igual à configurada; indisponível nunca indicado → **feita** na onda 9 (009): `server/test/integration/recommendation_test.dart`
 - [X] T032 [P] [US4] Testes da `HomeViewModel` com `Random` injetado em `test/scenes/home_view_model_test.dart`: abaixo da chance mostra, acima não; uma vez por abertura; nunca com a Home em erro, com falha ou `204` da indicação
 
 ### Implementation for User Story 4
@@ -133,7 +133,7 @@ consumido.
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] ~~T037~~ (adiada para a onda 7, testes robustos) [P] Textos maliciosos das rotas novas (research R11) em `server/test/integration/malicious_text_test.dart` e acesso negado (research R12): sem token → `401`, termos pendentes → `403`
+- [X] ~~T037~~ (adiada para a onda 7, testes robustos) [P] Textos maliciosos das rotas novas (research R11) em `server/test/integration/malicious_text_test.dart` e acesso negado (research R12): sem token → `401`, termos pendentes → `403` → **feita** na onda 9 (009): portões `malicious_text_test.dart` e `access_denied_test.dart`
 - [X] T038 [P] `docs/ASSETS.md` (ilustrações e chaves), `docs/SIMULACOES.md` (clientes de demonstração, regra da indicação, `RECOMMENDATION_CHANCE`), `docs/DESIGN_SYSTEM.md` (6 componentes), `docs/ARQUITETURA.md` (cena `favorites`, fluxo do popup), `docs/INTER_TELAS.md` (loadings e erros novos)
 - [X] T039 [P] README: detalhes do grão, favoritos na conta, popup de 25%, contrato 1.2.0, `RECOMMENDATION_CHANCE`, notas calculadas (substitui "4,8 com 230")
 - [X] T040 Rodar o analisador e as suítes (app, core, design_system, api_contract, server); reiniciar o servidor. A conferência do quickstart na tela fica com o dono

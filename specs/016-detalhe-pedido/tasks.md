@@ -87,10 +87,10 @@ Postgres, textos maliciosos, acesso negado e ponta a ponta: onda 7.
 - [X] T025 [P] `docs/SIMULACOES.md` (operações do entregador, decisão do ADM, prazos e varredura, como serão trocadas pela 028 e 025), `docs/INTER_TELAS.md`, `docs/ARQUITETURA.md` (cena nova, encerramento), `docs/DESIGN_SYSTEM.md`
 - [X] T026 README: tela de detalhamento, fluxo pagamento → detalhamento → mapa, operações de demonstração, `DELIVERY_*`, tabela do contrato 1.4.0
 - [X] T027 `flutter analyze` e as suítes verdes
-- [ ] ~~T028~~ (adiada para a onda 7) Concorrência das duas confirmações com Postgres, acesso negado e maliciosos
-- [ ] ~~T029~~ (adiada para a onda 7, 029) Botão "Chat" ativo
-- [ ] ~~T030~~ (adiada para a onda 7, 025/028) Marcações pelo Painel do entregador e decisão pela tela do ADM
-- [ ] ~~T031~~ (adiada para a onda 8) Buzininha e ronco sincronizados (012)
+- [X] ~~T028~~ (adiada para a onda 7) Concorrência das duas confirmações com Postgres, acesso negado e maliciosos → **feita** na onda 9 (009): `server/test/integration/order_concurrency_test.dart` e os portões
+- [X] ~~T029~~ (adiada para a onda 7, 029) Botão "Chat" ativo → **feita** na onda 7, 029 (conferida na 009 T003, 2026-12-06)
+- [X] ~~T030~~ (adiada para a onda 7, 025/028) Marcações pelo Painel do entregador e decisão pela tela do ADM → **feita** na onda 7, 025/028 (conferida na 009 T003, 2026-12-06)
+- [X] ~~T031~~ (adiada para a onda 8) Buzininha e ronco sincronizados (012) → **feita** na onda 8, 012 (conferida na 009 T003, 2026-12-06)
 
 ## Dependencies & Execution Order
 

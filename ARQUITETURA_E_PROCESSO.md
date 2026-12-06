@@ -382,8 +382,8 @@ repositório como quem decide.
 | Peça | Onde | Para quê |
 |---|---|---|
 | **Constitution** | `.specify/memory/constitution.md` (versão 2.3.0) | Os 10 princípios que todo plano precisa respeitar (camadas, MVVM, tokens, servidor mock, contrato primeiro, simulações, segurança, testabilidade, dependências mínimas) |
-| **Specs** | `specs/0NN-<nome>/spec.md` (31 specs) | **O que** a funcionalidade faz: histórias, requisitos (FR), critérios de sucesso (SC), casos de borda, sem tecnologia |
-| **Ondas** | [`specs/ONDAS.md`](specs/ONDAS.md) | A **ordem de implementação** (9 ondas), as regras de fatias do contrato, notas cruzadas e partes A/B/C |
+| **Specs** | `specs/0NN-<nome>/spec.md` (32 specs) | **O que** a funcionalidade faz: histórias, requisitos (FR), critérios de sucesso (SC), casos de borda, sem tecnologia |
+| **Ondas** | [`specs/ONDAS.md`](specs/ONDAS.md) | A **ordem de implementação** (10 ondas), as regras de fatias do contrato, notas cruzadas e partes A/B/C |
 | **Prévia visual** | `.claude/skills/visual-nao-implementado-04/` | **Como fica**: cores, desenho, movimento e sons (padrão visual desde a constitution 2.0.0) |
 | **Linha do tempo** | `.claude/skills/linha-do-tempo/SKILL.md` (`/linha-do-tempo`) | Cada passo e decisão, com data, desde o primeiro dia |
 | **README** | [README.md](README.md) | Fonte de verdade: vale mais do que um pedido novo |
@@ -417,7 +417,7 @@ Artefatos de uma spec (exemplo: `specs/012-sons-interface/`):
 
 ### 6.3 Ondas
 
-As 31 specs foram agrupadas em ondas para que cada onda entregue algo **usável** e o contrato
+As 32 specs foram agrupadas em ondas para que cada onda entregue algo **usável** e o contrato
 cresça em fatias (aprovado em 2026-12-02):
 
 | Onda | Nome | Specs | Situação |
@@ -429,8 +429,9 @@ cresça em fatias (aprovado em 2026-12-02):
 | 5 | Pedido e entrega | 008, 014-B, 016, 017, 018, 019, 020 | concluída |
 | 6 | Perfil | 010, 011-B, 014-C, 021-B, 022-B | concluída |
 | 7 | ADM e entregador | 024–030 | concluída |
-| 8 | Acabamento | 012 (sons), 013 (transições, bônus) | implementada, aguardando o teste do dono |
-| 9 | Esteira | 009 e os testes robustos adiados | a fazer |
+| 8 | Acabamento | 012 (sons), 013 (transições, bônus) | concluída |
+| 9 | Esteira | 009 e os testes robustos adiados | implementada; falta conferir o workflow no GitHub |
+| 10 | Desempenho e review | 032 | a fazer |
 
 Regras principais (completas em [specs/ONDAS.md](specs/ONDAS.md)): uma onda por vez; contrato
 primeiro, em fatias; uma nota "(0NN)" dentro de outra spec entra na onda mais tarde das duas; specs
@@ -466,6 +467,29 @@ em partes (A, B, C) têm cada parte na sua onda; nada é implementado antes da h
 4. **Tasks**: 15 tarefas (gerador, porta no DS, componentes, app, testes, docs).
 5. **Implement**: gerador → DS → app → teste de sincronia (±50 ms) → docs; suítes verdes.
 6. **Teste do dono** no celular → commit na `dev` → registro no README e na linha do tempo.
+
+### 6.7 Esteira de testes (onda 9, spec 009)
+
+Um comando roda tudo, na ordem, e para no primeiro problema de cada etapa:
+
+```text
+tool/esteira.ps1 (Windows) · tool/esteira.sh (Linux, macOS, GitHub Actions)
+  1. sobe um servidor de teste próprio (banco coffee_esteira, porta livre, sorteios fixos,
+     chave de reset nova a cada rodada; o server/.env não é lido)
+  2. etapas: análise → Design System → core → api_contract → servidor → textos maliciosos
+     → acesso negado → contrato por HTTP → app → ponta a ponta (fluxos)
+  3. relatório em build/esteira/ (relatorio.json e relatorio.md), com "Fluxo X, passo Y"
+```
+
+- **Portões** lidos do `openapi.yaml`: cada campo de texto de cada rota recebe os textos maliciosos
+  (`server/test/support/field_rules.dart` diz se o campo recusa, guarda literal, busca ou
+  neutraliza), e cada rota é chamada sem login e com o papel errado
+  (`server/test/support/access_matrix.dart`). Rota nova sem regra **faz a esteira falhar**.
+- **Ponta a ponta** (`test/e2e/`): os fluxos usam os repositórios reais do app contra o servidor de
+  teste, como um aparelho; cada passo tem nome, que aparece no relatório quando falha.
+- **Prazos longos** (porta, GPS, chat, cupons) são testados recuando as datas no banco de teste.
+- **GitHub Actions** (`.github/workflows/esteira.yml`): a cada push na `dev` e em todo PR para a
+  `main`; à mão, com repetições, para procurar falhas intermitentes.
 
 ---
 

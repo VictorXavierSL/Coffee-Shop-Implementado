@@ -45,6 +45,8 @@ class UserAdminRoutes {
     final offset = int.tryParse(p['cursor'] ?? '0') ?? -1;
     final problems = [
       if (raw.length > 80) Validator.field('q', 'length'),
+      // 009 T008: o caractere nulo derrubava a consulta no Postgres (500); controle vira 400.
+      if (Validator.hasControl(raw)) Validator.field('q', 'format'),
       if (status != null && !statuses.contains(status)) Validator.field('status', 'enum'),
       if (role != null && !roles.contains(role)) Validator.field('role', 'enum'),
       if (offset < 0) Validator.field('cursor', 'format'),

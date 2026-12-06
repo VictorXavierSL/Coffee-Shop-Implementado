@@ -67,11 +67,23 @@ abstract final class PixService {
   }
 
   /// Cobrança mais recente do pedido, travada. `null` = pedido sem Pix.
+  ///
+  /// 009 T011: quem esperou a trava pode acordar com uma cobrança que já não é a mais recente
+  /// (outra chamada gerou um Pix novo enquanto isso). Seguir com ela dava `500` (Pix ativo
+  /// duplicado ou deadlock) em "Gerar novo Pix" repetido ao mesmo tempo; então confere de novo e,
+  /// se mudou, trava a mais nova.
   static Future<PixCharge?> lockLatest(QueryFn q, String orderId) async {
-    final r = await q('''
-      SELECT $_columns FROM pix_charges WHERE order_id = @order
-       ORDER BY created_at DESC, length(id) DESC, id DESC LIMIT 1 FOR UPDATE''', {'order': orderId});
-    return r.isEmpty ? null : PixCharge._(r.first.toColumnMap());
+    while (true) {
+      final r = await q('''
+        SELECT $_columns FROM pix_charges WHERE order_id = @order
+         ORDER BY created_at DESC, length(id) DESC, id DESC LIMIT 1 FOR UPDATE''', {'order': orderId});
+      if (r.isEmpty) return null;
+      final charge = PixCharge._(r.first.toColumnMap());
+      final latest = await q('''
+        SELECT id FROM pix_charges WHERE order_id = @order
+         ORDER BY created_at DESC, length(id) DESC, id DESC LIMIT 1''', {'order': orderId});
+      if (latest.first[0] == charge.id) return charge;
+    }
   }
 
   /// A mesma, travada só se ninguém estiver com ela (`SKIP LOCKED`, para o `PixSettler`).

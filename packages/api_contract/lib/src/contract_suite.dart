@@ -112,6 +112,15 @@ final maliciousTexts = <String>[
   'x' * 10000,
   '%',
   '_',
+  // 009 T008 (R4): XML com entidade externa, link de script, inversão de direção, invisíveis,
+  // template, caminho de arquivo e SQL que apaga tabela.
+  '<?xml version="1.0"?><!DOCTYPE a [<!ENTITY e SYSTEM "file:///etc/passwd">]><a>&e;</a>',
+  'javascript:alert(1)',
+  '${String.fromCharCode(0x202E)}olleh',
+  'a${String.fromCharCode(0x200B)}b${String.fromCharCode(0xFEFF)}c',
+  r'{{7*7}}${7*7}',
+  '../../etc/passwd',
+  '"; DROP TABLE users; --',
 ];
 
 /// Nada de SQL, tabela, pilha ou caminho de arquivo nas mensagens (FR-015).
@@ -817,7 +826,8 @@ void runContractSuite(ContractTarget target) {
       expect((outside.statusCode, code(outside)), (422, 'outside_service_area'));
     });
 
-    for (final text in maliciousTexts.where((t) => t != '%' && t != '_')) {
+    // `%`, `_` e `../../etc/passwd` só têm caracteres aceitos num endereço: viram texto, nunca caminho (009 T008).
+    for (final text in maliciousTexts.where((t) => t != '%' && t != '_' && t != '../../etc/passwd')) {
       final label = text.length > 20 ? '${text.substring(0, 20)}…' : text;
       test('texto malicioso no endereço ($label) → 400', () async {
         final token = await login();

@@ -70,10 +70,10 @@ cartão e do Pix, preço com extras).
 - [X] T022 README: banner abre Promoções, tabela de cupons de demonstração (FR-013), boas-vindas; histórico da onda 4 e tabela do contrato 1.3.0 completa
 - [X] T023 Linha do tempo (`/linha-do-tempo adicionar: ...`) com as decisões da onda 4 (carrinho no servidor, pacote `qr`, constitution 2.2.0, cartão salvo, atalho de cupons)
 - [X] T024 Suítes e analisador verdes (app, `core`, `design_system`, `api_contract` contra simulador e servidor, `server`)
-- [ ] ~~T025~~ (adiada para a onda 7) Textos maliciosos no código (research R10), acesso negado (R11), corrida de pedidos simultâneos por integração com Postgres (SC-004)
-- [ ] ~~T026~~ (adiada para a onda 5) Código e desconto no detalhamento, comprovante, NFC-e e devolução no cancelamento (FR-011, FR-008, 016–018)
+- [X] ~~T025~~ (adiada para a onda 7) Textos maliciosos no código (research R10), acesso negado (R11), corrida de pedidos simultâneos por integração com Postgres (SC-004) → **feita** na onda 9 (009): `server/test/integration/coupon_race_test.dart` e os portões
+- [X] ~~T026~~ (adiada para a onda 5) Código e desconto no detalhamento, comprovante, NFC-e e devolução no cancelamento (FR-011, FR-008, 016–018) → **feita** na onda 5 (conferida na 009 T003, 2026-12-06)
 - [ ] ~~T027~~ (parte B, onda 6) "Meus cupons" no perfil (US3, FR-010)
-- [ ] ~~T028~~ (adiada para a onda 7) Promoções e cupons pelo ADM (FR-013a, 025)
+- [X] ~~T028~~ (adiada para a onda 7) Promoções e cupons pelo ADM (FR-013a, 025) → **feita** na onda 7, 025 (conferida na 009 T003, 2026-12-06)
 
 ## Dependencies & Execution Order
 

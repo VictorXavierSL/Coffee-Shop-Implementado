@@ -1,7 +1,7 @@
 # Ondas de implementação — Coffee Shop (Mobile II)
 
 Aprovado pelo dono do repositório em 2026-12-02. Este arquivo manda na **ordem de
-implementação**. A numeração das specs (001–031) é só a ordem em que elas foram escritas.
+implementação**. A numeração das specs (001–032) é só a ordem em que elas foram escritas.
 
 Para reanalisar, encaixar uma spec nova ou procurar incompatibilidades, use **`/ondas-specs`**.
 
@@ -53,6 +53,7 @@ Para reanalisar, encaixar uma spec nova ou procurar incompatibilidades, use **`/
 | 7 | ADM e entregador | 024, 025, 026, 027, 028, 029, 030 |
 | 8 | Acabamento | 012, 013 (bônus, opcional), teste de sincronia de som (009 FR-006) |
 | 9 | Esteira | 009 (esteira completa) e os testes robustos adiados das ondas 3 a 7 |
+| 10 | Desempenho e review | 032 (testes de desempenho e review de código; correções só depois da aprovação do dono) |
 
 ## Checklist das ondas
 
@@ -79,8 +80,9 @@ Estado em 2026-12-04 (atualize a cada onda; detalhes em `/linha-do-tempo`).
   - [x] Bloco B: 025 operação — 16/16; 026 pessoas — 14/14; 027 monitoramento — 11/11 (2026-12-04)
   - [x] Bloco C: 028 painel do entregador — 16/16 (testada e commitada); 029 chat da entrega — 11/11 (2026-12-04, testada e commitada)
   - ~~Bloco D: 009 esteira~~ → onda 9 (decisão do dono, 2026-12-04)
-- [ ] **Onda 8 — Acabamento** (012 sons, 013 bônus opcional): **implementada** (2026-12-04; 012 com 15 de 15 tarefas, 013 com 8 de 8; constitution 2.3.0); aguardando o teste do dono e o commit.
-- [ ] **Onda 9 — Esteira** (009 e os testes robustos adiados das ondas 3 a 7): não iniciada.
+- [x] **Onda 8 — Acabamento** (012 sons, 013 bônus opcional): implementada (012 com 15 de 15 tarefas, 013 com 8 de 8; constitution 2.3.0), commitada (`4d9354a`) e levada à `main` pelo PR #3.
+- [ ] **Onda 9 — Esteira** (009 e os testes robustos adiados das ondas 3 a 7): **implementada** (2026-12-06; 26 de 27 tarefas; `-Repetir 10` com 10 de 10 rodadas passando); falta a T025, conferir o workflow no GitHub depois do primeiro push (pede o OK do dono). Os 25 testes adiados das ondas 3 a 7 estão marcados como feitos nas specs de origem.
+- [ ] **Onda 10 — Desempenho e review** (032): spec escrita (2026-12-06); falta o ciclo plan → tasks → analyze, depois da onda 9.
 
 ## Partes
 
@@ -133,3 +135,7 @@ Estado em 2026-12-04 (atualize a cada onda; detalhes em `/linha-do-tempo`).
   onda 8, porque o tempo do projeto ficou curto (decisão do dono). Os testes robustos adiados das ondas
   3 a 7 vão junto. O teste de sincronia de som (009 FR-006) continua na onda 8, com a 012. A onda 7
   fecha com 024–030.
+- 2026-12-06: testes de desempenho e review de código (**032**) entraram como **onda 10**, sozinha,
+  depois da esteira (decisão do dono): as medições usam o servidor e o banco de teste da 009, e as
+  correções do review precisam da esteira para conferir que nada quebrou. Uma spec só (desempenho e
+  review juntos).

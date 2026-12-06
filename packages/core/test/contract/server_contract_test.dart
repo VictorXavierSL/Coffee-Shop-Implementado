@@ -21,6 +21,13 @@ void main() {
   runContractSuite(ContractTarget(
     makeClient: () => caller,
     demoKey: demoKey.isEmpty ? null : demoKey,
+    // 009: o segundo cliente é o Davi do seed (senha 123456, termos aceitos). Sem isso, as regras
+    // "pedido de outra conta → 404" das 016–020 quebravam por HTTP.
+    otherUserToken: () async {
+      final r = await caller(ContractRequest(
+          method: 'POST', path: '/auth/login', body: {'identifier': 'davi', 'password': demoPassword}));
+      return r.body!['token'] as String;
+    },
     // Restaura o seed antes de cada teste (sem a chave, os testes que mudam dados podem colidir).
     prepare: demoKey.isEmpty
         ? null

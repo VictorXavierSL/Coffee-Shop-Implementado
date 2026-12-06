@@ -1,2 +1,10 @@
 # Os testes de integração compartilham o banco coffee_test: um arquivo por vez.
 concurrency: 1
+
+# 009 (esteira): os portões de segurança rodam como etapas próprias da esteira
+# (`dart test -t portao`); a etapa "servidor" roda o resto (`dart test -x portao`).
+# `servico-real` chama o mapa e o CEP de verdade: só roda à mão, com ESTEIRA_SERVICO_REAL=1
+# (009 A-2); sem a variável, o teste se pula sozinho.
+tags:
+  portao:
+  servico-real:

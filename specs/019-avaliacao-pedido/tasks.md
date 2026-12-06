@@ -59,10 +59,10 @@ proteção do FR-014). Esteira com maliciosos completos: onda 7.
 - [X] T015 [P] `docs/INTER_TELAS.md` (`review_not_allowed`, `order_not_received`), `docs/ARQUITETURA.md`, `docs/DESIGN_SYSTEM.md`
 - [X] T016 README: avaliações, "só quem comprou", 250 caracteres, contrato 1.4.0
 - [X] T017 `flutter analyze` e as suítes verdes
-- [ ] ~~T018~~ (adiada para a onda 7, 009) Esteira com os textos maliciosos de FR-014 e acesso negado
-- [ ] ~~T019~~ (adiada para a onda 7, 026) Moderação pelo ADM
-- [ ] ~~T020~~ (adiada para a onda 6, 021-B) Conta excluída como "Cliente"
-- [ ] ~~T021~~ (adiada para a onda 8, 012) Sons das estrelas e do enviar
+- [X] ~~T018~~ (adiada para a onda 7, 009) Esteira com os textos maliciosos de FR-014 e acesso negado → **feita** na onda 9 (009): portões `malicious_text_test.dart` e `access_denied_test.dart`
+- [X] ~~T019~~ (adiada para a onda 7, 026) Moderação pelo ADM → **feita** na onda 7, 026 (conferida na 009 T003, 2026-12-06)
+- [X] ~~T020~~ (adiada para a onda 6, 021-B) Conta excluída como "Cliente" → **feita** na onda 6, 021-B (conferida na 009 T003, 2026-12-06)
+- [X] ~~T021~~ (adiada para a onda 8, 012) Sons das estrelas e do enviar → **feita** na onda 8, 012 (conferida na 009 T003, 2026-12-06)
 
 ## Dependencies & Execution Order
 

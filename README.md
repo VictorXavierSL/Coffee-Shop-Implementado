@@ -5,6 +5,7 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16%2B-4169E1?logo=postgresql&logoColor=white)
 ![OpenAPI](https://img.shields.io/badge/API-OpenAPI%201.6.0-6BA539?logo=openapiinitiative&logoColor=white)
 ![Spec-kit](https://img.shields.io/badge/processo-spec--kit%201.4.5-555555)
+[![Esteira](https://github.com/VictorXavierSL/Coffee-Shop-Implementado/actions/workflows/esteira.yml/badge.svg?branch=dev)](https://github.com/VictorXavierSL/Coffee-Shop-Implementado/actions/workflows/esteira.yml)
 ![Projeto acadêmico](https://img.shields.io/badge/uso-acad%C3%AAmico%20%C2%B7%20sem%20fins%20comerciais-C67C4E)
 
 Projeto da disciplina **Mobile II**: um **app de cafeteria completo** em Flutter, construído sobre um
@@ -69,8 +70,8 @@ Factory, Coordinator, Delegate, Repository…).
 | Sons | **70** toques (7 locais × 10 tipos) e **24** sons de tela, gerados pelo projeto (CC0) |
 | Contrato da API | OpenAPI 3.0.3, versão **1.6.0**, **151** operações |
 | Banco | PostgreSQL, **26** migrações e seed de demonstração (Palmas-TO, valores em R$) |
-| Especificações | **31** specs em [`specs/`](specs), implementadas em **9 ondas** ([specs/ONDAS.md](specs/ONDAS.md)) |
-| Testes automatizados | **1.262** (servidor 457 · core 365 · app 309 · Design System 108 · contrato 23) |
+| Especificações | **32** specs em [`specs/`](specs), implementadas em **10 ondas** ([specs/ONDAS.md](specs/ONDAS.md)) |
+| Testes automatizados | **1.553** (servidor 621 · core 427 · app 365 · Design System 117 · contrato 23), e a esteira roda **1.881** com a bateria do contrato por HTTP |
 
 ### Situação
 
@@ -83,8 +84,9 @@ Factory, Coordinator, Delegate, Repository…).
 | 5 | Pedido e entrega | 008, 014-B, 016, 017, 018, 019, 020 | ✅ concluída |
 | 6 | Perfil | 010, 011-B, 014-C, 021-B, 022-B | ✅ concluída |
 | 7 | ADM e entregador | 024, 025, 026, 027, 028, 029, 030 | ✅ concluída |
-| 8 | Acabamento | 012 sons, 013 transições (bônus) | 🧪 implementada, aguardando o teste do dono |
-| 9 | Esteira | 009 (esteira de testes) e os testes robustos adiados | ⏳ a fazer |
+| 8 | Acabamento | 012 sons, 013 transições (bônus) | ✅ concluída |
+| 9 | Esteira | 009 (esteira de testes) e os testes robustos adiados | ✅ implementada (falta conferir no GitHub) |
+| 10 | Desempenho e review | 032 (testes de desempenho e review de código) | ⏳ a fazer |
 
 ---
 
@@ -746,14 +748,14 @@ privada). App instalado no aparelho: `--dart-define=API_BASE_URL=http://<IP do c
 
 ## 10. Testes
 
-Situação em 2026-12-04: **1.262 testes, todos passando**.
+Situação em 2026-12-06: **1.553 testes, todos passando**; a esteira completa roda 1.881 (com os 328 da bateria do contrato por HTTP) em cerca de 10 min.
 
 | Suíte | Onde | Testes | O que cobre |
 |---|---|---|---|
-| Servidor | `server/` | 457 | Unidade, integração com Postgres e a bateria do contrato contra o handler |
-| Core | `packages/core` | 365 | Simulador, repositórios, `HttpApiClient` e a bateria do contrato |
-| App | raiz | 309 | ViewModels das cenas com *fakes*, inter telas, sons e transições |
-| Design System | `packages/design_system` | 108 | Componentes, animações, sincronia som × animação, transições |
+| Servidor | `server/` | 621 | Unidade, integração com Postgres, a bateria do contrato contra o handler, corridas e prazos, e os portões de textos maliciosos (74) e acesso negado (14) |
+| Core | `packages/core` | 427 | Simulador, repositórios, `HttpApiClient` e a bateria do contrato |
+| App | raiz | 365 | ViewModels das cenas com *fakes*, inter telas, sons e transições, e 50 fluxos de ponta a ponta (`test/e2e/`, com o servidor de teste) |
+| Design System | `packages/design_system` | 117 | Componentes, animações, sincronia som × animação, transições |
 | Contrato | `packages/api_contract` | 23 | Validador do `openapi.yaml` |
 
 ```bash
@@ -775,11 +777,36 @@ cd server && dart test                # servidor: unidade, integração e a bate
 
 **Nas ondas 3 a 6** ficam só os testes que mostram que o app não quebrou (ViewModels, contrato e
 componentes montando); os testes de ponta a ponta e os mais robustos foram deixados para a
-**onda 9**, com a esteira (009) (decisão do dono, 2026-12-04; antes, onda 7). O teste de sincronia
+**onda 9**, com a esteira (009) (decisão do dono, 2026-12-04; antes, onda 7), e **foram feitos** nela (2026-12-06). O teste de sincronia
 som × animação (009 FR-006) entrou na onda 8, com a 012.
 
 Os testes trocam o Server e o Coordinator reais por *fakes*, o que só é possível porque as
 ViewModels dependem de interfaces.
+
+### Esteira de testes (onda 9, spec 009)
+
+Um comando roda **tudo**, na ordem, com um servidor de teste próprio, e diz onde quebrou:
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File tool/esteira.ps1   # Windows
+./tool/esteira.sh                                                       # Linux e macOS
+# opções: -Etapa e2e (só uma etapa) · -Repetir 10 (procura falhas intermitentes)
+#         -Etapa servico-real (mapa e CEP de verdade, só à mão)
+```
+
+- **Precisa** do Postgres de pé (o mesmo do `server/.env`); a esteira cria o banco `coffee_esteira`
+  e sobe o servidor numa porta livre, com os sorteios fixos e uma chave de reset nova a cada rodada
+  ([docs/SIMULACOES.md](docs/SIMULACOES.md#esteira-de-testes-009-onda-9)). O script não lê o `.env`.
+- **Etapas**: análise → Design System → core → api_contract → servidor → textos maliciosos → acesso
+  negado → contrato por HTTP → app → **ponta a ponta** (fluxos do cliente, do ADM e do entregador
+  em `test/e2e/`).
+- **Relatório** em `build/esteira/relatorio.md` (e `.json`): cada etapa com resultado e tempo, e cada
+  falha com o nome do teste, ou "Fluxo X, passo Y".
+- **Portões lidos do contrato**: todo campo de texto de toda rota recebe os textos maliciosos, e toda
+  rota é chamada sem login e com o papel errado. Uma rota nova sem regra faz a esteira falhar.
+- **GitHub Actions** (`.github/workflows/esteira.yml`): roda a cada push na `dev` e em todo PR para a
+  `main`; o resultado aparece no commit e no selo do topo. Pela aba Actions dá para rodar à mão,
+  com repetições.
 
 ## 11. Processo de desenvolvimento
 
@@ -830,13 +857,13 @@ PowerShell (`.specify/scripts/powershell`); em Mac ou Linux, instale o PowerShel
 | [docs/CONSTITUTION_ESBOCO.md](docs/CONSTITUTION_ESBOCO.md) | O primeiro esboço dos princípios (histórico) |
 | [.specify/memory/constitution.md](.specify/memory/constitution.md) | A constitution vigente (2.3.0) |
 | [specs/ONDAS.md](specs/ONDAS.md) | Ondas de implementação e suas regras |
-| [`specs/`](specs) | As 31 specs, cada uma com spec, plano, pesquisa, modelo de dados, contratos, quickstart e tarefas |
+| [`specs/`](specs) | As 32 specs, cada uma com spec, plano, pesquisa, modelo de dados, contratos, quickstart e tarefas |
 | [CLAUDE.md](CLAUDE.md) | Regras de trabalho do repositório para o agente |
 | `/linha-do-tempo` ([arquivo](.claude/skills/linha-do-tempo/SKILL.md)) | O histórico completo, passo a passo, com as decisões vigentes |
 
 ## 13. Linha do tempo
 
-Resumo das fases. O registro completo (95 pontos, com cada decisão e o seu motivo) está na skill
+Resumo das fases. O registro completo (98 pontos, com cada decisão e o seu motivo) está na skill
 `/linha-do-tempo` ([.claude/skills/linha-do-tempo/SKILL.md](.claude/skills/linha-do-tempo/SKILL.md)).
 
 | Data | Fase | Pontos | O que aconteceu |
@@ -849,12 +876,37 @@ Resumo das fases. O registro completo (95 pontos, com cada decisão e o seu moti
 | 2026-12-03 | **Ondas 4 a 6** | 62–72 | Compra (carrinho na conta, Pix, cartão, personalização, cupons), pedido e entrega (mapa, detalhamento, cancelamento, NFC-e, avaliações, notificações) e perfil (cartões, cupons, dados, excluir conta); cada onda testada pelo dono no celular e commitada |
 | 2026-12-04 | **Onda 7** | 73–90 | Painel de ADM em três blocos (base, operação, pessoas, monitoramento), Painel do entregador com GPS, chat da entrega e as telas de conta em análise e bloqueada; gateway de pagamento nas simulações; a esteira (009) passa para uma **onda 9** própria |
 | 2026-12-04 | **Onda 8** | 91–95 | Sons de todas as telas e botões gerados a partir da prévia 04, "Sons do app" no perfil e teste de sincronia; transições entre telas (bônus); botão de ligar removido do acompanhamento; README reorganizado e o guia `ARQUITETURA_E_PROCESSO.md` |
-| — | **Próximo** | — | Teste do dono da onda 8 e commit; **onda 9**: esteira de testes (009) no GitHub Actions e os testes robustos adiados |
+| 2026-12-06 | **Planejamento final** | 96–97 | Onda 8 levada à `main` (PR #3); **onda 9** planejada (esteira 009, 27 tarefas); nova **onda 10** com a spec 032 (desempenho e review de código) |
+| 2026-12-06 | **Onda 9** | 98 | Esteira de testes (009): um comando, relatório, GitHub Actions, 50 fluxos de ponta a ponta, portões lidos do contrato e os testes robustos adiados; 5 defeitos achados e corrigidos |
+| — | **Próximo** | — | Conferir a esteira no GitHub (primeiro push, com o OK do dono); depois a **onda 10** (032) |
 
 ## 14. Histórico de decisões
 
 Decisões e entregas registradas, da mais nova para a mais antiga. Cada linha tem a data e a spec;
 o motivo e a conversa que levou a ela estão na [linha do tempo](#13-linha-do-tempo).
+
+### Ondas 9 e 10 — Esteira, desempenho e review
+
+- 2026-12-06: **onda 9 implementada** (009, 26 de 27 tarefas; falta conferir o workflow no GitHub
+  depois do primeiro push; `-Repetir 10`: 10 de 10 rodadas passaram). Esteira em `tool/esteira.ps1`/`.sh`, 50 fluxos de ponta a ponta, portões
+  de textos maliciosos (todos os campos de texto do contrato) e de acesso negado (todas as rotas),
+  testes de corrida, idempotência, preço e prazos longos. Os 25 testes adiados das ondas 3 a 7 foram
+  feitos. A esteira achou e corrigiu **5 defeitos**: deadlock ao consumir cupons em pedidos ao mesmo
+  tempo; `500` em "Gerar novo Pix" repetido ao mesmo tempo; `500` com caractere de controle na busca
+  de usuários do ADM; `500` às vezes no reset da demonstração (deadlock com a emissão das notas do seed, achado no `-Repetir 10`); e, no app, o campo da busca ganhava o foco no início da subida da barra, e não
+  no fim (031). Ficam aceitos, por decisão de projeto: o código de cupom é normalizado (espaços e
+  quebras de linha somem), extras desconhecidos são ignorados, "esqueci a senha" sempre responde
+  `202`, e um texto como `../../etc/passwd` no endereço é guardado como texto.
+- 2026-12-06: **nova onda 10, spec 032** (decisão do dono): testes de desempenho (tempo e carga do
+  servidor, fluidez do app em aparelhos intermediários, abertura e tamanho da web, consultas lentas do
+  banco, Chrome, Edge, Firefox e Safari do iPhone, e várias pessoas ao mesmo tempo) e **review de
+  código** dos cinco pacotes. O review gera primeiro um relatório com prioridade; o dono aprova o que
+  corrigir; cada correção vem com teste e passa pela esteira. Uma spec só, depois da esteira (onda 9).
+- 2026-12-06: **onda 9 planejada** (009): comando único `tool/esteira.ps1`/`.sh`, banco de teste
+  próprio, relatório com "Fluxo X, passo Y", GitHub Actions; textos maliciosos e acesso negado lidos do
+  `openapi.yaml`; respostas do dono: prazos longos sem relógio controlável (datas recuadas no banco de
+  teste), mapa e CEP reais só à mão, QR do Pix sem pacote novo, 10 execuções por `-Repetir 10` e um
+  workflow manual.
 
 ### Onda 8 — Acabamento
 

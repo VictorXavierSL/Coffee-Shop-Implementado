@@ -540,4 +540,32 @@ entregador e da tela do ADM, sem mudar o contrato.
   (motivo "Uso indevido de cupons"), senha `123456`, no seed (`SeedBase.reviewEmail`,
   `SeedBase.blockedEmail`) e no `MockDatabase`. Para remover: apagar as duas contas do seed.
 
+## Esteira de testes (009, onda 9)
+
+A esteira (`tool/esteira.ps1` no Windows, `tool/esteira.sh` no Linux, macOS e GitHub Actions) sobe
+um **servidor de teste só dela**, num banco próprio, com os sorteios fixos (research R3, FR-004).
+Essas variáveis valem só para o processo desse servidor; o `server/.env` não é lido nem alterado
+pelo script (research R6).
+
+| Variável | Valor na esteira | Por quê |
+|---|---|---|
+| `DATABASE_NAME` | `coffee_esteira` | banco próprio, criado e migrado pelo `bin/migrate.dart --criar`; o `coffee_shop` não é tocado |
+| `PORT` | uma porta livre | não briga com o servidor de desenvolvimento |
+| `DEMO_MODE` | `true` | os fluxos usam a aba Demonstração (avançar pedido, pagar o Pix…) |
+| `DEMO_RESET_KEY` | aleatória, nova a cada rodada | o reset antes de cada fluxo (FR-003); nunca vem do `.env` |
+| `RECOMMENDATION_CHANCE` | `0` | o popup da indicação do dia não aparece sozinho |
+| `PAYMENT_SIMULATION` | `scenarios` | os cafés de cenário decidem: Caffe Mocha aprova, Mocha Fusi recusa, Caffe Panna estorna |
+| `PAYMENT_DELAY_MS` | `0` | o banco simulado responde na hora |
+| `PIX_SETTLE_SECONDS` | `600` | o Pix só é pago pelo atalho do ADM (o fluxo decide quando) |
+| `PIX_EXPIRY_SECONDS` | `8` | o fluxo "Pix expirado" vê o prazo vencer em segundos |
+| `MAP_PROVIDER`, `CEP_PROVIDER` | `simulated` | sem serviço de fora (decisão A-2); o real só na etapa `servico-real`, à mão |
+| `BCRYPT_COST` | `4` | login rápido nos testes (no uso normal fica o custo do `.env`) |
+| `DELIVERY_SWEEP_SECONDS` | `3600` | a varredura dos prazos só roda quando o teste chama `/demo/deliveries/sweep` |
+
+Os prazos longos (1 h na porta, 24 h do GPS, 6 meses do chat, 90 dias dos cupons) são testados
+**recuando as datas no banco de teste** (decisão A-1), sem relógio de teste no servidor.
+
+**Para remover**: a esteira não muda o comportamento do app nem do servidor; basta apagar
+`tool/esteira*`, `test/e2e/` e `.github/workflows/esteira.yml`.
+
 As demais simulações entram aqui nas ondas em que forem implementadas.
